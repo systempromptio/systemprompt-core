@@ -102,16 +102,13 @@ async fn a_remote_start_follows_its_session_to_its_end() {
     let question = QuestionId::try_new("q-1").unwrap();
     executor.answer(&run, &question, "go on").await.unwrap();
     executor.stop(&run).await.unwrap();
-    assert_eq!(
-        *remote.controls.lock().unwrap(),
-        vec![
-            ClientControl::Steer {
-                text: "go on".to_owned(),
-                context: Vec::new(),
-            },
-            ClientControl::Cancel
-        ]
+    let controls = remote.controls.lock().unwrap().clone();
+    assert_eq!(controls.len(), 2);
+    assert!(
+        matches!(&controls[0], ClientControl::Steer { text, context, .. } if text == "go on" && context.is_empty()),
+        "{controls:?}"
     );
+    assert_eq!(controls[1], ClientControl::Cancel);
     *remote.state.lock().unwrap() = SessionState::Completed;
     assert_eq!(
         next(&mut updates).await,

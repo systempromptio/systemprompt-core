@@ -1,6 +1,8 @@
 //! How a `Remote` session's record and role come to be: the record taken
-//! under the per-user cap with the session's provenance, the workspace
-//! provisioned and the prompt recorded as the first turn, the role launched,
+//! under the per-user cap with the session's provenance and the prompt
+//! recorded as the first turn in the same transaction (under the client's key:
+//! the owner's start sent again under that key answers the session it already
+//! started), the workspace provisioned, the role launched,
 //! and the one pump-construction path a start and a re-launch share: the
 //! pump reads the control channel its caller registered.
 //!
@@ -22,7 +24,7 @@ use super::super::pump::{FIRST_TURN, Pump, prompt_events};
 use super::super::runtime::ControlReceiver;
 use super::super::workspace::{SessionDirs, discard, provision};
 use super::{RemoteRunHandler, StartOrigin};
-use crate::sessions::{CappedStart, NewSession};
+use crate::sessions::{CappedStart, NewSession, Opening};
 
 const TASK_NAME: &str = "remote_session";
 
@@ -40,13 +42,18 @@ pub(super) struct PumpSeed {
     pub(super) schedule: Option<ScheduledJobId>,
 }
 
+pub(super) enum Recorded {
+    Started(ContextId, SessionDirs, SessionOwner),
+    Retried(ContextId),
+}
+
 impl RemoteRunHandler {
     pub(super) async fn record(
         &self,
         owner: &UserId,
         request: &StartRemoteSessionRequest,
         origin: &StartOrigin,
-    ) -> Result<(ContextId, SessionDirs, SessionOwner), RemoteStartError> {
+    ) -> Result<Recorded, RemoteStartError> {
         let parts = &self.parts;
         let context_id = ContextId::generate();
         let named = SessionDirs::under(parts.config.session_root(&context_id));
@@ -78,14 +85,26 @@ impl RemoteRunHandler {
                     node_id: Some(&parts.config.node_id),
                 },
                 parts.config.per_user_sessions,
+                Opening {
+                    key: &request.message_id,
+                    turn: FIRST_TURN,
+                    events: prompt_events(request.message_id.clone(), &request.prompt),
+                },
             )
             .await?;
-        if let CappedStart::AtLimit { active } = started {
-            discard(&dirs).await;
-            return Err(RemoteStartError::UserAtLimit {
-                active,
-                limit: parts.config.per_user_sessions,
-            });
+        match started {
+            CappedStart::AtLimit { active } => {
+                discard(&dirs).await;
+                return Err(RemoteStartError::UserAtLimit {
+                    active,
+                    limit: parts.config.per_user_sessions,
+                });
+            },
+            CappedStart::Retried(started) => {
+                discard(&dirs).await;
+                return Ok(Recorded::Retried(started));
+            },
+            CappedStart::Created | CappedStart::Exists => {},
         }
         if let Err(error) = provision(&dirs, &request.workspace, &parts.config, &context_id).await {
             self.release_place(&context_id).await;
@@ -94,17 +113,9 @@ impl RemoteRunHandler {
         }
         parts
             .sessions
-            .append_next(
-                &context_id,
-                FIRST_TURN,
-                prompt_events(&context_id, FIRST_TURN, 0, &request.prompt),
-            )
-            .await?;
-        parts
-            .sessions
             .update_state(&context_id, SessionState::Running)
             .await?;
-        Ok((context_id, dirs, held))
+        Ok(Recorded::Started(context_id, dirs, held))
     }
 
     pub(super) async fn release_place(&self, context_id: &ContextId) {

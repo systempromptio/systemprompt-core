@@ -6,6 +6,7 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use chrono::{DateTime, Utc};
+use systemprompt_identifiers::MessageId;
 use systemprompt_models::sessions::{
     CreateScheduleRequest, ScheduleCadence, ScheduleDetail, SchedulePauseReason, ScheduleState,
     ScheduleSummary, StartRemoteSessionRequest,
@@ -95,6 +96,7 @@ pub(super) fn detail_of(row: ScheduleRow) -> ScheduleResult<ScheduleDetail> {
 
 pub(super) fn start_request(row: &ScheduleRow) -> ScheduleResult<StartRemoteSessionRequest> {
     Ok(StartRemoteSessionRequest {
+        message_id: MessageId::generate(),
         agent: row.agent_name.clone(),
         prompt: row.prompt.clone(),
         workspace: serde_json::from_value(row.workspace.clone())?,

@@ -7,8 +7,8 @@ use systemprompt_engine::run::{PermissionAsk, Reply};
 use systemprompt_engine::store::{CallId as EngineCallId, SessionId};
 use systemprompt_harness::command::ControlCommand;
 use systemprompt_harness::device_sessions::control_command;
-use systemprompt_identifiers::CallId;
 use systemprompt_identifiers::engine::PermissionId;
+use systemprompt_identifiers::{CallId, MessageId};
 use systemprompt_models::sessions::{
     ApprovalDecisionResponse, ApprovalOutcome, DecisionRecording, DeviceControl, RecordedDecision,
 };
@@ -53,6 +53,7 @@ fn a_steer_and_a_cancel_pass_through() {
     assert_eq!(
         control_command(
             &DeviceControl::Steer {
+                message_id: MessageId::generate(),
                 text: "also".to_owned(),
                 context: Vec::new(),
             },

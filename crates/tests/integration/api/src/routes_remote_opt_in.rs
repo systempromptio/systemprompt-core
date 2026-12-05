@@ -23,7 +23,7 @@ use systemprompt_agent_runs::{
 use systemprompt_database::DbPool;
 use systemprompt_engine::environment::sandbox::{self, REMOTE_GUARANTEES};
 use systemprompt_governance::policy::ApprovalRepository;
-use systemprompt_identifiers::{AgentName, InstanceId, UserId};
+use systemprompt_identifiers::{AgentName, InstanceId, MessageId, UserId};
 use systemprompt_manifest::profile::RemoteProfile;
 use systemprompt_models::sessions::{
     ClientSurface, ExecutionMode, ModeAvailability, ModeUnavailable, RemoteIsolation,
@@ -98,6 +98,7 @@ fn remote_offer(handler: &RemoteRunHandler) -> ModeAvailability {
 
 fn chat() -> StartRemoteSessionRequest {
     StartRemoteSessionRequest {
+        message_id: MessageId::generate(),
         agent: AgentName::new("developer_agent"),
         prompt: "hello".to_owned(),
         workspace: WorkspaceSource::None,

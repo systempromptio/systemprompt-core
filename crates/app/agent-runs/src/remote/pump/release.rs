@@ -16,7 +16,9 @@
 //! ended. A re-launch keeps the registration, the node slot and the
 //! directory lock: the same pump starts the role again, re-opening the
 //! engine session with those messages as its prompt, and only the ones the
-//! log does not hold yet are recorded as the next turn's. A turn whose end
+//! log does not hold yet are recorded as the next turn's; when every waiting
+//! message turns out to be one a role already ran, the session is released
+//! instead. A turn whose end
 //! cannot be decided or whose re-launch fails ends the session `Failed`,
 //! with the messages no role ran recorded and why.
 //!
@@ -34,35 +36,60 @@ use super::super::runtime::ControlReceiver;
 use super::super::workspace::{forget_markers, leave_changes, retain_for_sweep};
 use super::Pump;
 use super::ending::{Forwarded, not_revoked, relaunch_failed, turn_unrecorded};
-use super::turns::record_unrun;
+use super::turns::{OwnerMessage, Waiting, record_unrun};
 use crate::sessions::ReleaseDecision;
 
 #[derive(Default)]
 struct Pending {
-    texts: Vec<String>,
+    waiting: Vec<Waiting>,
     context: Vec<ResourceRef>,
-    unrecorded: Vec<String>,
     cancelled: bool,
 }
 
 impl Pending {
     fn of(unabsorbed: Forwarded) -> Self {
         let mut pending = Self::default();
-        for (text, context) in unabsorbed {
-            pending.texts.push(text);
-            pending.context.extend(context);
+        for (message, context) in unabsorbed {
+            pending.wait(message, context, true);
         }
         pending
+    }
+
+    fn wait(&mut self, message: OwnerMessage, context: Vec<ResourceRef>, recorded: bool) {
+        if self
+            .waiting
+            .iter()
+            .any(|waiting| waiting.message.id == message.id)
+        {
+            return;
+        }
+        self.waiting.push(Waiting { message, recorded });
+        self.context.extend(context);
+    }
+
+    fn unrecorded(&self) -> Vec<OwnerMessage> {
+        self.waiting
+            .iter()
+            .filter(|waiting| !waiting.recorded)
+            .map(|waiting| waiting.message.clone())
+            .collect()
     }
 
     fn drain(&mut self, control: &mut ControlReceiver, context_id: &ContextId) {
         while let Ok(command) = control.try_recv() {
             match command {
-                DeviceControl::Steer { text, context } => {
-                    self.texts.push(text.clone());
-                    self.unrecorded.push(text);
-                    self.context.extend(context);
-                },
+                DeviceControl::Steer {
+                    message_id,
+                    text,
+                    context,
+                } => self.wait(
+                    OwnerMessage {
+                        id: message_id,
+                        text,
+                    },
+                    context,
+                    false,
+                ),
                 DeviceControl::Cancel => self.cancelled = true,
                 other => {
                     tracing::warn!(%context_id, kind = ?other.kind(), "a command for a turn that has ended was dropped");
@@ -74,7 +101,7 @@ impl Pending {
     const fn decide(&self, cancelled: bool, release: bool) -> ReleaseDecision {
         if cancelled || self.cancelled {
             ReleaseDecision::End(SessionState::Cancelled)
-        } else if !self.texts.is_empty() {
+        } else if !self.waiting.is_empty() {
             ReleaseDecision::Relaunch
         } else if release {
             ReleaseDecision::Release
@@ -100,7 +127,7 @@ impl Pump {
             tokio::fs::write(self.dirs.engine_session(), engine_session.as_str()).await
         {
             tracing::warn!(context_id = %self.context_id, %error, "a finished turn's engine session was not written; the session ends");
-            self.abandon(pending.unrecorded, turn_unrecorded()).await;
+            self.abandon(pending.unrecorded(), turn_unrecorded()).await;
             return None;
         }
         let (cancelled, release) = (self.cancelled, self.release_on_turn_end);
@@ -126,7 +153,7 @@ impl Pump {
                 None
             },
             Ok(Some(ReleaseDecision::End(state))) => {
-                self.end_with_turn(state, &pending.unrecorded).await;
+                self.end_with_turn(state, &pending.unrecorded()).await;
                 None
             },
             Ok(None) => {
@@ -135,13 +162,13 @@ impl Pump {
             },
             Err(error) => {
                 tracing::warn!(context_id = %self.context_id, %error, "a finished turn was not decided; the session ends");
-                self.abandon(pending.unrecorded, turn_unrecorded()).await;
+                self.abandon(pending.unrecorded(), turn_unrecorded()).await;
                 None
             },
         }
     }
 
-    async fn end_with_turn(&self, state: SessionState, unrecorded: &[String]) {
+    async fn end_with_turn(&self, state: SessionState, unrecorded: &[OwnerMessage]) {
         record_unrun(&self.sessions, &self.context_id, unrecorded, None).await;
         leave_changes(&self.dirs, &self.workspace, true).await;
         forget_markers(&self.dirs, &self.context_id).await;
@@ -152,7 +179,13 @@ impl Pump {
         tracing::info!(context_id = %self.context_id, "a remote session's turn ended after the session left running");
         self.running.unregister(&self.context_id);
         pending.drain(&mut self.control, &self.context_id);
-        record_unrun(&self.sessions, &self.context_id, &pending.unrecorded, None).await;
+        record_unrun(
+            &self.sessions,
+            &self.context_id,
+            &pending.unrecorded(),
+            None,
+        )
+        .await;
         leave_changes(&self.dirs, &self.workspace, true).await;
     }
 
@@ -161,8 +194,6 @@ impl Pump {
         engine_session: &EngineSessionId,
         pending: Pending,
     ) -> Option<RoleProcess> {
-        let prompt = ResourceRef::fold_into(&pending.texts.join("\n\n"), &pending.context);
-        let unrecorded = pending.unrecorded.join("\n\n");
         let resumed = self
             .relauncher
             .relaunch_held(Resumed {
@@ -171,24 +202,28 @@ impl Pump {
                 agent: &self.agent,
                 dirs: &self.dirs,
                 engine_session,
-                prompt: &prompt,
-                unrecorded: &unrecorded,
+                waiting: &pending.waiting,
+                context: &pending.context,
             })
             .await;
         match resumed {
-            Ok((turn, process)) => {
+            Ok(Some((turn, process))) => {
                 tracing::info!(context_id = %self.context_id, turn = turn.0, "remote session re-launched for the messages waiting at its turn's end");
                 self.turn = turn;
                 self.forwarded.clear();
                 self.cancelled = false;
                 Some(process)
             },
+            Ok(None) => {
+                self.settle_released().await;
+                None
+            },
             Err(Unlaunched { error, recorded }) => {
                 tracing::warn!(context_id = %self.context_id, %error, recorded, "a remote session was not re-launched for the messages waiting at its turn's end");
                 let unrecorded = if recorded {
                     Vec::new()
                 } else {
-                    pending.unrecorded
+                    pending.unrecorded()
                 };
                 self.abandon(unrecorded, relaunch_failed()).await;
                 None
@@ -196,15 +231,30 @@ impl Pump {
         }
     }
 
-    pub(super) fn take_unrun(&mut self, mut texts: Vec<String>) -> Vec<String> {
+    async fn settle_released(&mut self) {
+        tracing::info!(context_id = %self.context_id, "every message waiting at the turn's end was already run; the session is released");
+        self.running.unregister(&self.context_id);
+        if let Err(error) = self
+            .sessions
+            .return_released(&self.context_id, &self.node_id)
+            .await
+        {
+            tracing::warn!(context_id = %self.context_id, %error, "a session with nothing left to run was not released");
+        }
+        if let Err(error) = tokio::fs::write(self.dirs.released_marker(), b"").await {
+            tracing::warn!(context_id = %self.context_id, %error, "a released session was not marked; the start-up sweep withdraws it");
+        }
+    }
+
+    pub(super) fn take_unrun(&mut self, mut texts: Vec<OwnerMessage>) -> Vec<OwnerMessage> {
         self.running.unregister(&self.context_id);
         let mut left = Pending::default();
         left.drain(&mut self.control, &self.context_id);
-        texts.append(&mut left.unrecorded);
+        texts.extend(left.unrecorded());
         texts
     }
 
-    async fn abandon(&mut self, unrecorded: Vec<String>, why: AgUiEvent) {
+    async fn abandon(&mut self, unrecorded: Vec<OwnerMessage>, why: AgUiEvent) {
         let texts = self.take_unrun(unrecorded);
         record_unrun(&self.sessions, &self.context_id, &texts, Some(why)).await;
         if let Err(error) = self

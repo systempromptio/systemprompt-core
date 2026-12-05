@@ -1,0 +1,35 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            INSERT INTO session_transcript\n                (context_id, turn, position, message_id, role, part_kind, call_id, part, client_part)\n            SELECT $1, $2, COALESCE(MAX(position) + 1, 0), $3, $4, $5, $6, $7, $8\n            FROM session_transcript WHERE context_id = $1 AND turn = $2\n            ON CONFLICT (context_id, message_id) WHERE role = 'user' DO NOTHING\n            RETURNING message_id\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "message_id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "session_transcript",
+            "name": "message_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Int4",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Jsonb",
+        "Jsonb"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "f01ce71feb588c3e2d1b5d9240add59648db30d9aa9a5853aa551fde67d0c928"
+}

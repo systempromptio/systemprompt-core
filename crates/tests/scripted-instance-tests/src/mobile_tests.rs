@@ -3,7 +3,7 @@
 
 use chrono::{TimeDelta, Utc};
 use reqwest::{Method, StatusCode};
-use systemprompt_identifiers::UserId;
+use systemprompt_identifiers::{MessageId, UserId};
 use systemprompt_models::ApiPaths;
 use systemprompt_models::agui::AgUiEventBuilder;
 use systemprompt_models::sessions::{
@@ -171,6 +171,7 @@ async fn a_phone_starts_remote_sessions_only_and_control_takes_no_decision() {
     let started: StartRemoteSessionResponse = phone
         .call(Method::POST, ApiPaths::SESSIONS_REMOTE)
         .json(&StartRemoteSessionRequest {
+            message_id: MessageId::generate(),
             agent: agent(),
             prompt: "Tidy the docs".to_owned(),
             workspace: WorkspaceSource::None,
@@ -188,6 +189,7 @@ async fn a_phone_starts_remote_sessions_only_and_control_takes_no_decision() {
 
     let steer = ControlSendRequest {
         command: ClientControl::Steer {
+            message_id: MessageId::generate(),
             text: "Only the README".to_owned(),
             context: Vec::new(),
         },
@@ -254,6 +256,7 @@ async fn an_instance_policy_reports_remote_disabled_and_refuses_it() {
     let refused = phone
         .call(Method::POST, ApiPaths::SESSIONS_REMOTE)
         .json(&StartRemoteSessionRequest {
+            message_id: MessageId::generate(),
             agent: agent(),
             prompt: "x".to_owned(),
             workspace: WorkspaceSource::None,

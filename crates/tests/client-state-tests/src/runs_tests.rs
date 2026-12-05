@@ -59,6 +59,7 @@ fn script(
 
 fn request() -> StartRemoteSessionRequest {
     StartRemoteSessionRequest {
+        message_id: MessageId::generate(),
         agent: agent(),
         prompt: "Tidy the docs".to_owned(),
         workspace: WorkspaceSource::None,

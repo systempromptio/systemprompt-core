@@ -3,7 +3,7 @@
 
 use chrono::{TimeDelta, Utc};
 use systemprompt_client::{PhoneError, Refusal};
-use systemprompt_identifiers::{CallId, ContextId};
+use systemprompt_identifiers::{CallId, ContextId, MessageId};
 use systemprompt_models::a2a::AgentCard;
 use systemprompt_models::agui::AgUiEventBuilder;
 use systemprompt_models::devices::{AppIdentifier, DeviceClientInfo, DevicePlatform};
@@ -119,6 +119,7 @@ async fn a_remote_session_starts_and_a_phone_is_offered_only_remote() {
 
     let started = client
         .start_remote_session(&StartRemoteSessionRequest {
+            message_id: MessageId::generate(),
             agent: agent(),
             prompt: "Tidy the docs".to_owned(),
             workspace: WorkspaceSource::None,
@@ -158,6 +159,7 @@ async fn an_instance_that_forbids_remote_sessions_is_a_forbidden_error() {
 
     let refused = client
         .start_remote_session(&StartRemoteSessionRequest {
+            message_id: MessageId::generate(),
             agent: agent(),
             prompt: "Tidy the docs".to_owned(),
             workspace: WorkspaceSource::None,

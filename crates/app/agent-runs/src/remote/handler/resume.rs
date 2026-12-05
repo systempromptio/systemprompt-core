@@ -4,14 +4,17 @@
 //! with the data root and workspace that turn left.
 //!
 //! A message a re-launch claimed and the messages waiting when a turn ended
-//! both start their role here; what is recorded is only what the log does
-//! not hold yet, since a steer forwarded to a role that ended its turn first
-//! was recorded when it was forwarded: `Resumed::unrecorded` is empty when
-//! the log already holds the whole prompt.
+//! both start their role here. The prompt is built from what the log holds
+//! after the append, never from the waiting list alone: a waiting message
+//! the log already held (a steer forwarded to a role that ended its turn
+//! first, or a message whose launch failed) enters it as recorded, a new one
+//! enters it only if this append recorded it, and one the log held already
+//! for another reason (a retry that raced its first copy) is left out, so a
+//! message enters a prompt once. With nothing left to run the call answers
+//! `None` and launches nothing.
 //!
-//! A re-launch that fails answers [`Unlaunched`], which says whether the
-//! next turn's prompt was recorded before the failure, so its caller records
-//! the messages the log does not hold and never records one twice.
+//! A re-launch that fails answers [`Unlaunched`], which says whether this
+//! append recorded any message before the failure.
 //!
 //! A message's re-launch first finds what its session kept: the directory
 //! held, the data root and workspace present and the engine session named.
@@ -25,12 +28,15 @@ use std::time::Duration;
 
 use systemprompt_identifiers::engine::SessionId as EngineSessionId;
 use systemprompt_identifiers::{AgentName, ContextId, UserId};
-use systemprompt_models::sessions::{REMOTE_STATE_LOST, SessionState, TurnIndex, WorkspaceSource};
+use systemprompt_models::agui::AgUiEvent;
+use systemprompt_models::sessions::{
+    REMOTE_STATE_LOST, ResourceRef, SessionState, TurnIndex, WorkspaceSource,
+};
 
 use super::super::error::RemoteStartError;
 use super::super::launcher::{RoleLaunch, RoleProcess};
 use super::super::owner::SessionOwner;
-use super::super::pump::{prompt_events, record_unrun, run_error};
+use super::super::pump::{Waiting, prompt_events, record_unrun, run_error};
 use super::super::workspace::{SessionDirs, leave_changes};
 use super::RemoteRunHandler;
 use crate::sessions::SessionsError;
@@ -51,8 +57,8 @@ pub(crate) struct Resumed<'a> {
     pub(crate) agent: &'a AgentName,
     pub(crate) dirs: &'a SessionDirs,
     pub(crate) engine_session: &'a EngineSessionId,
-    pub(crate) prompt: &'a str,
-    pub(crate) unrecorded: &'a str,
+    pub(crate) waiting: &'a [Waiting],
+    pub(crate) context: &'a [ResourceRef],
 }
 
 #[derive(Debug)]
@@ -76,25 +82,60 @@ impl From<SessionsError> for Unlaunched {
     }
 }
 
+pub(super) struct NotResumed {
+    pub(super) error: RemoteStartError,
+    pub(super) claimed: bool,
+}
+
+impl From<RemoteStartError> for NotResumed {
+    fn from(error: RemoteStartError) -> Self {
+        Self {
+            error,
+            claimed: false,
+        }
+    }
+}
+
+impl From<SessionsError> for NotResumed {
+    fn from(error: SessionsError) -> Self {
+        Self::from(RemoteStartError::from(error))
+    }
+}
+
 impl RemoteRunHandler {
     pub(crate) async fn relaunch_held(
         &self,
         resumed: Resumed<'_>,
-    ) -> Result<(TurnIndex, RoleProcess), Unlaunched> {
+    ) -> Result<Option<(TurnIndex, RoleProcess)>, Unlaunched> {
         let launcher = self.admit()?;
         let parts = &self.parts;
         let context_id = resumed.context_id;
         let turn = parts.sessions.next_turn(context_id).await?;
-        if !resumed.unrecorded.is_empty() {
+        let fresh: Vec<AgUiEvent> = resumed
+            .waiting
+            .iter()
+            .filter(|waiting| !waiting.recorded)
+            .flat_map(|waiting| prompt_events(waiting.message.id.clone(), &waiting.message.text))
+            .collect();
+        let said = if fresh.is_empty() {
+            Vec::new()
+        } else {
             parts
                 .sessions
-                .append_next(
-                    context_id,
-                    turn,
-                    prompt_events(context_id, turn, 0, resumed.unrecorded),
-                )
-                .await?;
+                .append_owner_events(context_id, turn, fresh)
+                .await?
+        };
+        let texts: Vec<&str> = resumed
+            .waiting
+            .iter()
+            .filter(|waiting| waiting.recorded || said.contains(&waiting.message.id))
+            .map(|waiting| waiting.message.text.as_str())
+            .collect();
+        if texts.is_empty() {
+            return Ok(None);
         }
+        let prompt = ResourceRef::fold_into(&texts.join("\n\n"), resumed.context);
+        let recorded = !said.is_empty();
         let process = self
             .launch(
                 launcher,
@@ -102,7 +143,7 @@ impl RemoteRunHandler {
                     context_id,
                     owner: resumed.owner,
                     agent: resumed.agent,
-                    prompt: resumed.prompt,
+                    prompt: &prompt,
                     root: &resumed.dirs.root,
                     workspace: &resumed.dirs.workspace,
                     data_root: &resumed.dirs.data,
@@ -113,11 +154,8 @@ impl RemoteRunHandler {
                 },
             )
             .await
-            .map_err(|error| Unlaunched {
-                error,
-                recorded: true,
-            })?;
-        Ok((turn, process))
+            .map_err(|error| Unlaunched { error, recorded })?;
+        Ok(Some((turn, process)))
     }
 
     pub(super) async fn kept(&self, context_id: &ContextId) -> Option<Kept> {

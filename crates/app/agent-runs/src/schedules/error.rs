@@ -38,9 +38,6 @@ pub enum ScheduleError {
     #[error("the agent registry could not be read: {0}")]
     AgentRegistry(#[source] RegistryError),
 
-    #[error("no agent registry is available to check the schedule's agent")]
-    AgentRegistryUnavailable,
-
     #[error("the schedule's owner could not be read")]
     OwnerLookup(#[source] BoxedSource),
 

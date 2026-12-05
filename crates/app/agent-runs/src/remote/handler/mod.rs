@@ -33,7 +33,8 @@ use crate::sessions::SessionService;
 mod launch;
 mod relaunch;
 mod resume;
-use launch::PumpSeed;
+mod settle;
+use launch::{PumpSeed, Recorded};
 pub use relaunch::Relaunch;
 pub(crate) use resume::{Resumed, Unlaunched};
 
@@ -156,7 +157,16 @@ impl RemoteRunHandler {
         let launcher = self.admit()?;
         let parts = &self.parts;
         let slot = parts.running.take_slot()?;
-        let (context_id, dirs, held) = self.record(owner, &request, &origin).await?;
+        let (context_id, dirs, held) = match self.record(owner, &request, &origin).await? {
+            Recorded::Started(context_id, dirs, held) => (context_id, dirs, held),
+            Recorded::Retried(context_id) => {
+                return Ok(StartRemoteSessionResponse {
+                    context_id,
+                    mode: ExecutionMode::Remote,
+                    isolation: parts.config.isolation,
+                });
+            },
+        };
         let prompt = ResourceRef::fold_into(&request.prompt, &request.context);
         let process = self
             .launch(

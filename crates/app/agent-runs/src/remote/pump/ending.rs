@@ -20,6 +20,7 @@ use systemprompt_identifiers::engine::SessionId as EngineSessionId;
 
 use super::super::launcher::RoleEnd;
 use super::super::workspace::{SessionDirs, written_bytes};
+use super::turns::OwnerMessage;
 
 const WROTE_TOO_MUCH: &str = "written_bytes_exceeded";
 const WRITES_UNMEASURED: &str = "written_bytes_unmeasured";
@@ -31,7 +32,7 @@ const ROLE_TURN_END_WHILE_HELD: &str = "role_turn_end_while_held";
 const ROLE_RELAUNCH_FAILED: &str = "role_relaunch_failed";
 const TURN_UNRECORDED: &str = "turn_end_unrecorded";
 
-pub(super) type Forwarded = Vec<(String, Vec<ResourceRef>)>;
+pub(super) type Forwarded = Vec<(OwnerMessage, Vec<ResourceRef>)>;
 
 pub(super) enum Stop {
     End(Ending),

@@ -25,7 +25,7 @@ pub fn control_command(
     pending: &[PermissionAsk],
 ) -> Option<ControlCommand> {
     match control {
-        DeviceControl::Steer { text, context } => Some(ControlCommand::Steer {
+        DeviceControl::Steer { text, context, .. } => Some(ControlCommand::Steer {
             text: ResourceRef::fold_into(text, context),
         }),
         DeviceControl::Cancel => Some(ControlCommand::Abort {}),

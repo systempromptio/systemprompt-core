@@ -3,6 +3,10 @@
 //! closes a turn the role ended, and the owner's messages no role ran,
 //! recorded with why under the next turn when the session ends instead.
 //!
+//! An owner message is recorded under the id its client gave it, and only
+//! once: a steer whose id the log already holds is not sent to the role
+//! again.
+//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
@@ -20,13 +24,19 @@ use crate::sessions::SessionService;
 
 pub(crate) const FIRST_TURN: TurnIndex = TurnIndex(1);
 
-pub(crate) fn prompt_events(
-    context_id: &ContextId,
-    turn: TurnIndex,
-    nth: u32,
-    prompt: &str,
-) -> Vec<AgUiEvent> {
-    let message_id = MessageId::new(format!("{context_id}-prompt-{}-{nth}", turn.0));
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct OwnerMessage {
+    pub(crate) id: MessageId,
+    pub(crate) text: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Waiting {
+    pub(crate) message: OwnerMessage,
+    pub(crate) recorded: bool,
+}
+
+pub(crate) fn prompt_events(message_id: MessageId, prompt: &str) -> Vec<AgUiEvent> {
     let now = Utc::now();
     vec![
         AgUiEvent::TextMessageStart {
@@ -64,17 +74,17 @@ pub(super) fn turn_finished(context_id: &ContextId, turn: TurnIndex) -> AgUiEven
 pub(crate) async fn record_unrun(
     sessions: &SessionService,
     context_id: &ContextId,
-    texts: &[String],
+    messages: &[OwnerMessage],
     why: Option<AgUiEvent>,
 ) {
-    if texts.is_empty() && why.is_none() {
+    if messages.is_empty() && why.is_none() {
         return;
     }
     let recorded = async {
         let turn = sessions.next_turn(context_id).await?;
         let mut events = Vec::new();
-        for (nth, text) in (1_u32..).zip(texts) {
-            events.extend(prompt_events(context_id, turn, nth, text));
+        for message in messages {
+            events.extend(prompt_events(message.id.clone(), &message.text));
         }
         events.extend(why);
         sessions
@@ -91,18 +101,21 @@ pub(crate) async fn record_unrun(
 impl Pump {
     pub(super) async fn record_steer(
         &mut self,
-        text: &str,
+        message: &OwnerMessage,
         context: &[ResourceRef],
-    ) -> Result<(), RemoteRunError> {
-        self.forwarded.push((text.to_owned(), context.to_vec()));
-        let nth = u32::try_from(self.forwarded.len()).unwrap_or(u32::MAX);
-        self.sessions
+    ) -> Result<bool, RemoteRunError> {
+        let recorded = self
+            .sessions
             .append_next(
                 &self.context_id,
                 self.turn,
-                prompt_events(&self.context_id, self.turn, nth, text),
+                prompt_events(message.id.clone(), &message.text),
             )
             .await?;
-        Ok(())
+        if recorded.is_empty() {
+            return Ok(false);
+        }
+        self.forwarded.push((message.clone(), context.to_vec()));
+        Ok(true)
     }
 }

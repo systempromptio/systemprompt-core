@@ -99,6 +99,8 @@ mod approval_seal_scope;
 #[cfg(test)]
 mod held_call_notice;
 #[cfg(test)]
+mod held_call_notice_atomic;
+#[cfg(test)]
 mod held_everywhere;
 #[cfg(test)]
 mod role_call_forged;
@@ -126,6 +128,8 @@ mod routes_remote_relaunch_faults;
 mod routes_remote_release;
 #[cfg(test)]
 mod routes_remote_sessions;
+#[cfg(test)]
+mod routes_remote_steer_keys;
 #[cfg(test)]
 mod routes_session_widenings;
 #[cfg(test)]

@@ -24,7 +24,7 @@ use systemprompt_agent_runs::remote::{
     RoleProcess, SessionDirs, sweep_abandoned,
 };
 use systemprompt_agent_runs::repository::RunCredentialRepositories;
-use systemprompt_agent_runs::schedules::{ScheduleRepository, ScheduleService};
+use systemprompt_agent_runs::schedules::{ScheduleAgents, ScheduleRepository, ScheduleService};
 use systemprompt_agent_runs::sessions::SessionRepository;
 use systemprompt_agent_runs::{
     ApprovalDecider, ApprovalService, RemoteRunHandler, RemoteRuntimeConfig, RemoteSessions,
@@ -80,6 +80,7 @@ pub(super) enum Script {
 pub(super) enum ResumeFault {
     Unavailable,
     FailAfter(Arc<Notify>),
+    FailOnce(Arc<std::sync::atomic::AtomicBool>),
 }
 
 #[derive(Debug, Clone)]
@@ -312,6 +313,13 @@ impl RoleLauncher for ScriptedRole {
                 std::io::Error::other("the scripted re-launch failed"),
             )));
         }
+        if let (Some(ResumeFault::FailOnce(armed)), Some(_)) = (&self.resume_fault, launch.resume)
+            && armed.swap(false, std::sync::atomic::Ordering::SeqCst)
+        {
+            return Err(systemprompt_agent_runs::RemoteStartError::Launch(Box::new(
+                std::io::Error::other("the scripted re-launch failed once"),
+            )));
+        }
         let session = launch
             .resume
             .cloned()
@@ -538,6 +546,10 @@ pub(super) fn mount_with(pool: &DbPool, mount: Mount) -> Result<Remote> {
         .with(ScheduleService::new(
             ScheduleRepository::new(pool),
             Some(remote.clone()),
+            ScheduleAgents::new(
+                Arc::new(crate::session_schedule_agents::FixtureAgents),
+                Arc::new(UserRepository::new(pool)),
+            ),
         ))
         .with(remote.clone());
     let kernel = Arc::new(fixture_kernel(pool, seed));
@@ -629,7 +641,12 @@ pub(super) async fn bound(
 }
 
 pub(super) fn start_body() -> Value {
-    json!({ "agent": "developer_agent", "prompt": "List the workspace", "workspace": { "kind": "none" } })
+    json!({
+        "message_id": MessageId::generate().as_str(),
+        "agent": "developer_agent",
+        "prompt": "List the workspace",
+        "workspace": { "kind": "none" },
+    })
 }
 
 #[tokio::test]
@@ -837,7 +854,12 @@ async fn an_owner_at_the_per_user_cap_is_refused_and_bundles_are_not_provisioned
     .await?;
     assert_eq!(status, StatusCode::TOO_MANY_REQUESTS, "{body}");
     assert_eq!(body["error_key"], REMOTE_USER_AT_LIMIT, "{body}");
-    let bundle = json!({ "agent": "developer_agent", "prompt": "x", "workspace": { "kind": "uploaded_bundle", "upload_ids": [] } });
+    let bundle = json!({
+        "message_id": MessageId::generate().as_str(),
+        "agent": "developer_agent",
+        "prompt": "x",
+        "workspace": { "kind": "uploaded_bundle", "upload_ids": [] },
+    });
     let (status, body) = send(
         remote.sessions_as(&owner),
         json_post("/remote", bundle.clone()),
@@ -1356,6 +1378,7 @@ async fn a_checkout_on_a_node_with_no_cgroup_parent_is_refused_before_it_is_fetc
         json_post(
             "/remote",
             json!({
+                "message_id": MessageId::generate().as_str(),
                 "agent": "developer_agent",
                 "prompt": "List the workspace",
                 "workspace": {

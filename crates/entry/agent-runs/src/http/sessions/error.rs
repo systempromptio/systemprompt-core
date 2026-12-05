@@ -110,9 +110,6 @@ fn schedule_error(error: ScheduleError) -> ApiError {
         | ScheduleError::MalformedCursor(_)
         | ScheduleError::UnknownAgent(_) => ApiError::bad_request(error.to_string()),
         ScheduleError::AgentNotPermitted(_) => ApiError::forbidden(error.to_string()),
-        ScheduleError::AgentRegistryUnavailable => {
-            ApiError::service_unavailable("No agent registry is available to check the schedule")
-        },
         ScheduleError::Remote(error) => remote_error(error),
         other => ApiError::internal("Schedule storage failed", other),
     }
@@ -156,9 +153,9 @@ fn sessions_error(error: SessionsError) -> ApiError {
         | SessionsError::FilterValue { .. }
         | SessionsError::FilterLimit { .. }
         | SessionsError::UnknownFilter { .. } => ApiError::bad_request(error.to_string()),
-        SessionsError::SeqConflict { .. } | SessionsError::DeviceReported(_) => {
-            ApiError::conflict(error.to_string())
-        },
+        SessionsError::SeqConflict { .. }
+        | SessionsError::DeviceReported(_)
+        | SessionsError::MessageHeld(_) => ApiError::conflict(error.to_string()),
         SessionsError::Runtime(SessionRuntimeError::NotRunning(_)) => {
             ApiError::conflict(error.to_string()).with_error_key(REMOTE_NOT_RUNNING)
         },

@@ -12,7 +12,7 @@
 use std::sync::Arc;
 
 use parking_lot::Mutex;
-use systemprompt_identifiers::{ContextId, PhoneFeatureId};
+use systemprompt_identifiers::{ContextId, MessageId, PhoneFeatureId};
 use systemprompt_models::agui::AgUiEvent;
 use systemprompt_models::sessions::{
     ClientControl, ExecutionMode, SessionCursor, SessionDetail, SessionSummary, TurnIndex,
@@ -121,6 +121,7 @@ impl Run {
             RunAction::Cancel => self.control(ClientControl::Cancel).await,
             RunAction::Steer(text) => {
                 self.control(ClientControl::Steer {
+                    message_id: MessageId::generate(),
                     text,
                     context: Vec::new(),
                 })

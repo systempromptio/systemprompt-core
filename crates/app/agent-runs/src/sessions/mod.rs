@@ -49,8 +49,8 @@ pub(crate) use repository::records::ClaimedRecord;
 pub use repository::{NewSessionRecord, SessionRepository, SessionRow};
 pub use runtime::{DynSessionRuntime, SessionRuntime, SessionRuntimeError};
 pub use service::{
-    CONTROL_TTL, CappedStart, ControlDelivery, NewSession, PublishingDevice, SESSION_EVENT_PAGE,
-    SessionOwner, SessionService, instance_only,
+    CONTROL_TTL, CappedStart, ControlDelivery, MessageStanding, NewSession, Opening,
+    PublishingDevice, SESSION_EVENT_PAGE, SessionOwner, SessionService, instance_only,
 };
 pub(crate) use service::{RelaunchClaim, ReleaseDecision};
 pub use transcript::{PartKind, TranscriptMessage, TranscriptPart};

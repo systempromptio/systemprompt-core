@@ -23,7 +23,8 @@
 
 use chrono::{DateTime, Duration, Utc};
 use sqlx::PgConnection;
-use systemprompt_identifiers::{AgentName, ContextId, InstanceId, UserId};
+use systemprompt_identifiers::{AgentName, ContextId, InstanceId, MessageId, UserId};
+use systemprompt_models::agui::AgUiEvent;
 use systemprompt_models::sessions::{
     DeviceControl, ExecutionMode, RemoteIsolation, SessionCursor, SessionCustomEvent, SessionEvent,
     SessionOpenedPayload, SessionProvenance, SessionSummary, TurnIndex, WorkspaceSource,
@@ -36,14 +37,17 @@ use super::runtime::DynSessionRuntime;
 
 mod convert;
 pub use convert::instance_only;
+use convert::{cursor_of, isolation_str, pending_event, provenance_str};
 pub(crate) use convert::{custom_event, state_str, summary_of};
-use convert::{isolation_str, pending_event, provenance_str};
 
 mod read;
 
 mod manage;
 
 mod events;
+
+mod standing;
+pub use standing::MessageStanding;
 
 mod control;
 
@@ -74,13 +78,24 @@ pub struct NewSession<'a> {
     pub node_id: Option<&'a InstanceId>,
 }
 
-/// What a capped start did: created the record, found it already there, or
+/// What a capped start did: created the record, found it already there,
+/// found the session the owner already started under the same key, or
 /// refused because the owner already holds `active` sessions at the cap.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CappedStart {
     Created,
     Exists,
+    Retried(ContextId),
     AtLimit { active: i64 },
+}
+
+/// The opening prompt a capped start records with its record, under the
+/// client's key for the start.
+#[derive(Debug, Clone)]
+pub struct Opening<'a> {
+    pub key: &'a MessageId,
+    pub turn: TurnIndex,
+    pub events: Vec<AgUiEvent>,
 }
 
 /// A session's record with the user who owns it.
@@ -161,14 +176,33 @@ impl SessionService {
         &self,
         session: NewSession<'_>,
         limit: u32,
+        opening: Opening<'_>,
     ) -> SessionsResult<CappedStart> {
         let mut tx = self.repo.pool().begin().await?;
         SessionRepository::lock_owner_starts(&mut tx, session.owner).await?;
+        if let Some(started) =
+            SessionRepository::find_started_by_key(&mut tx, session.owner, opening.key).await?
+        {
+            return Ok(CappedStart::Retried(started));
+        }
         let active = SessionRepository::count_active_remote(&mut tx, session.owner).await?;
         if active >= i64::from(limit) {
             return Ok(CappedStart::AtLimit { active });
         }
+        let context_id = session.context_id;
         let created = self.create_in_tx(&mut tx, session).await?;
+        if created {
+            let (next, _) = SessionRepository::find_next_position(&mut tx, context_id).await?;
+            let mut pending = Vec::with_capacity(opening.events.len());
+            for (offset, event) in opening.events.into_iter().enumerate() {
+                pending.push(pending_event(&SessionEvent {
+                    seq: cursor_of(next + i64::try_from(offset).unwrap_or(i64::MAX))?,
+                    turn: opening.turn,
+                    event,
+                })?);
+            }
+            self.record(&mut tx, context_id, &pending).await?;
+        }
         tx.commit().await?;
         Ok(if created {
             CappedStart::Created

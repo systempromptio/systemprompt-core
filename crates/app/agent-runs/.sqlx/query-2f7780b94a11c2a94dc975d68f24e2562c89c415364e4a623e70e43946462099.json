@@ -1,0 +1,36 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT t.turn,\n                EXISTS (\n                    SELECT 1 FROM session_events e\n                    WHERE e.context_id = t.context_id AND e.event_type = 'RUN_FINISHED'\n                      AND e.turn >= t.turn\n                ) AS \"finished!\"\n            FROM session_transcript t\n            WHERE t.context_id = $1 AND t.role = 'user' AND t.message_id = $2\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "turn",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "session_transcript",
+            "name": "turn"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "finished!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      null
+    ]
+  },
+  "hash": "2f7780b94a11c2a94dc975d68f24e2562c89c415364e4a623e70e43946462099"
+}

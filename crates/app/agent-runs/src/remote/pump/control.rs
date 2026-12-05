@@ -1,8 +1,8 @@
 //! What the pump writes to a role: each command the session's control
 //! channel carries as the role's control line (a steer recorded first as the
-//! owner's message, an allow refused unless the approval route recorded it),
-//! a recorded approval outcome as the role's reply, and one control line on
-//! its standard input.
+//! owner's message, and dropped when the log already holds its id, an allow
+//! refused unless the approval route recorded it), a recorded approval outcome
+//! as the role's reply, and one control line on its standard input.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -13,6 +13,7 @@ use tokio::io::{AsyncWrite, AsyncWriteExt};
 use super::super::error::RemoteRunError;
 use super::Pump;
 use super::streams::Streams;
+use super::turns::OwnerMessage;
 
 pub(super) async fn send(
     input: &mut (dyn AsyncWrite + Send + Unpin),
@@ -32,10 +33,21 @@ impl Pump {
         command: DeviceControl,
     ) -> Result<(), RemoteRunError> {
         let control = match command {
-            DeviceControl::Steer { text, context } => {
-                self.record_steer(&text, &context).await?;
+            DeviceControl::Steer {
+                message_id,
+                text,
+                context,
+            } => {
+                let message = OwnerMessage {
+                    id: message_id,
+                    text,
+                };
+                if !self.record_steer(&message, &context).await? {
+                    tracing::debug!(context_id = %self.context_id, message_id = %message.id, "a steer the log already holds is not sent again");
+                    return Ok(());
+                }
                 RemoteRoleControl::Steer {
-                    text: ResourceRef::fold_into(&text, &context),
+                    text: ResourceRef::fold_into(&message.text, &context),
                 }
             },
             DeviceControl::Cancel => {

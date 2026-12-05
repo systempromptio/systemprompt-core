@@ -12,11 +12,15 @@
 //! the new pump. A session whose directories or engine session are gone is
 //! ended `Failed` with a `RUN_ERROR` naming `remote_state_lost`; it is
 //! never started blank under its old context. A message on another node is
-//! refused and the session stays released. A re-launch that fails after its
-//! claim records the session `Failed`, removes the kept directories and
-//! records the messages that reached its channel as the owner's, so it never
-//! holds a place under the cap with no role and nothing it accepted vanishes;
-//! a cancel that reached the channel ends the session `cancelled` instead.
+//! refused and the session stays released. A re-launch whose role fails to
+//! start once its message is in the log (`Relaunch::held`: the log held it
+//! already, as for a retry of a message whose launch failed) records a
+//! `RUN_ERROR` and returns the session to `released` with its directories
+//! kept, so the same message sent again under its id runs it. Any other
+//! re-launch that fails after its claim records the session `Failed` and
+//! removes the kept directories. Either way the messages that reached its
+//! channel are recorded as the owner's, so nothing it accepted vanishes, and a
+//! cancel that reached the channel ends the session `cancelled` instead.
 //!
 //! [`RemoteRunHandler::cancel_released`] ends a released session for its
 //! owner under the same gate, and [`RemoteRunHandler::end_released`] ends
@@ -28,48 +32,29 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use systemprompt_identifiers::{ContextId, UserId};
-use systemprompt_models::sessions::{DeviceControl, ResourceRef, SessionState, WorkspaceSource};
+use systemprompt_identifiers::{ContextId, MessageId, UserId};
+use systemprompt_models::sessions::{ResourceRef, SessionState, WorkspaceSource};
 use tokio::sync::OwnedSemaphorePermit;
 
 use super::super::error::RemoteStartError;
 use super::super::grants::SessionGrants;
-use super::super::launcher::RoleProcess;
 use super::super::owner::SessionOwner;
-use super::super::pump::record_unrun;
-use super::super::runtime::ControlReceiver;
+use super::super::pump::{OwnerMessage, Waiting};
 use super::super::workspace::{SessionDirs, forget_markers, leave_changes};
 use super::RemoteRunHandler;
 use super::launch::PumpSeed;
-use super::resume::{HOLD_WAIT, Resumed, Unlaunched};
-use crate::sessions::{ClaimedRecord, RelaunchClaim, SessionsError};
+use super::resume::{HOLD_WAIT, NotResumed, Resumed, Unlaunched};
+use super::settle::{Resume, ResumeFailed};
+use crate::sessions::{ClaimedRecord, RelaunchClaim};
 
 /// The message a released session is re-launched with.
 #[derive(Debug, Clone)]
 pub struct Relaunch {
+    pub message_id: MessageId,
     pub text: String,
     pub context: Vec<ResourceRef>,
     pub grants: SessionGrants,
-}
-
-struct NotResumed {
-    error: RemoteStartError,
-    claimed: bool,
-}
-
-impl From<RemoteStartError> for NotResumed {
-    fn from(error: RemoteStartError) -> Self {
-        Self {
-            error,
-            claimed: false,
-        }
-    }
-}
-
-impl From<SessionsError> for NotResumed {
-    fn from(error: SessionsError) -> Self {
-        Self::from(RemoteStartError::from(error))
-    }
+    pub held: bool,
 }
 
 #[derive(Clone, Copy)]
@@ -105,13 +90,18 @@ impl RemoteRunHandler {
             return Ok(false);
         };
         match self.claim_and_resume(request).await {
-            Ok(Some((process, seed))) => {
+            Ok(Resume::Launched(process, seed)) => {
                 self.spawn_pump(process, seed, control);
                 Ok(true)
             },
-            Ok(None) => {
+            Ok(Resume::Live) => {
                 running.unregister(context_id);
                 Ok(false)
+            },
+            Ok(Resume::Settled) => {
+                running.unregister(context_id);
+                self.record_unrun_controls(context_id, control, false).await;
+                Ok(true)
             },
             Err(NotResumed { error, claimed }) => {
                 running.unregister(context_id);
@@ -122,10 +112,7 @@ impl RemoteRunHandler {
         }
     }
 
-    async fn claim_and_resume(
-        &self,
-        request: Request<'_>,
-    ) -> Result<Option<(RoleProcess, PumpSeed)>, NotResumed> {
+    async fn claim_and_resume(&self, request: Request<'_>) -> Result<Resume, NotResumed> {
         let parts = &self.parts;
         let context_id = request.context_id;
         let slot = parts.running.take_slot()?;
@@ -147,16 +134,18 @@ impl RemoteRunHandler {
                 }
                 .into());
             },
-            RelaunchClaim::NotReleased { live: true } => return Ok(None),
+            RelaunchClaim::NotReleased { live: true } => return Ok(Resume::Live),
             RelaunchClaim::NotReleased { live: false } => {
                 return Err(RemoteStartError::NotRunning.into());
             },
             RelaunchClaim::OtherNode => return Err(RemoteStartError::OtherNode.into()),
         };
         match self.resume_claimed(request, slot, claimed).await {
-            Ok(resumed) => Ok(Some(resumed)),
-            Err(error) => {
-                self.release_place(context_id).await;
+            Ok(resume) => Ok(resume),
+            Err(ResumeFailed { error, kept }) => {
+                if !kept {
+                    self.release_place(context_id).await;
+                }
                 Err(NotResumed {
                     error,
                     claimed: true,
@@ -170,7 +159,7 @@ impl RemoteRunHandler {
         request: Request<'_>,
         slot: OwnedSemaphorePermit,
         claimed: ClaimedRecord,
-    ) -> Result<(RoleProcess, PumpSeed), RemoteStartError> {
+    ) -> Result<Resume, ResumeFailed> {
         let Request {
             owner,
             context_id,
@@ -178,13 +167,19 @@ impl RemoteRunHandler {
         } = request;
         let Ok(workspace) = serde_json::from_value::<WorkspaceSource>(claimed.workspace) else {
             self.lose(context_id, None).await;
-            return Err(RemoteStartError::StateLost);
+            return Err(RemoteStartError::StateLost.into());
         };
         let Some(kept) = self.kept(context_id).await else {
             self.lose(context_id, Some(&workspace)).await;
-            return Err(RemoteStartError::StateLost);
+            return Err(RemoteStartError::StateLost.into());
         };
-        let prompt = ResourceRef::fold_into(&message.text, &message.context);
+        let waiting = [Waiting {
+            message: OwnerMessage {
+                id: message.message_id.clone(),
+                text: message.text.clone(),
+            },
+            recorded: message.held,
+        }];
         let launched = self
             .relaunch_held(Resumed {
                 context_id,
@@ -192,16 +187,24 @@ impl RemoteRunHandler {
                 agent: &claimed.agent,
                 dirs: &kept.dirs,
                 engine_session: &kept.engine_session,
-                prompt: &prompt,
-                unrecorded: &message.text,
+                waiting: &waiting,
+                context: &message.context,
             })
             .await;
         let (turn, process) = match launched {
-            Ok(launched) => launched,
+            Ok(Some(launched)) => launched,
+            Ok(None) => {
+                self.keep_released(context_id, &kept.dirs, false).await;
+                return Ok(Resume::Settled);
+            },
+            Err(Unlaunched { error, recorded }) if recorded || message.held => {
+                self.keep_released(context_id, &kept.dirs, true).await;
+                return Err(ResumeFailed { error, kept: true });
+            },
             Err(Unlaunched { error, .. }) => {
                 leave_changes(&kept.dirs, &workspace, true).await;
                 forget_markers(&kept.dirs, context_id).await;
-                return Err(error);
+                return Err(error.into());
             },
         };
         let seed = PumpSeed {
@@ -217,52 +220,7 @@ impl RemoteRunHandler {
             release_on_turn_end: true,
             schedule: None,
         };
-        Ok((process, seed))
-    }
-
-    async fn record_unrun_controls(
-        &self,
-        context_id: &ContextId,
-        mut control: ControlReceiver,
-        claimed: bool,
-    ) {
-        control.close();
-        let mut texts = Vec::new();
-        let mut cancelled = false;
-        while let Ok(command) = control.try_recv() {
-            match command {
-                DeviceControl::Steer { text, .. } => texts.push(text),
-                DeviceControl::Cancel => cancelled = true,
-                other => {
-                    tracing::warn!(%context_id, kind = ?other.kind(), "a command for a session whose re-launch failed was dropped");
-                },
-            }
-        }
-        if !texts.is_empty() {
-            tracing::warn!(%context_id, messages = texts.len(), "messages sent to a session whose re-launch failed are recorded unrun");
-            record_unrun(&self.parts.sessions, context_id, &texts, None).await;
-        }
-        if cancelled {
-            self.cancel_unlaunched(context_id, claimed).await;
-        }
-    }
-
-    async fn cancel_unlaunched(&self, context_id: &ContextId, claimed: bool) {
-        tracing::info!(%context_id, "a cancel sent to a session whose re-launch failed ends it cancelled");
-        let ended = match self.end_released(context_id, SessionState::Cancelled).await {
-            Ok(true) => Ok(()),
-            Ok(false) if !claimed => Ok(()),
-            Ok(false) => self
-                .parts
-                .sessions
-                .update_state(context_id, SessionState::Cancelled)
-                .await
-                .map_err(RemoteStartError::from),
-            Err(error) => Err(error),
-        };
-        if let Err(error) = ended {
-            tracing::warn!(%context_id, %error, "a cancel for a session whose re-launch failed was not recorded");
-        }
+        Ok(Resume::Launched(process, seed))
     }
 
     pub async fn cancel_released(&self, context_id: &ContextId) -> Result<bool, RemoteStartError> {

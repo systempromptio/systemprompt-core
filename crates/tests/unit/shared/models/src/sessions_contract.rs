@@ -115,7 +115,7 @@ fn publish_batches_and_acks_round_trip() {
 #[test]
 fn control_commands_round_trip() {
     for command in [
-        json!({"kind": "steer", "text": "stop and summarise"}),
+        json!({"kind": "steer", "message_id": "msg-1", "text": "stop and summarise"}),
         json!({"kind": "cancel"}),
     ] {
         assert_round_trip::<ControlSendRequest>(json!({"command": command}));
@@ -159,6 +159,7 @@ fn remote_sessions_and_workspaces_round_trip() {
     ] {
         assert_round_trip::<WorkspaceSource>(workspace.clone());
         assert_round_trip::<StartRemoteSessionRequest>(json!({
+            "message_id": "msg-start",
             "agent": "developer_agent",
             "prompt": "triage the open issues",
             "workspace": workspace

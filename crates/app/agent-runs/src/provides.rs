@@ -66,13 +66,11 @@ pub(crate) fn schedule_service(r: &Resolved<'_>) -> Result<ScheduleService, Prov
     let mut schedules = ScheduleService::new(
         ScheduleRepository::new(&db),
         r.optional::<RemoteRunHandler>(),
-    );
-    if let Some(agents) = r.optional::<Arc<dyn AgentRegistryProvider>>() {
-        schedules = schedules.checking_agents(ScheduleAgents::new(
-            agents,
+        ScheduleAgents::new(
+            r.get::<Arc<dyn AgentRegistryProvider>>()?,
             Arc::new(UserRepository::new(&db)),
-        ));
-    }
+        ),
+    );
     if let Some(sink) = r.optional::<DynNotificationSink>() {
         schedules = schedules.notifying(ScheduleNotices::new(sink));
     }

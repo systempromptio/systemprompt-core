@@ -2,11 +2,17 @@
 //! positions or after the last recorded one, and the transcript part each
 //! recorded event derives.
 //!
+//! An append after the last recorded event leaves out every owner message
+//! whose id the transcript already holds, and the transcript's unique index
+//! decides a race: an insert that finds the id taken records nothing and the
+//! whole append is withdrawn, so a message sent again under its id is
+//! recorded once.
+//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 use sqlx::PgConnection;
-use systemprompt_identifiers::ContextId;
+use systemprompt_identifiers::{ContextId, MessageId};
 use systemprompt_models::agui::AgUiEvent;
 use systemprompt_models::sessions::{
     ClientSessionEvent, SessionCursor, SessionCustomEvent, SessionEvent, TurnIndex,
@@ -26,6 +32,7 @@ use super::convert::{
     PendingEvent, cursor_of, custom_event, instance_kept, pending_event, position, reserved_custom,
     turn_of,
 };
+use super::standing::user_message_start;
 
 impl SessionService {
     pub async fn client_events_after(
@@ -99,6 +106,26 @@ impl SessionService {
         turn: TurnIndex,
         events: Vec<AgUiEvent>,
     ) -> SessionsResult<Vec<SessionCursor>> {
+        let (recorded, _) = self.append_after(context_id, turn, events).await?;
+        recorded.into_iter().map(cursor_of).collect()
+    }
+
+    pub async fn append_owner_events(
+        &self,
+        context_id: &ContextId,
+        turn: TurnIndex,
+        events: Vec<AgUiEvent>,
+    ) -> SessionsResult<Vec<MessageId>> {
+        let (_, said) = self.append_after(context_id, turn, events).await?;
+        Ok(said)
+    }
+
+    async fn append_after(
+        &self,
+        context_id: &ContextId,
+        turn: TurnIndex,
+        events: Vec<AgUiEvent>,
+    ) -> SessionsResult<(Vec<i64>, Vec<MessageId>)> {
         let mut tx = self.repo.pool().begin().await?;
         let locked = SessionRepository::lock_record(&mut tx, context_id)
             .await?
@@ -106,6 +133,15 @@ impl SessionService {
         if !instance_kept(&locked.provenance) {
             return Err(SessionsError::DeviceReported(context_id.clone()));
         }
+        let events = Self::without_held_messages(&mut tx, context_id, events).await?;
+        if events.is_empty() {
+            return Ok((Vec::new(), Vec::new()));
+        }
+        let said: Vec<MessageId> = events
+            .iter()
+            .filter_map(user_message_start)
+            .cloned()
+            .collect();
         let (next, _) = SessionRepository::find_next_position(&mut tx, context_id).await?;
         let mut pending = Vec::with_capacity(events.len());
         for (offset, event) in events.into_iter().enumerate() {
@@ -116,9 +152,15 @@ impl SessionService {
                 event,
             })?);
         }
-        let recorded = self.record(&mut tx, context_id, &pending).await?;
+        let recorded = match self.record(&mut tx, context_id, &pending).await {
+            Err(SessionsError::MessageHeld(message_id)) => {
+                tracing::debug!(%context_id, %message_id, "an owner message the transcript holds is not appended again");
+                return Ok((Vec::new(), Vec::new()));
+            },
+            recorded => recorded?,
+        };
         tx.commit().await?;
-        recorded.into_iter().map(cursor_of).collect()
+        Ok((recorded, said))
     }
 
     pub(crate) async fn append_custom_in_tx(
@@ -204,7 +246,7 @@ impl SessionService {
         };
         let raw = serde_json::to_value(&part.message)?;
         let client = part.client_message(&self.redaction)?;
-        SessionRepository::insert_part(
+        let inserted = SessionRepository::insert_part(
             conn,
             context_id,
             NewPart {
@@ -217,6 +259,11 @@ impl SessionService {
                 client_part: &client,
             },
         )
-        .await
+        .await?;
+        if inserted {
+            Ok(())
+        } else {
+            Err(SessionsError::MessageHeld(part.message_id))
+        }
     }
 }

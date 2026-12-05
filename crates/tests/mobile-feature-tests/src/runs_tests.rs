@@ -197,6 +197,7 @@ async fn a_start_is_sent_once_and_reported() {
     let phone = signed_in(&instance).await;
     let list = phone.app.runs().unwrap().list().unwrap();
     let request = StartRemoteSessionRequest {
+        message_id: MessageId::generate(),
         agent: agent(),
         prompt: "Tidy the docs".to_owned(),
         workspace: WorkspaceSource::None,
@@ -220,6 +221,7 @@ async fn a_repository_address_with_credentials_is_refused() {
 
     let refused = list
         .start(StartRemoteSessionRequest {
+            message_id: MessageId::generate(),
             agent: agent(),
             prompt: "Tidy the docs".to_owned(),
             workspace: WorkspaceSource::RepositoryCheckout(RepositoryCheckout {
