@@ -8,6 +8,7 @@ use serde_yaml::Value;
 
 use super::ProfileMigrationError;
 use systemprompt_manifest::profile::derived::{AUTHZ_WEBHOOK_PATH, internal_url_for};
+use systemprompt_models::net::is_loopback_url;
 
 pub(super) fn lookup<'v>(value: &'v Value, path: &[&str]) -> Option<&'v Value> {
     path.iter()
@@ -122,14 +123,8 @@ pub(super) fn same_internal_url(stated: &str, derived: &str) -> bool {
     ) else {
         return false;
     };
-    let loopback = |url: &url::Url| match url.host() {
-        Some(url::Host::Domain(name)) => name.eq_ignore_ascii_case("localhost"),
-        Some(url::Host::Ipv4(ip)) => ip.is_loopback(),
-        Some(url::Host::Ipv6(ip)) => ip.is_loopback(),
-        None => false,
-    };
-    loopback(&a)
-        && loopback(&b)
+    is_loopback_url(&a)
+        && is_loopback_url(&b)
         && a.scheme() == b.scheme()
         && a.port_or_known_default() == b.port_or_known_default()
         && a.path() == b.path()

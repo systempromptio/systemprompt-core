@@ -18,6 +18,7 @@ include = ["src/**/*", "Cargo.toml", "README.md", "CHANGELOG.md"]
 workspace = true
 
 [dependencies]
+systemprompt-models = { workspace = true }
 systemprompt-remote-wire = { workspace = true }
 indexmap = { workspace = true }
 serde = { workspace = true }

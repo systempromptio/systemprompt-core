@@ -1,7 +1,8 @@
 //! Where a credential may go.
 //!
 //! A PAT, JWT or hook token travels only over https, or plain HTTP to loopback
-//! (`127.0.0.1`, `localhost`, `[::1]`), and only to the instance's own origin.
+//! (`systemprompt_models::net::is_loopback_url`: `127.0.0.0/8`, `localhost`,
+//! `[::1]`), and only to the instance's own origin.
 //! This is the one cleartext rule. An app's debug build may widen it for the
 //! instance client alone with [`DebugCleartextHosts`], a list it declares at
 //! construction (an emulator's `10.0.2.2`); a release build declares none, and
@@ -23,24 +24,17 @@ use url::{Host, Url};
 
 use crate::protocol::error::{CleartextHostsError, OriginError};
 use systemprompt_models::ApiPaths;
+use systemprompt_models::net::is_loopback_url;
 
 use crate::protocol::paths;
 
-const LOOPBACK_HOSTS: [&str; 3] = ["127.0.0.1", "localhost", "[::1]"];
-
 pub const DEFAULT_TOKEN_ENDPOINT_PATH: &str = ApiPaths::OAUTH_TOKEN;
-
-#[must_use]
-pub fn is_loopback(url: &Url) -> bool {
-    url.host_str()
-        .is_some_and(|host| LOOPBACK_HOSTS.contains(&host))
-}
 
 #[must_use]
 pub fn is_transport_secure(url: &Url) -> bool {
     match url.scheme() {
         "https" => true,
-        "http" => is_loopback(url),
+        "http" => is_loopback_url(url),
         _ => false,
     }
 }
@@ -172,8 +166,8 @@ pub fn bearer_allowed(server: &Url, instance: &Url) -> bool {
 #[must_use]
 pub fn rehome_instance_mcp_url(server: &Url, instance: &Url) -> Url {
     if !server.path().starts_with(paths::INSTANCE_MCP_PREFIX)
-        || !is_loopback(server)
-        || !is_loopback(instance)
+        || !is_loopback_url(server)
+        || !is_loopback_url(instance)
     {
         return server.clone();
     }

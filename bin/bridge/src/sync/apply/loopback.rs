@@ -5,7 +5,8 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use systemprompt_identifiers::ValidatedUrl;
-use url::{Host, Url};
+use systemprompt_models::net::is_loopback_url;
+use url::Url;
 
 use crate::gateway::manifest::{ManagedMcpServer, SignedManifest};
 
@@ -43,13 +44,7 @@ fn rewrite_loopback_server(
     let Ok(mut parsed) = Url::parse(url_str) else {
         return server.clone();
     };
-    let is_loopback = match parsed.host() {
-        Some(Host::Domain(d)) => d.eq_ignore_ascii_case("localhost"),
-        Some(Host::Ipv4(addr)) => addr.is_loopback(),
-        Some(Host::Ipv6(addr)) => addr.is_loopback(),
-        None => false,
-    };
-    if !is_loopback {
+    if !is_loopback_url(&parsed) {
         return server.clone();
     }
     if parsed.set_scheme(gw_scheme).is_err() {

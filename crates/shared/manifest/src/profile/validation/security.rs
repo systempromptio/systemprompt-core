@@ -251,7 +251,7 @@ impl Profile {
         let Some(host) = url.host_str() else {
             return;
         };
-        if Self::is_loopback_host(host) {
+        if systemprompt_models::net::is_loopback_host(host) {
             errors.push(format!(
                 "server.api_external_url must be the address clients dial, not loopback (got: \
                  {}) — a cloud deployment advertises this URL in OAuth token endpoints, MCP \
@@ -260,13 +260,5 @@ impl Profile {
                 self.server.api_external_url
             ));
         }
-    }
-
-    fn is_loopback_host(host: &str) -> bool {
-        let bare = host.trim_start_matches('[').trim_end_matches(']');
-        bare.eq_ignore_ascii_case("localhost")
-            || bare
-                .parse::<std::net::IpAddr>()
-                .is_ok_and(|ip| ip.is_loopback())
     }
 }

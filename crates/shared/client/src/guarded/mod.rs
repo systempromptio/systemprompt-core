@@ -43,7 +43,7 @@ pub use resolver::GuardedResolver;
 use thiserror::Error;
 
 use systemprompt_models::net::{
-    LoopbackPolicy, OutboundUrlError, is_loopback_host, validate_outbound_url_with_trust,
+    LoopbackPolicy, OutboundUrlError, is_loopback_url, validate_outbound_url_with_trust,
 };
 
 /// Why a guarded client refused to open a connection.
@@ -109,9 +109,7 @@ pub fn guarded_client_builder(config: &GuardedClientConfig) -> reqwest::ClientBu
 }
 
 fn hop_policy(first: Option<&url::Url>, loopback: LoopbackPolicy) -> LoopbackPolicy {
-    let first_is_loopback = first
-        .and_then(url::Url::host)
-        .is_some_and(|host| is_loopback_host(&host));
+    let first_is_loopback = first.is_some_and(is_loopback_url);
     if loopback == LoopbackPolicy::Allow && first_is_loopback {
         LoopbackPolicy::Allow
     } else {

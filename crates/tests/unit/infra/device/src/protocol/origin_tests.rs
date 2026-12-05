@@ -79,7 +79,9 @@ fn plain_http_only_reaches_loopback() {
     assert!(is_transport_secure(&url("http://localhost:8080")));
     assert!(is_transport_secure(&url("http://[::1]:8080")));
     assert!(!is_transport_secure(&url("http://example.com")));
-    assert!(!is_transport_secure(&url("http://127.0.0.2")));
+    assert!(is_transport_secure(&url("http://127.0.0.2")));
+    assert!(!is_transport_secure(&url("http://127.0.0.1.evil.example")));
+    assert!(!is_transport_secure(&url("http://0.0.0.0:8080")));
     assert!(!is_transport_secure(&url("ftp://localhost")));
 }
 

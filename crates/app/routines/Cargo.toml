@@ -28,6 +28,7 @@ default = []
 systemprompt-device = { workspace = true }
 systemprompt-engine = { workspace = true }
 systemprompt-identifiers = { workspace = true }
+systemprompt-models = { workspace = true }
 
 async-trait = { workspace = true }
 chrono = { workspace = true }

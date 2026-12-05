@@ -2,10 +2,12 @@
 //!
 //! [`LoopbackPolicy`] is the single switch for loopback reachability: an
 //! operator-configured destination may sit on the local host, a destination a
-//! user or third party chose may not. Loopback is decided before the block
-//! list only when the policy allows it; under [`LoopbackPolicy::Deny`] a
-//! `localhost` name is refused outright and a loopback literal falls to the
-//! block list like any other reserved address.
+//! user or third party chose may not. Loopback is decided by
+//! [`super::is_loopback_host`]'s rule before the block list only when the
+//! policy allows it; under [`LoopbackPolicy::Deny`] a `localhost` name, or
+//! any name under `.localhost` (RFC 6761 reserves the zone for loopback), is
+//! refused outright and a loopback literal falls to the block list like any
+//! other reserved address.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -15,6 +17,7 @@ use std::net::IpAddr;
 use thiserror::Error;
 
 use super::blocklist::{is_blocked_ip, is_blocked_v4, is_blocked_v6};
+use super::loopback::is_loopback_url_host;
 
 /// Rejection reason for an outbound URL or its resolved address.
 #[derive(Debug, Error)]
@@ -80,16 +83,9 @@ impl PinnedAddress {
     }
 }
 
-#[must_use]
-pub fn is_loopback_host(host: &url::Host<&str>) -> bool {
-    match host {
-        url::Host::Domain(d) => {
-            let name = d.trim_end_matches('.').to_ascii_lowercase();
-            name == "localhost" || name.ends_with(".localhost")
-        },
-        url::Host::Ipv4(ip) => ip.is_loopback(),
-        url::Host::Ipv6(ip) => ip.is_loopback(),
-    }
+fn is_localhost_zone(host: &url::Host<&str>) -> bool {
+    matches!(host, url::Host::Domain(name)
+        if name.trim_end_matches('.').to_ascii_lowercase().ends_with(".localhost"))
 }
 
 fn is_trusted(host: &str, trusted_http_hosts: &[impl AsRef<str>]) -> bool {
@@ -116,9 +112,12 @@ pub fn validate_outbound_url_with_trust(
     let host = parsed.host().ok_or(OutboundUrlError::MissingHost)?;
     let host_str = parsed.host_str().unwrap_or_default().to_ascii_lowercase();
 
-    let is_loopback = is_loopback_host(&host);
+    let is_loopback = is_loopback_url_host(&host);
     let loopback_allowed = is_loopback && loopback == LoopbackPolicy::Allow;
     let trusted = is_trusted(&host_str, trusted_http_hosts);
+    if !trusted && is_localhost_zone(&host) {
+        return Err(OutboundUrlError::Loopback { host: host_str });
+    }
 
     match parsed.scheme() {
         "https" => {},
@@ -163,7 +162,7 @@ pub fn pin_resolved(
             scheme: url.scheme().to_owned(),
         })?;
     let exempt = is_trusted(&host_str, trusted_http_hosts)
-        || (loopback == LoopbackPolicy::Allow && is_loopback_host(&host));
+        || (loopback == LoopbackPolicy::Allow && is_loopback_url_host(&host));
     let addr = *resolved
         .first()
         .ok_or_else(|| OutboundUrlError::Unresolved {

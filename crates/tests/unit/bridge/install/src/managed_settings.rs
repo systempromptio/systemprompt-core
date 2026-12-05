@@ -185,10 +185,14 @@ fn any_other_managed_mcp_file_belongs_to_whoever_deployed_it() {
     let loopback_not_mcp = json!({ "mcpServers": {
         "dev": { "type": "http", "url": "http://127.0.0.1:9000/tools" }
     }});
+    let other_loopback_address = json!({ "mcpServers": {
+        "atlassian": { "type": "http", "url": "http://127.0.0.2:9000/mcp/atlassian" }
+    }});
     for body in [
         corporate,
         mixed,
         loopback_not_mcp,
+        other_loopback_address,
         json!({ "mcpServers": {} }),
     ] {
         assert_eq!(

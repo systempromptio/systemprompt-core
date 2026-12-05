@@ -59,8 +59,7 @@ impl RegistryClient {
         let host = &self.reference.registry;
         let trusted = trusted_http_hosts_from_env();
         let bare = host.split(':').next().unwrap_or(host);
-        let plain = bare == "localhost"
-            || bare == "127.0.0.1"
+        let plain = systemprompt_models::net::is_loopback_host(bare)
             || trusted.iter().any(|t| t.eq_ignore_ascii_case(bare));
         let scheme = if plain { "http" } else { "https" };
         let raw = format!("{scheme}://{host}/v2/{}{path}", self.reference.repository);
