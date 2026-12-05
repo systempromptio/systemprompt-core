@@ -1,0 +1,4 @@
+[root]
+section = "Changed"
+area = "Dependencies"
+text = "`cargo deny` refuses `ring` in every workspace, so a dependency cannot bring a second, classical-only TLS provider into the build; the device crate's iOS keystore sealer is the one named wrapper."
