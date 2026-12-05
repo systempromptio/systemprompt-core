@@ -34,6 +34,7 @@ mod gateway_decl;
 mod gateway_def;
 #[cfg(feature = "router")]
 mod gateway_surface;
+mod held;
 #[cfg(feature = "router")]
 mod http_error;
 #[cfg(feature = "router")]
@@ -74,6 +75,7 @@ pub use gateway_surface::{
     GatewayOperations, GatewayOperationsError, GatewayRouteState, GatewaySurface,
     GatewaySurfaceError, GatewaySurfaceRoutes,
 };
+pub use held::{holds_base, holds_routes};
 #[cfg(feature = "router")]
 pub use http_error::{ApiHttpError, unreadable_body};
 #[cfg(feature = "router")]
@@ -86,8 +88,8 @@ pub use negotiation::{
     AcceptedFormat, AcceptedMediaType, content_negotiation_middleware, parse_accept_header,
 };
 pub use overlap::{
-    RouteOverlap, first_overlap, full_path, holds_base, holds_routes, path_covers,
-    refused_reservation, reserved_answering, reserved_below, shadows_reserved_literal,
+    RouteOverlap, first_overlap, full_path, path_covers, refused_reservation, reserved_answering,
+    reserved_below, shadows_reserved_literal,
 };
 pub use principal::{
     DeviceCredentials, DynDeviceCredentials, DynPersonalCredentialNames, GatewayPrincipal,

@@ -27,6 +27,7 @@ use super::{Composition, CoreTerms, Member};
 
 pub(crate) use self::core_id::CoreId;
 
+mod agent_shapes;
 mod cli;
 mod conferrals;
 mod core_id;

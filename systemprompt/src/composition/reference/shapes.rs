@@ -16,7 +16,6 @@ use systemprompt_extension::{
     AuthzPolicy, ContextKind, HandleId, HandlerVerifier, RateBudget, RateLimit, RouteGroup,
 };
 use systemprompt_models::auth::UserType;
-use systemprompt_models::modules::ApiPaths;
 
 use super::core_id::CoreId;
 use super::parts::{limits, shape};
@@ -24,17 +23,6 @@ use super::parts::{limits, shape};
 const CONTENT_LIMITS: RouteLimits = limits(RateLimit::new("content", RateBudget::Content));
 const NOTIFICATIONS_LIMITS: RouteLimits =
     limits(RateLimit::new("notifications", RateBudget::Notifications));
-
-const fn agent_user(base: ApiBase, rate: RateLimit) -> PrivilegedShape {
-    PrivilegedShape {
-        owner: CoreId::AgentHttp.id(),
-        base: BaseRef::Path(BasePath::Api(base)),
-        group: RouteGroup::Agent,
-        allowance: Allowance::ReservedPrefix,
-        shape: shape(AuthzPolicy::user(), ContextKind::User, limits(rate)),
-        routes: None,
-    }
-}
 
 const CONTENT_PUBLIC: RouteShape =
     shape(AuthzPolicy::public(), ContextKind::Public, CONTENT_LIMITS);
@@ -51,16 +39,10 @@ pub(crate) const CONTENT_LINK_ANALYTICS_ROUTES: &[RoutePin] = &[
 ];
 pub(crate) const CONTENT_REDIRECT_ROUTES: &[RoutePin] = &[(Method::GET, "/r/{short_code}")];
 pub(crate) const MCP_REGISTRY_ROUTES: &[RoutePin] = &[(Method::GET, "/")];
-pub(crate) const AGENT_REGISTRY_ROUTES: &[RoutePin] = &[(Method::GET, "/")];
-pub(crate) const AGENT_CARD_ROUTES: &[RoutePin] = &[
-    (Method::GET, ApiPaths::WELLKNOWN_AGENT_CARD),
-    (Method::GET, ApiPaths::WELLKNOWN_AGENT_CARDS),
-    (Method::GET, ApiPaths::WELLKNOWN_AGENT_CARD_ROUTE),
-];
 
 const BRAIN_LIMITS: RouteLimits = limits(RateLimit::new("brain", RateBudget::Brain));
 
-pub(super) const ALWAYS: [PrivilegedShape; 27] = [
+pub(super) const ALWAYS: [PrivilegedShape; 20] = [
     PrivilegedShape {
         owner: CoreId::ContentHttp.id(),
         base: BaseRef::Path(BasePath::Api(ApiBase::Content)),
@@ -223,66 +205,6 @@ pub(super) const ALWAYS: [PrivilegedShape; 27] = [
             limits(RateLimit::new("mcp", RateBudget::Mcp)),
         ),
         routes: None,
-    },
-    agent_user(
-        ApiBase::CoreContexts,
-        RateLimit::new("contexts", RateBudget::Contexts),
-    ),
-    agent_user(
-        ApiBase::CoreTasks,
-        RateLimit::new("tasks", RateBudget::Tasks),
-    ),
-    agent_user(
-        ApiBase::CoreArtifacts,
-        RateLimit::new("artifacts", RateBudget::Artifacts),
-    ),
-    PrivilegedShape {
-        owner: CoreId::AgentHttp.id(),
-        base: BaseRef::Path(BasePath::Api(ApiBase::AgentsRegistry)),
-        group: RouteGroup::Agent,
-        allowance: Allowance::ReservedPrefix,
-        shape: shape(
-            AuthzPolicy::public(),
-            ContextKind::Public,
-            limits(RateLimit::new("agent_registry", RateBudget::AgentRegistry)),
-        ),
-        routes: Some(AGENT_REGISTRY_ROUTES),
-    },
-    PrivilegedShape {
-        owner: CoreId::AgentHttp.id(),
-        base: BaseRef::Path(BasePath::Api(ApiBase::Webhook)),
-        group: RouteGroup::Agent,
-        allowance: Allowance::ReservedPrefix,
-        shape: shape(
-            AuthzPolicy::authenticated(),
-            ContextKind::User,
-            limits(RateLimit::new("webhook", RateBudget::PerSecond(200))),
-        ),
-        routes: None,
-    },
-    PrivilegedShape {
-        owner: CoreId::AgentHttp.id(),
-        base: BaseRef::Path(BasePath::Api(ApiBase::Stream)),
-        group: RouteGroup::McpAndStream,
-        allowance: Allowance::ReservedPrefix,
-        shape: shape(
-            AuthzPolicy::user(),
-            ContextKind::User,
-            limits(RateLimit::new("stream", RateBudget::Stream)),
-        ),
-        routes: None,
-    },
-    PrivilegedShape {
-        owner: CoreId::AgentHttp.id(),
-        base: BaseRef::Path(BasePath::Web(WebBase::Root)),
-        group: RouteGroup::WellKnown,
-        allowance: Allowance::Plain,
-        shape: shape(
-            AuthzPolicy::public(),
-            ContextKind::Public,
-            limits(RateLimit::unthrottled()),
-        ),
-        routes: Some(AGENT_CARD_ROUTES),
     },
     PrivilegedShape {
         owner: CoreId::Cloud.id(),

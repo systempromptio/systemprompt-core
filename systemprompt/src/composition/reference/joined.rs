@@ -1,6 +1,6 @@
 //! Every privileged shape a core member holds in one table: the shapes every
-//! composition has, the relay's, then the Slack and Teams shapes their
-//! features add.
+//! composition has, `agent-http`'s, the relay's, then the Slack and Teams
+//! shapes their features add.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -8,17 +8,25 @@
 use systemprompt_extension::reserved::PrivilegedShape;
 
 use super::messaging_shapes::{slack, teams};
-use super::relay_shapes;
 use super::shapes::ALWAYS;
+use super::{agent_shapes, relay_shapes};
 
-const SHAPE_COUNT: usize =
-    ALWAYS.len() + relay_shapes::SHAPES.len() + slack::SHAPES.len() + teams::SHAPES.len();
+const SHAPE_COUNT: usize = ALWAYS.len()
+    + agent_shapes::SHAPES.len()
+    + relay_shapes::SHAPES.len()
+    + slack::SHAPES.len()
+    + teams::SHAPES.len();
 
 const fn joined() -> [PrivilegedShape; SHAPE_COUNT] {
     let mut out = [ALWAYS[0]; SHAPE_COUNT];
     let mut at = 0;
-    let parts: [&[PrivilegedShape]; 4] =
-        [&ALWAYS, relay_shapes::SHAPES, slack::SHAPES, teams::SHAPES];
+    let parts: [&[PrivilegedShape]; 5] = [
+        &ALWAYS,
+        agent_shapes::SHAPES,
+        relay_shapes::SHAPES,
+        slack::SHAPES,
+        teams::SHAPES,
+    ];
     let mut part = 0;
     while part < parts.len() {
         let mut i = 0;
