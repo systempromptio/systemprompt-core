@@ -1,7 +1,8 @@
-//! The three sign-in paths and the exchange each ends in: choosing a path,
-//! the browser redirect (with the person's PKCE challenge when the app names
-//! its `person_ui` client), the passkey answer, the pairing code, the code
-//! redemption and the established session.
+//! The three sign-in paths and the exchange each ends in.
+//!
+//! Choosing a path, the browser redirect (with the person's PKCE challenge
+//! when the app names its `person_ui` client), the passkey answer, the pairing
+//! code, the code redemption and the established session.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.

@@ -13,8 +13,9 @@
 //! user and have been issued to the caller's own `client_id`; a refresh token
 //! must also belong to the family that minted the caller's bearer, and an
 //! access token must be the bearer itself. Being an admin widens nothing. When
-//! a UI caller revokes its refresh token the bearer it presented is ended in
-//! the same call (RFC 7009 §2.1).
+//! a UI caller revokes a refresh token its whole family goes, so a rotation
+//! still in flight leaves nothing behind, and the bearer it presented is ended
+//! in the same call (RFC 7009 §2.1).
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -161,9 +162,11 @@ async fn revoke_refresh_token(
         return Ok(true);
     }
 
-    repo.revoke_refresh_token(&token_id).await?;
     if caller.bearer.is_ui_session() {
+        repo.revoke_refresh_token_family_of(&token_id).await?;
         end_bearer(state, repo, caller.bearer).await?;
+    } else {
+        repo.revoke_refresh_token(&token_id).await?;
     }
     Ok(true)
 }

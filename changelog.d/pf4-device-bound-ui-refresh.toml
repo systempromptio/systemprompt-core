@@ -1,7 +1,7 @@
 [root]
 section = "Breaking"
 area = "OAuth"
-text = "A person's UI session that descends from a device link renews only with the device key beside it: the refresh grant must carry the device's PAT in the `device_pat` form field (`bridge::gateway::UI_REFRESH_DEVICE_PAT`), and a refresh token presented alone, with another device's key or with anything that is not a live key of that device is refused with `invalid_grant`, consuming nothing. A UI session revoking at `/api/v1/core/oauth/revoke` reaches only its own token family: a refresh token of the family that minted its bearer, or that bearer itself. Each refresh token records the session of the access token minted beside it (oauth migration `033_refresh_token_session`); a family stored before that migration is reachable by its UI session again after its next renewal."
+text = "A person's UI session that descends from a device link renews only with the device key beside it: the refresh grant must carry the device's PAT in the `device_pat` form field (`bridge::gateway::UI_REFRESH_DEVICE_PAT`), and a refresh token presented alone, with another device's key or with anything that is not a live key of that device is refused with `invalid_grant`, consuming nothing. A UI session revoking at `/api/v1/core/oauth/revoke` reaches only its own token family: a refresh token of the family that minted its bearer, which ends that whole family, or that bearer itself. Each refresh token records the session of the access token minted beside it (oauth migration `033_refresh_token_session`); a family stored before that migration is reachable by its UI session again after its next renewal."
 
 [[crate]]
 name = "systemprompt-oauth"
@@ -26,7 +26,7 @@ text = "`UserService` implements `UserProvider::device_key_presented`: the prese
 [[crate]]
 name = "systemprompt-identity-entry"
 section = "Changed"
-text = "`/revoke` from a person's UI session reaches only its own token family: a refresh token whose family minted the caller's bearer, or the caller's own bearer."
+text = "`/revoke` from a person's UI session reaches only its own token family: a refresh token whose family minted the caller's bearer (revoking it ends the whole family), or the caller's own bearer."
 
 [[crate]]
 name = "systemprompt-models"

@@ -3,10 +3,11 @@
 //! A browser sign-in that carried the person's PKCE challenge, and whose code
 //! exchange returned a `ui_code`, opens the session through the device crate's
 //! `PersonHold`, keeping its refresh token in the vault's person entry for the
-//! instance. Any other sign-in forgets an entry an earlier one left. A restore
-//! finds a kept entry again. Without the app's `person_ui` client, or when
-//! the instance redeems nothing, there is no person session; that never fails
-//! the sign-in, and only the error kind is logged.
+//! instance. Any other sign-in of an app that names the client forgets an
+//! entry an earlier one left. A restore finds a kept entry again. Without the
+//! app's `person_ui` client, or when the instance redeems nothing, there is no
+//! person session; that never fails the sign-in, and only the error kind is
+//! logged.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.

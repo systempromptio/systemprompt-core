@@ -68,6 +68,9 @@ fn the_revocation_route_is_exact_and_the_document_routes_cover_their_subpaths() 
         "/api/v1/uploads/../users",
         "/api/v1/document-folders/%2E%2E/x",
         "/api/v1/documents/a%2fb",
+        "/api/v1/documents/.\t./admin/users",
+        "/api/v1/documents/.\n./admin",
+        "/api/v1/documents/ ../admin",
         "/api/v1/documents\\..\\admin",
         "",
     ] {

@@ -11,9 +11,10 @@
 //! session and forgets the kept token.
 //!
 //! [`PersonHold::sign_out`] ends the session at once, so no renewal installs
-//! anything after it; it asks the instance to revoke the family, then forgets
-//! the kept token whatever the instance answered, and reports whether the
-//! instance confirmed. Nothing here logs a token.
+//! anything after it, and waits out a renewal in flight; it asks the instance
+//! to revoke the family, then forgets the kept token whatever the instance
+//! answered, and reports whether the instance confirmed. Nothing here logs a
+//! token.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -170,15 +171,13 @@ impl PersonHold {
     }
 
     pub async fn sign_out(&self) -> PersonSignOut {
-        let (held, kept) = {
+        let held = {
             let mut state = self.inner.state.lock();
             state.ended = true;
-            let held = state.held.take();
-            let kept = self.inner.parts.keep.open();
-            drop(state);
-            (held, kept)
+            state.held.take()
         };
-        let revoked = match kept {
+        let _renewing = self.inner.renewing.lock().await;
+        let revoked = match self.inner.parts.keep.open() {
             Ok(Some(refresh)) => self.revoke(held, refresh).await,
             Ok(None) => false,
             Err(error) => {
@@ -186,12 +185,7 @@ impl PersonHold {
                 false
             },
         };
-        let forgotten = {
-            let state = self.inner.state.lock();
-            let forgotten = self.inner.parts.keep.forget();
-            drop(state);
-            forgotten
-        };
+        let forgotten = self.inner.parts.keep.forget();
         if let Err(error) = &forgotten {
             tracing::warn!(%error, "the person session could not be forgotten");
         }

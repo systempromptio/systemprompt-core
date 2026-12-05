@@ -33,7 +33,7 @@ pub struct SignInOptions {
 /// redirect is never followed by the browser; the instance only compares it.
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
 pub struct PersonSignIn {
-    pub client_id: String,
+    pub client_id: ClientId,
     pub redirect_uri: String,
     pub scope: String,
 }
@@ -41,7 +41,7 @@ pub struct PersonSignIn {
 impl PersonSignIn {
     pub(crate) fn client(&self) -> PersonUiClient {
         PersonUiClient {
-            client_id: ClientId::new(self.client_id.trim()),
+            client_id: self.client_id.clone(),
             redirect_uri: self.redirect_uri.trim().to_owned(),
             scope: self.scope.trim().to_owned(),
         }

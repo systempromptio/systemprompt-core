@@ -1,10 +1,11 @@
-//! The UI-session token a [`PersonHold`]'s calls carry: the held one when it
-//! is fresh enough, otherwise one renewed under the hold's lock, so concurrent
-//! callers share one rotation and a rotated refresh token is never presented
-//! twice. A renewed pair is installed only while the hold still stands, and
-//! its refresh token is kept under the same lock a sign-out takes, so a
-//! renewal that finishes after a sign-out brings nothing back. The token is
-//! handed to no caller: only the hold's own calls send it.
+//! The UI-session token a [`PersonHold`]'s calls carry.
+//!
+//! The held one when it is fresh enough, otherwise one renewed under the
+//! hold's lock, so concurrent callers share one rotation and a rotated refresh
+//! token is never presented twice. A renewed pair is installed only while the
+//! hold still stands, and a sign-out ends the hold and then waits for the
+//! renewal lock, so a renewal that finishes after a sign-out brings nothing
+//! back. The token is handed to no caller: only the hold's own calls send it.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.

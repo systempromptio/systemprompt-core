@@ -9,6 +9,7 @@ use std::sync::{Arc, Weak};
 
 use chrono::{DateTime, Utc};
 use systemprompt_client::PhoneError;
+use systemprompt_device::accounts::PersonHold;
 use systemprompt_device::client::{ClientError, ManifestFetch};
 use systemprompt_models::sessions::ClientSurface;
 use systemprompt_traits::OwnedTask;
@@ -186,14 +187,7 @@ impl Session {
                 .is_ok_and(|revocation| revocation.revoked),
             SignOutReason::CredentialRefused => false,
         };
-        let mut person = PersonEnded::NotHeld;
-        if let Some(hold) = parts.person.as_ref().filter(|hold| hold.is_held()) {
-            person = if hold.sign_out().await.revoked {
-                PersonEnded::Revoked
-            } else {
-                PersonEnded::LocalOnly
-            };
-        }
+        let person = person_ended(parts.person.as_ref()).await;
         let credential_removed = parts.platform.vault.forget(&parts.facts.address).is_ok();
         let ended = self.inner.context.lock().take();
         if let Some(context) = ended {
@@ -216,5 +210,16 @@ impl Session {
             state.phase = Phase::Content;
             state.signed_out = Some(reason);
         });
+    }
+}
+
+async fn person_ended(person: Option<&PersonHold>) -> PersonEnded {
+    let Some(hold) = person.filter(|hold| hold.is_held()) else {
+        return PersonEnded::NotHeld;
+    };
+    if hold.sign_out().await.revoked {
+        PersonEnded::Revoked
+    } else {
+        PersonEnded::LocalOnly
     }
 }

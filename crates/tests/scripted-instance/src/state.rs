@@ -71,8 +71,6 @@ pub(crate) struct InstanceState {
     pub(crate) person: Mutex<PersonGrant>,
 }
 
-/// The person's UI session as the instance holds it: the PKCE challenge the
-/// device-link page carried, and the live access and refresh tokens.
 #[derive(Debug, Default)]
 pub(crate) struct PersonGrant {
     pub(crate) challenge: Option<String>,

@@ -11,9 +11,9 @@ text = "`client::sign_in::CredentialVault` gains `keep_person`, `open_person` an
 [[crate]]
 name = "systemprompt-harness"
 section = "Added"
-text = "A browser sign-in whose settings name a `person_ui` client adds its PKCE request to the device-link page and opens the person's UI session from the redeemed `ui_code` (`PersonHold`, kept through `client::sign_in::VaultPersonKeep`); a restore finds it again. `Session::take_person` hands it out once and it is never part of the `ClientContext`. Sign-out revokes it on the instance and wipes it (`PersonEnded::{NotHeld, Revoked, LocalOnly}`). `SealedVault` moves to `client::sign_in::vault`, re-exported at `client::sign_in::SealedVault`."
+text = "A browser sign-in whose settings name a `person_ui` client adds its PKCE request to the device-link page and opens the person's UI session from the redeemed `ui_code` (`PersonHold`, kept through `client::sign_in::VaultPersonKeep`); a restore finds it again. `Session::take_person` hands it out once and it is never part of the `ClientContext`. Sign-out revokes it on the instance and wipes it (`PersonEnded::{NotHeld, Revoked, LocalOnly}`). `SealedVault` is reached at `client::sign_in::SealedVault` only; `client::sign_in::platform::SealedVault` is gone."
 
 [[crate]]
 name = "systemprompt-mobile"
 section = "Breaking"
-text = "`SignInOptions` gains `person: Option<PersonSignIn>` (`client_id`, `redirect_uri`, `scope` of the operator's `person_ui` client) and `SignedOut` gains `person: PersonEnded`; regenerate the Swift and Kotlin bindings and pass `person: nil`/`null` to keep the device credential alone. Added `Session::person_session() -> PersonSessionState { Absent, Held, Ended }`. No exported call returns the person's tokens."
+text = "`SignInOptions` gains `person: Option<PersonSignIn>` (`client_id` as the `ClientId` binding type, `redirect_uri`, `scope` of the operator's `person_ui` client) and `SignedOut` gains `person: PersonEnded`; regenerate the Swift and Kotlin bindings and pass `person: nil`/`null` to keep the device credential alone. Added `Session::person_session() -> PersonSessionState { Absent, Held, Ended }`. No exported call returns the person's tokens."

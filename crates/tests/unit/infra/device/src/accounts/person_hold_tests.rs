@@ -2,8 +2,8 @@
 //! opened from a device link's `ui_code` with the PKCE verifier and kept
 //! through the caller's store, restored and renewed only with the device key
 //! it is bound to, sent only to the person routes, ended by a refused grant
-//! or an unkeepable rotation, and signed out by forgetting the kept token
-//! first and then asking the instance to revoke the family.
+//! or an unkeepable rotation, and signed out by asking the instance to revoke
+//! the family and then forgetting the kept token whatever it answered.
 
 use std::sync::{Arc, Mutex};
 
@@ -133,6 +133,7 @@ async fn a_path_outside_the_person_routes_is_refused_before_it_is_sent() {
         "/api/v1/approvals/call-1/decision",
         "/api/v1/documents/../admin/users",
         "/api/v1/documents/%2e%2e/admin",
+        "/api/v1/documents/.\t./admin/users",
         "/api/v1/documentsx",
         "https://elsewhere.example/api/v1/documents",
     ] {

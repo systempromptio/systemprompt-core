@@ -5,8 +5,9 @@
 //! reserves for `ContextKind::UserUi`, and a test holds this list to that
 //! reservation. [`PersonRoute::admitting`] reads a request path: one outside
 //! the list, or one that could resolve outside it (a dot segment, an encoded
-//! dot or slash, a backslash), is no person route, so the caller refuses it
-//! before anything is sent.
+//! dot or slash, a backslash, a control or whitespace character a URL parser
+//! drops), is no person route, so the caller refuses it before anything is
+//! sent.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -49,7 +50,8 @@ impl PersonRoute {
     pub fn admitting(path: &str) -> Option<Self> {
         let path = path.split(['?', '#']).next().unwrap_or_default();
         let lowered = path.to_ascii_lowercase();
-        let ambiguous = lowered.contains("%2e")
+        let ambiguous = path.chars().any(|c| c.is_control() || c.is_whitespace())
+            || lowered.contains("%2e")
             || lowered.contains("%2f")
             || lowered.contains("%5c")
             || path.contains('\\')

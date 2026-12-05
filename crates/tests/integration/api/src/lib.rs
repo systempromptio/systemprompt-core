@@ -463,6 +463,7 @@ mod routes_oauth_introspect_revoke;
 
 #[cfg(test)]
 mod routes_oauth_device_bound_refresh;
+#[cfg(test)]
 mod routes_oauth_device_link;
 #[cfg(test)]
 mod routes_oauth_first_party_web;

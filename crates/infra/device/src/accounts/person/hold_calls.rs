@@ -1,8 +1,9 @@
 //! A [`PersonHold`]'s calls: the only way its UI-session token leaves the
 //! device.
 //!
-//! A call names a request path; one that is not a [`PersonRoute`] is refused
-//! before any token is read or anything is sent. The token is renewed when it
+//! A call names a request path; one that is not a [`PersonRoute`], before or
+//! after it is resolved against the instance, is refused before anything is
+//! sent. The token is renewed when it
 //! is about to expire, and once more after the instance answers `401`; a
 //! second `401` ends the person session.
 //!
@@ -101,6 +102,10 @@ impl PersonHold {
         let url = instance
             .at(&request.path)
             .map_err(|error| PersonCallError::Client(Box::new(error)))?;
+        if PersonRoute::admitting(url.path()).is_none() {
+            tracing::warn!("a person call resolved outside the person routes and was refused");
+            return Err(PersonCallError::NotPersonRoute);
+        }
         let mut builder = instance
             .request(request.method.clone(), url)
             .bearer_auth(token.expose());
