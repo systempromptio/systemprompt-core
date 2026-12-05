@@ -1,9 +1,9 @@
 [root]
 section = "Changed"
 area = "Agents"
-text = "The messaging dispatcher's A2A token carries `a2a` plus the permissions `BaseRoles::permissions_for` gives the user's roles (an administrator's token now also names `user`); its own copy of the rule is removed."
+text = "The messaging dispatcher's A2A token carries `a2a` plus the one permission `BaseRoles::permission_for` gives the user's roles; its own copy of the rule is removed."
 
 [[crate]]
 name = "systemprompt-agent-entry"
 section = "Breaking"
-text = "`messaging::a2a::permissions_for` is removed. Migrate: use `BaseRoles::permissions_for` and add `Permission::A2a`."
+text = "`messaging::a2a::permissions_for` is removed. Migrate: use `BaseRoles::permission_for` beside `Permission::A2a`."

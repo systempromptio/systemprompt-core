@@ -89,21 +89,21 @@ fn messaging_error_display_is_descriptive() {
 
 #[test]
 fn an_admin_role_mints_an_admin_scoped_token() {
-    let permissions = BaseRoles::permissions_for(&["admin".to_owned()]);
-    assert_eq!(permissions, vec![Permission::Admin, Permission::User]);
+    let permissions = BaseRoles::permission_for(&["admin".to_owned()]);
+    assert_eq!(permissions, Permission::Admin);
 }
 
 #[test]
 fn every_other_role_set_stays_below_admin() {
     for roles in [vec![], vec!["user".to_owned()], vec!["Admin".to_owned()]] {
-        let permissions = BaseRoles::permissions_for(&roles);
+        let permissions = BaseRoles::permission_for(&roles);
         assert_eq!(
             permissions,
-            vec![Permission::User],
+            Permission::User,
             "roles {roles:?} must not reach admin"
         );
         assert!(
-            !permissions.iter().any(|p| p.grants(&Permission::Admin)),
+            !permissions.grants(&Permission::Admin),
             "roles {roles:?} must not imply admin"
         );
     }

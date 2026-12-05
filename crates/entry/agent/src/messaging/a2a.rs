@@ -36,9 +36,7 @@ pub(super) fn authenticated_user(user: &User) -> AuthenticatedUser {
         id: user.id.clone(),
         username: user.name.clone(),
         email: user.email.clone(),
-        permissions: std::iter::once(Permission::A2a)
-            .chain(BaseRoles::permissions_for(&user.roles))
-            .collect(),
+        permissions: vec![Permission::A2a, BaseRoles::permission_for(&user.roles)],
         roles: user.roles.clone(),
         attributes: std::collections::BTreeMap::new(),
         account_kind: user.account_kind,
