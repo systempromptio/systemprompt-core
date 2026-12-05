@@ -11,11 +11,15 @@
 //! change feed re-reads the session's unsettled text through
 //! [`SessionProjection::recover`], which emits only what the follower has not
 //! been sent; a lagged event feed that finds the session idle does the same
-//! and then ends the open text, so the follower sees the whole text once.
+//! and then ends the open text, so the follower sees the whole text once. A
+//! lagged event feed also projects the session's pending permission and
+//! question asks again. A prompt is counted toward the turn once, by its
+//! message id, however a lag replays it.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+use std::collections::HashSet;
 use std::sync::Arc;
 
 use chrono::Utc;
@@ -23,7 +27,7 @@ use systemprompt_engine::run::publish::{PublishError, Publisher};
 use systemprompt_engine::run::{Engine, EngineEvent, RunStatus};
 use systemprompt_engine::store::SessionId;
 use systemprompt_models::agui::{AgUiEvent, CustomPayload, GenericCustomPayload};
-use systemprompt_models::session::{Message, MessageWithParts};
+use systemprompt_models::session::{Message, MessageId, MessageWithParts};
 use systemprompt_models::sessions::{
     RemoteRoleLine, SessionCustomEvent, SessionOpenedPayload, TurnIndex,
 };
@@ -48,10 +52,14 @@ pub(super) async fn prompts_of(engine: &Engine, session: &SessionId) -> u32 {
         .map_or(0, |messages| prompts_in(&messages))
 }
 
+fn is_prompt(message: &Message) -> bool {
+    matches!(message, Message::User(user) if !user.system)
+}
+
 fn prompts_in(messages: &[MessageWithParts]) -> u32 {
     let count = messages
         .iter()
-        .filter(|entry| matches!(&entry.message, Message::User(user) if !user.system))
+        .filter(|entry| is_prompt(&entry.message))
         .count();
     u32::try_from(count).unwrap_or(u32::MAX)
 }
@@ -82,6 +90,7 @@ impl Forward {
         let mut changes = self.engine.store().subscribe();
         let mut events = self.engine.subscribe();
         let mut projection = SessionProjection::new();
+        let mut counted = HashSet::new();
         loop {
             let run = tokio::select! {
                 () = cancel.cancelled() => return,
@@ -102,13 +111,15 @@ impl Forward {
                 continue;
             };
             if let RunEvent::Message { message } = &run
-                && matches!(&**message, Message::User(user) if !user.system)
+                && is_prompt(message)
+                && counted.insert(message.id().clone())
             {
                 self.turn = self.turn.saturating_add(1);
             }
             let lines = match run {
                 RunEvent::Lagged { feed, missed } => {
-                    self.recovered(&mut projection, feed, missed).await
+                    self.recovered(&mut projection, &mut counted, feed, missed)
+                        .await
                 },
                 run => projection.project(&run),
             };
@@ -124,6 +135,7 @@ impl Forward {
     async fn recovered(
         &mut self,
         projection: &mut SessionProjection,
+        counted: &mut HashSet<MessageId>,
         feed: Feed,
         missed: u64,
     ) -> Vec<RemoteRoleLine> {
@@ -134,11 +146,21 @@ impl Forward {
             "a session feed lagged; the unsettled text is read again"
         );
         let idle = self.engine.status(&self.session) == RunStatus::Idle;
-        if matches!(feed, Feed::Engine) && !idle {
-            return Vec::new();
+        let mut lines = Vec::new();
+        if matches!(feed, Feed::Engine) {
+            lines.extend(self.pending_asks(projection));
+            if !idle {
+                return lines;
+            }
         }
-        let mut lines = match self.engine.messages(&self.session).await {
+        lines.extend(match self.engine.messages(&self.session).await {
             Ok(messages) => {
+                counted.extend(
+                    messages
+                        .iter()
+                        .filter(|entry| is_prompt(&entry.message))
+                        .map(|entry| entry.message.id().clone()),
+                );
                 self.turn = self.turn.max(prompts_in(&messages));
                 projection.recover(&messages)
             },
@@ -150,7 +172,7 @@ impl Forward {
                 );
                 Vec::new()
             },
-        };
+        });
         if idle {
             lines.extend(projection.project(&RunEvent::Status {
                 session_id: self.session.clone(),
@@ -158,6 +180,25 @@ impl Forward {
             }));
         }
         lines
+    }
+
+    fn pending_asks(&self, projection: &mut SessionProjection) -> Vec<RemoteRoleLine> {
+        let permissions = self
+            .engine
+            .pending_permissions()
+            .into_iter()
+            .filter(|ask| ask.session == self.session)
+            .map(|ask| RunEvent::PermissionAsked { ask: Box::new(ask) });
+        let questions = self
+            .engine
+            .pending_questions()
+            .into_iter()
+            .filter(|ask| ask.session == self.session)
+            .map(|ask| RunEvent::QuestionAsked { ask });
+        permissions
+            .chain(questions)
+            .flat_map(|run| projection.project(&run))
+            .collect()
     }
 
     async fn record(&self, line: RemoteRoleLine) -> Result<(), PublishError> {
