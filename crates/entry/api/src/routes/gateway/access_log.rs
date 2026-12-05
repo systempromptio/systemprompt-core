@@ -5,6 +5,11 @@
 //! `terminal` record, the polling-route policy and the record shape live in
 //! [`systemprompt_gateway::audit::access_log`].
 //!
+//! The gateway router assigns no trace of its own. A record is logged on the
+//! trace the handler resolved ([`GatewayLogIdentity`]), else on the trace the
+//! caller sent (`x-trace-id` or `traceparent`), else on
+//! [`TraceId::system`], the sentinel the trace facts projection never queues.
+//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
@@ -17,6 +22,7 @@ use systemprompt_gateway::audit::access_log::{
 };
 use systemprompt_identifiers::{SessionId, TraceId, UserId};
 use systemprompt_logging::{LogActor, LogEntry, LoggingRuntime};
+use systemprompt_security::HeaderExtractor;
 
 #[derive(Debug, Clone)]
 pub(crate) struct GatewayLogIdentity {
@@ -25,9 +31,14 @@ pub(crate) struct GatewayLogIdentity {
     pub trace: TraceId,
 }
 
-fn gateway_log_actor(logging: &LoggingRuntime, resp: &Response) -> LogActor {
+#[must_use]
+pub fn gateway_log_actor(
+    logging: &LoggingRuntime,
+    resp: &Response,
+    caller_trace: Option<TraceId>,
+) -> LogActor {
     resp.extensions().get::<GatewayLogIdentity>().map_or_else(
-        || logging.platform_actor(TraceId::system()),
+        || logging.platform_actor(caller_trace.unwrap_or_else(TraceId::system)),
         |identity| {
             LogActor::new(
                 identity.user.clone(),
@@ -59,6 +70,7 @@ pub(super) async fn log_gateway_request(
             |orig| orig.path().to_owned(),
         );
     let started = Instant::now();
+    let caller_trace = HeaderExtractor::extract_caller_trace_id(req.headers());
     let mut req = req;
     req.extensions_mut().insert(GatewayAccessLog {
         method: method.to_string(),
@@ -99,7 +111,7 @@ pub(super) async fn log_gateway_request(
         level,
         LOG_TARGET,
         format!("{method} {path} -> {status} ({elapsed_ms}ms)"),
-        gateway_log_actor(&logging, &resp),
+        gateway_log_actor(&logging, &resp, caller_trace),
     )
     .with_metadata(metadata);
     logging.enqueue(entry);
