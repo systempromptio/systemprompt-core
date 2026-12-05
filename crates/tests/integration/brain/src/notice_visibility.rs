@@ -11,7 +11,7 @@ use systemprompt_models::notifications::SubjectRef;
 use crate::events::{Landed, entered, price};
 use crate::fakes::Access;
 use crate::harness::{Harness, Setup};
-use crate::plane::{PRICING, kind};
+use crate::plane::{PRICING, apply_finance_for_its_lead_only, kind};
 
 const SEEN: Visibility = Visibility::Visible {
     excerpt_allowed: true,
@@ -130,6 +130,7 @@ async fn a_document_fact_notice_is_hidden_from_a_reader_whose_access_is_revoked_
 #[tokio::test]
 async fn a_foldered_document_fact_notice_reaches_the_folders_members_and_no_one_else() {
     let h = Harness::with("brain_notice_folder", Setup::confirming()).await;
+    apply_finance_for_its_lead_only(&h.pg).await;
     let author = h.user("author", &[]).await;
     let member = h.user("member", &[]).await;
     let stranger = h.user("stranger", &[]).await;

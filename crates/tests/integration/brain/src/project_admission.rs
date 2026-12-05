@@ -21,7 +21,7 @@ use systemprompt_models::origin::ClientKind;
 use crate::events::{Landed, entered, price};
 use crate::fakes::FakeProjects;
 use crate::harness::{Harness, Setup};
-use crate::plane::{PRICING, kind};
+use crate::plane::{PRICING, apply_finance_for_its_lead_only, kind};
 use crate::recall_seed::refresh_working_set;
 
 const NAMED: &str = "platform";
@@ -91,6 +91,7 @@ async fn named_fact(h: &Harness, author: &UserId, admin: &UserId, product: &str)
 #[tokio::test]
 async fn a_folders_members_read_its_facts_and_a_stranger_naming_it_reads_as_naming_none() {
     let h = Harness::with("brain_project_folder", Setup::confirming()).await;
+    apply_finance_for_its_lead_only(&h.pg).await;
     let owner = h.user("owner", &[]).await;
     let member = h.user("member", &[]).await;
     let stranger = h.user("stranger", &[]).await;
@@ -148,6 +149,7 @@ async fn a_folders_members_read_its_facts_and_a_stranger_naming_it_reads_as_nami
 #[tokio::test]
 async fn a_named_project_fact_reaches_only_holders_of_the_project_subject() {
     let h = Harness::new("brain_project_named").await;
+    apply_finance_for_its_lead_only(&h.pg).await;
     let author = h.user("author", &[]).await;
     let holder = h.user("holder", &[]).await;
     let stranger = h.user("stranger", &[]).await;
@@ -180,6 +182,7 @@ async fn a_named_project_fact_reaches_only_holders_of_the_project_subject() {
 #[tokio::test]
 async fn a_recall_naming_a_project_the_principal_is_not_in_answers_as_naming_none() {
     let h = Harness::new("brain_project_recall").await;
+    apply_finance_for_its_lead_only(&h.pg).await;
     let author = h.user("author", &[]).await;
     let member = h.user("member", &[]).await;
     let stranger = h.user("stranger", &[]).await;
@@ -400,6 +403,7 @@ async fn named_lookups_past_the_concurrency_cap_keep_reader_order() {
 #[tokio::test]
 async fn a_non_members_named_folder_changes_nothing_in_disputes_or_governance() {
     let h = Harness::with("brain_project_governance", Setup::confirming()).await;
+    apply_finance_for_its_lead_only(&h.pg).await;
     let owner = h.user("owner", &[]).await;
     let stranger = h.user("stranger", &[]).await;
     let folder = DocumentFolderId::generate();
