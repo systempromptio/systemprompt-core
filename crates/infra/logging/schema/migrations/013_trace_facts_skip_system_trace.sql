@@ -1,5 +1,8 @@
 -- The `system` trace id is the sentinel for a log row that belongs to no
--- trace (an untraced gateway access record, platform telemetry). Queuing it
+-- trace (an untraced gateway access record, platform telemetry). Its one
+-- definition is `TraceId::system()` in crates/shared/identifiers/src/trace.rs;
+-- the database crate's shared trigger (database migration 010) skips the same
+-- string. Queuing it
 -- made every such row rebuild one `trace_facts` row from every `system` log
 -- row on each drain, so the logs trigger now never queues it
 -- (schema/trace_facts_logs.sql, which this repeats). The scheduler filter of
