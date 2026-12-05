@@ -97,7 +97,7 @@ class ProductNames(unittest.TestCase):
     def test_the_committed_list_loads(self):
         result = self.run_gate({})
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertIn("12 product names", result.stdout)
+        self.assertIn("18 product names", result.stdout)
 
 
 if __name__ == "__main__":

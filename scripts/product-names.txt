@@ -23,3 +23,9 @@ W[o]rkExtension
 W[o]rkContext
 E[x]tensionDestination
 R[o]utinesConfig
+R[o]utinesHandle
+F[a]rmExecutor
+B[r]ainProbe
+N[o]tificationsClient
+S[i]debarModel
+F[r]ameModel

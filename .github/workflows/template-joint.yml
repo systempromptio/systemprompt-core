@@ -3,9 +3,9 @@ name: Template joint
 # Builds and boots systemprompt-template, at the ref in
 # scripts/template-ref.txt, against the pushed core tree
 # (scripts/template-joint.sh): the template's core dependency is switched onto
-# this checkout with its scripts/core-patch.sh, the full flavour and the
-# desktop and phone workspaces compile, and the full flavour's image boots and
-# passes its smoke expectations. A core change that breaks the template fails
+# this checkout with its scripts/core-patch.sh, no template type duplicates a
+# core type, the full flavour and the desktop and phone workspaces compile, and
+# the full flavour's image boots and passes its smoke expectations. A core change that breaks the template fails
 # here, on the core push that made it.
 #
 # Not a required check and outside the CI, Quality and Supply Chain
