@@ -11,10 +11,14 @@ use systemprompt_agent_runs::remote::{
     SessionDirs, SessionOwner, checkout_cgroup_leaf, role_cgroup_leaf, sweep_abandoned,
 };
 use systemprompt_agent_runs::repository::RunCredentialRepositories;
-use systemprompt_agent_runs::sessions::SessionRepository;
+use systemprompt_agent_runs::sessions::{NewSession, SessionRepository};
 use systemprompt_agent_runs::{RemoteRuntimeConfig, SessionService};
-use systemprompt_identifiers::{ContextId, UserId};
-use systemprompt_models::sessions::role_purpose;
+use systemprompt_identifiers::{AgentName, ContextId, InstanceId, MessageId, UserId};
+use systemprompt_models::agui::{AgUiEvent, MessageRole, TextMessageStartPayload};
+use systemprompt_models::sessions::{
+    ExecutionMode, RemoteIsolation, SessionProvenance, SessionState, TurnIndex, WorkspaceSource,
+    role_purpose,
+};
 use systemprompt_test_fixtures::DisposableDb;
 use systemprompt_users::{ApiKeyService, UserRepository};
 
@@ -46,7 +50,7 @@ impl Node {
         );
         let sessions = SessionService::new(SessionRepository::new(&pool), None);
         let root = tempfile::tempdir().unwrap();
-        let config = RemoteRuntimeConfig::provisional(root.path());
+        let config = RemoteRuntimeConfig::provisional(root.path(), InstanceId::new("test-node"));
         Self {
             database,
             pool,
@@ -70,6 +74,35 @@ impl Node {
         let dirs = SessionDirs::under(self.config.session_root(&context_id));
         std::fs::create_dir_all(&dirs.data).unwrap();
         (context_id, dirs, pat.pat.as_str().to_owned())
+    }
+
+    async fn recorded(&self, context_id: &ContextId, state: SessionState) {
+        self.sessions
+            .create(NewSession {
+                context_id,
+                owner: &self.user,
+                agent: &AgentName::new("developer_agent"),
+                mode: ExecutionMode::Remote,
+                provenance: &SessionProvenance::Instance,
+                isolation: Some(RemoteIsolation::Sandbox),
+                workspace: &WorkspaceSource::None,
+                node_id: Some(&self.config.node_id),
+            })
+            .await
+            .expect("create the session record");
+        self.sessions
+            .update_state(context_id, state)
+            .await
+            .expect("record the session's state");
+    }
+
+    async fn released_dir(&self, state: SessionState) -> (ContextId, SessionDirs, String) {
+        let (context_id, dirs, pat) = self.running_role().await;
+        self.recorded(&context_id, state).await;
+        drop(SessionOwner::hold(&dirs).expect("the released pump held it once"));
+        std::fs::write(dirs.released_marker(), b"").unwrap();
+        std::fs::write(dirs.engine_session(), "ses_kept").unwrap();
+        (context_id, dirs, pat)
     }
 
     async fn sweep(&self) -> (usize, Vec<String>) {
@@ -225,4 +258,88 @@ fn a_session_lock_is_refused_to_a_second_holder() {
     assert_eq!(refused.kind(), std::io::ErrorKind::WouldBlock);
     drop(first);
     SessionOwner::hold(&dirs).expect("free again once released");
+}
+
+#[tokio::test]
+async fn the_sweep_keeps_a_released_session_whose_record_is_released() {
+    let node = Node::new("remote_sweep_released").await;
+    let (_kept, dirs, pat) = node.released_dir(SessionState::Released).await;
+
+    let (swept, killed) = node.sweep().await;
+
+    assert_eq!(swept, 0, "a released session is not abandoned");
+    assert!(
+        killed.is_empty(),
+        "no leaf is killed for a released session"
+    );
+    assert!(
+        dirs.data.exists(),
+        "its data root is kept for the next message"
+    );
+    assert!(dirs.released_marker().exists());
+    assert!(dirs.engine_session().exists());
+    assert!(node.verifies(&pat).await);
+    node.close().await;
+}
+
+#[tokio::test]
+async fn the_sweep_withdraws_a_released_directory_whose_record_left_released() {
+    let node = Node::new("remote_sweep_stale_release").await;
+    let (stale, dirs, pat) = node.released_dir(SessionState::Running).await;
+
+    let (swept, killed) = node.sweep().await;
+
+    assert_eq!(swept, 1, "a re-launch the server stopped in is withdrawn");
+    assert_eq!(
+        killed,
+        vec![role_cgroup_leaf(&stale), checkout_cgroup_leaf(&stale)]
+    );
+    assert!(!dirs.data.exists());
+    assert!(
+        !dirs.released_marker().exists(),
+        "the stale marker goes with it"
+    );
+    assert!(!dirs.engine_session().exists());
+    assert!(!node.verifies(&pat).await);
+    assert_eq!(
+        node.sessions.record_state(&stale).await.unwrap(),
+        Some(SessionState::Failed)
+    );
+    node.close().await;
+}
+
+#[tokio::test]
+async fn the_next_turn_follows_the_last_recorded_one() {
+    let node = Node::new("remote_next_turn").await;
+    let context_id = ContextId::generate();
+    node.recorded(&context_id, SessionState::Running).await;
+    assert_eq!(
+        node.sessions.next_turn(&context_id).await.unwrap(),
+        TurnIndex(1),
+        "an empty log opens turn 1"
+    );
+    let user_message = |id: &str| AgUiEvent::TextMessageStart {
+        timestamp: chrono::Utc::now(),
+        payload: TextMessageStartPayload {
+            message_id: MessageId::new(id),
+            role: MessageRole::User,
+        },
+    };
+    node.sessions
+        .append_next(&context_id, TurnIndex(1), vec![user_message("m-1")])
+        .await
+        .unwrap();
+    assert_eq!(
+        node.sessions.next_turn(&context_id).await.unwrap(),
+        TurnIndex(2)
+    );
+    node.sessions
+        .append_next(&context_id, TurnIndex(2), vec![user_message("m-2")])
+        .await
+        .unwrap();
+    assert_eq!(
+        node.sessions.next_turn(&context_id).await.unwrap(),
+        TurnIndex(3)
+    );
+    node.close().await;
 }

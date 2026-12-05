@@ -27,6 +27,7 @@ use std::time::Duration;
 
 use systemprompt_agent_runs::remote::{CheckoutLeaf, run_bounded, run_captured};
 use systemprompt_agent_runs::{RemoteRuntimeConfig, RemoteStartError};
+use systemprompt_identifiers::InstanceId;
 use tokio::process::Command;
 
 const FAKE_GIT: &str = r#"
@@ -87,7 +88,8 @@ async fn a_clone_past_its_timeout_is_killed_with_every_process_it_started() {
     let dir = tempfile::tempdir().unwrap();
     let workspace = dir.path().join("workspace");
     std::fs::create_dir_all(&workspace).unwrap();
-    let mut limits = RemoteRuntimeConfig::provisional(dir.path()).checkout;
+    let mut limits =
+        RemoteRuntimeConfig::provisional(dir.path(), InstanceId::new("test-node")).checkout;
     limits.timeout = Duration::from_secs(1);
     let started = std::time::Instant::now();
     let refused = run_bounded(fake_git(&workspace, None), &workspace, &limits)
@@ -110,7 +112,8 @@ async fn a_clone_past_its_size_bound_is_killed_with_every_process_it_started() {
     let dir = tempfile::tempdir().unwrap();
     let workspace = dir.path().join("workspace");
     std::fs::create_dir_all(&workspace).unwrap();
-    let mut limits = RemoteRuntimeConfig::provisional(dir.path()).checkout;
+    let mut limits =
+        RemoteRuntimeConfig::provisional(dir.path(), InstanceId::new("test-node")).checkout;
     limits.max_bytes = 64 * 1024;
     let refused = run_bounded(fake_git(&workspace, Some(1024 * 1024)), &workspace, &limits)
         .await
@@ -131,7 +134,8 @@ async fn a_clone_past_its_size_bound_is_killed_with_every_process_it_started() {
 #[tokio::test]
 async fn a_clone_that_ends_in_time_reports_its_status() {
     let dir = tempfile::tempdir().unwrap();
-    let limits = RemoteRuntimeConfig::provisional(dir.path()).checkout;
+    let limits =
+        RemoteRuntimeConfig::provisional(dir.path(), InstanceId::new("test-node")).checkout;
     let mut command = Command::new("/bin/sh");
     command.args(["-c", "exit 3"]);
     let status = run_bounded(command, dir.path(), &limits).await.unwrap();
@@ -233,7 +237,8 @@ async fn a_checkout_helper_that_calls_setsid_dies_with_the_checkout_leaf() {
         .args(["-c", ESCAPING_HELPER, "escaping-git"])
         .arg(&workspace)
         .kill_on_drop(true);
-    let mut limits = RemoteRuntimeConfig::provisional(dir.path()).checkout;
+    let mut limits =
+        RemoteRuntimeConfig::provisional(dir.path(), InstanceId::new("test-node")).checkout;
     limits.timeout = Duration::from_secs(1);
     let refused = run_bounded(command, &workspace, &limits).await.unwrap_err();
     assert!(

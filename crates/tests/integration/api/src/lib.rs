@@ -102,6 +102,8 @@ mod routes_bridge_sessions_device;
 #[cfg(test)]
 mod routes_remote_opt_in;
 #[cfg(test)]
+mod routes_remote_release;
+#[cfg(test)]
 mod routes_remote_sessions;
 #[cfg(test)]
 mod routes_session_widenings;

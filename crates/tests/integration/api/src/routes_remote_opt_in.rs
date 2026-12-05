@@ -13,7 +13,7 @@ use anyhow::Result;
 use systemprompt::remote::HeadlessRoleLauncher;
 use systemprompt_agent_runs::approvals::ApprovalLinkRepository;
 use systemprompt_agent_runs::credentials::RunCredentialService;
-use systemprompt_agent_runs::remote::{HeldTargets, RemoteRunParts, SessionGrants};
+use systemprompt_agent_runs::remote::{HeldTargets, RemoteRunParts, SessionGrants, StartOrigin};
 use systemprompt_agent_runs::repository::RunCredentialRepositories;
 use systemprompt_agent_runs::sessions::SessionRepository;
 use systemprompt_agent_runs::{
@@ -23,7 +23,7 @@ use systemprompt_agent_runs::{
 use systemprompt_database::DbPool;
 use systemprompt_engine::environment::sandbox::{self, REMOTE_GUARANTEES};
 use systemprompt_governance::policy::ApprovalRepository;
-use systemprompt_identifiers::{AgentName, UserId};
+use systemprompt_identifiers::{AgentName, InstanceId, UserId};
 use systemprompt_manifest::profile::RemoteProfile;
 use systemprompt_models::sessions::{
     ClientSurface, ExecutionMode, ModeAvailability, ModeUnavailable, RemoteIsolation,
@@ -119,7 +119,8 @@ async fn remote_is_off_unless_the_profile_switches_it_on() -> Result<()> {
     let parent = std::env::var_os(CGROUP_PARENT_ENV).map(PathBuf::from);
     let mut unswitched = absent.clone();
     unswitched.cgroup_parent = parent;
-    let config = RemoteRuntimeConfig::provisional(root.path()).with_operator(&unswitched);
+    let config = RemoteRuntimeConfig::provisional(root.path(), InstanceId::new("test-node"))
+        .with_operator(&unswitched);
     assert!(!config.enabled);
     let remote = handler(&pool, config);
 
@@ -134,6 +135,7 @@ async fn remote_is_off_unless_the_profile_switches_it_on() -> Result<()> {
             &UserId::new("remote-opt-in-off"),
             chat(),
             SessionGrants::OwnerDecides,
+            StartOrigin::Route,
         )
         .await
         .expect_err("a start is refused while Remote is off");
@@ -150,7 +152,7 @@ async fn remote_is_off_unless_the_profile_switches_it_on() -> Result<()> {
 #[test]
 fn the_operator_caps_reach_the_runtime_config() -> Result<()> {
     let root = tempfile::tempdir()?;
-    let provisional = RemoteRuntimeConfig::provisional(root.path());
+    let provisional = RemoteRuntimeConfig::provisional(root.path(), InstanceId::new("test-node"));
     assert_eq!(
         provisional.per_user_sessions,
         RemoteProfile::DEFAULT_PER_USER_SESSIONS
@@ -172,7 +174,7 @@ fn the_operator_caps_reach_the_runtime_config() -> Result<()> {
 #[test]
 fn the_switch_moves_only_the_operator_fields() -> Result<()> {
     let root = tempfile::tempdir()?;
-    let provisional = RemoteRuntimeConfig::provisional(root.path());
+    let provisional = RemoteRuntimeConfig::provisional(root.path(), InstanceId::new("test-node"));
     let parent = PathBuf::from("/sys/fs/cgroup/systemprompt");
     let switched = provisional
         .clone()
@@ -195,7 +197,7 @@ async fn an_opt_in_with_a_delegated_parent_offers_the_nodes_own_answer() -> Resu
     };
     let (pool, _ctx) = setup_ctx().await?;
     let root = tempfile::tempdir()?;
-    let config = RemoteRuntimeConfig::provisional(root.path())
+    let config = RemoteRuntimeConfig::provisional(root.path(), InstanceId::new("test-node"))
         .with_operator(&operator(true, Some(parent.clone())));
     let remote = handler(&pool, config);
 
@@ -222,7 +224,8 @@ async fn an_opt_in_with_a_delegated_parent_offers_the_nodes_own_answer() -> Resu
 async fn an_opt_in_without_a_parent_refuses_every_start() -> Result<()> {
     let (pool, _ctx) = setup_ctx().await?;
     let root = tempfile::tempdir()?;
-    let config = RemoteRuntimeConfig::provisional(root.path()).with_operator(&operator(true, None));
+    let config = RemoteRuntimeConfig::provisional(root.path(), InstanceId::new("test-node"))
+        .with_operator(&operator(true, None));
     assert!(config.enabled);
     let remote = handler(&pool, config);
 
@@ -237,6 +240,7 @@ async fn an_opt_in_without_a_parent_refuses_every_start() -> Result<()> {
             &UserId::new("remote-opt-in-no-parent"),
             chat(),
             SessionGrants::OwnerDecides,
+            StartOrigin::Route,
         )
         .await
         .expect_err("a start with no cgroup parent is refused");

@@ -142,6 +142,8 @@ fn sandboxed(workspace: &std::path::Path, data_root: PathBuf) -> SandboxedReques
             data_root: Some(data_root),
             sync_timeout: Duration::from_secs(5),
             timeout: None,
+            resume: None,
+            release_on_idle: false,
         },
         instance: "http://127.0.0.1:9".to_owned(),
         token: Zeroizing::new("token".to_owned()),

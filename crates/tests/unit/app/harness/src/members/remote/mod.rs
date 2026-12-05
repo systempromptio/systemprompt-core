@@ -5,7 +5,7 @@
 mod access_tests;
 mod ledger_tests;
 mod live_tests;
-mod support;
+pub(crate) mod support;
 mod tunnel_tests;
 mod turns_tests;
 mod wire_tests;

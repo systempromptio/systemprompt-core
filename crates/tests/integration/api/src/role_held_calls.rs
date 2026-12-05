@@ -96,6 +96,7 @@ pub(super) async fn session(state: &Ledger, owner: &UserId) -> Result<ContextId>
             provenance: &SessionProvenance::Instance,
             isolation: Some(RemoteIsolation::Sandbox),
             workspace: &WorkspaceSource::None,
+            node_id: None,
         })
         .await?;
     Ok(context_id)

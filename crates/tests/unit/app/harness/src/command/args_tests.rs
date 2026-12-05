@@ -380,3 +380,64 @@ fn control_is_refused_beside_the_arguments_that_answer_permission_requests() {
         }
     }
 }
+
+fn remote(list: &[&str]) -> systemprompt_harness::command::RemoteArgs {
+    match parse(args(list)).unwrap() {
+        Command::Remote(remote) => *remote,
+        other => panic!("expected remote, got {other:?}"),
+    }
+}
+
+#[test]
+fn remote_names_the_engine_session_a_relaunch_resumes() {
+    let id = systemprompt_identifiers::engine::SessionId::mint(
+        &systemprompt_identifiers::engine::IdClock::new(),
+    );
+    let base = [
+        "remote",
+        "--instance",
+        "https://demo.example",
+        "--workspace",
+        "/w",
+        "--prompt",
+        "p",
+    ];
+    assert_eq!(remote(&base).resume, None);
+    let mut resumed = base.to_vec();
+    resumed.extend(["--resume", id.as_str()]);
+    assert_eq!(remote(&resumed).resume, Some(id));
+}
+
+#[test]
+fn remote_refuses_a_resume_that_is_not_a_session_id() {
+    let error = refusal(&[
+        "remote",
+        "--instance",
+        "https://demo.example",
+        "--workspace",
+        "/w",
+        "--prompt",
+        "p",
+        "--resume",
+        "not-a-session",
+    ]);
+    assert!(
+        matches!(
+            error,
+            UsageError::Invalid {
+                flag: "--resume",
+                ..
+            }
+        ),
+        "{error:?}"
+    );
+}
+
+#[test]
+fn run_does_not_take_resume() {
+    let error = refusal(&["run", "--workspace", "/w", "--prompt", "p", "--resume", "x"]);
+    assert!(
+        matches!(error, UsageError::UnknownArgument { .. }),
+        "{error:?}"
+    );
+}

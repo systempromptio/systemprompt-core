@@ -190,6 +190,8 @@ pub async fn drive(
         data_root: Some(root),
         sync_timeout: SYNC_TIMEOUT,
         timeout: Some(RUN_TIMEOUT),
+        resume: None,
+        release_on_idle: false,
     };
     let (controls, feed) = mpsc::unbounded_channel();
     let (lines, received) = mpsc::unbounded_channel();

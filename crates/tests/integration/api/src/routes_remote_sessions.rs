@@ -7,6 +7,7 @@
 //! bound is killed and its session recorded failed with the reason, and a
 //! checkout on a node with no cgroup parent is refused before it is fetched.
 
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -34,8 +35,8 @@ use systemprompt_database::DbPool;
 use systemprompt_governance::policy::{
     ApprovalRepository, GovernanceConfig, GovernanceEngine, PolicyCatalog,
 };
-use systemprompt_identifiers::engine::{IdClock, PermissionId};
-use systemprompt_identifiers::{CallId, ContextId, MessageId, UserId};
+use systemprompt_identifiers::engine::{IdClock, PermissionId, SessionId as EngineSessionId};
+use systemprompt_identifiers::{CallId, ContextId, InstanceId, MessageId, UserId};
 use systemprompt_manifest::profile::RemoteProfile;
 use systemprompt_models::agui::{
     AgUiEvent, CustomPayload, GenericCustomPayload, MessageRole, TextMessageContentPayload,
@@ -52,6 +53,7 @@ use systemprompt_test_fixtures::{
 use systemprompt_traits::{BackgroundTasks, ConfigWatch, Dependencies};
 use systemprompt_users::UserRepository;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader, DuplexStream};
+use tokio::sync::Notify;
 use tower::ServiceExt;
 
 use super::common::{body_to_string, empty_get, json_post, request_context, setup_ctx};
@@ -60,7 +62,25 @@ const EVIDENCE_ENV: &str = "S4B2_EVIDENCE";
 const PER_NODE_SESSIONS: u32 = 4;
 
 type Replies = Arc<Mutex<Vec<RemoteRoleControl>>>;
-type Ends = Arc<Mutex<Vec<RoleEnd>>>;
+pub(super) type Ends = Arc<Mutex<Vec<RoleEnd>>>;
+pub(super) type Launches = Arc<Mutex<Vec<Launched>>>;
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(super) enum Script {
+    #[default]
+    Finish,
+    TurnEnd,
+    AskThenTurnEnd,
+    HoldThroughTurnEnd,
+}
+
+#[derive(Debug, Clone)]
+pub(super) struct Launched {
+    pub(super) resume: Option<EngineSessionId>,
+    pub(super) data_root: PathBuf,
+    pub(super) data_kept: bool,
+    pub(super) prompt: String,
+}
 
 struct ScriptedRole {
     available: bool,
@@ -70,6 +90,9 @@ struct ScriptedRole {
     revoke_fails: bool,
     writes: Option<usize>,
     ends: Ends,
+    script: Script,
+    launches: Launches,
+    gate: Option<Arc<Notify>>,
 }
 
 struct ScriptGuard {
@@ -131,28 +154,64 @@ async fn emit(out: &mut DuplexStream, lines: &[RemoteRoleLine]) {
     }
 }
 
+fn asked(call_id: CallId) -> RemoteRoleLine {
+    RemoteRoleLine::ApprovalAsked {
+        call_id,
+        permission_id: PermissionId::mint(&IdClock::new()),
+        tool: "bash".to_owned(),
+        title: "ls".to_owned(),
+        input: json!({ "command": "ls" }),
+        target: None,
+    }
+}
+
+async fn turn(
+    mut out: DuplexStream,
+    input: DuplexStream,
+    nth: usize,
+    session: EngineSessionId,
+    gate: Option<Arc<Notify>>,
+) {
+    let _input = input;
+    emit(
+        &mut out,
+        &text(&format!("m-turn-{nth}"), "The turn is done."),
+    )
+    .await;
+    emit(&mut out, &[RemoteRoleLine::TurnEnded { session }]).await;
+    if let Some(gate) = gate {
+        gate.notified().await;
+    }
+}
+
+async fn hold(
+    mut out: DuplexStream,
+    input: DuplexStream,
+    call_id: CallId,
+    session: EngineSessionId,
+) {
+    let mut input = BufReader::new(input).lines();
+    emit(
+        &mut out,
+        &[asked(call_id), RemoteRoleLine::TurnEnded { session }],
+    )
+    .await;
+    emit(&mut out, &text("m-after", "Still holding the call.")).await;
+    let _ = input.next_line().await;
+}
+
 async fn script(
     mut out: DuplexStream,
     input: DuplexStream,
     call_id: CallId,
     replies: Replies,
     prelude: Vec<RemoteRoleLine>,
+    last: RemoteRoleLine,
 ) {
     let mut input = BufReader::new(input).lines();
     emit(&mut out, &prelude).await;
     emit(&mut out, &text("m-1", "I will list the workspace.")).await;
-    emit(
-        &mut out,
-        &[RemoteRoleLine::ApprovalAsked {
-            call_id,
-            permission_id: PermissionId::mint(&IdClock::new()),
-            tool: "bash".to_owned(),
-            title: "ls".to_owned(),
-            input: json!({ "command": "ls" }),
-            target: None,
-        }],
-    )
-    .await;
+    emit(&mut out, &[asked(call_id)]).await;
     let Ok(Some(line)) = input.next_line().await else {
         return;
     };
@@ -171,14 +230,14 @@ async fn script(
         "Not run."
     };
     emit(&mut out, &text("m-2", words)).await;
-    emit(
-        &mut out,
-        &[RemoteRoleLine::Finished {
-            outcome: RemoteRoleOutcome::Completed,
-            message: None,
-        }],
-    )
-    .await;
+    emit(&mut out, &[last]).await;
+}
+
+fn finished() -> RemoteRoleLine {
+    RemoteRoleLine::Finished {
+        outcome: RemoteRoleOutcome::Completed,
+        message: None,
+    }
 }
 
 #[async_trait]
@@ -208,13 +267,36 @@ impl RoleLauncher for ScriptedRole {
             .call_id
             .clone()
             .unwrap_or_else(|| CallId::new(format!("call-{}", launch.context_id)));
-        let task = tokio::spawn(script(
-            role_out,
-            role_in,
-            call_id,
-            Arc::clone(&self.replies),
-            self.prelude.clone(),
-        ));
+        let nth = self.record_launch(&launch);
+        let session = launch
+            .resume
+            .cloned()
+            .unwrap_or_else(|| EngineSessionId::mint(&IdClock::new()));
+        let replies = Arc::clone(&self.replies);
+        let prelude = self.prelude.clone();
+        let task = match self.script {
+            Script::Finish => tokio::spawn(script(
+                role_out,
+                role_in,
+                call_id,
+                replies,
+                prelude,
+                finished(),
+            )),
+            Script::AskThenTurnEnd => tokio::spawn(script(
+                role_out,
+                role_in,
+                call_id,
+                replies,
+                prelude,
+                RemoteRoleLine::TurnEnded { session },
+            )),
+            Script::TurnEnd => {
+                let gate = self.gate.clone().filter(|_| launch.resume.is_none());
+                tokio::spawn(turn(role_out, role_in, nth, session, gate))
+            },
+            Script::HoldThroughTurnEnd => tokio::spawn(hold(role_out, role_in, call_id, session)),
+        };
         Ok(RoleProcess {
             output: Box::new(BufReader::new(instance_in)),
             input: Box::new(instance_out),
@@ -227,24 +309,48 @@ impl RoleLauncher for ScriptedRole {
     }
 }
 
-struct Remote {
+impl ScriptedRole {
+    fn record_launch(&self, launch: &RoleLaunch<'_>) -> usize {
+        let data_kept =
+            std::fs::read_dir(launch.data_root).is_ok_and(|mut dir| dir.next().is_some());
+        let mut launches = self.launches.lock().expect("launches");
+        launches.push(Launched {
+            resume: launch.resume.cloned(),
+            data_root: launch.data_root.to_path_buf(),
+            data_kept,
+            prompt: launch.prompt.to_owned(),
+        });
+        let nth = launches.len();
+        drop(launches);
+        if self.script != Script::Finish {
+            std::fs::create_dir_all(launch.data_root).expect("the role opens its data root");
+            std::fs::write(launch.data_root.join(format!("turn-{nth}")), b"kept")
+                .expect("the role writes into its data root");
+        }
+        nth
+    }
+}
+
+pub(super) struct Remote {
     sessions_router: Router,
     approvals_router: Router,
     replies: Replies,
-    ends: Ends,
-    config: RemoteRuntimeConfig,
+    pub(super) ends: Ends,
+    pub(super) launches: Launches,
+    pub(super) handler: RemoteRunHandler,
+    pub(super) config: RemoteRuntimeConfig,
     _root: tempfile::TempDir,
     _kernel: Arc<systemprompt_runtime::Kernel>,
 }
 
 impl Remote {
-    fn sessions_as(&self, user: &UserId) -> Router {
+    pub(super) fn sessions_as(&self, user: &UserId) -> Router {
         self.sessions_router
             .clone()
             .layer(Extension(request_context(user.as_str())))
     }
 
-    fn approvals_as(&self, user: &UserId) -> Router {
+    pub(super) fn approvals_as(&self, user: &UserId) -> Router {
         self.approvals_router
             .clone()
             .layer(Extension(request_context(user.as_str())))
@@ -264,9 +370,12 @@ impl Remote {
 }
 
 #[derive(Default)]
-struct Mount {
-    unavailable: bool,
-    per_user: Option<u32>,
+pub(super) struct Mount {
+    pub(super) unavailable: bool,
+    pub(super) per_user: Option<u32>,
+    pub(super) per_node: Option<u32>,
+    pub(super) script: Script,
+    pub(super) gate: Option<Arc<Notify>>,
     disabled: bool,
     prelude: Vec<RemoteRoleLine>,
     call_id: Option<CallId>,
@@ -287,10 +396,13 @@ fn mount(pool: &DbPool, available: bool, per_user: u32) -> Result<Remote> {
     )
 }
 
-fn mount_with(pool: &DbPool, mount: Mount) -> Result<Remote> {
+pub(super) fn mount_with(pool: &DbPool, mount: Mount) -> Result<Remote> {
     let Mount {
         unavailable,
         per_user,
+        per_node,
+        script,
+        gate,
         disabled,
         prelude,
         call_id,
@@ -303,12 +415,13 @@ fn mount_with(pool: &DbPool, mount: Mount) -> Result<Remote> {
     let per_user = per_user.unwrap_or(2);
     let enabled = !disabled;
     let root = tempfile::tempdir()?;
-    let mut config = RemoteRuntimeConfig::provisional(root.path()).with_operator(&RemoteProfile {
-        enabled,
-        per_user_sessions: per_user,
-        per_node_sessions: PER_NODE_SESSIONS,
-        ..RemoteProfile::default()
-    });
+    let mut config = RemoteRuntimeConfig::provisional(root.path(), InstanceId::new("test-node"))
+        .with_operator(&RemoteProfile {
+            enabled,
+            per_user_sessions: per_user,
+            per_node_sessions: per_node.unwrap_or(PER_NODE_SESSIONS),
+            ..RemoteProfile::default()
+        });
     let running = RemoteSessions::new(config.per_node_sessions);
     let sessions = SessionService::new(
         SessionRepository::new(pool),
@@ -332,6 +445,7 @@ fn mount_with(pool: &DbPool, mount: Mount) -> Result<Remote> {
     }
     let replies: Replies = Arc::default();
     let ends: Ends = Arc::default();
+    let launches: Launches = Arc::default();
     let kept = config.clone();
     let remote = RemoteRunHandler::new(RemoteRunParts {
         config,
@@ -347,6 +461,9 @@ fn mount_with(pool: &DbPool, mount: Mount) -> Result<Remote> {
             revoke_fails,
             writes,
             ends: Arc::clone(&ends),
+            script,
+            launches: Arc::clone(&launches),
+            gate,
         })),
         targets: HeldTargets::new(fixture_services_view()),
         tasks: BackgroundTasks::default(),
@@ -360,7 +477,7 @@ fn mount_with(pool: &DbPool, mount: Mount) -> Result<Remote> {
             ScheduleRepository::new(pool),
             Some(remote.clone()),
         ))
-        .with(remote);
+        .with(remote.clone());
     let kernel = Arc::new(fixture_kernel(pool, seed));
     let merge = |set: systemprompt_extension::router::RouteSet| -> Result<Router> {
         Ok(set
@@ -373,13 +490,15 @@ fn mount_with(pool: &DbPool, mount: Mount) -> Result<Remote> {
         approvals_router: merge(approval_routes())?,
         replies,
         ends,
+        launches,
+        handler: remote,
         config: kept,
         _root: root,
         _kernel: kernel,
     })
 }
 
-struct Transcript(Vec<String>);
+pub(super) struct Transcript(pub(super) Vec<String>);
 
 impl Transcript {
     fn note(&mut self, request: &str, status: StatusCode, body: &str) {
@@ -395,7 +514,7 @@ impl Transcript {
     }
 }
 
-async fn send(
+pub(super) async fn send(
     app: Router,
     req: http::Request<axum::body::Body>,
     log: &mut Transcript,
@@ -407,7 +526,11 @@ async fn send(
     Ok((status, serde_json::from_str(&body).unwrap_or(Value::Null)))
 }
 
-async fn pending_call(remote: &Remote, owner: &UserId, log: &mut Transcript) -> Result<String> {
+pub(super) async fn pending_call(
+    remote: &Remote,
+    owner: &UserId,
+    log: &mut Transcript,
+) -> Result<String> {
     for _ in 0..100 {
         let (status, body) = send(
             remote.approvals_as(owner),
@@ -427,7 +550,12 @@ async fn pending_call(remote: &Remote, owner: &UserId, log: &mut Transcript) -> 
 
 /// An allow of `kind` naming the hash the held call's view shows, as a
 /// client that was shown the call sends it.
-async fn bound(remote: &Remote, owner: &UserId, call: &str, kind: &str) -> Result<Value> {
+pub(super) async fn bound(
+    remote: &Remote,
+    owner: &UserId,
+    call: &str,
+    kind: &str,
+) -> Result<Value> {
     let (status, view) = send(
         remote.approvals_as(owner),
         empty_get(&format!("/{call}")),
@@ -438,7 +566,7 @@ async fn bound(remote: &Remote, owner: &UserId, call: &str, kind: &str) -> Resul
     Ok(json!({ "decision": { "kind": kind }, "input_hash": view["input_hash"] }))
 }
 
-fn start_body() -> Value {
+pub(super) fn start_body() -> Value {
     json!({ "agent": "developer_agent", "prompt": "List the workspace", "workspace": { "kind": "none" } })
 }
 
@@ -705,7 +833,11 @@ async fn a_configured_per_user_cap_of_three_admits_the_third_and_refuses_the_fou
     Ok(())
 }
 
-async fn started(remote: &Remote, owner: &UserId, log: &mut Transcript) -> Result<String> {
+pub(super) async fn started(
+    remote: &Remote,
+    owner: &UserId,
+    log: &mut Transcript,
+) -> Result<String> {
     let (status, body) = send(
         remote.sessions_as(owner),
         json_post("/remote", start_body()),
@@ -716,7 +848,11 @@ async fn started(remote: &Remote, owner: &UserId, log: &mut Transcript) -> Resul
     Ok(body["context_id"].as_str().unwrap_or_default().to_owned())
 }
 
-async fn session_state(remote: &Remote, owner: &UserId, context_id: &str) -> Result<Value> {
+pub(super) async fn session_state(
+    remote: &Remote,
+    owner: &UserId,
+    context_id: &str,
+) -> Result<Value> {
     let (_, detail) = send(
         remote.sessions_as(owner),
         empty_get(&format!("/{context_id}")),
