@@ -5,7 +5,8 @@
 //! cannot take 400 `invalid_client_info`, and a fingerprint that names no
 //! active device of the caller 403 `device_not_enrolled`, and a device list
 //! request whose context names no admin caller 403 `admin_required`. Every
-//! other failure answers as the users member's error does in the API error model.
+//! other failure answers as the users member's error does in the API error
+//! model.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
