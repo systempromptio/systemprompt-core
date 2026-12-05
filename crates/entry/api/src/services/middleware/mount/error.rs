@@ -89,6 +89,12 @@ pub enum MountError {
     #[error("gateway route {path} lies outside its claimed gateway path {claimed}")]
     GatewayRouteOutsideClaim { path: String, claimed: &'static str },
 
+    #[error(
+        "gateway route of {owner} selects a protection layer, token gate or response contract; \
+         the gateway mount applies its own"
+    )]
+    GatewayRouteSelection { owner: ExtensionId },
+
     #[error("service nested at {base:?} by {owner}, which holds no plain install standing there")]
     ServiceNotAdmitted { base: BasePath, owner: ExtensionId },
 

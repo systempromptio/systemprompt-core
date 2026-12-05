@@ -75,7 +75,7 @@ pub use files_surface::{
 };
 #[cfg(feature = "router")]
 pub use gateway_decl::GatewayRouteDecl;
-pub use gateway_def::{GatewayDefRefusal, refused_gateway_def};
+pub use gateway_def::{GatewayDefRefusal, refused_gateway_def, refused_own_prefix_def};
 #[cfg(feature = "router")]
 pub use gateway_surface::{
     DynGatewayKeyPurposes, DynGatewayOperations, DynGatewaySurface, GatewayKeyPurposes,

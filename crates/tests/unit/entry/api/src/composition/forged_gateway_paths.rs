@@ -25,10 +25,11 @@ fn bridge_route(paths: &[&'static str]) -> AdmittedGatewayRoute {
         .collect();
     AdmittedGatewayRoute {
         owner: ExtensionId::new("notifications-http"),
-        decl: GatewayRouteDecl {
-            limits: shape.shape.limits,
-            router: gateway_set(GatewayPath::BridgeNotifications, shape.group, &routes),
-        },
+        decl: GatewayRouteDecl::new(gateway_set(
+            GatewayPath::BridgeNotifications,
+            shape.group,
+            &routes,
+        )),
     }
 }
 

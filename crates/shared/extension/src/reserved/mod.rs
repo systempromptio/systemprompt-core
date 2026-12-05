@@ -1,5 +1,6 @@
-//! The reservation mechanism and the kernel's own rows: reserved paths,
-//! built-in gateway prefixes, the kernel's CLI paths and privileged shape,
+//! The reservation mechanism and the kernel's own rows: reserved paths, the
+//! built-in gateway prefixes (the composition writes the member that holds
+//! each), the kernel's CLI paths and privileged shape,
 //! the conferral vocabulary and the host-sealed seeds an install may read.
 //!
 //! A reservation row names its holder by extension id. The kernel's own rows
@@ -49,6 +50,21 @@ pub use table::{ReservationError, ReservationParts, Reservations};
 pub const WEB_ROOT_BASE_PATH: &str = "/";
 
 pub const KERNEL_OWNER: &str = "kernel";
+
+/// A built-in gateway prefix and the core member that holds it; the
+/// composition writes one row per prefix of [`BUILTIN_GATEWAY_PREFIXES`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct GatewayPrefix {
+    pub owner: &'static str,
+    pub prefix: &'static str,
+}
+
+impl GatewayPrefix {
+    #[must_use]
+    pub const fn new(owner: &'static str, prefix: &'static str) -> Self {
+        Self { owner, prefix }
+    }
+}
 
 /// How far a [`ReservedPath`] extends.
 ///

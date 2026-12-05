@@ -108,6 +108,11 @@ pub enum CompositionError {
         owner: ExtensionId,
         prefix: &'static str,
     },
+    #[error(
+        "{owner} gateway route selects a protection layer, token gate or response contract; the \
+         gateway mount applies its own"
+    )]
+    GatewayRouteSelection { owner: ExtensionId },
     #[error("{owner} gateway route without conferral")]
     UnlistedGatewayRoute { owner: ExtensionId },
     #[error("{owner} gateway route shadows built-in {builtin}")]

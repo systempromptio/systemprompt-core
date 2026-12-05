@@ -239,17 +239,40 @@ pub fn gateway_routes(
     recheck(admitted)?;
     let mut mounted = Vec::new();
     for route in admitted.gateway_routes() {
-        let routers = route.decl.router.materialize(
-            &kernel.route_scoped(
-                &route.owner,
-                admitted
-                    .built()
-                    .standing_of(&route.owner)
-                    .unwrap_or(StandingTag::Install),
-                &[],
-            ),
-        )?;
-        for (def, router) in route.decl.router.defs().iter().zip(routers) {
+        let set = &route.decl.router;
+        if let Some(condition) = unmet_condition(set, kernel) {
+            tracing::info!(
+                owner = %route.owner,
+                condition = condition.label(),
+                reason = "mount_condition_unmet",
+                "Gateway route not mounted"
+            );
+            continue;
+        }
+        let resolved = kernel.route_scoped(
+            &route.owner,
+            admitted
+                .built()
+                .standing_of(&route.owner)
+                .unwrap_or(StandingTag::Install),
+            &[],
+        );
+        let routers = set.materialize(&resolved)?;
+        let wraps = set.materialize_wraps(&resolved)?;
+        for (def, router) in set.defs().iter().zip(routers) {
+            let router = match def.spec.limits.body {
+                BodyLimit::Named(limit) => {
+                    let bytes =
+                        wraps
+                            .named(limit)
+                            .ok_or_else(|| MountError::NamedBodyLimitUnresolved {
+                                limit,
+                                path: full_path(set.base(), def.path.as_str()),
+                            })?;
+                    router.layer(DefaultBodyLimit::max(bytes))
+                },
+                BodyLimit::Default | BodyLimit::Agent | BodyLimit::Bytes(_) => router,
+            };
             mounted.push(MountedGatewayRoute {
                 router,
                 protection: protection_of(&def.spec),

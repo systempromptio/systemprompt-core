@@ -65,12 +65,11 @@ fn bridge_route() -> AdmittedGatewayRoute {
     let spec = RouteSpec::new(shape.shape.policy, shape.shape.context, shape.shape.limits);
     AdmittedGatewayRoute {
         owner: ExtensionId::new("notifications-http"),
-        decl: GatewayRouteDecl {
-            limits: shape.shape.limits,
-            router: RouteSet::gateway::<ProbeState>(GatewayPath::BridgeNotifications, shape.group)
+        decl: GatewayRouteDecl::new(
+            RouteSet::gateway::<ProbeState>(GatewayPath::BridgeNotifications, shape.group)
                 .route(http::Method::GET, GATEWAY_RELATIVE_WHOAMI, whoami, spec)
                 .build(),
-        },
+        ),
     }
 }
 

@@ -44,39 +44,39 @@ conferral	identity-plugin-tokens	oauth	identity-http	Arc<dyn PluginTokenMinter>
 conferral	identity-sign-in-sessions	users	identity-http	Arc<dyn SessionProvider>
 conferral	identity-signing-keys	kernel	identity-http	host-seed
 conferral	identity-token-authority	kernel	identity-http	host-seed
-gateway-prefix	kernel	/
-gateway-prefix	kernel	/auth/bridge/capabilities
-gateway-prefix	kernel	/auth/bridge/oauth-client
-gateway-prefix	kernel	/auth/bridge/pat
-gateway-prefix	kernel	/auth/bridge/session
-gateway-prefix	kernel	/auth/bridge/session-pat
-gateway-prefix	kernel	/bridge/device
-gateway-prefix	kernel	/bridge/download
-gateway-prefix	kernel	/bridge/drive/blob
-gateway-prefix	kernel	/bridge/drive/changes
-gateway-prefix	kernel	/bridge/drive/commit
-gateway-prefix	kernel	/bridge/drive/manifest
-gateway-prefix	kernel	/bridge/drive/move
-gateway-prefix	kernel	/bridge/drive/presence
-gateway-prefix	kernel	/bridge/drive/proposals
-gateway-prefix	kernel	/bridge/drive/token
-gateway-prefix	kernel	/bridge/drive/trash
-gateway-prefix	kernel	/bridge/heartbeat
-gateway-prefix	kernel	/bridge/latest
-gateway-prefix	kernel	/bridge/manifest
-gateway-prefix	kernel	/bridge/plugins
-gateway-prefix	kernel	/bridge/profile
-gateway-prefix	kernel	/bridge/pubkey
-gateway-prefix	kernel	/bridge/stream
-gateway-prefix	kernel	/bridge/whoami
-gateway-prefix	kernel	/chat/completions
-gateway-prefix	kernel	/harness/download
-gateway-prefix	kernel	/harness/latest
-gateway-prefix	kernel	/me/provider-credentials
-gateway-prefix	kernel	/messages
-gateway-prefix	kernel	/models
-gateway-prefix	kernel	/otel
-gateway-prefix	kernel	/responses
+gateway-prefix	files-http	/bridge/drive/blob
+gateway-prefix	files-http	/bridge/drive/changes
+gateway-prefix	files-http	/bridge/drive/commit
+gateway-prefix	files-http	/bridge/drive/manifest
+gateway-prefix	files-http	/bridge/drive/move
+gateway-prefix	files-http	/bridge/drive/presence
+gateway-prefix	files-http	/bridge/drive/proposals
+gateway-prefix	files-http	/bridge/drive/token
+gateway-prefix	files-http	/bridge/drive/trash
+gateway-prefix	gateway-http	/
+gateway-prefix	gateway-http	/bridge/device
+gateway-prefix	gateway-http	/bridge/download
+gateway-prefix	gateway-http	/bridge/heartbeat
+gateway-prefix	gateway-http	/bridge/latest
+gateway-prefix	gateway-http	/bridge/manifest
+gateway-prefix	gateway-http	/bridge/plugins
+gateway-prefix	gateway-http	/bridge/profile
+gateway-prefix	gateway-http	/bridge/pubkey
+gateway-prefix	gateway-http	/bridge/stream
+gateway-prefix	gateway-http	/bridge/whoami
+gateway-prefix	gateway-http	/chat/completions
+gateway-prefix	gateway-http	/harness/download
+gateway-prefix	gateway-http	/harness/latest
+gateway-prefix	gateway-http	/me/provider-credentials
+gateway-prefix	gateway-http	/messages
+gateway-prefix	gateway-http	/models
+gateway-prefix	gateway-http	/otel
+gateway-prefix	gateway-http	/responses
+gateway-prefix	identity-http	/auth/bridge/capabilities
+gateway-prefix	identity-http	/auth/bridge/oauth-client
+gateway-prefix	identity-http	/auth/bridge/pat
+gateway-prefix	identity-http	/auth/bridge/session
+gateway-prefix	identity-http	/auth/bridge/session-pat
 install-conferral	admitted-models	gateway-http	Arc<dyn ConferralIssuer<dyn AdmittedModels>>
 install-conferral	agent-invocations	agent-http	Arc<dyn ConferralIssuer<dyn AgentInvoker>>
 install-conferral	broker-calls	kernel	Arc<dyn ConferralIssuer<dyn BrokerCallVerifier>>

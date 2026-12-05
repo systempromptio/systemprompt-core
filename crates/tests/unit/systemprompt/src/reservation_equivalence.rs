@@ -199,7 +199,10 @@ fn static_reservations(admitted: &Admitted) -> BTreeSet<String> {
         ));
     }
     for prefix in BUILTIN_GATEWAY_PREFIXES {
-        rows.insert(format!("gateway-prefix\tkernel\t{prefix}"));
+        rows.insert(format!(
+            "gateway-prefix\t{}\t{prefix}",
+            table.gateway_prefix_owner(prefix).unwrap_or("-")
+        ));
     }
     for sealed in table.conferrals() {
         rows.insert(format!(

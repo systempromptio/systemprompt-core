@@ -336,14 +336,11 @@ fn bridge_route(limits: RouteLimits) -> AdmittedGatewayRoute {
     let spec = RouteSpec::new(shape.shape.policy, shape.shape.context, limits);
     AdmittedGatewayRoute {
         owner: ExtensionId::new("notifications-http"),
-        decl: GatewayRouteDecl {
-            limits,
-            router: gateway_set(
-                GatewayPath::BridgeNotifications,
-                shape.group,
-                &[(http::Method::GET, "/bridge/notifications/read", spec)],
-            ),
-        },
+        decl: GatewayRouteDecl::new(gateway_set(
+            GatewayPath::BridgeNotifications,
+            shape.group,
+            &[(http::Method::GET, "/bridge/notifications/read", spec)],
+        )),
     }
 }
 
@@ -403,10 +400,7 @@ fn a_gateway_route_built_at_a_path_base_is_refused() {
     let base = BasePath::Api(ApiBase::Extension("/api/bridge-probe"));
     let route = AdmittedGatewayRoute {
         owner: ExtensionId::new("notifications-http"),
-        decl: GatewayRouteDecl {
-            limits,
-            router: set(base, shape.group, &[(http::Method::GET, "/", spec)]),
-        },
+        decl: GatewayRouteDecl::new(set(base, shape.group, &[(http::Method::GET, "/", spec)])),
     };
     assert!(matches!(
         recheck(&forged(vec![], vec![route])),

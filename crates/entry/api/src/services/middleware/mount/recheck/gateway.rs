@@ -1,5 +1,8 @@
 //! The re-check of an admitted gateway route against the gateway shapes of the
-//! reservation table and the built-in gateway prefixes.
+//! reservation table and the built-in gateway prefixes: each def's shape is a
+//! gateway-route shape its owner holds at the claim, a def at the own-prefixes
+//! claim lies under a built-in prefix its owner holds, and a gateway route
+//! selects no protection layer, token gate or response contract.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -9,7 +12,8 @@ use std::collections::HashMap;
 use systemprompt_extension::admitted::AdmittedGatewayRoute;
 use systemprompt_extension::reserved::{BUILTIN_GATEWAY_PREFIXES, Reservations};
 use systemprompt_extension::router::{
-    Allowance, BaseRef, GatewayDefRefusal, path_covers, refused_gateway_def,
+    Allowance, BaseRef, GatewayDefRefusal, GatewayPath, RouteDef, path_covers, refused_gateway_def,
+    refused_own_prefix_def,
 };
 use systemprompt_identifiers::ExtensionId;
 use systemprompt_models::modules::ApiPaths;
@@ -26,16 +30,28 @@ pub(super) fn recheck_gateway_route(
         return Err(MountError::RouteSetKind(route.decl.router.base()));
     };
     let base = BaseRef::Gateway(path);
-    let relative = ApiPaths::gateway_relative(path.path());
-    if let Some(builtin) = BUILTIN_GATEWAY_PREFIXES
-        .iter()
-        .copied()
-        .find(|prefix| path_covers(relative, prefix))
-    {
-        return Err(MountError::GatewayShadowsBuiltin(builtin));
+    if route.decl.router.selects_anything() {
+        return Err(MountError::GatewayRouteSelection {
+            owner: route.owner.clone(),
+        });
+    }
+    if path != GatewayPath::OwnPrefixes {
+        let relative = ApiPaths::gateway_relative(path.path());
+        if let Some(builtin) = BUILTIN_GATEWAY_PREFIXES
+            .iter()
+            .copied()
+            .find(|prefix| path_covers(relative, prefix))
+        {
+            return Err(MountError::GatewayShadowsBuiltin(builtin));
+        }
     }
     for def in route.decl.router.defs() {
-        match refused_gateway_def(path, def) {
+        let refusal = if path == GatewayPath::OwnPrefixes {
+            refused_own_prefix_def(table, route.owner.as_str(), def)
+        } else {
+            refused_gateway_def(path, def)
+        };
+        match refusal {
             Some(GatewayDefRefusal::UnderBuiltin { path, builtin }) => {
                 return Err(MountError::GatewayRouteUnderBuiltin { path, builtin });
             },
@@ -45,23 +61,33 @@ pub(super) fn recheck_gateway_route(
             None => {},
         }
     }
-    let entry = table
+    for def in route.decl.router.defs() {
+        let entry = listed_shape(table, route, base, def, true)
+            .or_else(|| listed_shape(table, route, base, def, false))
+            .ok_or(MountError::UnlistedPrivilege {
+                base,
+                allowance: Allowance::GatewayRoute,
+            })?;
+        check_owner(base, &route.owner, entry, holders)?;
+    }
+    Ok(())
+}
+
+fn listed_shape(
+    table: Reservations,
+    route: &AdmittedGatewayRoute,
+    base: BaseRef,
+    def: &RouteDef,
+    own: bool,
+) -> Option<&'static str> {
+    table
         .shapes()
         .find(|entry| {
             entry.base == base
                 && entry.allowance == Allowance::GatewayRoute
                 && entry.group == route.decl.router.group()
-                && entry.shape.limits == route.decl.limits
-                && route
-                    .decl
-                    .router
-                    .defs()
-                    .iter()
-                    .all(|def| def.spec.shape() == entry.shape)
+                && entry.shape == def.spec.shape()
+                && (!own || entry.owner == route.owner.as_str())
         })
-        .ok_or(MountError::UnlistedPrivilege {
-            base,
-            allowance: Allowance::GatewayRoute,
-        })?;
-    check_owner(base, &route.owner, entry.owner, holders)
+        .map(|entry| entry.owner)
 }
