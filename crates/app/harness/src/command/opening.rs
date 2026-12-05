@@ -1,6 +1,7 @@
-//! How a run opens its session: a new unconfined one, the remote role's own
-//! session re-opened on a relaunch, or, in a confined runtime, the session
-//! its launcher started it for.
+//! How a run opens its session: a new unconfined one, a new one holding
+//! session rules from its start (the remote role's first launch), the remote
+//! role's own session re-opened on a relaunch with the rules it holds, or, in
+//! a confined runtime, the session its launcher started it for.
 //!
 //! A confined runtime states its launcher's confinement to the engine first,
 //! which the kernel must confirm, then starts its `Sandboxed` session on the
@@ -17,6 +18,7 @@
 
 use std::path::Path;
 
+use systemprompt_engine::config::Ruleset;
 use systemprompt_engine::environment::availability::{
     AdministratorModePolicy, AvailabilityInputs, RuntimeSurface,
 };
@@ -33,6 +35,7 @@ use crate::command::stop::Stop;
 
 pub(crate) enum Opening {
     Create,
+    CreateRuled(Ruleset),
     Reopen(SessionId),
     Confined(Box<ConfinedLaunch>),
 }
@@ -48,6 +51,10 @@ impl Opening {
         match self {
             Self::Create => engine
                 .create(workspace)
+                .await
+                .map_err(|error| Stop::of_engine(&error)),
+            Self::CreateRuled(rules) => engine
+                .create_ruled(workspace, rules)
                 .await
                 .map_err(|error| Stop::of_engine(&error)),
             Self::Reopen(id) => reopen(engine, id).await,

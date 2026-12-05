@@ -9,7 +9,7 @@ use std::path::Path;
 use std::sync::{Arc, Weak};
 use std::time::Duration;
 
-use crate::config::{AgentDef, Command, Skill};
+use crate::config::{AgentDef, Command, Ruleset, Skill};
 use crate::environment::ExecutionMode;
 use crate::mcp::StatusMap;
 use crate::store::{MessageId, SessionId, Store};
@@ -69,6 +69,16 @@ impl Engine {
 
     pub async fn create(&self, directory: &Path) -> Result<Session, EngineError> {
         session::create(&self.inner, directory, None, None, None).await
+    }
+
+    pub async fn create_ruled(
+        &self,
+        directory: &Path,
+        rules: &Ruleset,
+    ) -> Result<Session, EngineError> {
+        let created = session::create(&self.inner, directory, None, None, None).await?;
+        self.inner.add_session_rules(&created.id, rules).await?;
+        self.inner.session(&created.id).await
     }
 
     pub async fn start(&self, request: SessionStart<'_>) -> Result<Session, EngineError> {
