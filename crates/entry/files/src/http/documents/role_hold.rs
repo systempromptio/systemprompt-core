@@ -14,10 +14,18 @@
 //! refused `write_not_holdable`, and a host without the ledger refuses
 //! every role write `approval_unavailable`.
 //!
+//! Before the ledger is asked, the document layer judges the write with the
+//! decision the write itself runs (`DocumentService::check_drive_write`): a
+//! write the access rules or the agent policy refuse this role (a trash or
+//! move with no `Trash` or `Administer` capability, say) is refused with
+//! the document layer's own refusal and the allow stays unspent. A role
+//! that cannot read the document gets the not-found a read gets.
+//!
 //! The allow is spent before the write runs, so a write that fails then
-//! (a stale base, a cap, a missing node) has used it: that failure is
-//! answered `409` [`HELD_WRITE_FAILED`] instead of its own error, so the
-//! role knows the allow is gone and asks its owner again (`HeldWrite`).
+//! (a stale base, a name taken, a rule that changed since the check) has
+//! used it: that failure is answered `409` [`HELD_WRITE_FAILED`] instead of
+//! its own error, so the role knows the allow is gone and asks its owner
+//! again (`HeldWrite`).
 //!
 //! A role's request to any other write route is refused before its handler
 //! ([`refuse_unmapped`] on the document routes, [`refuse_role_writes`] on
@@ -43,6 +51,7 @@ use systemprompt_models::{ApiPaths, RequestContext};
 use systemprompt_traits::{HeldCallAdmission, HeldCallClaim, HeldHolder};
 
 use super::DocumentsState;
+use super::caller::Caller;
 
 pub const MAPPED: [(&str, &str); 5] = [
     ("POST", "/"),
@@ -100,6 +109,7 @@ pub fn is_role_request(req_ctx: &RequestContext) -> bool {
 pub(super) async fn admit(
     state: &DocumentsState,
     req_ctx: &RequestContext,
+    who: &Caller,
     headers: &HeaderMap,
     write: Option<DriveWrite>,
 ) -> DocumentsResult<HeldWrite> {
@@ -127,6 +137,10 @@ pub(super) async fn admit(
     let Some(held) = state.held.as_ref() else {
         return Err(unavailable());
     };
+    state
+        .service
+        .check_drive_write(&who.user, &write, &who.trace)
+        .await?;
     let arguments = match serde_json::to_value(&write) {
         Ok(arguments) => arguments,
         Err(error) => {

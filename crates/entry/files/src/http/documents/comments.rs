@@ -123,7 +123,8 @@ pub(super) async fn create(
 ) -> DocumentsResult<Response> {
     let who = caller(&state, &req_ctx).await?;
     let document = document_id(&id)?;
-    let held = role_hold::admit(&state, &req_ctx, &headers, body.held_write(&document)).await?;
+    let held =
+        role_hold::admit(&state, &req_ctx, &who, &headers, body.held_write(&document)).await?;
     let ran: DocumentsResult<Response> = async move {
         let origin = api_comment_origin(&state, &req_ctx, &headers).await?;
         let (anchor, range) = body

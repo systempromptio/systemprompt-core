@@ -2,7 +2,9 @@
 //! owner: each mapped write (trash, rename, move, create, comment, propose an
 //! edit) naming no held call, or one its owner has not allowed, is refused
 //! and changes nothing; the owner's allow of exactly that write admits it
-//! once and a second request naming it is refused `approval_spent`; a body
+//! once and a second request naming it is refused `approval_spent`; a trash
+//! or a move the agent access policy grants no role is refused
+//! `agent_forbidden` before the hold, however often it is sent; a body
 //! that differs from the held write, a write no `DriveWrite` expresses and
 //! another session's allow admit nothing; and every write route the routes
 //! do not map, a planted one included, refuses a role before its handler.
@@ -141,6 +143,14 @@ pub(super) fn error_key(reply: &Reply) -> String {
         .to_owned()
 }
 
+fn refused_by_the_policy(write: &Write, reply: &Reply) -> bool {
+    matches!(
+        write.held,
+        DriveWrite::Trash { .. } | DriveWrite::Move { .. }
+    ) && reply.status == StatusCode::FORBIDDEN
+        && error_key(reply) == "agent_forbidden"
+}
+
 fn refused_by_the_hold(reply: &Reply) -> bool {
     let key = error_key(reply);
     reply.status == StatusCode::FORBIDDEN
@@ -217,7 +227,7 @@ async fn a_role_drive_write_naming_no_allowed_held_call_is_refused_and_changes_n
         let pending = held(&ledger, (&owner.user_id, &context_id), &write).await?;
         let named = send_write(role(), &write, Some(&pending)).await?;
         assert!(
-            refused_by_the_hold(&named),
+            refused_by_the_hold(&named) || refused_by_the_policy(&write, &named),
             "{} {}",
             write.uri,
             named.json()
@@ -233,7 +243,7 @@ async fn a_role_drive_write_naming_no_allowed_held_call_is_refused_and_changes_n
         .await?;
         let refused = send_write(role(), &write, Some(&denied)).await?;
         assert!(
-            refused_by_the_hold(&refused),
+            refused_by_the_hold(&refused) || refused_by_the_policy(&write, &refused),
             "{} {}",
             write.uri,
             refused.json()
@@ -264,7 +274,12 @@ async fn a_role_drive_write_its_owner_allowed_passes_the_hold_exactly_once() -> 
         );
         let second = send_write(role(), &write, Some(&call)).await?;
         assert_eq!(second.status, StatusCode::FORBIDDEN, "{}", write.uri);
-        assert_eq!(error_key(&second), "approval_spent", "{}", write.uri);
+        let expected = if refused_by_the_policy(&write, &first) {
+            "agent_forbidden"
+        } else {
+            "approval_spent"
+        };
+        assert_eq!(error_key(&second), expected, "{}", write.uri);
     }
     Ok(())
 }
