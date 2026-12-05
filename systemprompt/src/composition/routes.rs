@@ -10,7 +10,7 @@ use systemprompt_extension::router::{
     Allowance, ApiBase, BasePath, BaseRef, RouteDef, RouteSet, WebBase, first_overlap, holds_base,
     refused_reservation, reserved_below,
 };
-use systemprompt_extension::{ContributionError, StandingTag};
+use systemprompt_extension::{ContextKind, ContributionError, StandingTag};
 
 mod gateway;
 
@@ -137,6 +137,21 @@ fn admit_selection(
             base,
         });
     }
+    let ui_gate = set
+        .token_gate()
+        .is_some_and(|gate| gate.context == ContextKind::UserUi);
+    let ui_conferred = member.standing.terms().is_some_and(|terms| {
+        terms
+            .conferrals()
+            .any(|c| c.base == BaseRef::Path(base) && c.allowance == Allowance::UiSession)
+    });
+    if ui_gate && !ui_conferred {
+        return Err(CompositionError::NotConferred {
+            owner: owner(),
+            base,
+            allowance: Allowance::UiSession,
+        });
+    }
     Ok(())
 }
 
@@ -187,8 +202,8 @@ fn admit_unconferred(
     base: BasePath,
     set: &RouteSet,
 ) -> Result<(), CompositionError> {
+    use systemprompt_extension::HandlerVerifier;
     use systemprompt_extension::router::BodyLimit;
-    use systemprompt_extension::{ContextKind, HandlerVerifier};
 
     let refuse = |allowance: Allowance| CompositionError::NotConferred {
         owner: member.id.clone(),
