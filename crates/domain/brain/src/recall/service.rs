@@ -78,7 +78,7 @@ impl BrainRecallService {
         };
         Ok(self
             .store
-            .stored_block(conversation)
+            .stored_block(&request.principal.user_id, conversation)
             .await?
             .as_ref()
             .and_then(parse_stored)

@@ -1,0 +1,14 @@
+[root]
+section = "Fixed"
+area = "Security"
+text = "A same-turn brain recall returns the stored recall block only to the user it was recalled for. Before, the block was looked up by gateway conversation id alone, and the gateway takes that id from a client-supplied header or derives it from the message content, so a caller who presented another user's conversation id on a non-new turn received that user's recalled facts."
+
+[[crate]]
+name = "systemprompt-extension"
+section = "Breaking"
+text = "`brain::FactRecallSource::stored_block` takes the principal's `&UserId` before the conversation id."
+
+[[crate]]
+name = "systemprompt-brain"
+section = "Breaking"
+text = "`RecallRepository::stored_block` and `stored_block_for` take the principal's `&UserId` and match only that user's recalls."

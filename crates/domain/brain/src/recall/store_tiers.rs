@@ -9,7 +9,7 @@
 use std::collections::BTreeMap;
 
 use systemprompt_extension::brain::{FactRecallSource, RecallError, RecallReceipt, TierIds};
-use systemprompt_identifiers::GatewayConversationId;
+use systemprompt_identifiers::{GatewayConversationId, UserId};
 use systemprompt_models::brain::{
     BrainFact, RecallCtx, RecallQuery, StoredBlock, SynonymsDoc, WithheldReason,
 };
@@ -143,9 +143,14 @@ impl FactRecallSource for BrainRecallStore {
 
     async fn stored_block(
         &self,
+        user: &UserId,
         conversation: &GatewayConversationId,
     ) -> Result<Option<StoredBlock>, RecallError> {
-        Ok(self.repos.recalls.stored_block_for(conversation).await?)
+        Ok(self
+            .repos
+            .recalls
+            .stored_block_for(user, conversation)
+            .await?)
     }
 
     async fn record_recall(&self, receipt: &RecallReceipt) -> Result<(), RecallError> {
