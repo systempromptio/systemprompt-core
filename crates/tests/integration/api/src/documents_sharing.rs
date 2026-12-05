@@ -85,7 +85,7 @@ async fn subjects_are_searched_and_unknown_subjects_are_refused() -> Result<()> 
     let (status, found) = call(
         docs(&state, &owner),
         Method::GET,
-        &format!("/subjects?kind=user&q={base}"),
+        &format!("/subjects?kind=user&q={}", owner.user_id.as_str()),
         None,
     )
     .await?;
