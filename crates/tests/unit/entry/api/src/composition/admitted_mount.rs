@@ -61,7 +61,7 @@ impl DatabaseHandle for StubDb {
     }
 }
 
-async fn layers() -> MountLayers {
+pub(super) async fn layers() -> MountLayers {
     let config = fixture_config("postgres://localhost/admitted-mount");
     let db = test_db_pool().await;
     MountLayers {
@@ -99,7 +99,7 @@ async fn mount(owner: &str, serves: &dyn Fn(RouteGroup) -> bool) -> Result<Route
     )
 }
 
-fn kernel() -> Kernel {
+pub(super) fn kernel() -> Kernel {
     Kernel::new(
         Arc::new(StubDb),
         BackgroundTasks::new(),

@@ -139,6 +139,9 @@ pub enum MountError {
     #[error("route {path} declares a token gate the set's state does not build")]
     TokenGateUnbound { path: String },
 
+    #[error("route {path} declares a response contract the set's state does not build")]
+    ContractUnbound { path: String },
+
     #[error("route {path} declares the {limit:?} body limit, which its set does not resolve")]
     NamedBodyLimitUnresolved { limit: NamedBodyLimit, path: String },
 

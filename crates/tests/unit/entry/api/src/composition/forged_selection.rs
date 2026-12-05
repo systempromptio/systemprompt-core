@@ -2,13 +2,14 @@
 //! against the set's declaration: a layer at a base another member holds, a
 //! token gate a route's verifier does not name and an install's unthrottled
 //! route are refused; a set's declared cells equal the cells of the plan the
-//! enumerating mount applies, and a plan that drops a selected layer does not.
+//! enumerating mount applies. That the mount applies each planned word is
+//! proved through a real mount (`selection_mount`).
 
 use systemprompt_api::services::middleware::{MountError, RoutePlan, recheck, route_plan};
 use systemprompt_extension::admitted::AdmittedRouteSet;
 use systemprompt_extension::router::{
-    Allowance, ApiBase, BasePath, BaseRef, BodyLimit, RouteCondition, RouteDef, RouteLimits,
-    RouteSet, RouteSpec, TokenGateDecl,
+    Allowance, ApiBase, BasePath, BaseRef, BodyLimit, ResponseContract, RouteCondition, RouteDef,
+    RouteLimits, RouteSet, RouteSpec, TokenGateDecl,
 };
 use systemprompt_extension::{
     AuthzPolicy, ContextKind, HandlerVerifier, ProtectionLayer, RateLimit, RouteGroup, StandingTag,
@@ -112,11 +113,12 @@ fn declared_cells(set: &RouteSet, def: &RouteDef) -> String {
     );
     let rate = (!def.spec.limits.rate.is_unthrottled()).then_some(def.spec.limits.rate);
     format!(
-        "{allowed:?}|{:?}|{context}|{rate:?}|{:?}|{:?}|{:?}|{:?}",
+        "{allowed:?}|{:?}|{context}|{rate:?}|{:?}|{:?}|{:?}|{:?}|{:?}",
         def.spec.policy.handler_verifier(),
         def.spec.limits.body,
         set.token_gate().map(|gate| gate.verifier),
         set.layers(),
+        set.contract(),
         set.conditions(),
     )
 }
@@ -134,22 +136,23 @@ fn applied_cells(plan: &RoutePlan) -> String {
     );
     let verifier = plan.outer.policy.handler_verifier();
     format!(
-        "{allowed:?}|{verifier:?}|{context}|{:?}|{:?}|{:?}|{:?}|{:?}",
+        "{allowed:?}|{verifier:?}|{context}|{:?}|{:?}|{:?}|{:?}|{:?}|{:?}",
         plan.outer.rate_limit,
         plan.body,
-        plan.inner.as_ref().and(verifier),
+        plan.token_gate.map(|gate| gate.verifier),
         plan.outer.layers,
+        plan.contract,
         plan.conditions,
     )
 }
 
-fn gated_documents(layer: bool) -> RouteSet {
+fn gated_documents() -> RouteSet {
     let spec = RouteSpec::new(
         AuthzPolicy::handler_verified(HandlerVerifier::DocumentDownloadToken),
         ContextKind::HandlerResolved,
         PLAIN_LIMITS,
     );
-    let builder = RouteSet::at::<ProbeState>(
+    RouteSet::at::<ProbeState>(
         BasePath::Api(ApiBase::Documents),
         RouteGroup::ContentAndMisc,
     )
@@ -157,18 +160,16 @@ fn gated_documents(layer: bool) -> RouteSet {
         TokenGateDecl::user(HandlerVerifier::DocumentDownloadToken, ContextKind::UserUi),
         |_state, router| router,
     )
-    .when(RouteCondition::DocumentsEnabled);
-    let builder = if layer {
-        builder.layer(ProtectionLayer::RefuseFileManagedClientWrites)
-    } else {
-        builder
-    };
-    builder.route(http::Method::GET, "/{id}", ok, spec).build()
+    .normalised(ResponseContract::ManagedConsumer, |_state, router| router)
+    .when(RouteCondition::DocumentsEnabled)
+    .layer(ProtectionLayer::RefuseFileManagedClientWrites)
+    .route(http::Method::GET, "/{id}", ok, spec)
+    .build()
 }
 
 #[test]
 fn the_plan_the_mount_applies_carries_every_declared_cell() {
-    let set = gated_documents(true);
+    let set = gated_documents();
     let def = &set.defs()[0];
     assert_eq!(
         declared_cells(&set, def),
@@ -179,16 +180,5 @@ fn the_plan_the_mount_applies_carries_every_declared_cell() {
     assert_eq!(
         declared_cells(&plain, def),
         applied_cells(&route_plan(&plain, def))
-    );
-}
-
-#[test]
-fn a_plan_that_drops_a_selected_layer_differs_from_the_declaration() {
-    let declared = gated_documents(true);
-    let dropped = gated_documents(false);
-    assert_ne!(
-        declared_cells(&declared, &declared.defs()[0]),
-        applied_cells(&route_plan(&dropped, &dropped.defs()[0])),
-        "a mount that does not apply the selected layer fails the comparison"
     );
 }

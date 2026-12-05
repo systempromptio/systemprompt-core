@@ -36,8 +36,8 @@ use axum::extract::DefaultBodyLimit;
 use systemprompt_extension::admitted::AdmittedRouteSet;
 use systemprompt_extension::reserved::Reservations;
 use systemprompt_extension::router::{
-    BasePath, BaseRef, BodyLimit, DynProxyBackendResolver, RouteCondition, RouteDef, RouteSet,
-    RouteSpec, SetWraps, full_path, shadows_reserved_literal,
+    BasePath, BaseRef, BodyLimit, DynProxyBackendResolver, ResponseContract, RouteCondition,
+    RouteDef, RouteSet, RouteSpec, SetWraps, TokenGateDecl, full_path, shadows_reserved_literal,
 };
 use systemprompt_extension::{Admitted, RouteGroup, RouteProtection, StandingTag};
 use systemprompt_runtime::Kernel;
@@ -113,12 +113,15 @@ pub fn mount_admitted(
 
 /// The protection the enumerating mount applies to one declared route of a
 /// set: the outer protection (the route's spec with the set's layers), the
-/// token gate's inner user protection, the mount conditions and the body limit
-/// the route declares.
+/// token gate with its inner user protection, the response contract, the mount
+/// conditions and the body limit the route declares. The mount applies the
+/// plan alone, and refuses a set whose bound wraps disagree with it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RoutePlan {
     pub outer: RouteProtection,
+    pub token_gate: Option<TokenGateDecl>,
     pub inner: Option<RouteProtection>,
+    pub contract: Option<ResponseContract>,
     pub conditions: Vec<RouteCondition>,
     pub body: BodyLimit,
 }
@@ -131,11 +134,12 @@ pub fn route_plan(set: &RouteSet, def: &RouteDef) -> RoutePlan {
         .fold(protection_of(&def.spec), |protection, layer| {
             protection.with_layer(*layer)
         });
+    let token_gate = set.token_gate();
     RoutePlan {
         outer,
-        inner: set
-            .token_gate()
-            .map(|gate| RouteProtection::new(gate.policy(), gate.context)),
+        token_gate,
+        inner: token_gate.map(|gate| RouteProtection::new(gate.policy(), gate.context)),
+        contract: set.contract(),
         conditions: set.conditions().to_vec(),
         body: def.spec.limits.body,
     }
@@ -218,9 +222,11 @@ fn mount_plan(
     path: &str,
 ) -> Result<Router, MountError> {
     let router = match (plan.inner.as_ref(), wraps.token_gate.as_ref()) {
-        (Some(inner), Some(gate)) => gate(protect(router, inner, layers, base.path())?),
-        (None, None) => router,
-        (Some(_), None) | (None, Some(_)) => {
+        (Some(inner), Some(gate)) if plan.token_gate.is_some() => {
+            gate(protect(router, inner, layers, base.path())?)
+        },
+        (None, None) if plan.token_gate.is_none() => router,
+        _ => {
             return Err(MountError::TokenGateUnbound {
                 path: path.to_owned(),
             });
@@ -231,10 +237,13 @@ fn mount_plan(
     } else {
         protect(router, &plan.outer, layers, base.path())?
     };
-    let Some(normalise) = wraps.contract.as_ref() else {
-        return Ok(protected);
-    };
-    Ok(normalise(protected))
+    match (plan.contract, wraps.contract.as_ref()) {
+        (Some(_), Some(normalise)) => Ok(normalise(protected)),
+        (None, None) => Ok(protected),
+        (Some(_), None) | (None, Some(_)) => Err(MountError::ContractUnbound {
+            path: path.to_owned(),
+        }),
+    }
 }
 
 fn unmet_condition(set: &RouteSet, kernel: &Kernel) -> Option<RouteCondition> {

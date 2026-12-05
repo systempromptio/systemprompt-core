@@ -13,4 +13,5 @@ mod forged_services;
 mod full_path;
 mod reserved_literal;
 mod root_fallback;
+mod selection_mount;
 mod static_first;
