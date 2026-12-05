@@ -6,6 +6,8 @@
 #[cfg(test)]
 mod client_tests;
 #[cfg(test)]
+mod collab_anchor_tests;
+#[cfg(test)]
 mod collab_client_tests;
 #[cfg(test)]
 mod collab_deck_tests;

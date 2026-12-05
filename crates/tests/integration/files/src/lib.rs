@@ -34,6 +34,8 @@ mod documents_brain_facts;
 #[cfg(test)]
 mod documents_collab;
 #[cfg(test)]
+mod documents_collab_anchor_views;
+#[cfg(test)]
 mod documents_collab_awareness;
 #[cfg(test)]
 mod documents_collab_follow_structured;
