@@ -108,7 +108,10 @@ impl Gate {
 
     async fn ask_user(&self, request: &PermissionRequest) -> Result<(), ToolError> {
         if let (Some(tool), Some(held)) = (&self.checker, &self.held_input) {
-            tool.check_held(held).await?;
+            tokio::select! {
+                () = self.cancel.cancelled() => return Err(ToolError::Aborted),
+                checked = tool.check_held(held) => checked?,
+            }
         }
         let ask = PermissionAsk {
             id: PermissionId::mint(self.inner.store.ids()),
