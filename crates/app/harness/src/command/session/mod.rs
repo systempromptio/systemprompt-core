@@ -17,7 +17,9 @@
 //! `finished` line. Questions and their answers, permission replies, the
 //! todo list, reasoning, each tool's output or error, artifacts and the
 //! requests a chat tool puts on the desk are projected as typed
-//! [`SessionCustomEvent`]s, so a phone sees what the window sees.
+//! [`SessionCustomEvent`]s, so a phone sees what the window sees. Each
+//! artifact version is projected once from its part and once from the
+//! store's write, which carries its body within the payload's cap.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -60,6 +62,7 @@ pub struct SessionProjection {
     tools: HashSet<PartId>,
     reasoning: HashMap<PartId, usize>,
     artifacts: HashSet<(ArtifactId, u32)>,
+    bodies: HashSet<(ArtifactId, u32)>,
 }
 
 const fn outcome_of(status: ExitStatus) -> RemoteRoleOutcome {
@@ -171,6 +174,7 @@ impl Default for SessionProjection {
             tools: HashSet::new(),
             reasoning: HashMap::new(),
             artifacts: HashSet::new(),
+            bodies: HashSet::new(),
         }
     }
 }
@@ -187,6 +191,7 @@ impl SessionProjection {
                 Vec::new()
             },
             RunEvent::Part { part } => self.part(part),
+            RunEvent::Artifact { artifact } => self.artifact(artifact),
             RunEvent::PartDelta {
                 part_id,
                 delta,

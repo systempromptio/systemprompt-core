@@ -13,7 +13,7 @@ use systemprompt_harness::client::chat::{
     DeskRequest, HeldCall, PendingQuestion, SentMessage, ToolActivity, ToolOutput, TranscriptEntry,
 };
 use systemprompt_identifiers::{AgentName, ContextId, DocumentUploadId};
-use systemprompt_models::sessions::WidenPolicyRequest;
+use systemprompt_models::sessions::{ARTIFACT_BODY_CAP_BYTES, WidenPolicyRequest};
 
 pub use records::{
     ChatArtifact, ChatContextRef, ChatDeskRequest, ChatQuestion, ChatQuestionItem,
@@ -208,6 +208,11 @@ fn artifact(artifact: &ArtifactRef) -> ChatArtifact {
         kind: artifact.kind.clone(),
         title: artifact.title.clone(),
         version: artifact.version,
+        body_json: artifact
+            .body
+            .as_ref()
+            .and_then(|body| serde_json::to_string(body).ok())
+            .filter(|encoded| encoded.len() <= ARTIFACT_BODY_CAP_BYTES),
     }
 }
 

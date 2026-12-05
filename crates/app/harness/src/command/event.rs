@@ -7,7 +7,8 @@
 //! the run gave, session errors, `lagged` when a feed dropped events, and
 //! `relaunched` when a sandboxed run's launcher started its runtime again
 //! with a wider policy, and `desk_requested` / `desk_withdrawn` when a chat
-//! tool put a request on the desk or took it back.
+//! tool put a request on the desk or took it back, and `artifact` when the
+//! store wrote an artifact's version, body included.
 //! A `part` line carries a part as committed; a `part_delta` line carries
 //! one streamed text delta with the byte length its part's text reached.
 //!
@@ -22,7 +23,7 @@ use systemprompt_engine::run::{EngineEvent, ErrorKind, PermissionAsk, Reply, Run
 use systemprompt_engine::store::{Change, MessageId, PartId, SessionId};
 use systemprompt_identifiers::engine::{PermissionId, QuestionId};
 use systemprompt_models::session::run::QuestionAsk;
-use systemprompt_models::session::{Message, MessageWithParts, Part, Session, Todo};
+use systemprompt_models::session::{Artifact, Message, MessageWithParts, Part, Session, Todo};
 use systemprompt_models::sessions::RemoteRoleLine;
 use systemprompt_routines::model::{ChatRequest, ChatRequestId};
 
@@ -81,6 +82,9 @@ pub enum RunEvent {
     Todos {
         session_id: SessionId,
         todos: Vec<Todo>,
+    },
+    Artifact {
+        artifact: Box<Artifact>,
     },
     PermissionAsked {
         ask: Box<PermissionAsk>,
@@ -170,10 +174,12 @@ impl RunEvent {
                 len,
             }),
             Change::TodosUpdated { session_id, todos } => Some(Self::Todos { session_id, todos }),
+            Change::ArtifactUpdated(artifact) => Some(Self::Artifact {
+                artifact: Box::new(artifact),
+            }),
             Change::ProjectUpdated(_)
             | Change::ProjectDeleted { .. }
             | Change::SessionDeleted { .. }
-            | Change::ArtifactUpdated(_)
             | Change::ArtifactRemoved { .. } => None,
         }
     }

@@ -1,0 +1,19 @@
+[root]
+section = "Added"
+area = "Sessions"
+text = "A session's `artifact_updated` event carries the artifact's body as optional `body` when its JSON is at most `ARTIFACT_BODY_CAP_BYTES` (64 KiB), projected from the store's write; the headless stream gains an `artifact` line; the phone's `ChatArtifact` gains `body_json`. A reader without the field shows the reference."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Added"
+text = "`sessions::ArtifactUpdatedPayload::body` (optional, omitted when absent), `ArtifactUpdatedPayload::capped_body` and `sessions::ARTIFACT_BODY_CAP_BYTES`."
+
+[[crate]]
+name = "systemprompt-harness"
+section = "Added"
+text = "`RunEvent::Artifact`, projected as an `artifact_updated` event with its body within the cap; `ArtifactRef::body`. `ArtifactRef` is `PartialEq` only."
+
+[[crate]]
+name = "systemprompt-mobile"
+section = "Added"
+text = "`ChatArtifact::body_json`: the artifact body as `ArtifactBody` JSON when the session carried it within `ARTIFACT_BODY_CAP_BYTES`."
