@@ -65,7 +65,8 @@ impl RunCredentialService {
             oauth,
         } = repos;
         let session_provider: Arc<dyn SessionProvider> = Arc::new(sessions.clone());
-        let user_provider: Arc<dyn UserProvider> = Arc::new(UserService::new(Arc::clone(&users)));
+        let user_provider: Arc<dyn UserProvider> =
+            Arc::new(UserService::new(Arc::clone(&users)).with_api_key_lifetime(lifetime));
         Self {
             keys: ApiKeyService::new(Arc::clone(&users), lifetime),
             sessions,

@@ -43,8 +43,9 @@ impl UserProvider for UserService {
     }
 
     async fn device_key_stands(&self, key: &ApiKeyId) -> AuthResult<bool> {
+        let issued_after = self.api_key_lifetime.issued_after(Utc::now());
         self.repository
-            .is_device_key_active(key)
+            .is_device_key_active(key, issued_after)
             .await
             .map_err(|e| AuthProviderError::Internal(e.into()))
     }
@@ -58,7 +59,11 @@ impl UserProvider for UserService {
             .find_active_api_key_by_prefix(&prefix)
             .await
             .map_err(|e| AuthProviderError::Internal(e.into()))?;
-        Ok(record.is_some_and(|record| presents_device_key(&record, key, presented, Utc::now())))
+        let now = Utc::now();
+        Ok(record.is_some_and(|record| {
+            presents_device_key(&record, key, presented, now)
+                && self.api_key_lifetime.admits(record.created_at, now)
+        }))
     }
 
     async fn find_by_email(&self, email: &str) -> AuthResult<Option<AuthUser>> {
