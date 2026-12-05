@@ -2,7 +2,9 @@
 //! into messages and tool activity, each new one placed in the transcript,
 //! the calls held for approval and widening, the questions and desk requests
 //! waiting for an answer, the todo list, reasoning, tool output and artifacts,
-//! and a messages snapshot, in log order, each event once. The raw events
+//! and a messages snapshot, in log order, each event once. A `RUN_ERROR`
+//! after a message this conversation sent records `SendFault::RunFailed`, so
+//! `Retry` re-sends that message. The raw events
 //! kept beside the folded state are the last `MAX_KEPT_EVENTS`: a long reply
 //! is one event per token, and everything a view draws is already folded.
 //!
@@ -18,7 +20,7 @@ use systemprompt_models::sessions::{
 use super::snapshot::apply_snapshot;
 use super::{
     ArtifactRef, ChatMessage, ConversationState, DeskRequest, HeldCall, PendingQuestion, Reasoning,
-    ToolActivity, ToolOutput, TranscriptEntry,
+    SendFault, ToolActivity, ToolOutput, TranscriptEntry,
 };
 use crate::client::core::{ObservedEvent, Phase};
 
@@ -74,6 +76,12 @@ pub(super) fn absorb(state: &mut ConversationState, event: &ObservedEvent) {
         },
         AgUiEvent::MessagesSnapshot { payload, .. } => apply_snapshot(state, &payload.messages),
         AgUiEvent::Custom { payload, .. } => hold(state, payload),
+        AgUiEvent::RunError { payload, .. } if !state.sent.is_empty() => {
+            state.sending = false;
+            state.send_fault = Some(SendFault::RunFailed {
+                message: payload.message.clone(),
+            });
+        },
         _ => {},
     }
 }

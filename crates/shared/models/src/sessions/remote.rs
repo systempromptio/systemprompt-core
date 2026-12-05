@@ -1,4 +1,8 @@
-//! Remote sessions: the isolation level between them and what each works on.
+//! Remote sessions: the isolation level between them, what each works on,
+//! and the `error_key` of a start refused at a session cap:
+//! [`REMOTE_USER_AT_LIMIT`] when the caller already holds as many `Remote`
+//! sessions as the per-user cap allows (ending one frees a place), and
+//! [`REMOTE_NODE_AT_LIMIT`] when the node runs as many roles as it may.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -8,6 +12,9 @@ use systemprompt_identifiers::{AgentName, ContextId};
 
 use super::control::ResourceRef;
 use super::mode::ExecutionMode;
+
+pub const REMOTE_USER_AT_LIMIT: &str = "remote_user_at_limit";
+pub const REMOTE_NODE_AT_LIMIT: &str = "remote_node_at_limit";
 
 /// How strongly one `Remote` session is separated from another: a typed
 /// deployment setting.

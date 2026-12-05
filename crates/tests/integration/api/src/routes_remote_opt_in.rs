@@ -3,7 +3,8 @@
 //! `Remote` is off unless the profile switches it on; on with a delegated
 //! cgroup parent the mode report carries exactly the node's sandbox answer, so
 //! a node that passes every check is offered `Remote`; on with no parent every
-//! start is refused `IsolationUnavailable` before anything is recorded.
+//! start is refused `IsolationUnavailable` before anything is recorded. The
+//! operator's per-user and per-node session caps reach the runtime config.
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -102,6 +103,7 @@ fn operator(enabled: bool, cgroup_parent: Option<PathBuf>) -> RemoteProfile {
     RemoteProfile {
         enabled,
         cgroup_parent,
+        ..RemoteProfile::default()
     }
 }
 
@@ -146,7 +148,29 @@ async fn remote_is_off_unless_the_profile_switches_it_on() -> Result<()> {
 }
 
 #[test]
-fn the_switch_moves_only_enabled_and_the_cgroup_parent() -> Result<()> {
+fn the_operator_caps_reach_the_runtime_config() -> Result<()> {
+    let root = tempfile::tempdir()?;
+    let provisional = RemoteRuntimeConfig::provisional(root.path());
+    assert_eq!(
+        provisional.per_user_sessions,
+        RemoteProfile::DEFAULT_PER_USER_SESSIONS
+    );
+    assert_eq!(
+        provisional.per_node_sessions,
+        RemoteProfile::DEFAULT_PER_NODE_SESSIONS
+    );
+    let configured = provisional.with_operator(&RemoteProfile {
+        per_user_sessions: 3,
+        per_node_sessions: 12,
+        ..operator(true, None)
+    });
+    assert_eq!(configured.per_user_sessions, 3);
+    assert_eq!(configured.per_node_sessions, 12);
+    Ok(())
+}
+
+#[test]
+fn the_switch_moves_only_the_operator_fields() -> Result<()> {
     let root = tempfile::tempdir()?;
     let provisional = RemoteRuntimeConfig::provisional(root.path());
     let parent = PathBuf::from("/sys/fs/cgroup/systemprompt");

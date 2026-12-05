@@ -158,6 +158,11 @@ pub(crate) const RULES: &[ProfileRule] = &[
         check: |p, e| p.validate_licence(e),
     },
     ProfileRule {
+        name: "remote",
+        inputs: &["remote"],
+        check: |p, e| e.extend(p.remote.validation_errors()),
+    },
+    ProfileRule {
         name: "cloud-deploy",
         inputs: &["cloud"],
         check: |p, e| p.validate_cloud_deploy(e),

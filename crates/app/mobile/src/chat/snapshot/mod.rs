@@ -63,7 +63,8 @@ pub struct ComposerSnapshot {
     pub attachments: Vec<ComposerAttachment>,
 }
 
-/// Why the last send sent nothing.
+/// Why the last send did not go through: refused before anything was sent,
+/// or the run it started ended in an error.
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Enum)]
 pub enum ChatSendFault {
     Empty,
@@ -71,6 +72,7 @@ pub enum ChatSendFault {
     AttachmentsRefused,
     AttachmentsAfterStart,
     Refused { fault: FeatureFault },
+    RunFailed { message: String },
 }
 
 /// One item of the conversation in the order it happened: an index into
@@ -156,6 +158,9 @@ pub(super) fn snapshot(state: &ConversationState) -> ConversationSnapshot {
             SendFault::AttachmentsAfterStart => ChatSendFault::AttachmentsAfterStart,
             SendFault::Refused(fault) => ChatSendFault::Refused {
                 fault: features::fault(fault),
+            },
+            SendFault::RunFailed { message } => ChatSendFault::RunFailed {
+                message: message.clone(),
             },
         }),
         stopping: state.stopping,

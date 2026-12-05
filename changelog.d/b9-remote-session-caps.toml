@@ -1,0 +1,19 @@
+[root]
+section = "Added"
+area = "Remote sessions"
+text = "The profile's `remote:` block takes `per_user_sessions` (default 2) and `per_node_sessions` (default 8), each between 1 and 256 with the per-user cap at most the per-node one, checked at profile validation. A start refused at the per-user cap answers `429` with `error_key` `remote_user_at_limit`, and one refused at the per-node cap `remote_node_at_limit`."
+
+[[crate]]
+name = "systemprompt-manifest"
+section = "Breaking"
+text = "`RemoteProfile` gains `per_user_sessions` and `per_node_sessions` and its `Default` is hand-written; a struct literal adds both fields or ends with `..RemoteProfile::default()`. `RemoteProfile::{DEFAULT_PER_USER_SESSIONS, DEFAULT_PER_NODE_SESSIONS, MAX_SESSIONS}` and `RemoteProfile::validation_errors` are added."
+
+[[crate]]
+name = "systemprompt-agent-runs"
+section = "Breaking"
+text = "`RemoteStartError::UserAtLimit` carries `active` beside `limit`; a pattern naming its fields adds `active` or uses `..`. `RemoteRuntimeConfig::with_operator` applies the profile's session caps."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Added"
+text = "`sessions::REMOTE_USER_AT_LIMIT` and `sessions::REMOTE_NODE_AT_LIMIT`, the `error_key`s of a `Remote` start refused at a session cap."

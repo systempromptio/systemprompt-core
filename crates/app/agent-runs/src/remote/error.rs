@@ -27,8 +27,10 @@ pub enum RemoteStartError {
         reason: ModeUnavailable,
     },
 
-    #[error("the caller already runs {limit} Remote sessions, the per-user limit")]
-    UserAtLimit { limit: u32 },
+    #[error(
+        "the caller already holds {active} Remote sessions and the per-user limit is {limit}; end one to start another"
+    )]
+    UserAtLimit { active: i64, limit: u32 },
 
     #[error("this node already runs {limit} Remote sessions, the per-node limit")]
     NodeAtLimit { limit: u32 },

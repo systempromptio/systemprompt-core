@@ -36,13 +36,14 @@ use systemprompt_governance::policy::{
 };
 use systemprompt_identifiers::engine::{IdClock, PermissionId};
 use systemprompt_identifiers::{CallId, ContextId, MessageId, UserId};
+use systemprompt_manifest::profile::RemoteProfile;
 use systemprompt_models::agui::{
     AgUiEvent, CustomPayload, GenericCustomPayload, MessageRole, TextMessageContentPayload,
     TextMessageEndPayload, TextMessageStartPayload,
 };
 use systemprompt_models::sessions::{
-    ModeAvailability, ModeUnavailable, RemoteIsolation, RemoteReply, RemoteRoleControl,
-    RemoteRoleLine, RemoteRoleOutcome, role_purpose,
+    ModeAvailability, ModeUnavailable, REMOTE_USER_AT_LIMIT, RemoteIsolation, RemoteReply,
+    RemoteRoleControl, RemoteRoleLine, RemoteRoleOutcome, role_purpose,
 };
 use systemprompt_test_fixtures::{
     fixture_kernel, fixture_notification_sink, fixture_services_view, seed_admin_credential,
@@ -56,6 +57,7 @@ use tower::ServiceExt;
 use super::common::{body_to_string, empty_get, json_post, request_context, setup_ctx};
 
 const EVIDENCE_ENV: &str = "S4B2_EVIDENCE";
+const PER_NODE_SESSIONS: u32 = 4;
 
 type Replies = Arc<Mutex<Vec<RemoteRoleControl>>>;
 type Ends = Arc<Mutex<Vec<RoleEnd>>>;
@@ -301,7 +303,13 @@ fn mount_with(pool: &DbPool, mount: Mount) -> Result<Remote> {
     let per_user = per_user.unwrap_or(2);
     let enabled = !disabled;
     let root = tempfile::tempdir()?;
-    let running = RemoteSessions::new(4);
+    let mut config = RemoteRuntimeConfig::provisional(root.path()).with_operator(&RemoteProfile {
+        enabled,
+        per_user_sessions: per_user,
+        per_node_sessions: PER_NODE_SESSIONS,
+        ..RemoteProfile::default()
+    });
+    let running = RemoteSessions::new(config.per_node_sessions);
     let sessions = SessionService::new(
         SessionRepository::new(pool),
         Some(Arc::new(running.clone())),
@@ -319,9 +327,6 @@ fn mount_with(pool: &DbPool, mount: Mount) -> Result<Remote> {
         None => super::routes_sessions::permitting()?,
     };
     let decider = ApprovalDecider::new(approvals.clone(), policy);
-    let mut config = RemoteRuntimeConfig::provisional(root.path());
-    config.enabled = enabled;
-    config.per_user_sessions = per_user;
     if let Some(bound) = written_bytes {
         config.written_bytes = bound;
     }
@@ -641,6 +646,7 @@ async fn an_owner_at_the_per_user_cap_is_refused_and_bundles_are_not_provisioned
     )
     .await?;
     assert_eq!(status, StatusCode::TOO_MANY_REQUESTS, "{body}");
+    assert_eq!(body["error_key"], REMOTE_USER_AT_LIMIT, "{body}");
     let bundle = json!({ "agent": "developer_agent", "prompt": "x", "workspace": { "kind": "uploaded_bundle", "upload_ids": [] } });
     let (status, body) = send(
         remote.sessions_as(&owner),
@@ -666,6 +672,36 @@ async fn an_owner_at_the_per_user_cap_is_refused_and_bundles_are_not_provisioned
     )
     .await?;
     assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_configured_per_user_cap_of_three_admits_the_third_and_refuses_the_fourth() -> Result<()>
+{
+    let (pool, _ctx) = setup_ctx().await?;
+    let owner = seed_admin_credential(&pool, "remote-capped-three")
+        .await?
+        .user_id;
+    let remote = mount(&pool, true, 3)?;
+    assert_eq!(remote.config.per_user_sessions, 3);
+    let mut log = Transcript(Vec::new());
+    for _ in 0..3 {
+        let (status, body) = send(
+            remote.sessions_as(&owner),
+            json_post("/remote", start_body()),
+            &mut log,
+        )
+        .await?;
+        assert_eq!(status, StatusCode::CREATED, "{body}");
+    }
+    let (status, body) = send(
+        remote.sessions_as(&owner),
+        json_post("/remote", start_body()),
+        &mut log,
+    )
+    .await?;
+    assert_eq!(status, StatusCode::TOO_MANY_REQUESTS, "{body}");
+    assert_eq!(body["error_key"], REMOTE_USER_AT_LIMIT, "{body}");
     Ok(())
 }
 

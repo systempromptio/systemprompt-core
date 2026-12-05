@@ -158,9 +158,10 @@ impl RemoteRunHandler {
                 parts.config.per_user_sessions,
             )
             .await?;
-        if let CappedStart::AtLimit { .. } = started {
+        if let CappedStart::AtLimit { active } = started {
             discard(&dirs).await;
             return Err(RemoteStartError::UserAtLimit {
+                active,
                 limit: parts.config.per_user_sessions,
             });
         }
