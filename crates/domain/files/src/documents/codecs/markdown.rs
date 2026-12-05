@@ -12,10 +12,14 @@
 //! [`MODEL_BLOCKS_ATTR`], so session seeding, live reads and checkpoints align
 //! its nodes with the model's blocks and every block keeps one id across a
 //! join, the text views and the outline. Block text drops Markdown syntax,
-//! so it cannot be written back to the source byte-exactly; outline nodes
-//! are read-only (the outline root carries `read_only=true`, so quote
-//! targets skip it) and an anchored op on one fails with `UnsupportedOp`.
-//! Edit the lines a block's `lines` attribute names instead.
+//! so it cannot be written back to the source byte-exactly: through this
+//! codec outline nodes are read-only (the outline root carries
+//! `read_only=true`, so quote targets skip it), an anchored op on one fails
+//! with `UnsupportedOp`, and a revision edit addresses the lines a block's
+//! `lines` attribute names instead. While a live session is open an outline
+//! id is that session's block id, so the live rich-text ops (`replace_text`,
+//! `insert_after`, `delete`, `set_marks`, …) apply to the block it names
+//! under its `hash8` guard, with the caller's edit access.
 //!
 //! The preview is the `CommonMark` rendering sanitised with `ammonia`, so raw
 //! HTML in the source cannot inject script into the preview.
@@ -39,6 +43,17 @@ use crate::documents::model::markdown::import_spans;
 use crate::documents::model::{Block, BlockKind, RichText};
 
 pub const MODEL_BLOCKS_ATTR: &str = "model_blocks";
+
+#[must_use]
+pub fn model_block_root(roots: &[ProjectionNode]) -> Option<&ProjectionNode> {
+    roots.iter().find(|node| {
+        node.kind == NodeKind::Markdown
+            && node
+                .attrs
+                .get(MODEL_BLOCKS_ATTR)
+                .is_some_and(|flag| flag == "true")
+    })
+}
 
 #[derive(Debug, Clone, Copy, Default)]
 pub struct MarkdownCodec;

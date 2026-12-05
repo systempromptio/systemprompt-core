@@ -13,11 +13,11 @@
 //! same ids the session's live reads report. [`pinned_ids`] aligns a
 //! path projection with a model the same way session seeding does: the
 //! block-level nodes (descending through `Body`, `Html`, `Markdown` and
-//! `Text`, or only the children of a root carrying `MODEL_BLOCKS_ATTR`, a
-//! Markdown document's block outline) with the root blocks in order, and a
-//! table cell's nodes with that cell's blocks. Nothing is pinned unless a list
-//! aligns count for count and table for table; table rows and cells have no
-//! model id and keep theirs.
+//! `Text`, or only the children of a top-level `Markdown` root carrying
+//! `MODEL_BLOCKS_ATTR`, a Markdown document's block outline) with the root
+//! blocks in order, and a table cell's nodes with that cell's blocks.
+//! Nothing is pinned unless a list aligns count for count and table for
+//! table; table rows and cells have no model id and keep theirs.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -29,7 +29,7 @@ use std::sync::Arc;
 use systemprompt_identifiers::DocumentNodeId;
 use systemprompt_models::documents::{NodeKind, Projection, ProjectionNode};
 
-use crate::documents::codecs::MODEL_BLOCKS_ATTR;
+use crate::documents::codecs::model_block_root;
 use crate::documents::model::{Block, BlockKind, RichText};
 use crate::documents::nodes::path_of;
 
@@ -56,18 +56,15 @@ pub(super) fn live_model() -> Option<Arc<RichText>> {
 
 pub(crate) fn pinned_ids(next: &Projection, model: &RichText) -> HashMap<String, DocumentNodeId> {
     let mut pins = HashMap::new();
-    pin_list(&block_nodes(&next.root), &model.blocks, &mut pins);
+    let nodes = model_block_root(&next.root).map_or_else(
+        || block_nodes(&next.root),
+        |root| root.children.iter().collect(),
+    );
+    pin_list(&nodes, &model.blocks, &mut pins);
     pins
 }
 
 fn block_nodes(nodes: &[ProjectionNode]) -> Vec<&ProjectionNode> {
-    if let Some(model) = nodes.iter().find(|node| {
-        node.attrs
-            .get(MODEL_BLOCKS_ATTR)
-            .is_some_and(|flag| flag == "true")
-    }) {
-        return model.children.iter().collect();
-    }
     let mut out = Vec::new();
     for node in nodes {
         match node.kind {
