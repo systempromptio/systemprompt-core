@@ -20,8 +20,8 @@ text = "`ConferralRow` gains `DriveHeldWrites` (`drive-held-writes`, provided by
 
 [[crate]]
 name = "systemprompt-engine"
-section = "Breaking"
-text = "`Tool` gains `held_input`, the input a call held for a person is held with when it is not the input the model wrote."
+section = "Added"
+text = "`Tool::held_input`, a defaulted method returning the input a call held for a person is held with when it is not the input the model wrote; the default (`None`) holds the call with the input the model wrote, so no implementor changes."
 
 [[crate]]
 name = "systemprompt-drive"

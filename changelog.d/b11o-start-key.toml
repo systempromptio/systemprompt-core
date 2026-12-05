@@ -9,6 +9,11 @@ section = "Breaking"
 text = "`StartRemoteSessionRequest` gains a required `message_id: MessageId`. Migrate: send one id per start the person asked for and the same id on every retry of it."
 
 [[crate]]
+name = "systemprompt-mobile"
+section = "Breaking"
+text = "The `StartRemoteSessionRequest` binding record gains `message_id` (`MessageId`). A phone app regenerates its bindings and sends one id per start, the same on every retry."
+
+[[crate]]
 name = "systemprompt-agent-runs"
 section = "Breaking"
 text = "`SessionService::create_capped` takes an `Opening { key, turn, events }` and `CappedStart` gains `Retried(ContextId)` (no longer `Copy`). Migrate: pass the opening prompt and handle the variant."
