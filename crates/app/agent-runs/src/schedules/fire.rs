@@ -22,7 +22,7 @@ use systemprompt_models::sessions::{SchedulePauseReason, StartRemoteSessionRespo
 
 use super::convert::{next_fire, reason_str, start_request};
 use super::error::{ScheduleError, ScheduleResult};
-use super::notify::FailedFire;
+use super::notify::{FailedFire, FailureNotice};
 use super::rows::{FireRecord, ScheduleRow};
 use super::service::ScheduleService;
 use crate::remote::{RemoteStartError, SessionGrants, StartOrigin};
@@ -125,7 +125,15 @@ impl ScheduleService {
         };
         if let Some(notices) = &self.notices {
             notices
-                .failed(&self.repo, row, fire, &error.to_string(), now)
+                .failed(
+                    &self.repo,
+                    row,
+                    FailureNotice {
+                        fire,
+                        reason: &error.to_string(),
+                        at: now,
+                    },
+                )
                 .await;
         }
         FireRecord {

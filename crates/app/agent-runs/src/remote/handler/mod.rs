@@ -143,10 +143,6 @@ impl RemoteRunHandler {
         Ok(launcher)
     }
 
-    #[expect(
-        clippy::significant_drop_tightening,
-        reason = "the node slot is held from admission until the pump owns it, so concurrent starts cannot pass the per-node cap"
-    )]
     pub async fn start(
         &self,
         owner: &UserId,
