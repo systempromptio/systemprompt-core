@@ -132,17 +132,7 @@ impl SignIn {
         code: &str,
     ) -> Result<Option<Session>, SignInFault> {
         let discovered = flow.discovered.as_ref().ok_or(SignInFault::OutOfStep)?;
-        let redeemed = self.redeem(discovered, path, code).await;
-        if redeemed.is_err() {
-            let step = match path {
-                SignInPath::PairingCode => SignInStep::Pairing,
-                SignInPath::Browser | SignInPath::Passkey => SignInStep::Options {
-                    paths: self.paths(),
-                },
-            };
-            self.cell.update(|state| state.step = step);
-        }
-        redeemed
+        self.redeem(discovered, path, code).await
     }
 
     pub(super) async fn redeem(

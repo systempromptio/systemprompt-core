@@ -7,7 +7,7 @@ use std::time::SystemTime;
 
 use super::{
     AttachmentLimits, InstanceFacts, PasskeyFailure, PasskeyRequest, SignInFault, SignInPath,
-    SignInPhase, SignInStep, SignOutReason, UpdateOffer, VaultFailure, VersionFloors,
+    SignInPhase, SignInStage, SignInStep, SignOutReason, UpdateOffer, VaultFailure, VersionFloors,
 };
 use systemprompt_harness::client::core::Phase;
 use systemprompt_harness::client::session::SignOutReason as MachineSignOutReason;
@@ -72,6 +72,24 @@ impl From<machine::SignInStep> for SignInStep {
                 path: path.map(SignInPath::from),
             },
             machine::SignInStep::SignedIn => Self::SignedIn,
+            machine::SignInStep::Failed { at, fault } => Self::Failed {
+                at: SignInStage::from(at),
+                fault: SignInFault::from(fault),
+            },
+        }
+    }
+}
+
+impl From<machine::SignInStage> for SignInStage {
+    fn from(stage: machine::SignInStage) -> Self {
+        match stage {
+            machine::SignInStage::Discovering { address } => Self::Discovering { address },
+            machine::SignInStage::Authorizing { path } => Self::Authorizing {
+                path: SignInPath::from(path),
+            },
+            machine::SignInStage::Exchanging { path } => Self::Exchanging {
+                path: path.map(SignInPath::from),
+            },
         }
     }
 }

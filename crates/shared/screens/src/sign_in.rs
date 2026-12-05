@@ -28,19 +28,40 @@ pub struct UpdateOffer {
     pub location: String,
 }
 
+/// The stage a sign-in failed at: discovering the instance, authorizing by a
+/// path (the browser or passkey ceremony), or exchanging the one-time code.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SignInStage {
+    Discovering { address: String },
+    Authorizing { path: SignInPath },
+    Exchanging { path: Option<SignInPath> },
+}
+
 /// The step the sign-in is at, without the browser URL or passkey request a
 /// view never draws.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SignInStepKind {
     EnterAddress,
-    Discovering { address: String },
-    BelowMinimumVersion { update: Option<UpdateOffer> },
-    Options { paths: Vec<SignInPath> },
+    Discovering {
+        address: String,
+    },
+    BelowMinimumVersion {
+        update: Option<UpdateOffer>,
+    },
+    Options {
+        paths: Vec<SignInPath>,
+    },
     Browser,
     Passkey,
     Pairing,
-    Exchanging { path: Option<SignInPath> },
+    Exchanging {
+        path: Option<SignInPath>,
+    },
     SignedIn,
+    Failed {
+        at: SignInStage,
+        fault: SignInFaultKind,
+    },
 }
 
 /// Why the last sign-in action failed, as a view can state it.
