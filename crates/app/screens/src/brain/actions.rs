@@ -1,5 +1,7 @@
-//! What a person does with a fact or a proposal from the shell. These are the
-//! person's own decisions: none of them is ever a tool the model can call.
+//! What a person does with a fact or a proposal from the shell.
+//!
+//! These are the person's own decisions: none of them is ever a tool the model
+//! can call.
 //! Which of them the account may take is the instance's decision; a refusal
 //! comes back as a failure.
 //!

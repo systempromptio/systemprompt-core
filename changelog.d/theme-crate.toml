@@ -1,7 +1,7 @@
 [root]
 section = "Changed"
 area = "Theme"
-text = "The theme declaration and its pure functions are the crate `systemprompt-theme` (`crates/shared/theme`), which depends on no other workspace crate; the API is unchanged and `systemprompt_harness::theme` is gone. The contrast table now holds large-text pairs at 3:1: `text.primary` and `text.accent` on `surface.active`, and `accent.base` on `surface.app` and `surface.panel`."
+text = "The theme declaration and its pure functions are the crate `systemprompt-theme` (`crates/app/theme`), which depends on no other workspace crate; the API is unchanged and `systemprompt_harness::theme` is gone. The contrast table now holds large-text pairs at 3:1: `text.primary` and `text.accent` on `surface.active`, and `accent.base` on `surface.app` and `surface.panel`."
 
 [[crate]]
 name = "systemprompt-theme"

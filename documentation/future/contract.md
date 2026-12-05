@@ -106,7 +106,7 @@ core.
 
 | Template | Core original | State |
 |---|---|---|
-| `ui-components/src/{table,form,data_list,chart}/mod.rs` (`TableColumn`, `FormField`, `FieldKind`, `FieldValue`, `DataItem`, `Chart*`) and a **second** copy in `ui-views/src/artifact/model.rs` | `crates/shared/screens/src/store/artifact.rs` | three layers, two hand conversions, both held by `check-duplicate-types.allow` |
+| `ui-components/src/{table,form,data_list,chart}/mod.rs` (`TableColumn`, `FormField`, `FieldKind`, `FieldValue`, `DataItem`, `Chart*`) and a **second** copy in `ui-views/src/artifact/model.rs` | `crates/app/screens/src/store/artifact.rs` | three layers, two hand conversions, both held by `check-duplicate-types.allow` |
 | `ui-views/src/slides/geometry.rs` (`SLIDE_WIDTH`, `SLIDE_HEIGHT`, `DeckFrame`) | `crates/domain/drive/src/collab/deck/mod.rs` | comment admits the copy |
 | `ui-views/src/sheet/model.rs` (`SheetCellInput`, `SheetLine`, `SheetCellWrite`) | `collab/sheet.rs` (`LiveSheetCell`, `SheetAxis`, `LiveCellWrite`) | host files exist only to convert |
 | `ui-views/src/editor/collab` (`CollabPushRefusal`, `CollabMode`) | `drive/src/client/collab_session.rs`, `collab_wire.rs` (`CollabRefusal`, `CollabJoinMode`) | re-typed |

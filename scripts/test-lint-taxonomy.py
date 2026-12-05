@@ -27,10 +27,10 @@ CRATES = {
     "systemprompt-users": ("domain", "kernel"),
     "systemprompt-api": ("entry", "kernel"),
     "systemprompt-relay": ("domain", "capability:relay"),
-    "systemprompt-theme": ("shared", "device:theme"),
-    "systemprompt-screens": ("shared", "device:screens"),
+    "systemprompt-theme": ("app", "device:theme"),
+    "systemprompt-screens": ("app", "device:screens"),
     "systemprompt-remote-wire": ("shared", "kernel"),
-    "systemprompt-remote": ("shared", "device:remote"),
+    "systemprompt-remote": ("infra", "device:remote"),
     "systemprompt-device": ("infra", "device:device"),
     "systemprompt-engine": ("domain", "device:engine"),
     "systemprompt-drive": ("domain", "device:drive"),
@@ -188,7 +188,7 @@ class Taxonomy(unittest.TestCase):
     def test_rule_4_phone_closure_takes_the_remote_protocol(self):
         self.assert_passes(graph({"systemprompt-mobile": ["systemprompt-remote", "systemprompt-remote-wire"]}))
 
-    def test_rule_4_phone_closure_naming_a_non_shared_remote_unit_fails(self):
+    def test_rule_4_phone_closure_refuses_the_server_crate_a_remote_unit_names(self):
         planted = graph(
             {
                 "systemprompt-remote-runtime": ["systemprompt-database"],
@@ -199,7 +199,7 @@ class Taxonomy(unittest.TestCase):
         )
         self.assert_fails(
             planted,
-            "systemprompt-mobile -> systemprompt-remote-runtime: the phone closure names no crate outside",
+            "systemprompt-remote-runtime -> systemprompt-database: the phone closure names no crate outside",
             table=units() + "systemprompt-remote-runtime device:remote\n",
         )
 
@@ -233,8 +233,8 @@ class Taxonomy(unittest.TestCase):
         )
         self.assert_fails(
             graph(),
-            "crates/shared/remote/src/lib.rs:1: core names no product brand",
-            sources={"crates/shared/remote/src/lib.rs": "//! the dynapps farm\n"},
+            "crates/infra/remote/src/lib.rs:1: core names no product brand",
+            sources={"crates/infra/remote/src/lib.rs": "//! the dynapps farm\n"},
         )
 
     def test_rule_6_scans_schema_manifests_facade_and_bin(self):
@@ -267,7 +267,7 @@ class Taxonomy(unittest.TestCase):
     def test_rule_6_ignores_the_test_workspace_and_files_outside_source(self):
         self.assert_passes(graph(), sources={
             "crates/tests/unit/app/routines/src/fixture.rs": "const P: &str = \"dynwork\";\n",
-            "crates/shared/remote/README.md": "dynwork\n",
+            "crates/infra/remote/README.md": "dynwork\n",
             "crates/app/routines/target/debug/out.rs": "dynwork\n",
         })
 
