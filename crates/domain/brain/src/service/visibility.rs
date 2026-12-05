@@ -2,11 +2,17 @@
 //! for the caller's actor and project. A fact the caller may not see is
 //! reported as not found, so its existence does not leak; a governance
 //! action refused on such a fact is reported the same way. A service built
-//! without a source access check reads no sourced fact.
+//! without a source access check reads no sourced fact. Every read that
+//! takes a caller's project admits it first ([`BrainService::admit_project`]):
+//! a project the caller is not a member of reads as no project.
 //!
 //! A notice about a fact reaches a reader only when that reader, acting as
-//! themselves (a person, no project), would see the fact through the same
-//! check; an unknown fact is seen by nobody, and an administrator's roles add
+//! themselves (a person), would see the fact through the same check. For a
+//! project-scoped fact the readers' membership of that project is asked
+//! once for the whole batch, and a reader reads in the project only when a
+//! member; every other reader, and every reader of a fact in another scope,
+//! reads with no project. An unknown fact is seen by nobody, a failed
+//! membership check makes nobody a member, and an administrator's roles add
 //! nothing the read surface does not already show.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
@@ -20,7 +26,7 @@ use systemprompt_extension::brain::{
 };
 use systemprompt_identifiers::{BrainFactId, UserId};
 use systemprompt_models::auth::RequestActor;
-use systemprompt_models::brain::{BrainFact, WorkflowProfileDecl};
+use systemprompt_models::brain::{BrainFact, FactScope, WorkflowProfileDecl};
 use systemprompt_models::notifications::SubjectRef;
 use systemprompt_models::origin::ClientKind;
 
@@ -55,6 +61,14 @@ fn principal(caller: &BrainCaller) -> RecallPrincipal {
 }
 
 impl BrainService {
+    pub async fn admit_project(&self, caller: &BrainCaller) -> BrainCaller {
+        let project = self
+            .projects
+            .admit(&caller.user_id, &caller.actor, caller.project.clone())
+            .await;
+        caller.clone().with_project(project)
+    }
+
     pub(super) async fn visibility(&self) -> BrainResult<Visibility> {
         let declared = self.declared.load().await?;
         let timeout = Duration::from_millis(self.profile.consumer.source_timeout_ms);
@@ -78,6 +92,7 @@ impl BrainService {
         caller: &BrainCaller,
         fact: BrainFact,
     ) -> BrainResult<BrainFact> {
+        let caller = &self.admit_project(caller).await;
         let visibility = self.visibility().await?;
         match visibility.check(&fact, &principal(caller)).await {
             Verdict::Visible => Ok(fact),
@@ -94,10 +109,23 @@ impl BrainService {
             return Ok(vec![false; readers.len()]);
         };
         let visibility = self.visibility().await?;
+        let project = match &fact.scope {
+            FactScope::Project(key) => Some(key.as_str()),
+            FactScope::User(_) | FactScope::Group(_) | FactScope::Org => None,
+        };
+        let members = match project {
+            Some(key) => {
+                self.projects
+                    .members(key, readers, &RequestActor::Human)
+                    .await
+            },
+            None => vec![false; readers.len()],
+        };
         let mut verdicts = Vec::with_capacity(readers.len());
-        for reader in readers {
-            let caller =
-                BrainCaller::new(reader.clone(), Vec::new()).with_actor(RequestActor::Human);
+        for (reader, member) in readers.iter().zip(members) {
+            let caller = BrainCaller::new(reader.clone(), Vec::new())
+                .with_actor(RequestActor::Human)
+                .with_project(project.filter(|_| member).map(str::to_owned));
             let verdict = visibility.check(&fact, &principal(&caller)).await;
             verdicts.push(matches!(verdict, Verdict::Visible));
         }
@@ -113,6 +141,7 @@ impl BrainService {
         let Err(refusal) = authority::may_govern(caller, &fact.scope, &fact.kind, workflows) else {
             return Ok(());
         };
+        let caller = &self.admit_project(caller).await;
         let visibility = self.visibility().await?;
         match visibility.check(fact, &principal(caller)).await {
             Verdict::Visible => Err(refusal),

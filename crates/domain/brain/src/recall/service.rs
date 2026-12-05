@@ -1,7 +1,9 @@
 //! [`BrainRecallService`]: the brain's [`MemoryRecall`].
 //!
 //! A same-turn request reuses its turn's stored block or skips. A new turn
-//! builds the principal's held keys once, runs the core tiers, the
+//! first admits the principal's project (one the principal is not a member
+//! of becomes `None`, see [`crate::membership`]), then builds the
+//! principal's held keys once, runs the core tiers, the
 //! lifecycle count and the extension retrievers concurrently over the
 //! working-set candidates, loads every fact a tier returned once, fuses
 //! every tier by reciprocal rank, drops facts the lifecycle or `visible()`
@@ -30,6 +32,7 @@ use systemprompt_models::brain::{BrainFact, FactStatus};
 use super::declared::{DeclaredSource, receipt_workflow};
 use super::introduce::FactLoader;
 use super::reuse::parse_stored;
+use crate::membership::ProjectAdmission;
 use crate::outcomes::OutcomeService;
 
 pub const STALE_MARKER: &str = " [stale: its source changed since it was confirmed]";
@@ -47,6 +50,7 @@ pub struct BrainRecallService {
     pub(super) injection: Vec<Arc<dyn InjectionPolicy>>,
     pub(super) importance: Vec<Arc<dyn ImportanceModel>>,
     pub(super) audiences: Vec<Arc<dyn NotificationAudienceResolver>>,
+    pub(super) projects: ProjectAdmission,
     pub(super) source_timeout: Duration,
     pub(super) outcomes: Option<OutcomeService>,
 }
@@ -74,7 +78,7 @@ impl BrainRecallService {
         };
         Ok(self
             .store
-            .stored_block(conversation)
+            .stored_block(&request.principal.user_id, conversation)
             .await?
             .as_ref()
             .and_then(parse_stored)
@@ -91,7 +95,10 @@ impl MemoryRecall for BrainRecallService {
     async fn recall(&self, request: &RecallRequest) -> Result<RecallOutcome, RecallError> {
         match request.reuse {
             ReuseHint::SameTurn => self.same_turn(request).await,
-            ReuseHint::NewTurn => self.new_turn(request).await,
+            ReuseHint::NewTurn => {
+                let admitted = self.projects.admit_request(request).await;
+                self.new_turn(&admitted).await
+            },
         }
     }
 

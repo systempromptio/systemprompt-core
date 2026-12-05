@@ -80,6 +80,7 @@ impl BrainService {
         let signals = self.repos.recalls.list_signals(id).await?;
         let ids: Vec<BrainFactId> = row.injected.iter().map(|fact| fact.id.clone()).collect();
         let loaded = FactRepository::load(self.repos.read_pool(), &ids).await?;
+        let caller = &self.admit_project(caller).await;
         let held = held::build(&caller.user_id, caller.project.as_deref(), &self.audiences).await;
         let visible: HashMap<BrainFactId, _> = self
             .retain_visible(caller, loaded, held)

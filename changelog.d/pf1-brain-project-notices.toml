@@ -1,0 +1,9 @@
+[root]
+section = "Fixed"
+area = "Notifications"
+text = "A notice about a project-scoped brain fact (a foldered document's facts) reaches the members of that project who may read the fact, its author included; membership is asked once for the whole reader batch, and a failed check hides the notice. Before, such a notice reached no one."
+
+[[crate]]
+name = "systemprompt-brain"
+section = "Fixed"
+text = "`BrainService::visible_to_readers` reads each member of a project-scoped fact's project in that project; a non-member and every fact in another scope read with no project."

@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 
 use chrono::{DateTime, Utc};
 use sqlx::PgExecutor;
-use systemprompt_identifiers::{AiRequestId, BrainRecallId, GatewayConversationId};
+use systemprompt_identifiers::{AiRequestId, BrainRecallId, GatewayConversationId, UserId};
 use systemprompt_traits::RepositoryError;
 
 use super::Pools;
@@ -70,14 +70,17 @@ impl RecallRepository {
 
     pub async fn stored_block(
         executor: impl PgExecutor<'_>,
+        user: &UserId,
         conversation: &GatewayConversationId,
     ) -> Result<Option<StoredBlock>, RepositoryError> {
         let row = sqlx::query!(
             r#"SELECT rendered_block AS "rendered!", as_of, skipped,
                       injected AS "injected: Json<Vec<FactRef>>"
                FROM brain_recalls
-               WHERE gateway_conversation_id = $1 AND rendered_block IS NOT NULL
+               WHERE principal_user_id = $1 AND gateway_conversation_id = $2
+                 AND rendered_block IS NOT NULL
                ORDER BY created_at DESC LIMIT 1"#,
+            user as _,
             conversation as _,
         )
         .fetch_optional(executor)
@@ -92,9 +95,10 @@ impl RecallRepository {
 
     pub async fn stored_block_for(
         &self,
+        user: &UserId,
         conversation: &GatewayConversationId,
     ) -> Result<Option<StoredBlock>, RepositoryError> {
-        Self::stored_block(&*self.pools.read, conversation).await
+        Self::stored_block(&*self.pools.read, user, conversation).await
     }
 
     pub async fn record_detached(

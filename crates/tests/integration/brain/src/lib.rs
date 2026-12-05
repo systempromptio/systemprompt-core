@@ -58,6 +58,8 @@ mod plane_interest_owner;
 #[cfg(test)]
 mod plane_round_trip;
 #[cfg(test)]
+mod project_admission;
+#[cfg(test)]
 mod proposals;
 #[cfg(test)]
 mod proposals_budget;

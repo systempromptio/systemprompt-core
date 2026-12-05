@@ -57,6 +57,7 @@ mod notification_visibility;
 pub mod outline;
 #[cfg(feature = "pdf")]
 pub mod pdf;
+mod project_membership;
 pub mod repository;
 pub mod revision;
 pub mod service;
@@ -78,4 +79,5 @@ pub use handles::{
     bound_service,
 };
 pub use notification_visibility::DocumentVisibility;
+pub use project_membership::FolderProjectMembership;
 pub use service::{DocumentService, DocumentServiceParts};

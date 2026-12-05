@@ -44,6 +44,7 @@ pub mod handle;
 pub mod index;
 pub mod jobs;
 pub mod mcp;
+pub mod membership;
 pub mod model;
 pub mod models;
 pub mod notice_visibility;

@@ -28,7 +28,8 @@
 //! core defaults other domains' slots append, each a [`CoreSeam`] that reads
 //! that cell: the
 //! document and issue visibilities the notifications slot appends, and the
-//! document source access and source content the brain slot reads. A seam
+//! document source access, folder-project membership and source content the
+//! brain slot reads. A seam
 //! called before the kernel binds the cell fails with `DocumentsUnbound`. The
 //! issue visibility asks the user-role audience resolver the `users` member
 //! provides for triage-role membership, so a composition without `users`
@@ -40,7 +41,7 @@
 use std::sync::Arc;
 
 use systemprompt_database::DbPool;
-use systemprompt_extension::brain::{SourceAccess, SourceContent};
+use systemprompt_extension::brain::{ProjectMembership, SourceAccess, SourceContent};
 use systemprompt_extension::content_files::DynLinkedFileSource;
 use systemprompt_extension::prelude::*;
 use systemprompt_extension::{NotificationAudienceResolver, ResourceVisibility};
@@ -53,7 +54,8 @@ use crate::document_schemas::DOCUMENT_SCHEMAS;
 use crate::documents::DocumentsHandlesSlot;
 use crate::documents::codecs::core_codecs;
 use crate::documents::handles::{
-    BoundDocumentVisibility, BoundIssueVisibility, BoundSourceAccess, BoundSourceContent,
+    BoundDocumentVisibility, BoundIssueVisibility, BoundProjectMembership, BoundSourceAccess,
+    BoundSourceContent,
 };
 use crate::documents::jobs::{
     DocumentAgentReadRetentionJob, DocumentBlobGcJob, DocumentCollabUpdateSweepJob,
@@ -227,6 +229,7 @@ fn contribute_documents_and_issues(c: &mut Contributions<'_>) {
 type DocumentVisibilitySeam = CoreSeam<dyn ResourceVisibility, core_seam::DocumentVisibility>;
 type IssueVisibilitySeam = CoreSeam<dyn ResourceVisibility, core_seam::IssueVisibility>;
 type SourceAccessSeam = CoreSeam<dyn SourceAccess, core_seam::DocumentSourceAccess>;
+type ProjectMembershipSeam = CoreSeam<dyn ProjectMembership, core_seam::FolderProjectMembership>;
 type SourceContentSeam = CoreSeam<dyn SourceContent, core_seam::DocumentSourceContent>;
 
 fn provide_core_seams(c: &mut Contributions<'_>) {
@@ -251,6 +254,13 @@ fn provide_core_seams(c: &mut Contributions<'_>) {
         |r: &Resolved<'_>| -> Result<SourceAccessSeam, ProvideError> {
             let seam: Arc<dyn SourceAccess> =
                 Arc::new(BoundSourceAccess(r.get::<DocumentsHandlesSlot>()?));
+            Ok(CoreSeam::new(seam))
+        },
+    )
+    .provide(
+        |r: &Resolved<'_>| -> Result<ProjectMembershipSeam, ProvideError> {
+            let seam: Arc<dyn ProjectMembership> =
+                Arc::new(BoundProjectMembership(r.get::<DocumentsHandlesSlot>()?));
             Ok(CoreSeam::new(seam))
         },
     )

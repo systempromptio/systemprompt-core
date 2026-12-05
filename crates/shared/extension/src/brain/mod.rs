@@ -4,7 +4,8 @@
 //! validators, importance models and source content, the model client, the
 //! read side's store contract, retrievers, reranker and injection
 //! policies, the
-//! gateway-facing [`MemoryRecall`] with its [`SourceAccess`] check, and the
+//! gateway-facing [`MemoryRecall`] with its [`SourceAccess`] and
+//! [`ProjectMembership`] checks, and the
 //! measure side's outcome signals and analyses.
 //!
 //! Producers emit through the injected [`BrainSink`] inside their own
@@ -28,6 +29,7 @@ mod recall;
 mod render;
 mod rerank;
 mod retrieval;
+mod project_membership;
 mod source_access;
 #[cfg(feature = "mcp")]
 mod toolset;
@@ -36,8 +38,8 @@ mod traits;
 pub use consolidate::{ConsolidationInput, FactConsolidator};
 pub use errors::{
     BrainAnalysisError, BrainConsolidateError, BrainExtractError, BrainModelError, BrainSinkError,
-    BrainValidateError, OutcomeSignalError, RecallError, RerankError, SourceAccessError,
-    SourceContentError,
+    BrainValidateError, OutcomeSignalError, ProjectMembershipError, RecallError, RerankError,
+    SourceAccessError, SourceContentError,
 };
 pub use recall::{
     MAX_SUBJECT_HINTS, MemoryRecall, RecallConversation, RecallObservation, RecallOutcome,
@@ -49,6 +51,7 @@ pub use retrieval::{
     AnalysisWindow, BrainAnalysis, FactRecallSource, FactRetriever, InjectionPolicy, OutcomeSignal,
     TierIds,
 };
+pub use project_membership::ProjectMembership;
 pub use source_access::{SourceAccess, SourceVerdict};
 pub use systemprompt_models::brain::WithheldReason;
 #[cfg(feature = "mcp")]

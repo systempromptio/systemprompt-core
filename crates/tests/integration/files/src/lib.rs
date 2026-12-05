@@ -136,6 +136,8 @@ mod documents_pdf_picture_budget;
 #[cfg(test)]
 mod documents_pdf_render;
 #[cfg(test)]
+mod documents_project_membership;
+#[cfg(test)]
 mod documents_proposals;
 #[cfg(test)]
 mod documents_proposals_review;
