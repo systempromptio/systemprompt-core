@@ -102,7 +102,7 @@ pub(super) fn apply_on_head(
         apply_rich_ops_with(format, bytes, &head.ids, &resolved.ops, &media)
             .map_err(|error| relabel(DocumentsError::from(error), &head.ids))?
     } else {
-        let ops = to_paths(resolved.ops, &head.ids);
+        let ops = to_paths(resolved.ops, &head.ids)?;
         codec
             .apply(bytes, &head.paths, &ops)
             .map_err(|error| match error {
