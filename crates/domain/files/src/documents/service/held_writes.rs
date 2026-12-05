@@ -83,7 +83,7 @@ impl DocumentService {
                 document_id,
                 folder_id,
             } => self
-                .move_decision(who, document_id, folder_id.as_ref(), decision, trace)
+                .move_decision(who, document_id, (folder_id.as_ref(), decision), trace)
                 .await
                 .map(drop),
         }
@@ -93,8 +93,7 @@ impl DocumentService {
         &self,
         who: &AuthenticatedUser,
         document: &DocumentId,
-        folder: Option<&DocumentFolderId>,
-        decision: Decision,
+        (folder, decision): (Option<&DocumentFolderId>, Decision),
         trace: &TraceId,
     ) -> Result<(Document, Option<AgentCap>), DocumentsError> {
         let current = self

@@ -64,7 +64,7 @@ impl DocumentAccessService {
         )
         .with_folder_ancestors(&ancestors);
         Ok(self
-            .probe_readers(readers, levels, subjects, &entity, &context)
+            .probe_readers(readers, levels, subjects, (&entity, &context))
             .await)
     }
 
@@ -85,7 +85,7 @@ impl DocumentAccessService {
         let context = AuthzContext::document_access(DocumentAction::View, None, Some(&folder.id))
             .with_folder_ancestors(&ancestors);
         Ok(self
-            .probe_readers(readers, levels, subjects, &entity, &context)
+            .probe_readers(readers, levels, subjects, (&entity, &context))
             .await)
     }
 
@@ -94,8 +94,7 @@ impl DocumentAccessService {
         readers: &[UserId],
         levels: Vec<Option<AccessLevel>>,
         subjects: ReaderSubjects,
-        entity: &EntityRef,
-        context: &AuthzContext,
+        (entity, context): (&EntityRef, &AuthzContext),
     ) -> Vec<Option<AccessLevel>> {
         let trace = TraceId::generate();
         let ReaderSubjects { roles, pairs } = subjects;

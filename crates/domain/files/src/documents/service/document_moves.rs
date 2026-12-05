@@ -72,7 +72,7 @@ impl DocumentService {
         trace: &TraceId,
     ) -> Result<Document, DocumentsError> {
         let (current, pin) = self
-            .move_decision(who, document, folder, Decision::Audited, trace)
+            .move_decision(who, document, (folder, Decision::Audited), trace)
             .await?;
         let name = name
             .map(|name| document_name(name, current.format))
