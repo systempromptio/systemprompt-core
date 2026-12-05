@@ -4,7 +4,7 @@
 //! The queue's foreign key is `(context_id, device_id)` on
 //! `session_records`, so a command can only be addressed to the device the
 //! session record names. Numbering takes a transaction-scoped advisory lock
-//! on the device, so concurrent writers get gapless, unique numbers.
+//! on the device, so concurrent writers get unique, rising numbers.
 //!
 //! A read by the device stamps each command it returns `delivered_at`. A
 //! steer queued again under its message id is `AlreadyQueued` unless its row
