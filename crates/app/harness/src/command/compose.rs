@@ -36,7 +36,6 @@ use crate::contract::{DeviceSlotError, EngineExtensions, SpExtensions};
 use crate::extension::{Enablement, ExtensionError, ManifestAppliers, SpContext, SpPaths};
 use crate::governance::Governance;
 use crate::projection::Applier;
-use crate::sync::device_credential::DeviceRenewal;
 use crate::sync::{SyncDeps, SyncEngine, SyncError};
 
 /// Why the headless composition could not be started.
@@ -78,9 +77,8 @@ impl Browser for NoBrowser {
     }
 }
 
-/// The running pieces of one headless command, the install's device renewal
-/// the sync engine and the device's session control share, and the values the
-/// members provided (the sync engine among them).
+/// The running pieces of one headless command and the values the members
+/// provided (the sync engine among them).
 #[derive(Debug)]
 pub struct Composition {
     pub accounts: Accounts,
@@ -88,7 +86,6 @@ pub struct Composition {
     pub engine: Engine,
     pub governance: Arc<Governance>,
     pub sync: SyncEngine,
-    pub renewal: DeviceRenewal,
     pub resolved: Dependencies,
     cancel: CancellationToken,
 }
@@ -229,7 +226,6 @@ impl Composition {
         })
         .map_err(StartupError::Engine)?;
 
-        let renewal = DeviceRenewal::new();
         let sync = SyncEngine::start(SyncDeps {
             accounts: accounts.clone(),
             governance: Arc::clone(&governance),
@@ -238,7 +234,6 @@ impl Composition {
             state_dir: root.state.clone(),
             cache_dir: root.cache.clone(),
             release_version: host.info.version.to_owned(),
-            renewal: renewal.clone(),
             cancel: cancel.child_token(),
         })
         .map_err(StartupError::Sync)?;
@@ -250,7 +245,6 @@ impl Composition {
             engine,
             governance,
             sync,
-            renewal,
             resolved,
             cancel,
         })

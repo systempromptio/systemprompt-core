@@ -208,6 +208,7 @@ pub(crate) struct StoreState {
 pub(crate) struct FakeStore {
     pub(crate) state: Arc<Mutex<StoreState>>,
     pub(crate) instance: FakeInstance,
+    pub(crate) renewal: Arc<tokio::sync::Mutex<()>>,
 }
 
 impl FakeStore {
@@ -225,6 +226,10 @@ impl Store for FakeStore {
 
     fn credentials(&self, _account: &AccountId) -> Arc<dyn CredentialSource> {
         Arc::new(FakeCredentials)
+    }
+
+    fn renewal_gate(&self) -> Arc<tokio::sync::Mutex<()>> {
+        Arc::clone(&self.renewal)
     }
 
     fn session(

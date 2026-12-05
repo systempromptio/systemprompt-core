@@ -1,0 +1,14 @@
+[root]
+section = "Breaking"
+area = "Devices"
+text = "Device renewal runs behind the account store's own gate, so a host cannot build a second one. Hosts drop the renewal they passed to the sync engine and to device sessions."
+
+[[crate]]
+name = "systemprompt-harness"
+section = "Breaking"
+text = "`DeviceRenewal::of(&store)` replaces `DeviceRenewal::new` and `Default`; `Store` gains `renewal_gate`; the `renewal` fields of `DeviceSessionsParts`, `Composition`, `SyncDeps`, `Launch` and `AccountDevice` and the `RuntimeFiles::new` argument are removed."
+
+[[crate]]
+name = "systemprompt-device"
+section = "Added"
+text = "`Accounts::renewal_gate`, the accounts' one device renewal gate."

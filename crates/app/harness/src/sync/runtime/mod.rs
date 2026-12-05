@@ -21,7 +21,6 @@ use chrono::{DateTime, Utc};
 use systemprompt_identifiers::{NativeSessionId, PublicationId, UserId};
 use systemprompt_models::feedback::receipts::ConsumerInstallationPlan;
 
-use crate::sync::device_credential::DeviceRenewal;
 use crate::sync::outbox::{self, Outbox};
 use crate::sync::poll::Scope;
 use crate::sync::ports::Store;
@@ -57,24 +56,22 @@ impl CaptureOutcome {
 }
 
 /// One account's runtime-file state: the waits of failed enrolments and
-/// installations, the plans last installed and the install's device renewal.
+/// installations and the plans last installed.
 #[derive(Debug)]
 pub struct RuntimeFiles {
     state_dir: PathBuf,
     device_label: String,
     waits: HashMap<WaitKey, Wait>,
     plans: HashMap<PublicationId, ConsumerInstallationPlan>,
-    renewal: DeviceRenewal,
 }
 
 impl RuntimeFiles {
-    pub fn new(state_dir: &Path, device_label: &str, renewal: DeviceRenewal) -> Self {
+    pub fn new(state_dir: &Path, device_label: &str) -> Self {
         Self {
             state_dir: state_dir.to_path_buf(),
             device_label: device_label.to_owned(),
             waits: HashMap::new(),
             plans: HashMap::new(),
-            renewal,
         }
     }
 
