@@ -114,4 +114,5 @@ pub enum SendFault {
     AttachmentsRefused,
     AttachmentsAfterStart,
     Refused(Fault),
+    RunFailed { message: String },
 }

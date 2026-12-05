@@ -230,7 +230,7 @@ impl Conversation {
             }),
             ConversationAction::Send => self.send().await,
             ConversationAction::Stop => self.stop().await,
-            ConversationAction::Retry => self.retry(),
+            ConversationAction::Retry => self.retry().await,
             ConversationAction::Context(context) => {
                 self.inner.cell.update(|state| state.context = context);
             },

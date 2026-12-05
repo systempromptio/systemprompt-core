@@ -14,9 +14,12 @@
 //! last event the conversation holds when it had ended (a finished reply or a
 //! failure), so the reply it asks for is followed.
 //!
-//! `Retry` reopens a stream that ended with a failure, after the last event
-//! the conversation holds, so the reply continues with no duplicate and no
-//! gap. It does nothing while the stream is connected, paused or finished.
+//! `Retry` answers the send fault first: a send the instance refused is sent
+//! again from the composer it left in place, and a message whose run ended
+//! in a `RUN_ERROR` is re-sent once. With no send fault it reopens a stream
+//! that ended with a failure, after the last event the conversation holds,
+//! so the reply continues with no duplicate and no gap; otherwise it does
+//! nothing.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -24,7 +27,7 @@
 use systemprompt_identifiers::engine::QuestionId;
 use systemprompt_models::sessions::ClientControl;
 
-use super::Conversation;
+use super::{Conversation, SendFault};
 use crate::client::core::{StreamEnd, StreamPhase};
 
 enum Answered {
@@ -92,8 +95,13 @@ impl Conversation {
         }
     }
 
-    pub(super) fn retry(&self) {
+    pub(super) async fn retry(&self) {
         let state = self.state();
+        match state.send_fault {
+            Some(SendFault::RunFailed { .. }) => return self.resend().await,
+            Some(SendFault::Refused(_)) => return self.send().await,
+            _ => {},
+        }
         let failed = matches!(state.stream, StreamPhase::Ended(StreamEnd::Failed(_)));
         if let (true, Some(context_id)) = (failed, state.context_id) {
             self.follow(context_id, state.cursor);

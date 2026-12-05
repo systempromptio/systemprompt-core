@@ -1,0 +1,14 @@
+[root]
+section = "Fixed"
+area = "Phone chat"
+text = "A run that ends in `RUN_ERROR` after a message the conversation sent now records a send fault, so the conversation leaves Sending and `Retry` re-sends that message once; `Retry` after a refused send sends the composer again. Before, `RUN_ERROR` was ignored by the conversation and `Retry` acted only on a failed stream, so it did nothing."
+
+[[crate]]
+name = "systemprompt-harness"
+section = "Breaking"
+text = "`client::chat::SendFault` gains `RunFailed { message }`; an exhaustive match adds the arm."
+
+[[crate]]
+name = "systemprompt-mobile"
+section = "Breaking"
+text = "`ChatSendFault` gains `RunFailed { message }`; generated bindings that switch over it exhaustively add the case."

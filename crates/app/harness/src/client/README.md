@@ -148,7 +148,7 @@ with `next_cursor` still set. Each reopens with `Conversation::open` on its
 | `stream` | `StreamPhase` | `Idle`, `Connecting`, `Reconnecting { attempt }` (the connection dropped and is being resumed after the last cursor; `attempt` counts tries since the last event), `Live`, `Paused`, `Ended(Finished \| Failed(fault))` |
 | `composer` | `Composer { text, dictated, attachments: Vec<Attachment { spec, state }> }` | `AttachmentState`: `Opening`, `Uploading { upload_id, sent_bytes }` (of `spec.size`), `Uploaded { upload_id, blob_ref }`, `Refused(LimitRefusal)` (carries the limit), `Failed(fault)` |
 | `sent` | `Vec<SentMessage { text, attachments, at }>` | what this device sent; `attachments` holds only the completed uploads it referenced |
-| `sending`, `send_fault` | `bool`, `Option<SendFault>` | `Empty`, `AttachmentsUploading`, `AttachmentsRefused` (a refused or failed attachment is still in the composer), `AttachmentsAfterStart`, `Refused(fault)` |
+| `sending`, `send_fault` | `bool`, `Option<SendFault>` | `Empty`, `AttachmentsUploading`, `AttachmentsRefused` (a refused or failed attachment is still in the composer), `AttachmentsAfterStart`, `Refused(fault)`, `RunFailed { message }` (a `RUN_ERROR` arrived after a message this conversation sent) |
 | `stopping`, `stopped`, `control_fault` | `bool`, `bool`, `Option<Fault>` | a `Stop` in flight; the instance accepted it; it refused it |
 
 | Action | Effect |
@@ -159,7 +159,7 @@ with `next_cursor` still set. Each reopens with `Conversation::open` on its
 | `Detach { index }` | removes an attachment; its upload stops after the part in flight |
 | `Send` | refused while an attachment uploads or a refused or failed one remains; first message: starts a `Remote` session with the completed uploads as its workspace; later: steers the session |
 | `Stop` | sends the session `Cancel` once (nothing before the session exists) |
-| `Retry` | after `Ended(Failed(_))`: reopens the stream after `cursor`; otherwise nothing |
+| `Retry` | with `send_fault` `Refused(_)`: sends the composer again; with `RunFailed`: re-sends the last sent message once (a refusal lands in `control_fault`); otherwise, after `Ended(Failed(_))`: reopens the stream after `cursor`; otherwise nothing |
 
 Screens: `chat.conversation.streaming` (`stream` `Connecting`/`Live` with
 `transcript`), `chat.composer.attachments` (`composer.attachments`

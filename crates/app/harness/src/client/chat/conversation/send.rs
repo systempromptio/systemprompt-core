@@ -1,5 +1,10 @@
 //! Claiming the composer, delivering a message (starting the session or
-//! steering it) and following the session's stream.
+//! steering it), re-sending the last message after its run failed, and
+//! following the session's stream.
+//!
+//! A re-send delivers the text of the last sent message once, without adding
+//! it to `sent` again; the run's fault is cleared when the instance accepts
+//! it, and kept beside the refusal in `control_fault` when it does not.
 //!
 //! A send is refused while an attachment is still uploading, and while one
 //! the instance refused or whose upload failed is still in the composer:
@@ -125,6 +130,48 @@ impl Conversation {
                     state.phase = Phase::loaded(!state.events.is_empty() || !state.sent.is_empty());
                 });
             },
+        }
+    }
+
+    pub(super) async fn resend(&self) {
+        let mut claimed: Option<Composer> = None;
+        self.inner.cell.update(|state| {
+            if state.sending {
+                return;
+            }
+            let failed = matches!(state.send_fault, Some(SendFault::RunFailed { .. }));
+            if let (true, Some(last)) = (failed, state.sent.last()) {
+                claimed = Some(Composer {
+                    text: last.text.clone(),
+                    ..Composer::default()
+                });
+                state.sending = true;
+                state.control_fault = None;
+                state.phase = Phase::Waiting;
+            }
+        });
+        let Some(composer) = claimed else {
+            return;
+        };
+        let state = self.state();
+        let context = &self.inner.context;
+        let outcome = self.deliver(&state, &composer).await;
+        let fault = outcome.as_ref().err().map(|error| context.fault(error));
+        self.inner.cell.update(|state| {
+            state.sending = false;
+            if let Ok(Some(context_id)) = &outcome {
+                state.context_id = Some(context_id.clone());
+            }
+            if fault.is_none() {
+                state.send_fault = None;
+            }
+            state.control_fault.clone_from(&fault);
+            state.phase = Phase::loaded(!state.events.is_empty() || !state.sent.is_empty());
+        });
+        match outcome {
+            Ok(Some(context_id)) => self.follow(context_id, None),
+            Ok(None) => self.ensure_following(),
+            Err(_) => {},
         }
     }
 
