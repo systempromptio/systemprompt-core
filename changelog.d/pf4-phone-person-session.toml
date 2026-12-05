@@ -17,3 +17,18 @@ text = "A browser sign-in whose settings name a `person_ui` client adds its PKCE
 name = "systemprompt-mobile"
 section = "Breaking"
 text = "`SignInOptions` gains `person: Option<PersonSignIn>` (`client_id` as the `ClientId` binding type, `redirect_uri`, `scope` of the operator's `person_ui` client) and `SignedOut` gains `person: PersonEnded`; regenerate the Swift and Kotlin bindings and pass `person: nil`/`null` to keep the device credential alone. Added `Session::person_session() -> PersonSessionState { Absent, Held, Ended }`. No exported call returns the person's tokens."
+
+[[crate]]
+name = "systemprompt-users"
+section = "Breaking"
+text = "`UserRepository::is_device_key_active` takes `issued_after: Option<DateTime<Utc>>`; a key created at or before it does not stand. Pass `None` for no lifetime ceiling."
+
+[[crate]]
+name = "systemprompt-users"
+section = "Fixed"
+text = "A device key keeps a person's UI session standing and renewing only while the deployment's API-key lifetime ceiling (`security.api_keys.max_lifetime_days`) admits it, as on the API routes (`UserService::with_api_key_lifetime`, set by the users member's composed user directory)."
+
+[[crate]]
+name = "systemprompt-oauth-issuance"
+section = "Fixed"
+text = "`TokenRequest`'s Debug output shows only whether each secret field is present. A device-bound refresh refused for a missing or wrong device key answers exactly what an unknown refresh token answers and logs a warning under `event = \"device_bound_refresh_without_key\"`."
