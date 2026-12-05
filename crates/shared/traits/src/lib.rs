@@ -72,8 +72,8 @@ pub mod held_calls;
 pub use config_watch::{CONFIG_WATCH_POLL, ConfigVersionSource, ConfigWatch, WatchSignals};
 pub use held::Held;
 pub use held_calls::{
-    DynHeldCallLedger, HeldCallAdmission, HeldCallClaim, HeldCallLedger, HeldCallRefusal,
-    HeldHolder, HoldOutcome, HoldRequest,
+    DriveHeldWrites, DynHeldCallLedger, HeldCallAdmission, HeldCallClaim, HeldCallLedger,
+    HeldCallRefusal, HeldHolder, HoldOutcome, HoldRequest,
 };
 pub use stream_drain::{StreamDrain, StreamDrainWatch};
 pub mod analytics_events;

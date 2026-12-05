@@ -14,7 +14,9 @@
 //! forged provider or an install holder reads nothing. A row whose holder is
 //! [`CoreId::Kernel`] names a member value only the kernel itself reads (the
 //! held-call ledger, read by the kernel's MCP proxy, which checks the row):
-//! no member's route state or command reads it.
+//! no member's route state or command reads it. The same ledger reaches the
+//! document routes as its own type under its own row (`drive-held-writes`,
+//! held by the files surface), so each holder reads only its own value.
 //!
 //! The second table, [`INSTALL_CONFERRALS`], names the capabilities core
 //! confers on any admitted member, install standing included, that declared
@@ -65,6 +67,7 @@ pub enum ConferralRow {
     IdentityPluginTokens,
     AgentSecretPresence,
     HeldCallLedger,
+    DriveHeldWrites,
 }
 
 /// One sealed value its core provider confers on one core holder.
@@ -94,6 +97,7 @@ pub const SEALED_CONFERRALS: &[SealedConferral] = &[
     ConferralRow::IdentityPluginTokens.entry(),
     ConferralRow::AgentSecretPresence.entry(),
     ConferralRow::HeldCallLedger.entry(),
+    ConferralRow::DriveHeldWrites.entry(),
 ];
 
 impl ConferralRow {
@@ -118,6 +122,7 @@ impl ConferralRow {
             Self::IdentityPluginTokens => "identity-plugin-tokens",
             Self::AgentSecretPresence => "agent-secret-presence",
             Self::HeldCallLedger => "held-call-ledger",
+            Self::DriveHeldWrites => "drive-held-writes",
         }
     }
 
@@ -142,6 +147,7 @@ impl ConferralRow {
             Self::DocumentLinkTokens | Self::DriveTokens => ("documents", CoreId::FilesHttp),
             Self::AgentSecretPresence => ("agent", CoreId::AgentHttp),
             Self::HeldCallLedger => ("agent_runs", CoreId::Kernel),
+            Self::DriveHeldWrites => ("agent_runs", CoreId::FilesHttp),
         };
         SealedConferral {
             row: self,

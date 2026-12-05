@@ -10,7 +10,9 @@
 //! watch and is provided by the routes' member once the host seeds it), the
 //! held-call ledger the MCP proxy consults for a remote role's `tools/call`
 //! ([`HeldCalls`], sealed and conferred on the kernel under its reserved
-//! row, so no other member can provide it) and their timeout job,
+//! row, so no other member can provide it, and conferred on the files
+//! surface as the document routes' `DriveHeldWrites` under its own row) and
+//! their timeout job,
 //! scheduled sessions ([`ScheduleService`]) and their fire job, and the
 //! `Remote` runtime ([`RemoteRunHandler`], [`RemoteSessions`] as the node's
 //! [`DynSessionRuntime`]). The `Remote` launcher is the composition's
@@ -98,6 +100,10 @@ impl Extension for AgentRunsExtension {
             })
             .provide(crate::provides::approval_service)
             .provide_conferred(ConferralRow::HeldCallLedger, HeldCalls::provide)
+            .provide_conferred(
+                ConferralRow::DriveHeldWrites,
+                HeldCalls::provide_drive_writes,
+            )
             .provide(
                 |r: &Resolved<'_>| -> Result<AgentRunRetention, ProvideError> {
                     let config = r.get::<Arc<Config>>()?;
