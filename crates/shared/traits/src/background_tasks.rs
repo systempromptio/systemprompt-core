@@ -34,8 +34,7 @@
 //! Work whose handle a single owner must join or abort (a listener, a relay,
 //! a request-scoped worker) uses [`OwnedTask`], which stores its
 //! [`JoinHandle`] and aborts it on drop; a join that must name the task it
-//! lost fails with [`TaskError`]; a cancelled [`OwnedTask::wait`] leaves it
-//! held.
+//! lost fails with [`TaskError`]; a cancelled [`OwnedTask::wait`] keeps it.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
