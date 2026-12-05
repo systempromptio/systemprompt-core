@@ -77,7 +77,7 @@ impl EngineExtension for Offering {
     }
 
     fn tools(&self) -> Vec<ExtensionTool> {
-        let tool: Arc<dyn Tool> = Arc::clone(&self.0);
+        let tool: Arc<dyn Tool> = Arc::<Held>::clone(&self.0);
         vec![ExtensionTool::gated(tool, TOOL)]
     }
 }

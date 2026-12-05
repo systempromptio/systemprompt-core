@@ -54,9 +54,9 @@ pub fn unheld_condition(
 ) -> Option<ProvidedValue> {
     conditions.iter().find_map(|condition| match *condition {
         RouteCondition::Provided(value)
-            if !reservations
+            if reservations
                 .provided_row(value)
-                .is_some_and(|row| row.holder == owner) =>
+                .is_none_or(|row| row.holder != owner) =>
         {
             Some(value)
         },
