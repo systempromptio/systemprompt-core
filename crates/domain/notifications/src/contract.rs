@@ -16,7 +16,8 @@
 //! `Contributions::audience_resolver` (core user-role resolver last), the
 //! same set brain recall reads, and refuses to build without it. After the
 //! contributed seams the build appends the core defaults (the default
-//! router, the document and issue visibilities their owning members provide,
+//! router, the document, issue and held-call visibilities their owning
+//! members provide,
 //! the AG-UI channel and the default publish policy), so a contributed seam
 //! is consulted first, and
 //! binds the service and outbox consumer assembled over the finished seams. A

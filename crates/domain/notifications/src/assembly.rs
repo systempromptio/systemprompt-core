@@ -3,6 +3,7 @@
 //!
 //! After the contributed seams, the slot build appends the core defaults:
 //! the [`DefaultRouter`], the document and issue visibilities the `files`
+//! member provides, the held-call and session visibility the `agent_runs`
 //! member provides, the [`AguiChannel`] over the kernel's event router and the
 //! [`DefaultPublishPolicy`] over every audience resolver. After the AG-UI
 //! channel come the push channels `services/notifications/push.yaml`
@@ -32,7 +33,7 @@ use systemprompt_extension::{
 };
 use systemprompt_manifest::profile::NotificationsProfile;
 use systemprompt_manifest::services::root::ActiveServicesRoot;
-use systemprompt_traits::core_seam::{DocumentVisibility, IssueVisibility};
+use systemprompt_traits::core_seam::{DocumentVisibility, HeldCallVisibility, IssueVisibility};
 use systemprompt_traits::{CoreSeam, SecretStore};
 
 use crate::channels::AguiChannel;
@@ -59,6 +60,9 @@ pub(crate) fn append_core_defaults(
     }
     if let Some(issues) = r.optional::<CoreSeam<dyn ResourceVisibility, IssueVisibility>>() {
         seams.visibilities.push(issues.seam());
+    }
+    if let Some(held) = r.optional::<CoreSeam<dyn ResourceVisibility, HeldCallVisibility>>() {
+        seams.visibilities.push(held.seam());
     }
     seams
         .channels
