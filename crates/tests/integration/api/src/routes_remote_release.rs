@@ -62,7 +62,13 @@ pub(super) async fn until_launched(remote: &Remote, count: usize) -> Result<()> 
 
 pub(super) async fn until_idle(remote: &Remote) -> Result<()> {
     for _ in 0..200 {
-        let launched = remote.launches.lock().expect("launches").len();
+        let launched = remote
+            .launches
+            .lock()
+            .expect("launches")
+            .iter()
+            .filter(|launch| !launch.failed)
+            .count();
         if remote.ends.lock().expect("ends").len() >= launched {
             return Ok(());
         }
