@@ -2,7 +2,10 @@
 //!
 //! Handlers read [`AgentCardsState`]: the services view and the open
 //! [`AgentCardSite`] the agent member provides. The API merges the router
-//! into its well-known router, public and unthrottled as before.
+//! into its well-known router, public and unthrottled. Every card served
+//! here is the public view (`AgentCard::public_view`), and only enabled
+//! agents (not dev-only ones on a cloud install) are listed or found by
+//! name.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -55,12 +58,13 @@ async fn handle_default_agent_card(
         ApiError::not_found("Default agent not found")
     })?;
 
-    let agent_card = registry
+    let mut agent_card = registry
         .to_agent_card(&default_agent.name, state.site.card_site(), vec![], None)
         .map_err(|e| {
             tracing::error!(error = %e, "Failed to create agent card");
             ApiError::internal("Failed to create agent card", e)
         })?;
+    agent_card.public_view();
 
     Ok(Json(json!(agent_card)))
 }
@@ -73,17 +77,22 @@ async fn handle_agent_card_by_name(
         AgentName::try_new(agent_name.trim_end_matches(".json")).map_err(ApiError::from)?;
     let registry = AgentRegistry::new(&state.services);
 
-    let _agent = registry.get_agent(agent_name.as_str()).map_err(|e| {
-        tracing::warn!(agent = %agent_name, error = %e, "Agent not found");
-        ApiError::not_found(format!("Agent '{}' not found", agent_name))
-    })?;
+    let listed = registry
+        .list_enabled_agents(state.site.cloud)
+        .into_iter()
+        .any(|agent| agent.name == agent_name.as_str());
+    if !listed {
+        tracing::warn!(agent = %agent_name, "Agent not found among enabled agents");
+        return Err(ApiError::not_found(format!("Agent '{}' not found", agent_name)).into());
+    }
 
-    let agent_card = registry
+    let mut agent_card = registry
         .to_agent_card(agent_name.as_str(), state.site.card_site(), vec![], None)
         .map_err(|e| {
             tracing::error!(agent = %agent_name, error = %e, "Failed to create agent card");
             ApiError::internal("Failed to create agent card", e)
         })?;
+    agent_card.public_view();
 
     Ok(Json(json!(agent_card)))
 }
@@ -95,9 +104,13 @@ async fn handle_list_agent_cards(
     let site = state.site.card_site();
 
     let cards: Vec<_> = registry
-        .list_agents()
+        .list_enabled_agents(state.site.cloud)
         .into_iter()
         .filter_map(|agent| registry.to_agent_card(&agent.name, site, vec![], None).ok())
+        .map(|mut card| {
+            card.public_view();
+            card
+        })
         .collect();
 
     Ok(Json(json!(cards)))

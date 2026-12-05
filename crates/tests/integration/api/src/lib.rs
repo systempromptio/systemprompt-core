@@ -82,6 +82,9 @@ mod routes_agent_registry;
 mod routes_agent_registry_populated;
 
 #[cfg(test)]
+mod routes_agent_registry_public;
+
+#[cfg(test)]
 mod routes_agent_read_outage;
 #[cfg(test)]
 mod routes_agent_tasks;
