@@ -25,8 +25,8 @@ use systemprompt_models::brain::client::{
 };
 use systemprompt_models::brain::views::{FactView, FactViewPage};
 use systemprompt_models::brain::{
-    BrainFact, BrainProposal, EnteredFact, FactRevision, FactSource, FactStatus, ProposalKind,
-    ProposalStatus, RevisionChange,
+    BrainFact, BrainProposal, EnteredFact, FactRevision, FactSource, FactStatus, ProposalBody,
+    ProposalKind, ProposalStatus, RevisionChange,
 };
 
 use super::{refuse_as, session};
@@ -67,11 +67,13 @@ impl BrainStore {
     pub(crate) fn propose(&mut self, summary: String, analysis: Option<String>) -> BrainProposal {
         let proposal = BrainProposal {
             id: BrainProposalId::generate(),
-            analysis: analysis.unwrap_or_else(|| SCRIPTED_ANALYSIS.to_owned()),
-            kind: ProposalKind::FactActions,
+            body: ProposalBody::Extension {
+                analysis: analysis.unwrap_or_else(|| SCRIPTED_ANALYSIS.to_owned()),
+                kind: ProposalKind::FactActions,
+                note: json!({}),
+            },
             status: ProposalStatus::Open,
             summary,
-            body: json!({}),
             created_at: Utc::now(),
             decided_by: None,
             decided_at: None,
