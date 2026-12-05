@@ -29,6 +29,7 @@ pub fn reservations_listing<'a>(core_ids: impl IntoIterator<Item = &'a str>) -> 
         paths: leaked(reference.paths().skip(KERNEL_PATHS.len()).copied()),
         shapes: leaked(reference.shapes().skip(KERNEL_SHAPES.len()).copied()),
         cli: leaked(reference.cli().skip(KERNEL_CLI_PATHS.len()).copied()),
+        gateway_prefixes: leaked(reference.gateway_prefixes().copied()),
         conferrals: leaked(reference.conferrals().copied()),
         install_providers: leaked(
             INSTALL_CONFERRALS

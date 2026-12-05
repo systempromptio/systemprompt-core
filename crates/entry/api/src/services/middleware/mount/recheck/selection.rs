@@ -1,9 +1,10 @@
-//! The re-check of what a route set selects beyond its per-route specs: only a
-//! core member selects a protection layer, token gate, response contract,
-//! named body limit or the unthrottled rate; any of them only at a base it
-//! holds (`holds_base`: the most specific reserved row covering the base is
-//! its own); and a token gate only over routes whose handler-verified policy
-//! names the gate's verifier.
+//! The re-check of what a route set selects beyond its per-route specs.
+//!
+//! Only a core member selects a protection layer, token gate, response
+//! contract, named body limit or the unthrottled rate; any of them only at a
+//! base it holds (`holds_base`: the most specific reserved row covering the
+//! base is its own); and a token gate only over routes whose handler-verified
+//! policy names the gate's verifier.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.

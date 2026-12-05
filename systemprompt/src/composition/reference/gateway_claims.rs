@@ -1,8 +1,9 @@
-//! The core member that holds each built-in gateway prefix: the
-//! `gateway-http` inference, bridge and release routes, the `identity-http`
-//! bridge credential exchange and the `files-http` bridge Drive feed. A
-//! gateway route at the own-prefixes claim lands only under a prefix its
-//! member holds here.
+//! The core member that holds each built-in gateway prefix.
+//!
+//! They are the `gateway-http` inference, bridge and release routes, the
+//! `identity-http` bridge credential exchange and the `files-http` bridge
+//! Drive feed. A gateway route at the own-prefixes claim lands only under a
+//! prefix its member holds here.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
