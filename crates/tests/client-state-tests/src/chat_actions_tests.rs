@@ -119,6 +119,7 @@ async fn retry_resumes_a_failed_stream_from_its_cursor() {
     ] {
         assert!(instance.append_event(&context_id, TurnIndex(0), event));
     }
+    assert!(instance.set_session_state(&context_id, SessionState::Released));
     conversation.act(ConversationAction::Retry).await;
     let done = until(conversation.cell(), |state| {
         state.stream == StreamPhase::Ended(StreamEnd::Finished)

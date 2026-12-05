@@ -1,5 +1,6 @@
-//! The session stream: read to its terminal event, resumed after a drop
-//! with no duplicate and no gap, and a refused credential surfaced once.
+//! The session stream: read across the session's turns to the server's end
+//! frame, resumed after a drop with no duplicate and no gap, and a refused
+//! credential surfaced once.
 
 use std::time::Duration;
 
@@ -39,7 +40,7 @@ fn reply(context_id: &ContextId) -> Vec<AgUiEvent> {
 }
 
 fn scripted(drop_after: Option<usize>) -> (ContextId, SessionScript) {
-    let held = summary(ExecutionMode::Remote, SessionState::Running, 1);
+    let held = summary(ExecutionMode::Remote, SessionState::Released, 1);
     let context_id = held.context_id.clone();
     let mut script = SessionScript::new(held);
     for event in reply(&context_id) {
@@ -51,12 +52,48 @@ fn scripted(drop_after: Option<usize>) -> (ContextId, SessionScript) {
     (context_id, script)
 }
 
+fn two_turns(state: SessionState, drop_after: Option<usize>) -> (ContextId, SessionScript) {
+    let held = summary(ExecutionMode::Remote, state, 1);
+    let context_id = held.context_id.clone();
+    let mut script = SessionScript::new(held);
+    for turn in [TurnIndex(0), TurnIndex(1)] {
+        for event in reply(&context_id) {
+            script = script.event(turn, event);
+        }
+    }
+    if let Some(events) = drop_after {
+        script = script.drop_after(events);
+    }
+    (context_id, script)
+}
+
+fn patient() -> StreamPolicy {
+    StreamPolicy {
+        initial_backoff: Duration::from_millis(5),
+        max_backoff: Duration::from_millis(20),
+        max_attempts: 500,
+    }
+}
+
 fn seqs(events: &[ClientSessionEvent]) -> Vec<u64> {
     events.iter().map(|event| event.seq.0).collect()
 }
 
+fn turns(events: &[ClientSessionEvent]) -> Vec<u32> {
+    events.iter().map(|event| event.turn.0).collect()
+}
+
+fn finished_at(events: &[ClientSessionEvent]) -> Vec<usize> {
+    events
+        .iter()
+        .enumerate()
+        .filter(|(_, event)| matches!(event.event.as_agui(), AgUiEvent::RunFinished { .. }))
+        .map(|(at, _)| at)
+        .collect()
+}
+
 #[tokio::test]
-async fn a_stream_is_read_in_order_and_ends_at_its_terminal_event() {
+async fn a_released_session_is_read_in_order_and_ends_at_the_end_frame() {
     let (context_id, script) = scripted(None);
     let instance = ScriptedInstance::builder()
         .session(script)
@@ -199,4 +236,93 @@ async fn a_stream_that_never_finishes_gives_up_after_its_reconnect_budget() {
     assert!(items[0].is_ok());
     assert!(matches!(items[1], Err(PhoneError::Transport { .. })));
     assert_eq!(requests_on(&instance, Route::Sessions).len(), 4);
+}
+
+#[tokio::test]
+async fn two_turns_stream_fully_in_order_with_each_turn_closed_by_its_event() {
+    let (context_id, script) = two_turns(SessionState::Released, None);
+    let instance = ScriptedInstance::builder()
+        .session(script)
+        .start()
+        .await
+        .unwrap();
+    let (client, _token) = sign_in(&instance).await;
+
+    let stream = client
+        .session_stream_with(&context_id, None, fast())
+        .unwrap();
+    let events: Vec<ClientSessionEvent> = stream.map(Result::unwrap).collect().await;
+
+    assert_eq!(seqs(&events), (0..14).collect::<Vec<_>>());
+    let mut expected: Vec<u32> = vec![0; 7];
+    expected.extend([1; 7]);
+    assert_eq!(turns(&events), expected);
+    assert_eq!(finished_at(&events), vec![6, 13]);
+    assert_eq!(requests_on(&instance, Route::Sessions).len(), 1);
+}
+
+#[tokio::test]
+async fn the_reader_reads_past_a_turn_and_ends_when_the_session_is_released() {
+    let (context_id, script) = two_turns(SessionState::Running, None);
+    let instance = ScriptedInstance::builder()
+        .session(script)
+        .start()
+        .await
+        .unwrap();
+    let (client, _token) = sign_in(&instance).await;
+
+    let mut stream = client
+        .session_stream_with(&context_id, None, patient())
+        .unwrap();
+    let mut events = Vec::new();
+    while events.len() < 14 {
+        let Some(item) = stream.next().await else {
+            panic!("the stream ended before the session did: {events:?}");
+        };
+        events.push(item.unwrap());
+    }
+    assert!(instance.set_session_state(&context_id, SessionState::Released));
+    let rest: Vec<_> = stream.collect().await;
+
+    assert_eq!(seqs(&events), (0..14).collect::<Vec<_>>());
+    assert_eq!(finished_at(&events), vec![6, 13]);
+    assert!(rest.is_empty(), "{rest:?}");
+}
+
+#[tokio::test]
+async fn a_resume_across_the_turn_boundary_neither_drops_nor_repeats() {
+    let (context_id, script) = two_turns(SessionState::Released, Some(7));
+    let instance = ScriptedInstance::builder()
+        .session(script)
+        .start()
+        .await
+        .unwrap();
+    let (client, _token) = sign_in(&instance).await;
+
+    let mut stream = client
+        .session_stream_with(&context_id, None, fast())
+        .unwrap();
+    let mut events = Vec::new();
+    while let Some(item) = stream.next().await {
+        events.push(item.unwrap());
+    }
+    let resumed = client
+        .session_stream_with(&context_id, Some(SessionCursor(6)), fast())
+        .unwrap();
+    let after_boundary: Vec<ClientSessionEvent> = resumed.map(Result::unwrap).collect().await;
+
+    assert_eq!(seqs(&events), (0..14).collect::<Vec<_>>());
+    assert_eq!(finished_at(&events), vec![6, 13]);
+    assert_eq!(stream.cursor(), Some(SessionCursor(13)));
+    let connections = requests_on(&instance, Route::Sessions);
+    assert_eq!(connections.len(), 3);
+    assert_eq!(
+        connections[1]
+            .headers
+            .get(LAST_EVENT_ID)
+            .and_then(|value| value.to_str().ok()),
+        Some("6")
+    );
+    assert_eq!(seqs(&after_boundary), (7..14).collect::<Vec<_>>());
+    assert_eq!(turns(&after_boundary), vec![1_u32; 7]);
 }

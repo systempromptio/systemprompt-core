@@ -1,9 +1,11 @@
 //! [`Run`]: one run's summary, its live events in order with no duplicate
 //! and no gap, its outputs, and cancelling it.
 //!
-//! The run's stream is opened from its start and followed until its
-//! terminal event; in the background it is closed and in the foreground it
-//! is resumed from the last event shown. A cancel is sent once; its effect
+//! The run's stream is opened from its start and followed across every turn
+//! of the session until the session is finished or released; a turn's
+//! `RUN_FINISHED` is shown as an event and the stream reads on. In the
+//! background it is closed and in the foreground it is resumed from the
+//! last event shown. A cancel is sent once; its effect
 //! is what the instance then reports for the run.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.

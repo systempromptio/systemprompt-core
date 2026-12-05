@@ -31,7 +31,7 @@ fn reply(context_id: &ContextId) -> Vec<systemprompt_models::agui::AgUiEvent> {
 }
 
 fn chat(drop_after: Option<usize>) -> (ContextId, SessionScript) {
-    let held = summary(ExecutionMode::Remote, SessionState::Running, 1);
+    let held = summary(ExecutionMode::Remote, SessionState::Released, 1);
     let context_id = held.context_id.clone();
     let mut script = SessionScript::new(held);
     for event in reply(&context_id) {

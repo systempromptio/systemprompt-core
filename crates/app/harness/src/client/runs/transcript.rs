@@ -8,8 +8,8 @@
 //! tool call id) is left out, so a run of several turns shows each message
 //! once whichever turn's stream carried it. The read-back events sit at the
 //! snapshot's cursor in the turn of the last `RUN_FINISHED` the reader has
-//! seen; the followed stream ends at its first terminal event, so that is
-//! the turn the stream ended in. The run reader reads the
+//! seen; the followed stream reads every turn until the session is finished
+//! or released, so that is the session's last turn. The run reader reads the
 //! transcript back only once its live stream was read to its end, so the
 //! live events stay whole and in order before it.
 //!

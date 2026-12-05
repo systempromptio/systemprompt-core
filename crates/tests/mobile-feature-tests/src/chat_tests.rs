@@ -39,7 +39,7 @@ fn card() -> AgentCard {
 
 #[tokio::test]
 async fn the_agents_are_listed_and_a_conversation_streams_its_reply() {
-    let held = summary(SessionState::Running, 1);
+    let held = summary(SessionState::Released, 1);
     let context_id = held.context_id.clone();
     let mut script = SessionScript::new(held);
     for event in reply(&context_id) {

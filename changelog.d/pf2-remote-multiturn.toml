@@ -1,0 +1,19 @@
+[root]
+section = "Fixed"
+area = "Phone runs"
+text = "A Remote run of several turns streams every turn live: the client reader follows the session across its turns, shows each turn's `RUN_FINISHED` as an event under that turn, and ends when the session is finished or released, so later turns no longer appear only through the read-back."
+
+[[crate]]
+name = "systemprompt-client"
+section = "Changed"
+text = "`SessionStream` no longer ends at a `RUN_FINISHED` or `RUN_ERROR` event: it yields the event and reads on into the session's next turn, and ends at the server's `end` frame, when dropped, or with one error."
+
+[[crate]]
+name = "systemprompt-agent-runs-entry"
+section = "Changed"
+text = "The session stream sends its `end` frame for a released session as well as a finished one, after draining the log once more so an event committed just before that state is still sent; a session whose state can no longer be read for its owner ends the stream at once."
+
+[[crate]]
+name = "systemprompt-harness"
+section = "Fixed"
+text = "A run's followed stream reads every turn of a Remote session; the transcript read-back sits in the session's last turn."
