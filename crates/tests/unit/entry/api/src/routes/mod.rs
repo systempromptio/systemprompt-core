@@ -13,6 +13,7 @@ mod agent;
 mod agent_responses;
 mod brain_error_mapping;
 mod brain_routes;
+mod bridge_admission_concurrency;
 mod bridge_profile_models;
 mod documents_actor_scope;
 mod documents_collab_forward_path;
