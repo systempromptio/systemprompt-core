@@ -70,6 +70,7 @@ impl BrainService {
                 next: None,
             });
         }
+        let caller = &self.admit_project(caller).await;
         let mut after = after
             .map(|token| RowCursor::decode(token, &caller.user_id))
             .transpose()?;

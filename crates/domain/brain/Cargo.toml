@@ -27,6 +27,7 @@ systemprompt-extension = { workspace = true }
 systemprompt-database = { workspace = true }
 systemprompt-events = { workspace = true }
 systemprompt-extension = { workspace = true, features = ["sqlx", "mcp"] }
+systemprompt-governance = { workspace = true }
 systemprompt-identifiers = { workspace = true, features = ["sqlx"] }
 systemprompt-manifest = { workspace = true }
 systemprompt-models = { workspace = true, features = ["mcp", "sqlx"] }

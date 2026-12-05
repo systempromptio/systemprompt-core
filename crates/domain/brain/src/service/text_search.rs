@@ -81,6 +81,7 @@ impl BrainService {
         if words.is_empty() || query.limit == 0 {
             return Ok(SearchResults { facts: Vec::new() });
         }
+        let caller = &self.admit_project(caller).await;
         let declared = self.declared.load().await?;
         let retrieval = &declared.retrieval;
         let held = held::build(&caller.user_id, caller.project.as_deref(), &self.audiences).await;

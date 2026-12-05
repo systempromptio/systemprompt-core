@@ -2,7 +2,9 @@
 //! for the caller's actor and project. A fact the caller may not see is
 //! reported as not found, so its existence does not leak; a governance
 //! action refused on such a fact is reported the same way. A service built
-//! without a source access check reads no sourced fact.
+//! without a source access check reads no sourced fact. Every read that
+//! takes a caller's project admits it first ([`BrainService::admit_project`]):
+//! a project the caller is not a member of reads as no project.
 //!
 //! A notice about a fact reaches a reader only when that reader, acting as
 //! themselves (a person, no project), would see the fact through the same
@@ -55,6 +57,14 @@ fn principal(caller: &BrainCaller) -> RecallPrincipal {
 }
 
 impl BrainService {
+    pub async fn admit_project(&self, caller: &BrainCaller) -> BrainCaller {
+        let project = self
+            .projects
+            .admit(&caller.user_id, &caller.actor, caller.project.clone())
+            .await;
+        caller.clone().with_project(project)
+    }
+
     pub(super) async fn visibility(&self) -> BrainResult<Visibility> {
         let declared = self.declared.load().await?;
         let timeout = Duration::from_millis(self.profile.consumer.source_timeout_ms);
