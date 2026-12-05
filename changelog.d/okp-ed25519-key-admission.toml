@@ -1,9 +1,0 @@
-[root]
-section = "Fixed"
-area = "Security"
-text = "an issuer `OKP` key is admitted only when its `x` decodes to exactly 32 bytes and it is pinned to `EdDSA`; a published `Jwk` yields a verification key only for `use: sig`, and an `Ed25519` one only when its `alg` is `EdDSA`."
-
-[[crate]]
-name = "systemprompt-security"
-section = "Fixed"
-text = "`VerificationKeySet` drops an `Ed25519` key whose `x` is not 32 bytes; `Jwk::verification_key` returns `None` for a non-signature key or an `Ed25519` key bound to another algorithm."
