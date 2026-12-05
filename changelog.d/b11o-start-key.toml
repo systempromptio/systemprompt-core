@@ -1,0 +1,19 @@
+[root]
+section = "Fixed"
+area = "Sessions"
+text = "A `Remote` start carries the client's `message_id`, which is also the opening prompt's id in the log, and the prompt is recorded with the session record in one transaction under the owner's start lock. A start sent again by the same owner under the same id answers the session the first one started (`201` with its `context_id`), with no second session, launch or cap place; another user's identical id starts that user's own session."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Breaking"
+text = "`StartRemoteSessionRequest` gains a required `message_id: MessageId`. Migrate: send one id per start the person asked for and the same id on every retry of it."
+
+[[crate]]
+name = "systemprompt-agent-runs"
+section = "Breaking"
+text = "`SessionService::create_capped` takes an `Opening { key, turn, events }` and `CappedStart` gains `Retried(ContextId)` (no longer `Copy`). Migrate: pass the opening prompt and handle the variant."
+
+[[crate]]
+name = "systemprompt-agent-runs"
+section = "Added"
+text = "`sessions::Opening` and `SessionRepository::find_started_by_key`."

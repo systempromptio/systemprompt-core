@@ -92,6 +92,7 @@ pub(super) async fn start(
                 .and_then(|agent| AgentName::try_new(agent).ok())
                 .ok_or(ExecError::NoAgent)?;
             let request = StartRemoteSessionRequest {
+                message_id: MessageId::generate(),
                 agent,
                 prompt: start.text.clone(),
                 workspace: WorkspaceSource::None,

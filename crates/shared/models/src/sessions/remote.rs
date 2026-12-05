@@ -15,7 +15,7 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use serde::{Deserialize, Serialize};
-use systemprompt_identifiers::{AgentName, ContextId};
+use systemprompt_identifiers::{AgentName, ContextId, MessageId};
 
 use super::control::ResourceRef;
 use super::mode::ExecutionMode;
@@ -64,10 +64,14 @@ pub enum WorkspaceSource {
 /// caller.
 ///
 /// A surface that cannot start `Remote` is refused with its
-/// [`super::ModeUnavailable`] reason.
+/// [`super::ModeUnavailable`] reason. `message_id` is the client's key for
+/// the start and the opening prompt's id in the log: a start sent again by the
+/// same caller under the same id answers the session the first one started,
+/// and takes no second session or cap place.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct StartRemoteSessionRequest {
+    pub message_id: MessageId,
     pub agent: AgentName,
     pub prompt: String,
     pub workspace: WorkspaceSource,

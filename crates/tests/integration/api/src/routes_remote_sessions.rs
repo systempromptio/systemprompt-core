@@ -641,7 +641,12 @@ pub(super) async fn bound(
 }
 
 pub(super) fn start_body() -> Value {
-    json!({ "agent": "developer_agent", "prompt": "List the workspace", "workspace": { "kind": "none" } })
+    json!({
+        "message_id": MessageId::generate().as_str(),
+        "agent": "developer_agent",
+        "prompt": "List the workspace",
+        "workspace": { "kind": "none" },
+    })
 }
 
 #[tokio::test]
@@ -849,7 +854,12 @@ async fn an_owner_at_the_per_user_cap_is_refused_and_bundles_are_not_provisioned
     .await?;
     assert_eq!(status, StatusCode::TOO_MANY_REQUESTS, "{body}");
     assert_eq!(body["error_key"], REMOTE_USER_AT_LIMIT, "{body}");
-    let bundle = json!({ "agent": "developer_agent", "prompt": "x", "workspace": { "kind": "uploaded_bundle", "upload_ids": [] } });
+    let bundle = json!({
+        "message_id": MessageId::generate().as_str(),
+        "agent": "developer_agent",
+        "prompt": "x",
+        "workspace": { "kind": "uploaded_bundle", "upload_ids": [] },
+    });
     let (status, body) = send(
         remote.sessions_as(&owner),
         json_post("/remote", bundle.clone()),
@@ -1368,6 +1378,7 @@ async fn a_checkout_on_a_node_with_no_cgroup_parent_is_refused_before_it_is_fetc
         json_post(
             "/remote",
             json!({
+                "message_id": MessageId::generate().as_str(),
                 "agent": "developer_agent",
                 "prompt": "List the workspace",
                 "workspace": {

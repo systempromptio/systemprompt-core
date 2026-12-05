@@ -70,9 +70,7 @@ use control::send;
 pub(crate) use ending::run_error;
 use ending::{Ending, Forwarded, Stop, past_written_bound};
 use streams::Streams;
-pub(crate) use turns::{
-    FIRST_TURN, OwnerMessage, Waiting, opening_prompt_id, prompt_events, record_unrun,
-};
+pub(crate) use turns::{FIRST_TURN, OwnerMessage, Waiting, prompt_events, record_unrun};
 
 use super::error::RemoteRunError;
 use super::grants::SessionGrants;

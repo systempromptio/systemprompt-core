@@ -5,7 +5,9 @@
 //! and re-runs that recorded message once (the failed start left the session
 //! released and a run error in the log), without a second transcript row; a
 //! retry while the message waits for its turn adds nothing to the prompt; two
-//! ids are two messages.
+//! ids are two messages. A start sent again by its owner under the same key
+//! answers the first session, with no second session, launch or cap place;
+//! another user's identical key starts that user's own session.
 
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
@@ -17,8 +19,9 @@ use systemprompt_identifiers::MessageId;
 use systemprompt_test_fixtures::seed_admin_credential;
 use tokio::sync::Notify;
 
+use super::common::json_post;
 use super::routes_remote_release::{control, steer_keyed, turning, until_launched, until_state};
-use super::routes_remote_sessions::{Mount, ResumeFault, Transcript, mount_with, started};
+use super::routes_remote_sessions::{Mount, ResumeFault, Transcript, mount_with, send, started};
 
 async fn held(pool: &DbPool, context_id: &str, message_id: &MessageId) -> Result<i64> {
     Ok(sqlx::query_scalar::<_, i64>(
@@ -218,5 +221,90 @@ async fn two_keys_are_two_messages() -> Result<()> {
     assert_eq!(held(&pool, &context_id, &first).await?, 1);
     assert_eq!(held(&pool, &context_id, &second).await?, 1);
     assert_eq!(launches(&remote), 3);
+    Ok(())
+}
+
+fn start_keyed(key: &MessageId) -> serde_json::Value {
+    serde_json::json!({
+        "message_id": key.as_str(),
+        "agent": "developer_agent",
+        "prompt": "List the workspace",
+        "workspace": { "kind": "none" },
+    })
+}
+
+async fn sessions_of(pool: &DbPool, owner: &systemprompt_identifiers::UserId) -> Result<i64> {
+    Ok(
+        sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM session_records WHERE user_id = $1")
+            .bind(owner.as_str())
+            .fetch_one(pool.write_pool().as_ref())
+            .await?,
+    )
+}
+
+#[tokio::test]
+async fn a_start_sent_again_under_its_key_answers_the_first_session() -> Result<()> {
+    let (pool, _ctx) = super::common::setup_ctx().await?;
+    let owner = seed_admin_credential(&pool, "remote-start-key")
+        .await?
+        .user_id;
+    let remote = mount_with(&pool, turning(1))?;
+    let key = MessageId::generate();
+
+    let (status, first) = send(
+        remote.sessions_as(&owner),
+        json_post("/remote", start_keyed(&key)),
+        &mut Transcript(Vec::new()),
+    )
+    .await?;
+    assert_eq!(status, StatusCode::CREATED, "{first}");
+    let (status, again) = send(
+        remote.sessions_as(&owner),
+        json_post("/remote", start_keyed(&key)),
+        &mut Transcript(Vec::new()),
+    )
+    .await?;
+    assert!(
+        status.is_success(),
+        "a retried start is not refused at the cap: {again}"
+    );
+    assert_eq!(
+        again["context_id"], first["context_id"],
+        "the first session"
+    );
+    assert_eq!(sessions_of(&pool, &owner).await?, 1, "no second session");
+    assert_eq!(launches(&remote), 1, "no second launch");
+    Ok(())
+}
+
+#[tokio::test]
+async fn another_users_identical_start_key_is_another_session() -> Result<()> {
+    let (pool, _ctx) = super::common::setup_ctx().await?;
+    let owner = seed_admin_credential(&pool, "remote-start-key-a")
+        .await?
+        .user_id;
+    let other = seed_admin_credential(&pool, "remote-start-key-b")
+        .await?
+        .user_id;
+    let remote = mount_with(&pool, turning(1))?;
+    let key = MessageId::generate();
+
+    let (status, first) = send(
+        remote.sessions_as(&owner),
+        json_post("/remote", start_keyed(&key)),
+        &mut Transcript(Vec::new()),
+    )
+    .await?;
+    assert_eq!(status, StatusCode::CREATED, "{first}");
+    let (status, theirs) = send(
+        remote.sessions_as(&other),
+        json_post("/remote", start_keyed(&key)),
+        &mut Transcript(Vec::new()),
+    )
+    .await?;
+    assert_eq!(status, StatusCode::CREATED, "{theirs}");
+    assert_ne!(theirs["context_id"], first["context_id"]);
+    assert_eq!(sessions_of(&pool, &other).await?, 1);
+    assert_eq!(launches(&remote), 2);
     Ok(())
 }

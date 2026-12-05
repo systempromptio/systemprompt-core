@@ -5,7 +5,7 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use sqlx::PgConnection;
-use systemprompt_identifiers::{AiToolCallId, ContextId, MessageId};
+use systemprompt_identifiers::{AiToolCallId, ContextId, MessageId, UserId};
 
 use super::SessionRepository;
 use crate::sessions::error::SessionsResult;
@@ -75,6 +75,26 @@ impl SessionRepository {
         .fetch_optional(&mut *conn)
         .await?;
         Ok(standing.map(|row| (row.turn, row.finished)))
+    }
+
+    pub async fn find_started_by_key(
+        conn: &mut PgConnection,
+        owner: &UserId,
+        message_id: &MessageId,
+    ) -> SessionsResult<Option<ContextId>> {
+        let started = sqlx::query_scalar!(
+            r#"
+            SELECT t.context_id AS "context_id!: ContextId" FROM session_transcript t
+            JOIN session_records r ON r.context_id = t.context_id
+            WHERE r.user_id = $1 AND t.role = 'user' AND t.message_id = $2
+            LIMIT 1
+            "#,
+            owner as _,
+            message_id as _,
+        )
+        .fetch_optional(&mut *conn)
+        .await?;
+        Ok(started)
     }
 
     pub async fn list_user_message_ids(

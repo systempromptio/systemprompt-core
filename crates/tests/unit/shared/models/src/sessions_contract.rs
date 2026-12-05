@@ -159,6 +159,7 @@ fn remote_sessions_and_workspaces_round_trip() {
     ] {
         assert_round_trip::<WorkspaceSource>(workspace.clone());
         assert_round_trip::<StartRemoteSessionRequest>(json!({
+            "message_id": "msg-start",
             "agent": "developer_agent",
             "prompt": "triage the open issues",
             "workspace": workspace

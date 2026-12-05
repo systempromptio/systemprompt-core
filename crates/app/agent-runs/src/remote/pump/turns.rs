@@ -36,10 +36,6 @@ pub(crate) struct Waiting {
     pub(crate) recorded: bool,
 }
 
-pub(crate) fn opening_prompt_id(context_id: &ContextId) -> MessageId {
-    MessageId::new(format!("{context_id}-prompt-{}-0", FIRST_TURN.0))
-}
-
 pub(crate) fn prompt_events(message_id: MessageId, prompt: &str) -> Vec<AgUiEvent> {
     let now = Utc::now();
     vec![

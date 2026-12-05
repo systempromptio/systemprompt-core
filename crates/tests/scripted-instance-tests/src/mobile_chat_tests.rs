@@ -6,6 +6,7 @@
 use chrono::Utc;
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
+use systemprompt_identifiers::MessageId;
 use systemprompt_models::ApiPaths;
 use systemprompt_models::agui::{AgUiEvent, AgUiEventBuilder, CustomPayload, GenericCustomPayload};
 use systemprompt_models::bridge::clients::AttachmentLimits;
@@ -21,6 +22,7 @@ use crate::mobile_fixture::{Phone, agent, approval, route, summary};
 
 fn start(upload_ids: Vec<String>) -> StartRemoteSessionRequest {
     StartRemoteSessionRequest {
+        message_id: MessageId::generate(),
         agent: agent(),
         prompt: "Summarise this".to_owned(),
         workspace: WorkspaceSource::UploadedBundle { upload_ids },

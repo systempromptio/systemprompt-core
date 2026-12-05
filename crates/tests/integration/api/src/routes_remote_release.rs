@@ -223,6 +223,7 @@ async fn a_schedule_started_session_ends_with_its_turn() -> Result<()> {
         .start(
             &owner,
             StartRemoteSessionRequest {
+                message_id: MessageId::generate(),
                 agent: AgentName::new("developer_agent"),
                 prompt: "Summarise the night".to_owned(),
                 workspace: WorkspaceSource::None,

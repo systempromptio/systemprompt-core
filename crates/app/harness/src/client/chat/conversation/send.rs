@@ -2,11 +2,12 @@
 //! steering it), re-sending the last message after its run failed, and
 //! following the session's stream.
 //!
-//! A steer carries the composer's message id, so a send repeated after it
-//! failed is the same message to the instance. A re-send delivers the text of
-//! the last sent message once, under that message's id, without adding it to
-//! `sent` again; the run's fault is cleared when the instance accepts
-//! it, and kept beside the refusal in `control_fault` when it does not.
+//! A start and a steer carry the composer's message id, so a send repeated
+//! after it failed is the same start or message to the instance. A re-send
+//! delivers the text of the last sent message once, under that message's id,
+//! without adding it to `sent` again; the run's fault is cleared when the
+//! instance accepts it, and kept beside the refusal in `control_fault` when it
+//! does not.
 //!
 //! A send is refused while an attachment is still uploading, and while one
 //! the instance refused or whose upload failed is still in the composer:
@@ -90,6 +91,10 @@ impl Conversation {
         };
         phone
             .start_remote_session(&StartRemoteSessionRequest {
+                message_id: composer
+                    .message_id
+                    .clone()
+                    .unwrap_or_else(MessageId::generate),
                 agent: state.agent.clone(),
                 prompt: composer.text.clone(),
                 workspace,
