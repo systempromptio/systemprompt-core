@@ -24,7 +24,7 @@ use crate::composition::error::CompositionError;
 use crate::composition::reference::reservations;
 use crate::composition::{Conferral, DeclaredMember};
 
-pub(super) fn admit_gateway_route(
+pub(in crate::composition) fn admit_gateway_route(
     member: &DeclaredMember,
     decl: GatewayRouteDecl,
 ) -> Result<AdmittedGatewayRoute, CompositionError> {
@@ -104,7 +104,7 @@ pub(super) fn admit_gateway_route(
     })
 }
 
-pub(super) fn check_gateway_overlaps(
+pub(in crate::composition) fn check_gateway_overlaps(
     routes: &[AdmittedGatewayRoute],
 ) -> Result<(), CompositionError> {
     for (index, first) in routes.iter().enumerate() {
