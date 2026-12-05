@@ -1,0 +1,4 @@
+[root]
+section = "Added"
+area = "AI gateway"
+text = "`GatewayAudit::opened_at` sets the instant a request's latency is measured from."
