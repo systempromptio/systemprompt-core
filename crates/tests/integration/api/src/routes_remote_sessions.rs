@@ -438,13 +438,13 @@ pub(super) struct Mount {
     pub(super) script: Script,
     pub(super) gate: Option<Arc<Notify>>,
     pub(super) resume_fault: Option<ResumeFault>,
-    disabled: bool,
-    prelude: Vec<RemoteRoleLine>,
-    call_id: Option<CallId>,
-    policy: Option<DecisionPolicy>,
-    revoke_fails: bool,
-    writes: Option<usize>,
-    written_bytes: Option<u64>,
+    pub(super) disabled: bool,
+    pub(super) prelude: Vec<RemoteRoleLine>,
+    pub(super) call_id: Option<CallId>,
+    pub(super) policy: Option<DecisionPolicy>,
+    pub(super) revoke_fails: bool,
+    pub(super) writes: Option<usize>,
+    pub(super) written_bytes: Option<u64>,
 }
 
 fn mount(pool: &DbPool, available: bool, per_user: u32) -> Result<Remote> {
