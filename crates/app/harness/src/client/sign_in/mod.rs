@@ -52,7 +52,7 @@ pub use platform::{
 
 const USER_AGENT: &str = "systemprompt-harness-client";
 
-#[cfg(feature = "client-screens")]
+#[cfg(feature = "client-instances")]
 pub(crate) use discovery::discover_facts;
 pub use discovery::host_refusal;
 use discovery::{discover, normalized, update_offer};

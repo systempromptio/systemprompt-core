@@ -1,0 +1,4 @@
+[root]
+section = "Added"
+area = "facade"
+text = "The facade feature `harness-client-instances` enables the harness instance ledger. `device-engine` and `device-screens` enable `systemprompt-models/session` themselves rather than through feature unification."

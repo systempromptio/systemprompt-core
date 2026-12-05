@@ -47,8 +47,9 @@ Raw pixel sizes in the component files (`list_row`, `empty_state`, `select`, `di
 ## Screen models moved to core (lane F2-A4)
 
 The models live in core `crates/app/harness/src/client/screen/`, behind the
-`client-screens` feature (`client` plus the engine, whose store types the
-models are built from; not part of `client-all`, so a phone links no engine).
+`client` feature, plus `composition` (which links the engine, whose store
+types the models are built from) for the engine-built ones; a phone links no
+engine.
 Paths in the File column are under the template's `extensions/harness/`.
 "Moved" means core holds the type and its tests. "Switched" means the
 template's views read core's type and the template's copy is deleted (lane
@@ -82,8 +83,8 @@ The second half (lane F2-A5, core, wave 6) moved the transcript reducer and
 tool rows, the composer, governance, Drive, Brain and permission settings
 into `client::screen`, each with its tests in
 `crates/tests/unit/app/harness/src/client/screen/`. Brain, composer,
-governance and transcript need only `client-screens`; Drive and settings
-also need `composition` (they read `systemprompt_drive` and
+governance and transcript need only `client`; the composer, Drive and settings
+need `composition` (they read `systemprompt_drive` and
 `jsonc-parser`), and `Cargo.toml` is unchanged. Nothing in
 `client::screen` names `members` or `extension`. Lane F2-A5T follows in
 the template: the views switch to the core types and delete their copies, as

@@ -1,0 +1,70 @@
+name: Template joint
+
+# Builds and boots systemprompt-template, at the ref in
+# scripts/template-ref.txt, against the pushed core tree
+# (scripts/template-joint.sh): the template's core dependency is switched onto
+# this checkout with its scripts/core-patch.sh, the full flavour and the
+# desktop and phone workspaces compile, and the full flavour's image boots and
+# passes its smoke expectations. A core change that breaks the template fails
+# here, on the core push that made it.
+#
+# Not a required check and outside the CI, Quality and Supply Chain
+# aggregates: it reports on next and future and never blocks a release PR.
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Core commit SHA or branch to check. Defaults to the triggering ref."
+        type: string
+        required: false
+  push:
+    branches: [next, future]
+
+concurrency:
+  group: template-joint-${{ github.event_name }}-${{ inputs.ref || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  # Why: transient TLS resets from static.rust-lang.org and crates.io fail a run
+  # on infrastructure rather than on the code. rustup and cargo both retry when
+  # told to; they do not by default.
+  RUSTUP_MAX_RETRIES: "10"
+  CARGO_NET_RETRY: "10"
+  CARGO_TERM_COLOR: always
+  CARGO_PROFILE_DEV_DEBUG: "0"
+  # The template's query macros resolve against its committed .sqlx caches.
+  SQLX_OFFLINE: "true"
+  SCCACHE_GHA_ENABLED: "true"
+  RUSTC_WRAPPER: sccache
+  CARGO_INCREMENTAL: "0"
+
+jobs:
+  joint:
+    name: Template build and boot
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+      - name: Install system dependencies
+        timeout-minutes: 12
+        run: bash scripts/ci-install-system-deps.sh libdbus-1-dev pkg-config
+      - uses: ./.github/actions/sccache
+      # The template pins its own toolchain (its rust-toolchain.toml); rustup
+      # installs it on the first cargo call inside the template clone.
+      - name: Build and boot the template against this core
+        run: bash scripts/template-joint.sh --work "$RUNNER_TEMP/joint"
+      - if: always() && env.RUSTC_WRAPPER == 'sccache'
+        run: sccache --show-stats
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: template-joint-smoke
+          path: ${{ runner.temp }}/joint/template/target/flavour-smoke/
+          if-no-files-found: ignore
+          retention-days: 14

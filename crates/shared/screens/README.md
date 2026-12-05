@@ -10,7 +10,7 @@ Holds the screen models: the plain structs a view reads before it draws, and the
 
 ## Where the models come from
 
-`systemprompt-harness` builds these models from the engine store, the device's accounts and sync status and the brain client, behind its `client-screens` feature, and re-exports this crate at `systemprompt_harness::client::screen`. A phone builds them from what the instance records.
+`systemprompt-harness` builds these models from the engine store, the device's accounts and sync status and the brain client, behind its `client` feature (and `composition` for the engine store's), and re-exports this crate at `systemprompt_harness::client::screen`. A phone builds them from what the instance records.
 
 The plain types the engine and the client machines publish also live here, so a view names them without linking either: `systemprompt-engine` re-exports `store`, `config`, `run` and `tools` at `systemprompt_engine::{store, config, run, tools}`, and `systemprompt-harness` re-exports `optimistic`, `phase` (as `client::core::Phase`, whose fault defaults to the client `Fault`), `composer` and the sign-in path and update offer at their old paths. `SignInState::view()` reduces the sign-in machine's state to `sign_in::SignInView`.
 

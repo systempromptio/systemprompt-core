@@ -1,0 +1,4 @@
+# The systemprompt-template ref the joint build-and-boot checks this core
+# tree against (scripts/template-joint.sh, .github/workflows/template-joint.yml).
+# One line: a branch, tag or commit of the template repository.
+future
