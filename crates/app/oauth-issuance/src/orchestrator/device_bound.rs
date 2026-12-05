@@ -63,7 +63,8 @@ impl TokenIssuanceOrchestrator<'_> {
         if held {
             return Ok(());
         }
-        tracing::info!(
+        tracing::warn!(
+            event = "device_bound_refresh_without_key",
             device_key_id = %device_key,
             presented = presented.is_some(),
             "Refresh refused: the device key this session is bound to was not presented"
