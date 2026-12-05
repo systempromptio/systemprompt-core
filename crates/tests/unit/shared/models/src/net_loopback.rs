@@ -15,7 +15,7 @@ const LOOPBACK_HOSTS: [&str; 10] = [
     "[0:0:0:0:0:0:0:1]",
 ];
 
-const NOT_LOOPBACK_HOSTS: [&str; 26] = [
+const NOT_LOOPBACK_HOSTS: [&str; 30] = [
     "",
     "0.0.0.0",
     "::",
@@ -42,6 +42,10 @@ const NOT_LOOPBACK_HOSTS: [&str; 26] = [
     "10.0.0.1",
     "128.0.0.1",
     "example.com",
+    "0177.0.0.1",
+    "localhost@evil.example",
+    "127.0.0.1.",
+    "LOCALHOST..",
 ];
 
 #[test]
@@ -67,6 +71,8 @@ fn loopback_urls_are_loopback() {
         "http://127.8.9.10/",
         "http://[::1]:8080/",
         "http://2130706433/",
+        "http://0177.0.0.1/",
+        "http://127.1/",
     ] {
         let url = url::Url::parse(raw).expect("url");
         assert!(is_loopback_url(&url), "{raw} must be loopback");
@@ -86,6 +92,8 @@ fn non_loopback_urls_are_not_loopback() {
         "http://user@example.com/",
         "file:///tmp/x",
         "mailto:someone@localhost",
+        "http://localhost@evil.example/",
+        "http://evil.example/?h=localhost",
     ] {
         let url = url::Url::parse(raw).expect("url");
         assert!(!is_loopback_url(&url), "{raw} must not be loopback");
