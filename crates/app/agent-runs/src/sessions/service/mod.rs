@@ -36,7 +36,7 @@ use super::runtime::DynSessionRuntime;
 
 mod convert;
 pub use convert::instance_only;
-pub(crate) use convert::{custom_event, instance_kept, state_str, summary_of};
+pub(crate) use convert::{custom_event, state_str, summary_of};
 use convert::{isolation_str, pending_event, provenance_str};
 
 mod read;

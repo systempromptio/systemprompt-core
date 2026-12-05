@@ -96,7 +96,7 @@ impl Pump {
                 Ok(Some(Stop::End(Ending::Role(RemoteRoleOutcome::Refused))))
             },
             RemoteRoleLine::TurnEnded { session, steers } => {
-                self.turn_ended(streams, session, steers).await
+                self.turn_ended(streams.held.len(), session, steers).await
             },
             RemoteRoleLine::Finished { outcome, message } => {
                 tracing::debug!(context_id = %self.context_id, ?outcome, ?message, "remote role finished");
@@ -107,12 +107,12 @@ impl Pump {
 
     async fn turn_ended(
         &mut self,
-        streams: &Streams,
+        held: usize,
         session: EngineSessionId,
         steers: u32,
     ) -> Result<Option<Stop>, RemoteRunError> {
-        if !streams.held.is_empty() {
-            tracing::warn!(context_id = %self.context_id, held = streams.held.len(), "the remote role ended its turn while holding calls; the turn stays open and the role's exit ends the session");
+        if held > 0 {
+            tracing::warn!(context_id = %self.context_id, held, "the remote role ended its turn while holding calls; the turn stays open and the role's exit ends the session");
             self.sessions
                 .append_next(&self.context_id, self.turn, vec![turn_end_while_held()])
                 .await?;
