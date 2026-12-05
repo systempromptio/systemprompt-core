@@ -44,6 +44,7 @@
 use std::collections::BTreeSet;
 
 use systemprompt::{CompositionError, reference};
+use systemprompt_extension::admitted::{AbsentDependency, MemberWithheld};
 use systemprompt_extension::reserved::{BUILTIN_GATEWAY_PREFIXES, INSTALL_CONFERRALS};
 use systemprompt_extension::router::{
     BodyLimit, RouteDef, RouteLimits, RouteSet, TokenGateDecl, full_path,
@@ -582,6 +583,34 @@ fn removal_mismatch(full: &Admitted, admitted: &Admitted, disabled: &[String]) -
     (!differences.is_empty()).then_some(differences)
 }
 
+fn withheld_with_disabled(
+    admitted: &Admitted,
+    mut gone: Vec<String>,
+) -> Result<Vec<String>, String> {
+    let mut pending: Vec<&MemberWithheld> = admitted.withheld().iter().collect();
+    loop {
+        let before = pending.len();
+        pending.retain(|withheld| {
+            let follows = matches!(
+                withheld.because,
+                AbsentDependency::Disabled | AbsentDependency::Withheld
+            ) && gone.iter().any(|id| id == withheld.dependency.as_str());
+            if follows {
+                gone.push(withheld.owner.as_str().to_owned());
+            }
+            !follows
+        });
+        if pending.is_empty() {
+            return Ok(gone);
+        }
+        if pending.len() == before {
+            return Err(format!(
+                "members withheld for a reason other than requiring a disabled member: {pending:?}"
+            ));
+        }
+    }
+}
+
 #[test]
 fn each_disableable_member_removes_only_its_own_rows() {
     let full = admit(&[]).expect("the reference composition admits");
@@ -604,13 +633,13 @@ fn each_disableable_member_removes_only_its_own_rows() {
             },
         };
         exercised += 1;
-        let mut gone = disabled.clone();
-        gone.extend(
-            admitted
-                .withheld()
-                .iter()
-                .map(|withheld| withheld.owner.as_str().to_owned()),
-        );
+        let gone = match withheld_with_disabled(&admitted, disabled.clone()) {
+            Ok(gone) => gone,
+            Err(stray) => {
+                failures.push(format!("with {disabled:?} disabled: {stray}"));
+                continue;
+            },
+        };
         if let Some(mismatch) = removal_mismatch(&full, &admitted, &gone) {
             failures.push(format!("with {disabled:?} disabled: {mismatch}"));
         }
