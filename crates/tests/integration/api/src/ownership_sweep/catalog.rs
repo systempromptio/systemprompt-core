@@ -52,6 +52,8 @@ pub(super) const NOT_USER_OWNED: &[Row] = &[
     free("agent-runs/http/sessions/mod.rs::remote_routes", "GET", r#""/modes""#, MODES),
     free("files/http/documents/public_link.rs::router", "GET", r#""/{token}""#, PUBLIC_LINK),
     free("files/http/documents/public_link.rs::router", "POST", r#""/{token}""#, PUBLIC_LINK),
+    free("files/http/documents/public_link.rs::public_link_routes", "GET", r#""/{token}""#, PUBLIC_LINK),
+    free("files/http/documents/public_link.rs::public_link_routes", "POST", r#""/{token}""#, PUBLIC_LINK),
     free("routes/admin/cli.rs::router_with_binary", "POST", r#""/""#, ADMIN),
     free("identity/http/admin_keys.rs::router", "DELETE", r#""/{key_id}""#, ADMIN),
     free("identity/http/admin_keys.rs::router", "GET", r#""/""#, ADMIN),

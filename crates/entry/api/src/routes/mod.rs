@@ -1,7 +1,7 @@
 //! HTTP route modules for the API server.
 //!
-//! Each submodule owns one functional area (admin, documents, gateway, proxy,
-//! wellknown) and exposes
+//! Each submodule owns one functional area (admin, gateway, proxy, wellknown)
+//! and exposes
 //! a `Router` builder. The
 //! re-exports here surface the router constructors the API assembler composes
 //! into the top-level service.
@@ -10,7 +10,6 @@
 //! See <https://systemprompt.io> for licensing details.
 
 pub mod admin;
-pub mod documents;
 pub mod gateway;
 pub mod proxy;
 pub mod wellknown;

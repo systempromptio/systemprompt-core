@@ -74,6 +74,7 @@ use systemprompt_traits::BackgroundTasks;
 use systemprompt_traits::{DriveHeldWrites, DynContextDirectory, UserProvider};
 use systemprompt_users::UserRepository;
 
+use crate::http::host::FilesHttpHost;
 use crate::http::{FilesHttpRepositories, FilesHttpSettings, files_handles};
 
 pub use folders::folders_router;
@@ -92,7 +93,6 @@ pub struct DocumentsState {
     pub(crate) tokens: Arc<DocumentLinkTokens>,
     pub(crate) contexts: DynContextDirectory,
     pub(crate) ui_session: UiSessionConfig,
-    pub(crate) client_ip: systemprompt_extension::router::ClientIpResolver,
     pub(crate) thumbnails: Arc<ThumbnailCache>,
     pub(crate) held: Option<DriveHeldWrites>,
     #[cfg(feature = "collab")]
@@ -114,19 +114,15 @@ impl DocumentsState {
             return Ok(None);
         };
         let settings = state.resolved.get::<FilesHttpSettings>()?;
+        let host = state.resolved.get::<Arc<FilesHttpHost>>()?;
         Ok(Some(Self {
             service,
             uploads: Arc::clone(&handles.uploads),
-            users: state
-                .host
-                .users
-                .clone()
-                .ok_or(FilesSurfaceError::MissingUserProvider)?,
+            users: Arc::clone(&host.users),
             user_repository: Arc::clone(&state.resolved.get::<Arc<FilesHttpRepositories>>()?.users),
             tokens: state.resolved.get::<Arc<DocumentLinkTokens>>()?,
             contexts: Arc::clone(&handles.contexts),
             ui_session: settings.ui_session,
-            client_ip: Arc::clone(&state.host.client_ip),
             thumbnails: Arc::new(ThumbnailCache::new(THUMBNAIL_CACHE_BUDGET)),
             held: state.resolved.optional::<DriveHeldWrites>(),
             #[cfg(feature = "collab")]

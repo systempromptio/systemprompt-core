@@ -81,6 +81,7 @@ mod surface {
 
     use systemprompt_manifest::Config;
 
+    use crate::http::documents::public_link::public_link_routes;
     use crate::http::drive::FilesDriveSurface;
     use crate::http::host::files_http_host;
     use crate::http::issues::issues_routes;
@@ -105,7 +106,8 @@ mod surface {
         )
         .provide_sealed(repositories)
         .provide_sealed_after_governance(files_http_host)
-        .routes(issues_routes());
+        .routes(issues_routes())
+        .routes(public_link_routes());
     }
 
     fn repositories(r: &Resolved<'_>) -> Result<Arc<FilesHttpRepositories>, ProvideError> {
