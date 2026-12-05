@@ -9,6 +9,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use systemprompt_identifiers::{HostId, HostProductId};
 
 use super::{COWORK_TARGET, ConfigOwner, HostAppKind, HostKind, UnknownHostKind};
+use crate::feedback::EvaluatorClient;
 use crate::mcp::ExecutionSource;
 use crate::origin::ClientKind;
 
@@ -24,6 +25,33 @@ pub enum HookFamily {
     HostOwned,
 }
 
+/// How a host lays out the `SKILL.md` of an installed skill.
+///
+/// `Claude` names the skill by its key in kebab case and carries the authored
+/// pass-through frontmatter; `KebabName` names it by its key reduced to a
+/// kebab-case directory name; `AuthoredName` names it by its authored name.
+/// The two others carry `name` and `description` alone.
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    Default,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    Hash,
+    serde::Serialize,
+    serde::Deserialize,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum SkillLayout {
+    #[default]
+    Claude,
+    KebabName,
+    AuthoredName,
+}
+
 /// Everything core needs to know about one host.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HostDescriptor {
@@ -33,6 +61,7 @@ pub struct HostDescriptor {
     pub config_owner: ConfigOwner,
     pub min_bridge_version: Option<semver::Version>,
     pub hook_family: HookFamily,
+    pub skill_layout: SkillLayout,
 }
 
 /// The hosts one composition knows, keyed by id.
@@ -43,7 +72,9 @@ pub struct HostCatalog(BTreeMap<HostId, HostDescriptor>);
 pub enum HostCatalogError {
     #[error("host {0} declared twice")]
     Duplicate(HostId),
-    #[error("host id {0} is reserved: it names a non-host client or execution source")]
+    #[error(
+        "host id {0} is reserved: it names a non-host client, an execution source or a bridge product"
+    )]
     Reserved(HostId),
 }
 
@@ -74,6 +105,10 @@ impl HostCatalog {
             || RESERVED_SOURCES
                 .iter()
                 .any(|source| source.as_str() == word)
+            || (HostKind::from_id(id).is_none()
+                && EvaluatorClient::ALL
+                    .iter()
+                    .any(|client| client.wire_name() == word))
     }
 
     pub fn with(mut self, descriptor: HostDescriptor) -> Result<Self, HostCatalogError> {

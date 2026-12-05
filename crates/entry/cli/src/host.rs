@@ -25,6 +25,7 @@ use crate::context::CommandContext;
 use crate::env_overrides::EnvOverrides;
 use crate::kernel::{CommandRegistry, classify_command_line};
 use crate::member_host::{IdentitySettingsRefused, boot_profile_config, grant_refused};
+use crate::server_launch::DynServerLauncher;
 
 /// What the CLI kernel's own commands may ask of it beyond [`CommandHost`].
 ///
@@ -35,7 +36,8 @@ use crate::member_host::{IdentitySettingsRefused, boot_profile_config, grant_ref
 /// `infra services serve` the server's context builder over the same boot and
 /// admitted composition, the application context, the boot context, the
 /// runner's environment overrides and secrets sources, and a profile booted
-/// at a path, and the cloud member's access when the composition has one.
+/// at a path, the cloud member's access when the composition has one, and
+/// the server launcher when the binary links an HTTP server.
 /// None of these is placed in the state a member's command
 /// resolves. Each value is read from the boot context the command kernel's
 /// state is seeded from, so there is one source. Only the kernel host
@@ -57,6 +59,7 @@ pub trait KernelHost: CommandHost {
     ) -> BoxFuture<'a, Result<Arc<Config>, CommandError>>;
     fn take_admit(&self) -> Result<systemprompt_runtime::AdmitFn, CommandError>;
     fn cloud_access(&self) -> Option<&DynCloudAccess>;
+    fn server_launcher(&self) -> Option<&DynServerLauncher>;
     fn linked(&self) -> Result<Admitted, CommandError>;
 }
 
@@ -283,6 +286,10 @@ impl KernelHost for CommandContext {
 
     fn cloud_access(&self) -> Option<&DynCloudAccess> {
         Self::cloud_access(self)
+    }
+
+    fn server_launcher(&self) -> Option<&DynServerLauncher> {
+        Self::server_launcher(self)
     }
 
     fn linked(&self) -> Result<Admitted, CommandError> {

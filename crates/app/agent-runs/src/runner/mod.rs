@@ -144,7 +144,7 @@ pub struct AgentRunnerSources {
 impl std::fmt::Debug for AgentRunnerSources {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("AgentRunnerSources")
-            .field("harness", &self.harness.is_some())
+            .field("harness_source", &self.harness.is_some())
             .field("origins", &self.origins.len())
             .finish_non_exhaustive()
     }

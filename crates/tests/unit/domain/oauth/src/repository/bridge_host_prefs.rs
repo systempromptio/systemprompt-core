@@ -19,6 +19,7 @@ fn catalog() -> HostCatalog {
             config_owner: ConfigOwner::Host,
             min_bridge_version: None,
             hook_family: HookFamily::HostOwned,
+            skill_layout: systemprompt_models::bridge::host::SkillLayout::Claude,
         })
         .expect("the harness is not a bridge host")
 }

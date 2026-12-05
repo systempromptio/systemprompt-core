@@ -15,8 +15,9 @@
 //!
 //! An entry keyed by a host the bridge configures names that host. An entry
 //! keyed by any other host id declares a host that configures itself: it
-//! carries `host_owned` (its product and the first bridge release able to
-//! parse its id), and the host is served only while the entry says
+//! carries `host_owned` (its product, the first bridge release able to
+//! parse its id and the skill layout its installed skills take, `claude`
+//! unless it names another), and the host is served only while the entry says
 //! `enabled: true`. A bridge-configured host is served unless its entry says
 //! `enabled: false`.
 //!
@@ -49,7 +50,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use serde::{Deserialize, Serialize};
 use systemprompt_identifiers::{ExternalAgentId, HostId, HostProductId};
 use systemprompt_models::bridge::host::{
-    ConfigOwner, HookFamily, HostAppKind, HostCatalog, HostDescriptor, HostKind,
+    ConfigOwner, HookFamily, HostAppKind, HostCatalog, HostDescriptor, HostKind, SkillLayout,
 };
 use systemprompt_models::bridge::ids::HostExtensionId;
 use systemprompt_models::errors::{ServicesValidationError, ValidationSubject};
@@ -91,6 +92,8 @@ pub struct HostOwnedDeclaration {
     pub product: HostProductId,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub min_bridge_version: Option<semver::Version>,
+    #[serde(default)]
+    pub skill_layout: SkillLayout,
 }
 
 #[must_use]
@@ -155,6 +158,7 @@ impl ExternalAgentConfig {
             config_owner: ConfigOwner::Host,
             min_bridge_version: declared.min_bridge_version.clone(),
             hook_family: HookFamily::HostOwned,
+            skill_layout: declared.skill_layout,
         })
     }
 

@@ -217,7 +217,7 @@ fn native_host_readback_failure_keeps_foreign_files_and_retry_records_only_verif
                     );
 
                     let first_publication = publication();
-                    let mut mismatched = plan_for(host_kind, &first_publication);
+                    let mut mismatched = plan_for(host_kind.clone(), &first_publication);
                     mismatched.canonical_files[0].digest = ContentDigest::of(b"wrong digest");
                     Mock::given(method("GET"))
                         .and(path("/api/v1/consumer/resources/resource/publications/publication/bundle"))
@@ -246,7 +246,7 @@ fn native_host_readback_failure_keeps_foreign_files_and_retry_records_only_verif
                     repaired_publication.generation = 2;
                     repaired_publication.bundle_digest =
                         Sha256Digest::try_new(ContentDigest::of(b"bundle retry").as_str()).unwrap();
-                    let repaired_plan = plan_for(host_kind, &repaired_publication);
+                    let repaired_plan = plan_for(host_kind.clone(), &repaired_publication);
                     Mock::given(method("GET"))
                         .and(path("/api/v1/consumer/resources/resource/publications/publication-retry/bundle"))
                         .respond_with(ResponseTemplate::new(200).set_body_json(repaired_plan))

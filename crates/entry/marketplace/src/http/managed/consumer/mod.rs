@@ -50,13 +50,14 @@ async fn receipt(
         &state,
         credential,
         &input.resource_id,
-        input.host,
+        &input.host,
     ))
     .await?;
+    let hosts = state.services.config().host_catalog();
     Ok(Json(
         state
             .repository
-            .record_consumer_receipt(credential, &input)
+            .record_consumer_receipt(credential, &input, &hosts)
             .await?,
     ))
 }
@@ -72,7 +73,10 @@ async fn bind_session(
         .consumer_receipt_resource(credential, &input.receipt_id)
         .await?;
     Box::pin(authorization::resource(
-        &state, credential, &resource, input.host,
+        &state,
+        credential,
+        &resource,
+        &input.host,
     ))
     .await?;
     Ok(Json(
@@ -118,13 +122,17 @@ async fn bundle(
 ) -> Result<impl axum::response::IntoResponse, ConsumerHttpError> {
     let credential = authorization::credential(&headers)?;
     Box::pin(authorization::resource(
-        &state, credential, &resource, query.host,
+        &state,
+        credential,
+        &resource,
+        &query.host,
     ))
     .await?;
+    let hosts = state.services.config().host_catalog();
     Ok(Json(
         state
             .repository
-            .consumer_installation_plan(credential, &resource, &publication, query.host)
+            .consumer_installation_plan(credential, &resource, &publication, query.host, &hosts)
             .await?,
     ))
 }

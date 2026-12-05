@@ -24,6 +24,7 @@ fn fixture_host() -> HostDescriptor {
         config_owner: ConfigOwner::Host,
         min_bridge_version: None,
         hook_family: HookFamily::HostOwned,
+        skill_layout: systemprompt_models::bridge::host::SkillLayout::Claude,
     }
 }
 

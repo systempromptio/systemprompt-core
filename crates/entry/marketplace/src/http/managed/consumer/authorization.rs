@@ -40,7 +40,7 @@ pub(super) async fn authenticate_device(
 }
 
 #[must_use]
-pub fn instance_serves(services: &ServicesConfig, host: EvaluatorClient) -> bool {
+pub fn instance_serves(services: &ServicesConfig, host: &EvaluatorClient) -> bool {
     services
         .instance_enabled_hosts()
         .iter()
@@ -51,7 +51,7 @@ pub(super) async fn resource(
     state: &ManagedConsumerState,
     credential: &str,
     resource: &ManagedResourceId,
-    host: EvaluatorClient,
+    host: &EvaluatorClient,
 ) -> Result<(), ConsumerHttpError> {
     let identity = authenticate_device(state, credential).await?;
     if !instance_serves(&state.services.config(), host) {

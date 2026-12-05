@@ -4,14 +4,15 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use systemprompt_identifiers::{InstallationReceiptId, UserId};
+use systemprompt_models::bridge::host::HostCatalog;
 use systemprompt_models::feedback::receipts::{
     ConsumerReceiptRequest, ConsumerReceiptResponse, ReceiptAcknowledgement,
 };
 
 use super::credentials;
-use crate::managed::consumer::host_key;
 use crate::managed::consumer::plan::runtime_files;
 use crate::managed::consumer::receipts::{installed_files, verify_readback, verify_runtime_files};
+use crate::managed::consumer::{host_key, skill_layout};
 use crate::managed::{ManagedError, ManagedRepository, Result};
 
 impl ManagedRepository {
@@ -19,8 +20,10 @@ impl ManagedRepository {
         &self,
         credential: &str,
         request: &ConsumerReceiptRequest,
+        hosts: &HostCatalog,
     ) -> Result<ConsumerReceiptResponse> {
         self.authenticate_consumer_device(credential).await?;
+        let layout = skill_layout(&request.host, hosts)?;
         let publication = sqlx::query!("SELECT owner_id,resource_id,revision_id,generation,bundle_digest FROM managed_publications WHERE id=$1", request.publication_id as _)
             .fetch_optional(&self.pool).await?.ok_or(ManagedError::Unavailable)?;
         if publication.resource_id != request.resource_id.as_str()
@@ -41,7 +44,7 @@ impl ManagedRepository {
         )
         .fetch_one(&self.pool)
         .await?;
-        let expected_runtime = runtime_files(&bundle, request.host, &key)?;
+        let expected_runtime = runtime_files(&bundle, layout, &key)?;
         verify_runtime_files(request, &expected_runtime)?;
         let mut tx = self.pool.begin().await?;
         let identity = credentials::authenticate(&mut tx, credential).await?;
@@ -55,7 +58,7 @@ impl ManagedRepository {
         let evidence = serde_json::to_value(&normalized)?;
         let manifest = serde_json::to_value(installed_files(&normalized)?)?;
         let id = InstallationReceiptId::generate();
-        let host = host_key(request.host);
+        let host = host_key(&request.host);
         let verified = request.fully_verified();
         let inserted = sqlx::query!("INSERT INTO managed_installation_receipts(id,owner_id,installation_id,publication_id,resource_id,generation,bundle_digest,installed_manifest,client_evidence,consumer_id,device_id,host,consumer_evidence,fully_verified) VALUES($1,$2,$3,$4,$5,$6,$7,$8,'{}'::jsonb,$9,$10,$11,$12,$13) ON CONFLICT DO NOTHING", id as _, owner as _, request.installation_id as _, request.publication_id as _, request.resource_id as _, request.generation, request.bundle_digest as _, manifest, identity.consumer_id as _, identity.device_id as _, host, evidence, verified)
             .execute(&mut *tx).await?.rows_affected() == 1;

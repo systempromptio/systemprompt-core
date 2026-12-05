@@ -46,7 +46,7 @@ impl Outbox {
         let key = crate::hash::sha256_hex(&serde_json::to_vec(&(
             &pending.publication.resource_id,
             &pending.publication.publication_id,
-            pending.host,
+            &pending.host,
         ))?);
         self.mutate(|state| {
             if let Some(existing) = state.pending_installations.get_mut(&key) {

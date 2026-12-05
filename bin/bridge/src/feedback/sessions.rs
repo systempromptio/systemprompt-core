@@ -80,7 +80,7 @@ pub fn native_session(
             }
         },
         EvaluatorClient::Hermes => value.get("session_id")?.as_str()?.to_owned(),
-        EvaluatorClient::Harness => return None,
+        EvaluatorClient::Host(_) => return None,
     };
     if session.is_empty() || session.len() > 512 || session.chars().any(char::is_control) {
         return None;
@@ -162,7 +162,7 @@ impl NativeSessionLedger {
         };
         let mut failure = None;
         for (host, session) in pending {
-            if let Err(error) = outbox.queue_session(host, session.as_str()) {
+            if let Err(error) = outbox.queue_session(host.clone(), session.as_str()) {
                 self.unflushed.lock().insert((host, session));
                 failure = Some(error);
             }

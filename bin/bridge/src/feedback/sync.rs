@@ -75,7 +75,7 @@ pub async fn deliver(enrollment: &Enrollment, outbox: &Outbox) -> Result<()> {
             }
             let request = SessionBindingRequest {
                 receipt_id: response.receipt_id.clone(),
-                host: entry.request.host,
+                host: entry.request.host.clone(),
                 session_id: NativeSessionId::new(&session),
             };
             match super::transport::bind(enrollment, &request).await {
@@ -111,7 +111,8 @@ async fn recover_installation(
     outbox: &Outbox,
     pending: &super::outbox::PendingInstallation,
 ) -> Result<()> {
-    let plan = super::transport::plan(enrollment, &pending.publication, pending.host).await?;
+    let plan =
+        super::transport::plan(enrollment, &pending.publication, pending.host.clone()).await?;
     let mut receipt = None;
     for root in &pending.roots {
         super::readback::materialize(root, &plan)?;
@@ -211,7 +212,7 @@ fn current_installation(
                 || skill
                     .hosts
                     .iter()
-                    .any(|host| super::client_kind(host) == Some(pending.host)))
+                    .any(|host| super::client_kind(host).as_ref() == Some(&pending.host)))
                 && skill.publication.as_ref().is_some_and(|publication| {
                     publication.publication_id == pending.publication.publication_id
                         && publication.resource_id == pending.publication.resource_id

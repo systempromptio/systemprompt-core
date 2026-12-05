@@ -21,7 +21,9 @@
 
 mod catalog;
 
-pub use catalog::{HookFamily, HostCatalog, HostCatalogError, HostDescriptor, InstanceHosts};
+pub use catalog::{
+    HookFamily, HostCatalog, HostCatalogError, HostDescriptor, InstanceHosts, SkillLayout,
+};
 
 use std::fmt;
 use std::str::FromStr;
@@ -150,6 +152,16 @@ impl HostKind {
             config_owner: ConfigOwner::Bridge,
             min_bridge_version: None,
             hook_family: self.hook_family(),
+            skill_layout: self.skill_layout(),
+        }
+    }
+
+    #[must_use]
+    pub const fn skill_layout(self) -> SkillLayout {
+        match self.product() {
+            HostProduct::Claude => SkillLayout::Claude,
+            HostProduct::OpenCode => SkillLayout::KebabName,
+            HostProduct::Codex | HostProduct::Hermes => SkillLayout::AuthoredName,
         }
     }
 

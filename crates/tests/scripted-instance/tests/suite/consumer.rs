@@ -141,7 +141,7 @@ async fn a_session_binds_to_an_acknowledged_receipt() {
 
     let binding = SessionBindingRequest {
         receipt_id,
-        host: EvaluatorClient::Harness,
+        host: EvaluatorClient::Host(systemprompt_identifiers::HostId::new("harness")),
         session_id: NativeSessionId::new("ses_1"),
     };
     let bound = client
