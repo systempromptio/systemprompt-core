@@ -22,7 +22,7 @@ use systemprompt_engine::run::{EngineEvent, ErrorKind, PermissionAsk, Reply, Run
 use systemprompt_engine::store::{Change, MessageId, PartId, SessionId};
 use systemprompt_identifiers::engine::{PermissionId, QuestionId};
 use systemprompt_models::session::run::QuestionAsk;
-use systemprompt_models::session::{Message, Part, Session, Todo};
+use systemprompt_models::session::{Message, MessageWithParts, Part, Session, Todo};
 use systemprompt_models::sessions::RemoteRoleLine;
 use systemprompt_routines::model::{ChatRequest, ChatRequestId};
 
@@ -241,10 +241,14 @@ impl<W: Write> EventWriter<W> {
         Ok(())
     }
 
-    pub fn unsettled_text(&self, part: &Part) -> bool {
-        self.projection
-            .as_ref()
-            .is_some_and(|projection| projection.unsettled_text(part))
+    pub fn recover(&mut self, messages: &[MessageWithParts]) -> io::Result<()> {
+        let Some(projection) = self.projection.as_mut() else {
+            return Ok(());
+        };
+        for line in projection.recover(messages) {
+            self.emit_line(&line)?;
+        }
+        Ok(())
     }
 
     // JSON: a line a confined runtime wrote, relayed by its launcher as it was.

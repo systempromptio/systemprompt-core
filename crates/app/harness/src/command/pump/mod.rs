@@ -7,9 +7,11 @@
 //! it is written before the text's end; the store feed is drained again after
 //! idle, so every write of the turn is on the stream before its outcome is
 //! read. A feed that lagged is reported; after a lag on the store's feed,
-//! every assistant text part not yet ended is read again from the store, so
-//! the text its dropped writes carried is written once, and a delta still
-//! queued behind the lag yields only text the read did not hold; after a lag
+//! the session's messages are read again from the store and every assistant
+//! text part not yet ended is projected, also one created during the lag
+//! whose creation and message both were dropped, so the text its dropped
+//! writes carried is written once, and a delta still queued behind the lag
+//! yields only text the read did not hold; after a lag
 //! on the engine's feed the requests still waiting are answered and the run
 //! status is read directly, so a dropped event cannot leave the run waiting.
 //! Under a control feed a permission request or a question is written and held
@@ -185,17 +187,7 @@ impl<W: Write + Send> Pump<'_, W> {
                 return Ok(());
             },
         };
-        let parts: Vec<_> = messages
-            .into_iter()
-            .flat_map(|entry| entry.parts)
-            .filter(|part| self.out.unsettled_text(part))
-            .collect();
-        for part in parts {
-            self.emit(&RunEvent::Part {
-                part: Box::new(part),
-            })?;
-        }
-        Ok(())
+        self.out.recover(&messages).map_err(PumpError::Output)
     }
 
     pub(crate) fn interrupt(&mut self, status: ExitStatus) {
