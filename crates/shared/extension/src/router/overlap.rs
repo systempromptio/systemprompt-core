@@ -38,10 +38,10 @@
 //! path, whether or not its owner is composed.
 //!
 //! A member holds a base ([`holds_base`]) when the most specific reserved row
-//! covering the base path segment by segment — the path itself, or a
-//! `Prefix` or `Subtree` row whose segments lead it — is the member's. Text
-//! reach does not count: `/api/v1/consumer` does not cover
-//! `/api/v1/consumer-devices` for this check.
+//! reaching the base path by its own reach — the path itself, a `Prefix` row
+//! by text on its last segment or a `Subtree` row by segment — is the
+//! member's: `/api/v1/consumer` holds `/api/v1/consumer-devices`, as it does
+//! for routing.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -274,7 +274,7 @@ pub fn holds_base(reservations: Reservations, base: &str, owner: &str) -> bool {
         .paths()
         .filter(|entry| {
             entry.path == base
-                || (entry.reach != ReservedReach::Exact && path_covers(entry.path, base))
+                || (entry.reach != ReservedReach::Exact && contained(&segments(base), entry))
         })
         .max_by_key(|entry| entry.path.len())
         .is_some_and(|entry| entry.owner == owner)
