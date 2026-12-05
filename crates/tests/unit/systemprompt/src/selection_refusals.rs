@@ -1,0 +1,135 @@
+//! What a route set selects beyond its per-route specs is a core member's:
+//! admission refuses an install's set that selects a protection layer, a
+//! token gate, a response contract, a named body limit or the unthrottled
+//! rate, and admits the same routes without the selection.
+
+use systemprompt::CompositionError;
+use systemprompt_extension::router::{
+    BodyLimit, NamedBodyLimit, ResponseContract, RouteLimits, RouteSet, RouteSetBuilder, RouteSpec,
+    TokenGateDecl,
+};
+use systemprompt_extension::{
+    AuthzPolicy, ContextKind, HandlerVerifier, ProtectionLayer, RateLimit, RouteGroup,
+};
+
+use crate::probe::{EXT_BASE, PLAIN, PLAIN_LIMITS, Probe, ProbeState, build_with, ok};
+
+const VERIFIED: RouteSpec = RouteSpec::new(
+    AuthzPolicy::handler_verified(HandlerVerifier::DocumentDownloadToken),
+    ContextKind::HandlerResolved,
+    PLAIN_LIMITS,
+);
+
+fn builder() -> RouteSetBuilder<ProbeState> {
+    RouteSet::at::<ProbeState>(EXT_BASE, RouteGroup::Extensions)
+}
+
+fn admitted_as_install(set: fn() -> RouteSet) -> Result<(), CompositionError> {
+    build_with(Probe::new("probe-install", move |c| {
+        c.routes(set());
+    }))
+    .map(|_| ())
+}
+
+fn refused_as_install(set: fn() -> RouteSet, what: &str) {
+    let error = admitted_as_install(set).expect_err(what);
+    assert!(
+        matches!(
+            &error,
+            CompositionError::SelectionByInstall { owner, base }
+                if owner.as_str() == "probe-install" && *base == EXT_BASE
+        ),
+        "{what}: {error:?}"
+    );
+}
+
+#[test]
+fn an_install_set_selecting_a_protection_layer_is_refused() {
+    refused_as_install(
+        || {
+            builder()
+                .layer(ProtectionLayer::RefuseFileManagedClientWrites)
+                .route(http::Method::GET, "/x", ok, PLAIN)
+                .build()
+        },
+        "a protection layer is a core member's",
+    );
+}
+
+#[test]
+fn an_install_set_selecting_a_token_gate_is_refused() {
+    refused_as_install(
+        || {
+            builder()
+                .token_gated(
+                    TokenGateDecl::user(HandlerVerifier::DocumentDownloadToken, ContextKind::User),
+                    |_state, router| router,
+                )
+                .route(http::Method::GET, "/x", ok, VERIFIED)
+                .build()
+        },
+        "a token gate is a core member's",
+    );
+}
+
+#[test]
+fn an_install_set_selecting_a_response_contract_is_refused() {
+    refused_as_install(
+        || {
+            builder()
+                .normalised(ResponseContract::ManagedConsumer, |_state, router| router)
+                .route(http::Method::GET, "/x", ok, PLAIN)
+                .build()
+        },
+        "a response contract is a core member's",
+    );
+}
+
+#[test]
+fn an_install_route_declaring_the_unthrottled_rate_is_refused() {
+    refused_as_install(
+        || {
+            let limits = RouteLimits {
+                rate: RateLimit::unthrottled(),
+                body: BodyLimit::Default,
+            };
+            builder()
+                .route(
+                    http::Method::GET,
+                    "/x",
+                    ok,
+                    RouteSpec::new(AuthzPolicy::user(), ContextKind::User, limits),
+                )
+                .build()
+        },
+        "the unthrottled rate is a core member's",
+    );
+}
+
+#[test]
+fn an_install_route_declaring_a_named_body_limit_is_refused() {
+    refused_as_install(
+        || {
+            let limits = RouteLimits {
+                rate: PLAIN_LIMITS.rate,
+                body: BodyLimit::Named(NamedBodyLimit::DriveUpload),
+            };
+            builder()
+                .named_limit(NamedBodyLimit::DriveUpload, |_state| 1024)
+                .route(
+                    http::Method::GET,
+                    "/x",
+                    ok,
+                    RouteSpec::new(AuthzPolicy::user(), ContextKind::User, limits),
+                )
+                .build()
+        },
+        "a named body limit is a core member's",
+    );
+}
+
+#[test]
+fn the_same_install_routes_without_a_selection_are_admitted() {
+    admitted_as_install(|| builder().route(http::Method::GET, "/x", ok, PLAIN).build())
+        .expect("negative control: a plain install set at an extension base is admitted");
+}
