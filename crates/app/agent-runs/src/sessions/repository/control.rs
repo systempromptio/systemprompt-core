@@ -4,7 +4,12 @@
 //! The queue's foreign key is `(context_id, device_id)` on
 //! `session_records`, so a command can only be addressed to the device the
 //! session record names. Numbering takes a transaction-scoped advisory lock
-//! on the device, so concurrent writers get gapless, unique numbers.
+//! on the device, so concurrent writers get unique, rising numbers.
+//!
+//! A read by the device stamps each command it returns `delivered_at`. A
+//! steer queued again under its message id is `AlreadyQueued` unless its row
+//! expired with no read ever returning it: that row moves to the next number
+//! on the session's device with a new expiry, so the device reads it once.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -65,7 +70,11 @@ impl SessionRepository {
             SELECT $1, COALESCE(MAX(seq) + 1, 0), $2, $3, $4, $5, $6
             FROM session_control_queue WHERE device_id = $1
             ON CONFLICT (context_id, (command ->> 'message_id')) WHERE command_kind = 'steer'
-            DO NOTHING
+            DO UPDATE SET device_id = EXCLUDED.device_id, seq = EXCLUDED.seq,
+                sent_by = EXCLUDED.sent_by, created_at = NOW(),
+                expires_at = EXCLUDED.expires_at, acknowledged_at = NULL
+            WHERE session_control_queue.delivered_at IS NULL
+              AND session_control_queue.expires_at <= NOW()
             RETURNING seq, created_at
             "#,
             control.device_id as _,
@@ -83,22 +92,29 @@ impl SessionRepository {
         }))
     }
 
-    pub async fn list_controls_after(
+    pub async fn update_controls_delivered(
         &self,
         device_id: &DeviceId,
         user_id: &UserId,
         after_seq: i64,
         limit: i64,
     ) -> SessionsResult<Vec<StoredControl>> {
-        let rows = sqlx::query!(
+        let mut rows = sqlx::query!(
             r#"
-            SELECT q.seq, q.context_id AS "context_id: ContextId", q.command,
-                   q.sent_by AS "sent_by: UserId", q.created_at, q.expires_at
-            FROM session_control_queue q
-            JOIN session_records r ON r.context_id = q.context_id AND r.device_id = q.device_id
-            WHERE q.device_id = $1 AND r.user_id = $2 AND q.seq > $3 AND q.expires_at > NOW()
-            ORDER BY q.seq
-            LIMIT $4
+            WITH due AS (
+                SELECT q.device_id, q.seq
+                FROM session_control_queue q
+                JOIN session_records r ON r.context_id = q.context_id AND r.device_id = q.device_id
+                WHERE q.device_id = $1 AND r.user_id = $2 AND q.seq > $3 AND q.expires_at > NOW()
+                ORDER BY q.seq
+                LIMIT $4
+                FOR UPDATE OF q
+            )
+            UPDATE session_control_queue q SET delivered_at = COALESCE(q.delivered_at, NOW())
+            FROM due
+            WHERE q.device_id = due.device_id AND q.seq = due.seq
+            RETURNING q.seq, q.context_id AS "context_id: ContextId", q.command,
+                      q.sent_by AS "sent_by: UserId", q.created_at, q.expires_at
             "#,
             device_id as _,
             user_id as _,
@@ -107,6 +123,7 @@ impl SessionRepository {
         )
         .fetch_all(self.pool())
         .await?;
+        rows.sort_by_key(|row| row.seq);
         Ok(rows
             .into_iter()
             .map(|r| StoredControl {
