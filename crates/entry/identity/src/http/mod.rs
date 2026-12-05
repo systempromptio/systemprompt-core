@@ -112,19 +112,14 @@ pub(crate) fn oauth_state(
     );
     if let Some(registry) = r.optional::<Arc<dyn McpRegistryProvider>>() {
         oauth_state = oauth_state.with_mcp_registry(registry);
-    } else {
-        tracing::info!("No MCP registry; authorization requests naming a resource are refused");
     }
-    match WebAuthnService::new(
+    if let Ok(service) = WebAuthnService::new(
         &host.config.api_external_url,
         &host.config.sitename,
         oauth_repositories.oauth.clone(),
         Arc::clone(&host.users),
     ) {
-        Ok(service) => oauth_state = oauth_state.with_webauthn(Arc::new(service)),
-        Err(e) => {
-            tracing::warn!(error = %e, "WebAuthn is not configured; passkey routes will refuse");
-        },
+        oauth_state = oauth_state.with_webauthn(Arc::new(service));
     }
     Ok(oauth_state)
 }

@@ -85,9 +85,10 @@ mod surface {
     use systemprompt_database::DbPool;
     use systemprompt_extension::prelude::*;
     use systemprompt_manifest::Config;
+    use systemprompt_oauth::services::WebAuthnConfig;
     use systemprompt_oauth_issuance::contract::SsoProviders;
     use systemprompt_oauth_issuance::surface::{DynIdentitySurface, IdentityConfigView};
-    use systemprompt_traits::{AnalyticsProvider, DynUserProvider};
+    use systemprompt_traits::{AnalyticsProvider, DynUserProvider, McpRegistryProvider};
     use systemprompt_users::UserRepository;
 
     use crate::http::oauth::{authenticated_routes, public_routes, revocation_routes};
@@ -115,14 +116,25 @@ mod surface {
     }
 
     fn host(r: &Resolved<'_>) -> Result<Arc<IdentityHttpHost>, ProvideError> {
-        let (Some(analytics), Some(users)) = (
-            r.optional::<Arc<dyn AnalyticsProvider>>(),
-            r.optional::<DynUserProvider>(),
-        ) else {
+        let analytics = r.optional::<Arc<dyn AnalyticsProvider>>();
+        let users = r.optional::<DynUserProvider>();
+        let (Some(analytics), Some(users)) = (analytics.clone(), users.clone()) else {
+            tracing::warn!(
+                analytics = analytics.is_some(),
+                users = users.is_some(),
+                "identity-http host withheld"
+            );
             return Err(ProvideError::Withheld);
         };
+        let config = Arc::new(IdentityConfigView::of(&r.get::<Arc<Config>>()?));
+        if r.optional::<Arc<dyn McpRegistryProvider>>().is_none() {
+            tracing::info!("No MCP registry; authorization requests naming a resource are refused");
+        }
+        if let Err(e) = WebAuthnConfig::new(&config.api_external_url, &config.sitename) {
+            tracing::warn!(error = %e, "WebAuthn is not configured; passkey routes will refuse");
+        }
         Ok(Arc::new(IdentityHttpHost {
-            config: Arc::new(IdentityConfigView::of(&r.get::<Arc<Config>>()?)),
+            config,
             analytics,
             users,
             sso: r.get::<Arc<SsoProviders>>()?,
