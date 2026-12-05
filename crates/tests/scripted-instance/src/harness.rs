@@ -28,14 +28,13 @@ impl Default for HarnessScript {
 }
 
 impl HarnessScript {
-    /// Served, admitting the extensions named; a blank name is left out.
     pub fn served<'a>(extensions: impl IntoIterator<Item = &'a str>) -> Self {
         Self {
             host: HostId::new("harness"),
             offer: HostOffer::Served {
                 admitted_extensions: extensions
                     .into_iter()
-                    .filter_map(|id| ExtensionId::try_new(id).ok())
+                    .filter_map(|id| ExtensionId::try_new_slug(id).ok())
                     .collect(),
             },
             enabled_for_user: true,

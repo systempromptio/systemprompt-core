@@ -360,7 +360,7 @@ fn consumer_authorization_for_harness_follows_the_instance_declaration() {
 }
 
 fn extension(id: &str) -> ExtensionId {
-    ExtensionId::try_new(id).expect("extension id")
+    ExtensionId::try_new_slug(id).expect("kebab-case extension id")
 }
 
 fn with_extensions(id: &str, extensions: &[&str]) -> (ExternalAgentId, ExternalAgentConfig) {
@@ -496,8 +496,10 @@ fn a_repeated_extension_fails_validation() {
 }
 
 #[test]
-fn a_blank_extension_id_is_refused_when_the_catalog_is_loaded() {
-    for id in ["", "   "] {
+fn a_malformed_extension_id_is_refused_when_the_catalog_is_loaded() {
+    for id in [
+        "Drive", "", "9lives", "a-", "a--b", "-a", "../x", "a/b", "dr ive", "a\u{7}b", "-drive",
+    ] {
         let err = serde_json::from_value::<ExternalAgentConfig>(serde_json::json!({
             "id": "harness",
             "display_name": "Harness",
@@ -505,8 +507,8 @@ fn a_blank_extension_id_is_refused_when_the_catalog_is_loaded() {
             "enabled": true,
             "extensions": [id]
         }))
-        .expect_err("a blank extension id must not load");
-        assert!(err.to_string().contains("cannot be empty"), "{id:?}: {err}");
+        .expect_err("a malformed extension id must not load");
+        assert!(err.to_string().contains("kebab-case"), "{id:?}: {err}");
     }
     let loaded: ExternalAgentConfig = serde_json::from_value(serde_json::json!({
         "id": "harness",
@@ -515,7 +517,7 @@ fn a_blank_extension_id_is_refused_when_the_catalog_is_loaded() {
         "enabled": true,
         "extensions": ["drive", "drive-sync"]
     }))
-    .expect("extension ids load");
+    .expect("kebab-case ids load");
     assert_eq!(
         loaded.extensions,
         [extension("drive"), extension("drive-sync")]

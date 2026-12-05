@@ -220,7 +220,7 @@ fn a_manifest_with_host_extensions_round_trips_through_seal_and_verify() {
     use systemprompt_identifiers::ExtensionId;
 
     let pubkey = manifest_keys().manifest_pubkey_b64();
-    let extension = |id: &str| ExtensionId::try_new(id).expect("extension id");
+    let extension = |id: &str| ExtensionId::try_new_slug(id).expect("kebab-case extension id");
     let mut manifest = sample_manifest();
     manifest.enabled_hosts = vec![systemprompt_identifiers::HostId::new("harness")];
     manifest.host_extensions = [(

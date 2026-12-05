@@ -11,7 +11,7 @@ use systemprompt_models::bridge::instance::HostOffer;
 fn ids(names: &[&str]) -> Vec<ExtensionId> {
     names
         .iter()
-        .map(|name| ExtensionId::try_new(*name).expect("extension id"))
+        .map(|name| ExtensionId::try_new_slug(*name).expect("kebab-case extension id"))
         .collect()
 }
 

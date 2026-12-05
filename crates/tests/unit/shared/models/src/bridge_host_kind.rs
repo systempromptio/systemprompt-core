@@ -264,29 +264,48 @@ fn host_extensions_map_a_host_id_to_its_extension_ids() {
 }
 
 fn extension(id: &str) -> ExtensionId {
-    ExtensionId::try_new(id).expect("extension id")
+    ExtensionId::try_new_slug(id).expect("kebab-case extension id")
 }
 
 #[test]
-fn an_extension_id_keeps_its_text() {
+fn an_extension_id_is_kebab_case() {
     for id in ["drive", "a", "a1", "drive-sync", "a1-2b-c3"] {
         assert_eq!(extension(id).as_str(), id);
         assert_eq!(extension(id).to_string(), id);
     }
-    for id in ["", "   "] {
-        assert!(ExtensionId::try_new(id).is_err(), "{id:?} is blank");
+    let longest = "a".repeat(ExtensionId::MAX_SLUG_LEN);
+    assert!(ExtensionId::try_new_slug(longest.as_str()).is_ok());
+    let too_long = "a".repeat(ExtensionId::MAX_SLUG_LEN + 1);
+    for id in [
+        "",
+        "a-",
+        "-a",
+        "a--b",
+        "Drive",
+        "9lives",
+        "drive_sync",
+        "drive sync",
+        "../x",
+        "a/b",
+        "a\u{7}b",
+        too_long.as_str(),
+    ] {
+        assert!(
+            ExtensionId::try_new_slug(id).is_err(),
+            "{id:?} is not kebab-case"
+        );
     }
 }
 
 #[test]
-fn a_manifest_carrying_a_blank_extension_id_does_not_deserialise() {
-    for id in ["", "   "] {
+fn a_manifest_carrying_a_malformed_extension_id_does_not_deserialise() {
+    for id in ["a-", "a--b", "Drive", "", "../x"] {
         let mut value: serde_json::Value =
             serde_json::from_str(&manifest_json(r#"["harness"]"#, "{}")).unwrap();
         value["host_extensions"] = serde_json::json!({"harness": [id]});
         let err = serde_json::from_value::<SignedManifest>(value)
             .expect_err("the reader validates what the loader validated");
-        assert!(err.to_string().contains("cannot be empty"), "{id:?}: {err}");
+        assert!(err.to_string().contains("kebab-case"), "{id:?}: {err}");
     }
 }
 

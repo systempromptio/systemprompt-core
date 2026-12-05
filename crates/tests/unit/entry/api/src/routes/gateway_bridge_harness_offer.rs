@@ -18,7 +18,7 @@ use systemprompt_models::bridge::host::HostKind;
 use systemprompt_models::bridge::instance::{ExtensionAdmission, HostOffer};
 
 fn extension(id: &str) -> ExtensionId {
-    ExtensionId::try_new(id).expect("extension id")
+    ExtensionId::try_new_slug(id).expect("kebab-case extension id")
 }
 
 fn harness() -> HostId {

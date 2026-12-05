@@ -167,7 +167,7 @@ async fn a_restart_on_the_same_key_file_is_trusted_and_serves_an_older_version_a
 
 #[tokio::test]
 async fn a_host_extension_is_listed_for_the_harness_host() {
-    let drive = ExtensionId::try_new("drive").unwrap();
+    let drive = ExtensionId::try_new_slug("drive").unwrap();
     let instance = ScriptedInstance::builder()
         .manifest(
             ManifestFixture::minimal()

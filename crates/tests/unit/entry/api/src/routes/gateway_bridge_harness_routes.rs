@@ -178,7 +178,7 @@ async fn enabling_harness_adds_it_to_the_signed_manifest_and_raises_its_floor() 
     );
     assert_eq!(
         after.host_extensions.get(&harness()),
-        Some(&vec![ExtensionId::try_new("drive").expect("id")])
+        Some(&vec![ExtensionId::try_new_slug("drive").expect("id")])
     );
     assert_eq!(after.min_bridge_version, Some(harness_floor()));
 

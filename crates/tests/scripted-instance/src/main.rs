@@ -61,7 +61,7 @@ fn seeded_release(value: &str) -> Result<SeededRelease, String> {
 }
 
 fn host_extension(value: &str) -> Result<ExtensionId, String> {
-    ExtensionId::try_new(value).map_err(|error| error.to_string())
+    ExtensionId::try_new_slug(value).map_err(|error| error.to_string())
 }
 
 #[derive(Debug, Parser)]

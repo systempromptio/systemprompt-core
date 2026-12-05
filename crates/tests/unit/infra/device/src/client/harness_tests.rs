@@ -88,7 +88,7 @@ async fn discovery_carries_the_offer_for_the_clients_host() {
     assert_eq!(
         discovery.host_offer,
         Some(HostOffer::Served {
-            admitted_extensions: vec![ExtensionId::try_new("drive").unwrap()],
+            admitted_extensions: vec![ExtensionId::try_new_slug("drive").unwrap()],
         })
     );
 

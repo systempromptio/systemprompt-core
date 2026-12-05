@@ -10,7 +10,7 @@ fn served(ids: &[&str]) -> HostOffer {
     HostOffer::Served {
         admitted_extensions: ids
             .iter()
-            .map(|id| ExtensionId::try_new(*id).expect("extension id"))
+            .map(|id| ExtensionId::try_new_slug(*id).expect("kebab-case extension id"))
             .collect(),
     }
 }

@@ -64,8 +64,9 @@ fn a_host_the_manifest_does_not_enable_gets_nothing() {
 }
 
 #[test]
-fn a_blank_id_is_not_enabled_and_the_rest_are() {
-    let malformed = body(&serde_json::json!({ "host_extensions": { "harness": ["", "brain"] } }));
+fn a_malformed_id_is_not_enabled_and_the_rest_are() {
+    let malformed =
+        body(&serde_json::json!({ "host_extensions": { "harness": ["Drive!", "brain"] } }));
     let manifest = Manifest::parse(&malformed, &harness()).unwrap();
     let enabled = ExtensionPolicy::enabled_for(&manifest, &harness()).unwrap();
     assert_eq!(
