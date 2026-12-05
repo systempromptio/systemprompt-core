@@ -6,7 +6,7 @@ text = "A member route set can carry what the kernel's own route mounts applied:
 [[crate]]
 name = "systemprompt-extension"
 section = "Breaking"
-text = "`RouteSetBuilder` gains `layer`, `token_gated`, `normalised`, `when` and `named_limit`, and `RouteSet` gains `layers`, `token_gate`, `contract`, `conditions`, `named_limits`, `selects_anything` and `materialize_wraps`. New `router::{TokenGateDecl, ResponseContract, RouteCondition, BuildFeature, NamedBodyLimit, SetWraps, RouterWrap, refused_own_prefix_def}` and `reserved::GatewayPrefix`. `BodyLimit` gains `Named`, `RateBudget` gains `Unthrottled` (`RateLimit::unthrottled`), `GatewayPath` gains `OwnPrefixes`, and `ApiBase` gains `Oauth`, `Sso`, `CoreUsers`, `AdminApiKeys`, `Documents`, `Uploads`, `PublicDocumentLinks`, `DocumentFolders`, `Issues`, `InternalLinks`, `Consumer`, `Sync` and `GatewayPublic`, so an exhaustive match on any of these breaks. `GatewayRouteDecl` loses `limits` and gains `new`. `ReservationParts` gains `gateway_prefixes`, and `Reservations` gains `gateway_prefixes` and `gateway_prefix_owner`. `reserved::KERNEL_PATHS` no longer holds the documents, document-folders, uploads, issues, sync, consumer, public gateway or passkey link rows."
+text = "`RouteSetBuilder` gains `layer`, `token_gated`, `normalised`, `when` and `named_limit`, and `RouteSet` gains `layers`, `token_gate`, `contract`, `conditions`, `named_limits`, `selects_anything` and `materialize_wraps`. New `router::{TokenGateDecl, ResponseContract, RouteCondition, BuildFeature, NamedBodyLimit, SetWraps, RouterWrap, refused_own_prefix_def}` and `reserved::GatewayPrefix`. `BodyLimit` gains `Named`, `RateBudget` gains `Unthrottled` (`RateLimit::unthrottled`), `GatewayPath` gains `OwnPrefixes`, and `ApiBase` gains `Oauth`, `Sso`, `CoreUsers`, `AdminApiKeys`, `Documents`, `Uploads`, `PublicDocumentLinks`, `DocumentFolders`, `Issues`, `InternalLinks`, `Consumer`, `ConsumerDevices`, `Sync` and `GatewayPublic`, so an exhaustive match on any of these breaks. `GatewayRouteDecl` loses `limits` and gains `new`. `ReservationParts` gains `gateway_prefixes`, and `Reservations` gains `gateway_prefixes` and `gateway_prefix_owner`. `reserved::KERNEL_PATHS` no longer holds the documents, document-folders, uploads, issues, sync, consumer, public gateway or passkey link rows."
 
 [[crate]]
 name = "systemprompt-api"
@@ -17,6 +17,11 @@ text = "`MountError` gains `SelectionByInstall`, `SelectionOnUnownedBase`, `Toke
 name = "systemprompt"
 section = "Breaking"
 text = "`CompositionError` gains `SelectionByInstall`, `SelectionOnUnownedBase`, `TokenGateMismatch` and `GatewayRouteSelection`. The reference composition reserves the moved paths to their serving members, names the holder of each built-in gateway prefix and lists the `consumer-catalog` conferral row from `gateway-http` to `marketplace-http`."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Added"
+text = "`ApiPaths::CONSUMER_DEVICES`."
 
 [[crate]]
 name = "systemprompt-mcp-entry"
