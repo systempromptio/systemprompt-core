@@ -2,7 +2,9 @@
 //! owner: each mapped write (trash, rename, move, create, comment, propose an
 //! edit) naming no held call, or one its owner has not allowed, is refused
 //! and changes nothing; the owner's allow of exactly that write admits it
-//! once and a second request naming it is refused `approval_spent`; a body
+//! once and a second request naming it is refused `approval_spent`; a trash
+//! or a move the agent access policy grants no role is refused
+//! `agent_forbidden` before the hold, however often it is sent; a body
 //! that differs from the held write, a write no `DriveWrite` expresses and
 //! another session's allow admit nothing; and every write route the routes
 //! do not map, a planted one included, refuses a role before its handler.
@@ -141,6 +143,38 @@ pub(super) fn error_key(reply: &Reply) -> String {
         .to_owned()
 }
 
+const fn refused_by_the_policy(write: &Write) -> bool {
+    matches!(
+        write.held,
+        DriveWrite::Trash { .. } | DriveWrite::Move { .. }
+    )
+}
+
+fn assert_policy_refusal(write: &Write, reply: &Reply) {
+    assert_eq!(
+        reply.status,
+        StatusCode::FORBIDDEN,
+        "{} {}",
+        write.uri,
+        reply.json()
+    );
+    assert_eq!(
+        error_key(reply),
+        "agent_forbidden",
+        "{} {}",
+        write.uri,
+        reply.json()
+    );
+}
+
+fn assert_refused(write: &Write, reply: &Reply) {
+    if refused_by_the_policy(write) {
+        assert_policy_refusal(write, reply);
+    } else {
+        assert!(refused_by_the_hold(reply), "{} {}", write.uri, reply.json());
+    }
+}
+
 fn refused_by_the_hold(reply: &Reply) -> bool {
     let key = error_key(reply);
     reply.status == StatusCode::FORBIDDEN
@@ -216,12 +250,7 @@ async fn a_role_drive_write_naming_no_allowed_held_call_is_refused_and_changes_n
 
         let pending = held(&ledger, (&owner.user_id, &context_id), &write).await?;
         let named = send_write(role(), &write, Some(&pending)).await?;
-        assert!(
-            refused_by_the_hold(&named),
-            "{} {}",
-            write.uri,
-            named.json()
-        );
+        assert_refused(&write, &named);
 
         let denied = held(&ledger, (&owner.user_id, &context_id), &write).await?;
         decide_with(
@@ -232,12 +261,7 @@ async fn a_role_drive_write_naming_no_allowed_held_call_is_refused_and_changes_n
         )
         .await?;
         let refused = send_write(role(), &write, Some(&denied)).await?;
-        assert!(
-            refused_by_the_hold(&refused),
-            "{} {}",
-            write.uri,
-            refused.json()
-        );
+        assert_refused(&write, &refused);
     }
 
     unchanged(&state, &owner, &created).await
@@ -256,13 +280,18 @@ async fn a_role_drive_write_its_owner_allowed_passes_the_hold_exactly_once() -> 
         let call = allowed(&ledger, (&owner.user_id, &context_id), &write).await?;
 
         let first = send_write(role(), &write, Some(&call)).await?;
+        let second = send_write(role(), &write, Some(&call)).await?;
+        if refused_by_the_policy(&write) {
+            assert_policy_refusal(&write, &first);
+            assert_policy_refusal(&write, &second);
+            continue;
+        }
         assert!(
-            !refused_by_the_hold(&first),
+            !refused_by_the_hold(&first) && first.status != StatusCode::FORBIDDEN,
             "{} {}",
             write.uri,
             first.json()
         );
-        let second = send_write(role(), &write, Some(&call)).await?;
         assert_eq!(second.status, StatusCode::FORBIDDEN, "{}", write.uri);
         assert_eq!(error_key(&second), "approval_spent", "{}", write.uri);
     }

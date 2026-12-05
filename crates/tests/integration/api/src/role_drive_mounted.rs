@@ -3,17 +3,18 @@
 //!
 //! The role reads the list, a document and its read view. A held write its
 //! owner allowed spends that allow once: a rename, a create, a comment and a
-//! proposed edit land, while a trash and a move, which the reference
+//! proposed edit land, and a second request naming the same held call is
+//! refused `approval_spent`. A trash and a move, which the reference
 //! composition's agent access policy grants no role (`Trash`, `Administer`),
-//! fail after the spend with `approval_spent_write_failed` and leave the
-//! document as it was; either way a second request naming the same held call
-//! is refused `approval_spent`. A write naming no held call, or one its owner
-//! has not allowed, is refused by the document routes and leaves the
-//! document's revision and name as they were. Every other documents, folders,
-//! uploads and live-page route refuses the role at the gate, before its
-//! handler: a literal sibling of `/{document_id}` (`/people`, `/schema`,
-//! `/import`, the live-page broker) is not a document id, so the role's
-//! templates do not reach it.
+//! are refused `agent_forbidden` before the ledger is asked, so the allow is
+//! still there to spend and the document is as it was. A write naming no held
+//! call is refused `approval_missing`; one its owner has not allowed is
+//! refused by the hold, or by the agent policy first for a trash or a move;
+//! either way the document's revision and name stay as they were. Every other
+//! documents, folders, uploads and live-page route refuses the role at the
+//! gate, before its handler: a literal sibling of `/{document_id}` (`/people`,
+//! `/schema`, `/import`, the live-page broker) is not a document id, so the
+//! role's templates do not reach it.
 
 use std::net::SocketAddr;
 use std::sync::Arc;
@@ -28,17 +29,19 @@ use systemprompt_api::services::server::{ReadinessState, setup_api_server};
 use systemprompt_identifiers::{CallId, ContextId, JwtToken};
 use systemprompt_manifest::profile::{NodeRole, RateLimitsConfig};
 use systemprompt_models::modules::ApiPaths;
-use systemprompt_models::sessions::{DriveWrite, HELD_CALL_HEADER, role_purpose};
+use systemprompt_models::sessions::{DriveWrite, ENGINE_SERVER, HELD_CALL_HEADER, role_purpose};
 use systemprompt_test_fixtures::{
     AuthedFixture, ensure_test_bootstrap, fixture_app_context_with_extensions, fixture_config,
     seed_bridge_credential, seed_purpose_bound_session, test_db_pool,
 };
+use systemprompt_traits::HeldCallAdmission;
 use tower::ServiceExt;
 
 use super::role_drive_hold::{Write, allowed, held, writes};
-use super::role_held_calls::{Ledger, mount, session};
+use super::role_held_calls::{self, Ledger, mount, session};
 
 const ROLE_REFUSAL: &str = "a remote role's credential does not reach this route";
+const POLICY_REFUSAL: &str = "agent_forbidden";
 
 struct Mounted {
     app: Router,
@@ -194,6 +197,26 @@ const fn refused_by_the_policy(write: &Write) -> bool {
     )
 }
 
+async fn spend_directly(
+    mounted: &Mounted,
+    context_id: &ContextId,
+    write: &Write,
+    call_id: &CallId,
+) -> Result<HeldCallAdmission> {
+    role_held_calls::send(
+        &mounted.ledger,
+        role_held_calls::Sent {
+            context_id,
+            owner: &mounted.owner.user_id,
+            call_id: Some(call_id),
+            server: ENGINE_SERVER,
+            tool: write.held.tool(),
+            arguments: write.input()?,
+        },
+    )
+    .await
+}
+
 async fn first_node(mounted: &Mounted, id: &str) -> Result<String> {
     let read = call(
         &mounted.app,
@@ -268,8 +291,8 @@ async fn a_role_reads_the_drive_through_the_mounted_api() -> Result<()> {
 }
 
 #[tokio::test]
-async fn an_allowed_held_write_is_spent_once_and_lands_unless_the_policy_refuses_it() -> Result<()>
-{
+async fn an_allowed_held_write_is_spent_once_and_lands_unless_the_policy_refuses_it_first()
+-> Result<()> {
     let mounted = mounted("role-mounted-allowed").await?;
     let context_id = session(&mounted.ledger, &mounted.owner.user_id).await?;
     let role = role_bearer(&mounted.owner, &context_id).await?;
@@ -285,17 +308,28 @@ async fn an_allowed_held_write_is_spent_once_and_lands_unless_the_policy_refuses
         let first = send_write(&mounted, &role, &write, Some(&call_id)).await?;
         let label = format!("{} {} {}", write.method, write.uri, first.text);
         if refused_by_the_policy(&write) {
-            assert_eq!(first.status, StatusCode::CONFLICT, "{label}");
-            assert_eq!(first.error_key(), "approval_spent_write_failed", "{label}");
-        } else {
-            assert!(first.status.is_success(), "{label}");
+            assert_eq!(first.status, StatusCode::FORBIDDEN, "{label}");
+            assert_eq!(first.error_key(), POLICY_REFUSAL, "{label}");
+            let again = send_write(&mounted, &role, &write, Some(&call_id)).await?;
+            assert_eq!(again.status, StatusCode::FORBIDDEN, "{}", again.text);
+            assert_eq!(again.error_key(), POLICY_REFUSAL, "{}", again.text);
+            unchanged(&mounted, &created).await?;
+            let unspent = spend_directly(&mounted, &context_id, &write, &call_id).await?;
+            assert!(
+                matches!(unspent, HeldCallAdmission::Spent),
+                "{label}: the allow is still unspent after the refusal"
+            );
+            continue;
         }
+        assert!(first.status.is_success(), "{label}");
         let second = send_write(&mounted, &role, &write, Some(&call_id)).await?;
         assert_eq!(second.status, StatusCode::FORBIDDEN, "{}", second.text);
         assert_eq!(second.error_key(), "approval_spent", "{}", second.text);
-        if refused_by_the_policy(&write) {
-            unchanged(&mounted, &created).await?;
-        }
+        let spent = spend_directly(&mounted, &context_id, &write, &call_id).await?;
+        assert!(
+            matches!(spent, HeldCallAdmission::Refused(_)),
+            "{label}: the write spent its one allow"
+        );
     }
     Ok(())
 }
@@ -322,7 +356,11 @@ async fn a_held_write_with_no_allow_is_refused_and_changes_nothing() -> Result<(
         .await?;
         let named = send_write(&mounted, &role, &write, Some(&pending)).await?;
         assert_eq!(named.status, StatusCode::FORBIDDEN, "{}", named.text);
-        assert!(named.error_key().starts_with("approval_"), "{}", named.text);
+        if refused_by_the_policy(&write) {
+            assert_eq!(named.error_key(), POLICY_REFUSAL, "{}", named.text);
+        } else {
+            assert!(named.error_key().starts_with("approval_"), "{}", named.text);
+        }
     }
     unchanged(&mounted, &created).await
 }

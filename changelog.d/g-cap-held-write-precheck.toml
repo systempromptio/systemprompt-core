@@ -1,0 +1,14 @@
+[root]
+section = "Fixed"
+area = "Remote role Drive writes"
+text = "A remote role's held Drive write that the document access rules or the agent access policy refuse (by default a trash or a move, which no role holds `Trash` or `Administer` for) is refused with the document layer's own refusal (`403` `agent_forbidden`, or the not-found a read gets) before the held-call ledger is asked, so the owner's allow is no longer spent on a write that cannot run. A write that fails after the check still answers `409` `approval_spent_write_failed`."
+
+[[crate]]
+name = "systemprompt-files"
+section = "Added"
+text = "`DocumentService::check_drive_write` judges a `DriveWrite` with the access decision the write itself runs (`DocumentAccessService::probe`, plus the agent move rules for a move), without its audit record."
+
+[[crate]]
+name = "systemprompt-files-entry"
+section = "Fixed"
+text = "The document routes check a remote role's held write with `DocumentService::check_drive_write` before spending its allow."
