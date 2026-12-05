@@ -46,7 +46,6 @@ http = [
     "dep:serde_json",
     "dep:tokio",
     "dep:tracing",
-    "dep:tower",
     "dep:url",
     "dep:uuid",
 ]
@@ -98,7 +97,6 @@ serde_json = { workspace = true, optional = true }
 sha2 = { workspace = true, optional = true }
 thiserror = { workspace = true, optional = true }
 tokio = { workspace = true, optional = true, features = ["fs"] }
-tower = { workspace = true, optional = true }
 tracing = { workspace = true, optional = true }
 url = { workspace = true, optional = true }
 uuid = { workspace = true, optional = true }
