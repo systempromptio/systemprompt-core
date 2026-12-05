@@ -65,7 +65,7 @@ pub enum PolicyAuthor {
 pub fn is_bridge_loopback_mcp_url(raw: &str) -> bool {
     url::Url::parse(raw).is_ok_and(|url| {
         url.scheme() == "http"
-            && systemprompt_models::net::is_loopback_url(&url)
+            && systemprompt_models::net::is_canonical_loopback_url(&url)
             && systemprompt_models::ApiPaths::mcp_server_slug(url.path()).is_some()
     })
 }

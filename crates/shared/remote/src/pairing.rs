@@ -201,7 +201,7 @@ pub fn allowed_instance(instance: &str) -> bool {
     if !valid_port_and_path(after) {
         return false;
     }
-    secure || systemprompt_models::net::is_loopback_host(host)
+    secure || systemprompt_models::net::is_canonical_loopback_host(host)
 }
 
 fn split_host(rest: &str) -> Option<(&str, &str)> {

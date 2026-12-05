@@ -23,7 +23,9 @@ mod outbound;
 mod proxy;
 
 pub use blocklist::is_blocked_ip;
-pub use loopback::{is_loopback_host, is_loopback_url};
+pub use loopback::{
+    is_canonical_loopback_host, is_canonical_loopback_url, is_loopback_host, is_loopback_url,
+};
 pub use outbound::{
     LoopbackPolicy, OutboundUrlError, PinnedAddress, pin_resolved, validate_outbound_url,
     validate_outbound_url_with_trust,

@@ -1,4 +1,6 @@
-use systemprompt_models::net::{is_loopback_host, is_loopback_url};
+use systemprompt_models::net::{
+    is_canonical_loopback_host, is_canonical_loopback_url, is_loopback_host, is_loopback_url,
+};
 
 const LOOPBACK_HOSTS: [&str; 10] = [
     "localhost",
@@ -87,5 +89,60 @@ fn non_loopback_urls_are_not_loopback() {
     ] {
         let url = url::Url::parse(raw).expect("url");
         assert!(!is_loopback_url(&url), "{raw} must not be loopback");
+    }
+}
+
+#[test]
+fn canonical_loopback_hosts_are_only_the_three_canonical_forms() {
+    for host in ["localhost", "LOCALHOST", "127.0.0.1", "[::1]", "::1"] {
+        assert!(
+            is_canonical_loopback_host(host),
+            "{host} must be canonical loopback"
+        );
+    }
+    for host in [
+        "127.0.0.2",
+        "localhost.",
+        "[0:0:0:0:0:0:0:1]",
+        "::ffff:127.0.0.1",
+        "[::ffff:127.0.0.1]",
+        "api.localhost",
+        "127.0.0.1:8080",
+        "",
+    ] {
+        assert!(
+            !is_canonical_loopback_host(host),
+            "{host} must not be canonical loopback"
+        );
+    }
+}
+
+#[test]
+fn canonical_loopback_urls_are_only_the_three_canonical_forms() {
+    for raw in [
+        "http://localhost:8080/",
+        "http://LOCALHOST/",
+        "http://127.0.0.1:8080/",
+        "http://[::1]:8080/",
+        "http://[0:0:0:0:0:0:0:1]/",
+    ] {
+        let url = url::Url::parse(raw).expect("url");
+        assert!(
+            is_canonical_loopback_url(&url),
+            "{raw} must be canonical loopback"
+        );
+    }
+    for raw in [
+        "http://127.0.0.2/",
+        "http://localhost./",
+        "http://[::ffff:127.0.0.1]/",
+        "http://api.localhost/",
+        "http://0.0.0.0/",
+    ] {
+        let url = url::Url::parse(raw).expect("url");
+        assert!(
+            !is_canonical_loopback_url(&url),
+            "{raw} must not be canonical loopback"
+        );
     }
 }

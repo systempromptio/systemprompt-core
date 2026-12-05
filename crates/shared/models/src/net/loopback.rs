@@ -5,12 +5,14 @@
 //! trailing dot). Nothing else counts: no other name under `.localhost`, no
 //! unspecified address (`0.0.0.0`, `::`), no IPv4-mapped IPv6 address, and no
 //! prefix or substring of a longer name. Literals are parsed, never matched as
-//! text.
+//! text. [`is_canonical_loopback_host`] / [`is_canonical_loopback_url`] accept
+//! only `localhost`, `127.0.0.1` and `::1`, for decisions that prove authorship
+//! or mirror another implementation's pattern.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use std::net::{IpAddr, Ipv6Addr};
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
 #[must_use]
 pub fn is_loopback_host(host: &str) -> bool {
@@ -36,6 +38,23 @@ pub(super) fn is_loopback_url_host(host: &url::Host<&str>) -> bool {
         url::Host::Domain(name) => is_localhost_name(name),
         url::Host::Ipv4(ip) => ip.is_loopback(),
         url::Host::Ipv6(ip) => ip.is_loopback(),
+    }
+}
+
+#[must_use]
+pub fn is_canonical_loopback_host(host: &str) -> bool {
+    ["localhost", "127.0.0.1", "[::1]", "::1"]
+        .iter()
+        .any(|canonical| host.eq_ignore_ascii_case(canonical))
+}
+
+#[must_use]
+pub fn is_canonical_loopback_url(url: &url::Url) -> bool {
+    match url.host() {
+        Some(url::Host::Domain(name)) => name.eq_ignore_ascii_case("localhost"),
+        Some(url::Host::Ipv4(ip)) => ip == Ipv4Addr::LOCALHOST,
+        Some(url::Host::Ipv6(ip)) => ip == Ipv6Addr::LOCALHOST,
+        None => false,
     }
 }
 
