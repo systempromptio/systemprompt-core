@@ -102,6 +102,8 @@ pub(crate) fn reservation_owners() -> BTreeSet<&'static str> {
 /// The hand-mounted paths whose reservation moved from the kernel to the member
 /// that serves them, longest prefix first when two match.
 pub(crate) const OWNER_MOVES: &[(&str, &str)] = &[
+    ("/.well-known/agent-card.json", "agent-http"),
+    ("/.well-known/agent-cards", "agent-http"),
     ("/api/public/gateway", "gateway-http"),
     ("/api/v1/admin/api-keys", "identity-http"),
     ("/api/v1/consumer", "marketplace-http"),

@@ -14,8 +14,8 @@
 use std::io;
 use std::process::ExitStatus;
 
+use systemprompt_traits::OwnedTask;
 use tokio::process::Child;
-use tokio::task::JoinHandle;
 
 #[cfg(target_os = "linux")]
 mod linux;
@@ -48,7 +48,7 @@ pub(super) use unsupported::{is_confined, launch, probe, verify};
 #[derive(Debug)]
 pub struct ConfinedProcess {
     child: Child,
-    relays: Vec<JoinHandle<()>>,
+    relays: Vec<OwnedTask<()>>,
 }
 
 impl ConfinedProcess {
@@ -56,7 +56,7 @@ impl ConfinedProcess {
         not(target_os = "linux"),
         expect(dead_code, reason = "no backend constructs one off Linux")
     )]
-    const fn new(child: Child, relays: Vec<JoinHandle<()>>) -> Self {
+    const fn new(child: Child, relays: Vec<OwnedTask<()>>) -> Self {
         Self { child, relays }
     }
 

@@ -1,0 +1,4 @@
+[root]
+section = "Changed"
+area = "Tooling"
+text = "`scripts/semver-report.sh` lists each crate whose temporary project failed to build as UNCHECKED, per crate, ahead of the finding count and on stderr, instead of folding it into a failure without a finding."

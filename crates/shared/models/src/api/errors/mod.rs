@@ -3,7 +3,8 @@
 //!
 //! An [`ApiError`] carries a stable machine code, a public message and,
 //! optionally, the internal cause as a source that is logged and never
-//! serialised. The wire shape enforces the redaction rule itself: a 5xx
+//! serialised. A refusal at a counted limit carries the count as
+//! [`LimitCount`]. The wire shape enforces the redaction rule itself: a 5xx
 //! serialises the fixed public message of its code with no details or
 //! validation errors, whatever text the error was built with, so internal
 //! error text cannot reach a response body. Repository errors convert through
@@ -72,6 +73,13 @@ pub struct ValidationError {
     pub context: Option<Value>,
 }
 
+/// The count a limit refused at: what the caller already holds and the limit.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LimitCount {
+    pub held: u64,
+    pub limit: u32,
+}
+
 /// The HTTP error envelope every non-protocol route answers with.
 #[derive(Debug, Deserialize)]
 pub struct ApiError {
@@ -85,6 +93,8 @@ pub struct ApiError {
     pub path: Option<String>,
     #[serde(default)]
     pub validation_errors: Vec<ValidationError>,
+    #[serde(default)]
+    pub at_limit: Option<LimitCount>,
     pub timestamp: DateTime<Utc>,
     #[serde(default)]
     pub trace_id: Option<TraceId>,
@@ -101,6 +111,7 @@ impl ApiError {
             error_key: None,
             path: None,
             validation_errors: Vec::new(),
+            at_limit: None,
             timestamp: Utc::now(),
             trace_id: None,
             source: None,
@@ -128,6 +139,12 @@ impl ApiError {
     #[must_use]
     pub fn with_validation_errors(mut self, errors: Vec<ValidationError>) -> Self {
         self.validation_errors = errors;
+        self
+    }
+
+    #[must_use]
+    pub const fn with_at_limit(mut self, count: LimitCount) -> Self {
+        self.at_limit = Some(count);
         self
     }
 

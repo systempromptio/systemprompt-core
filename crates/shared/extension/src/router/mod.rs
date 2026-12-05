@@ -19,8 +19,6 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-#[cfg(feature = "router")]
-mod agent_surface;
 mod base_ref;
 #[cfg(feature = "router")]
 mod body;
@@ -36,6 +34,7 @@ mod gateway_decl;
 mod gateway_def;
 #[cfg(feature = "router")]
 mod gateway_surface;
+mod held;
 #[cfg(feature = "router")]
 mod http_error;
 #[cfg(feature = "router")]
@@ -51,13 +50,7 @@ mod set;
 mod shape;
 #[cfg(feature = "router")]
 mod sse;
-#[cfg(feature = "router")]
-mod surface;
 
-#[cfg(feature = "router")]
-pub use agent_surface::{
-    AgentRouteState, AgentSurface, AgentSurfaceError, AgentSurfaceRoutes, DynAgentSurface,
-};
 pub use base_ref::{BaseRef, GatewayPath};
 #[cfg(feature = "router")]
 pub use body::{BodyReadError, read_body_bounded, read_request_bounded};
@@ -82,6 +75,7 @@ pub use gateway_surface::{
     GatewayOperations, GatewayOperationsError, GatewayRouteState, GatewaySurface,
     GatewaySurfaceError, GatewaySurfaceRoutes,
 };
+pub use held::{holds_base, holds_routes};
 #[cfg(feature = "router")]
 pub use http_error::{ApiHttpError, unreadable_body};
 #[cfg(feature = "router")]
@@ -94,8 +88,8 @@ pub use negotiation::{
     AcceptedFormat, AcceptedMediaType, content_negotiation_middleware, parse_accept_header,
 };
 pub use overlap::{
-    RouteOverlap, first_overlap, full_path, holds_base, path_covers, refused_reservation,
-    reserved_answering, reserved_below, shadows_reserved_literal,
+    RouteOverlap, first_overlap, full_path, path_covers, refused_reservation, reserved_answering,
+    reserved_below, shadows_reserved_literal,
 };
 pub use principal::{
     DeviceCredentials, DynDeviceCredentials, DynPersonalCredentialNames, GatewayPrincipal,
@@ -117,8 +111,6 @@ pub use sse::{
     HEARTBEAT_INTERVAL, HEARTBEAT_JSON, frame_event, sse_response, standard_keep_alive,
     subscription_refused,
 };
-#[cfg(feature = "router")]
-pub use surface::{DynSyncSurface, SyncSurface};
 
 #[cfg(feature = "router")]
 #[doc(hidden)]

@@ -17,6 +17,7 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+use systemprompt_database::retry_conflicts;
 use systemprompt_identifiers::{
     DocumentCommentId, DocumentId, DocumentOpId, DocumentProposalId, DocumentRevisionId, UserId,
 };
@@ -36,7 +37,7 @@ use crate::documents::repository::{
     DocumentMediaRepository, DocumentNodeIdRepository, DocumentProposalRepository,
     DocumentRepository, DocumentRevisionRepository, DocumentWriteAckRepository, HeadMove,
 };
-use crate::documents::transient::retry_conflicts;
+use crate::documents::transient::DOCUMENT_CONFLICTS;
 
 pub(super) struct Prepared {
     pub(super) revision: NewRevision,
@@ -186,7 +187,10 @@ impl DocumentService {
             detached: &detached,
             agent_content,
         };
-        retry_conflicts(|| self.land_once(document, attempt, placement)).await
+        retry_conflicts(&DOCUMENT_CONFLICTS, || {
+            self.land_once(document, attempt, placement)
+        })
+        .await
     }
 
     async fn land_once(

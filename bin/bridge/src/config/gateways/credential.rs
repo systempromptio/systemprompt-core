@@ -20,7 +20,7 @@ use keyring_core::CredentialPersistence;
 use serde::{Deserialize, Serialize};
 
 use super::ActiveProfile;
-use crate::config::keystore;
+use crate::config::keystore::{self, KeyringError};
 use crate::ids::PatToken;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -43,14 +43,14 @@ impl PatStore {
 #[derive(Debug, thiserror::Error)]
 pub enum CredentialError {
     #[error("OS credential store: {0}")]
-    Keyring(#[source] keyring_core::Error),
+    Keyring(#[source] KeyringError),
     #[error("OS credential store: {0}")]
     Keystore(#[source] keystore::KeystoreError),
     #[error(
         "the OS credential store refused to save the sign-in; unlock it or allow access when \
          prompted, then sign in again ({0})"
     )]
-    StoreRefused(#[source] keyring_core::Error),
+    StoreRefused(#[source] KeyringError),
     #[error("the OS credential store returned a different PAT than was written")]
     ReadBackMismatch,
     #[error("{action} {path}: {source}")]
@@ -76,7 +76,7 @@ fn entry(profile: &ActiveProfile) -> Result<keyring_core::Entry, CredentialError
             &account(profile),
             None,
         )
-        .map_err(CredentialError::Keyring)
+        .map_err(|source| CredentialError::Keyring(KeyringError::from(source)))
 }
 
 pub fn select_store() -> Result<PatStore, CredentialError> {
@@ -144,8 +144,10 @@ pub fn write(profile: &ActiveProfile, store: PatStore, token: &str) -> Result<()
             let entry = entry(profile)?;
             entry
                 .set_password(token)
-                .map_err(CredentialError::Keyring)?;
-            let back = entry.get_password().map_err(CredentialError::Keyring)?;
+                .map_err(|e| CredentialError::Keyring(KeyringError::from(e)))?;
+            let back = entry
+                .get_password()
+                .map_err(|e| CredentialError::Keyring(KeyringError::from(e)))?;
             if back != token {
                 return Err(CredentialError::ReadBackMismatch);
             }
@@ -169,7 +171,7 @@ pub fn read(profile: &ActiveProfile, store: PatStore) -> Result<Option<PatToken>
         PatStore::Keyring => match entry(profile)?.get_password() {
             Ok(value) => Some(value),
             Err(keyring_core::Error::NoEntry) => None,
-            Err(e) => return Err(CredentialError::Keyring(e)),
+            Err(e) => return Err(CredentialError::Keyring(KeyringError::from(e))),
         },
         PatStore::File => {
             let path = profile.pat_file();
@@ -198,7 +200,7 @@ pub fn delete(profile: &ActiveProfile, store: PatStore) -> Result<(), Credential
     match store {
         PatStore::Keyring => match entry(profile)?.delete_credential() {
             Ok(()) | Err(keyring_core::Error::NoEntry) => Ok(()),
-            Err(e) => Err(CredentialError::Keyring(e)),
+            Err(e) => Err(CredentialError::Keyring(KeyringError::from(e))),
         },
         PatStore::File => {
             let path = profile.pat_file();

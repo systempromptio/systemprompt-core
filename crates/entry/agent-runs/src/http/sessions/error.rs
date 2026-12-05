@@ -9,7 +9,7 @@ use systemprompt_agent_runs::{RemoteStartError, ScheduleError, SessionsError};
 use systemprompt_extension::capability_error_response;
 use systemprompt_extension::router::{ApiHttpError, IntoApiError};
 use systemprompt_identifiers::error::IdValidationError;
-use systemprompt_models::api::ApiError;
+use systemprompt_models::api::{ApiError, LimitCount};
 use systemprompt_models::sessions::{
     APPROVAL_POLICY_DENIED, REMOTE_NODE_AT_LIMIT, REMOTE_NOT_RUNNING, REMOTE_OTHER_NODE,
     REMOTE_STATE_LOST, REMOTE_USER_AT_LIMIT, SESSION_ALLOW_UNAVAILABLE,
@@ -72,12 +72,20 @@ fn remote_error(error: RemoteStartError) -> ApiError {
     match error {
         RemoteStartError::Sessions(error) => sessions_error(error),
         RemoteStartError::ModeUnavailable(_) => ApiError::forbidden(error.to_string()),
-        RemoteStartError::UserAtLimit { .. } => {
-            ApiError::rate_limited(error.to_string()).with_error_key(REMOTE_USER_AT_LIMIT)
+        RemoteStartError::UserAtLimit { active, limit } => {
+            ApiError::rate_limited(error.to_string())
+                .with_error_key(REMOTE_USER_AT_LIMIT)
+                .with_at_limit(LimitCount {
+                    held: u64::try_from(active).unwrap_or_default(),
+                    limit,
+                })
         },
-        RemoteStartError::NodeAtLimit { .. } => {
-            ApiError::rate_limited(error.to_string()).with_error_key(REMOTE_NODE_AT_LIMIT)
-        },
+        RemoteStartError::NodeAtLimit { limit } => ApiError::rate_limited(error.to_string())
+            .with_error_key(REMOTE_NODE_AT_LIMIT)
+            .with_at_limit(LimitCount {
+                held: u64::from(limit),
+                limit,
+            }),
         RemoteStartError::NotRunning => {
             ApiError::conflict(error.to_string()).with_error_key(REMOTE_NOT_RUNNING)
         },

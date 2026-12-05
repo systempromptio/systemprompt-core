@@ -1,0 +1,19 @@
+[root]
+section = "Breaking"
+area = "Routes"
+text = "The services-tree sync routes (`GET /api/v1/sync/files` and `/api/v1/sync/files/manifest`) are a route set of the `cloud` member, admitted and re-checked with the composition: service callers only, a user request context, no rate limit and the default body limit, in the content-and-misc role group, as before. `/api/v1/sync` stays reserved to `cloud` in every build; with `cloud` disabled nothing mounts there. Migrate: drop `SyncSurface`; build the routes from `systemprompt_cloud_entry::http::sync_routes`."
+
+[[crate]]
+name = "systemprompt-extension"
+section = "Breaking"
+text = "Removed `router::{SyncSurface, DynSyncSurface}`."
+
+[[crate]]
+name = "systemprompt-cloud-entry"
+section = "Breaking"
+text = "Removed `http::CloudSyncSurface`. Added `http::sync_routes` and `FromState` for `SyncState`."
+
+[[crate]]
+name = "systemprompt"
+section = "Changed"
+text = "The reference composition holds a privileged shape for `cloud` at `/api/v1/sync`: service callers only, a user request context, unthrottled."

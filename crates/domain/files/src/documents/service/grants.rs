@@ -19,8 +19,9 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use crate::documents::transient::retry_conflicts;
+use crate::documents::transient::DOCUMENT_CONFLICTS;
 use chrono::{DateTime, Utc};
+use systemprompt_database::retry_conflicts;
 use systemprompt_identifiers::{AgentName, TraceId, UserId};
 use systemprompt_models::auth::AuthenticatedUser;
 use systemprompt_models::documents::{AccessLevel, DocumentAction};
@@ -105,7 +106,7 @@ impl DocumentService {
     ) -> Result<DocumentGrant, DocumentsError> {
         let checked = self.check_share(who, request, trace).await?;
         let stored = &checked;
-        let grant = retry_conflicts(|| async move {
+        let grant = retry_conflicts(&DOCUMENT_CONFLICTS, || async move {
             let mut tx = self.repos.documents.begin().await?;
             let grant = self.insert_checked(&mut tx, stored).await?;
             self.record_checked(&mut tx, who, stored, &grant).await?;

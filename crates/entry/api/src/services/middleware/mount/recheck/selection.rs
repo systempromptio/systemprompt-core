@@ -2,9 +2,10 @@
 //!
 //! Only a core member selects a protection layer, token gate, response
 //! contract, named body limit or the unthrottled rate; any of them only at a
-//! base it holds (`holds_base`: the most specific reserved row covering the
-//! base is its own); and a token gate only over routes whose handler-verified
-//! policy names the gate's verifier.
+//! base it holds, or over routes that each lie in a row it holds
+//! (`holds_routes`: the most specific reserved row covering the base, or each
+//! route's full path, is its own); and a token gate only over routes whose
+//! handler-verified policy names the gate's verifier.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -12,7 +13,7 @@
 use systemprompt_extension::StandingTag;
 use systemprompt_extension::admitted::AdmittedRouteSet;
 use systemprompt_extension::reserved::Reservations;
-use systemprompt_extension::router::{BasePath, holds_base};
+use systemprompt_extension::router::{BasePath, holds_routes};
 
 use crate::services::middleware::MountError;
 
@@ -32,7 +33,7 @@ pub(super) fn recheck_selection(
             owner: owner(),
         });
     }
-    if !holds_base(table, base.path(), admitted.owner.as_str()) {
+    if !holds_routes(table, set.base(), set.defs(), admitted.owner.as_str()) {
         return Err(MountError::SelectionOnUnownedBase {
             base,
             owner: owner(),

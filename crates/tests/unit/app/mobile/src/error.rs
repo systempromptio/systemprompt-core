@@ -51,11 +51,11 @@ fn two_internal_failures_have_distinct_correlation_ids() {
 
 #[test]
 fn a_policy_refusal_of_an_allow_is_its_own_error() {
-    let refused = PhoneError::from_status(403, Some("approval_policy_denied".to_owned()));
+    let refused = PhoneError::from_status(403, Some("approval_policy_denied".to_owned()), None);
     assert!(matches!(refused, PhoneError::PolicyDenied));
     assert_eq!(MobileError::from(refused), MobileError::PolicyDenied);
     assert!(matches!(
-        PhoneError::from_status(403, Some("forbidden".to_owned())),
+        PhoneError::from_status(403, Some("forbidden".to_owned()), None),
         PhoneError::Forbidden(_)
     ));
 }
@@ -65,6 +65,7 @@ fn every_phone_client_failure_maps_to_what_the_app_acts_on() {
     let refusal = || Refusal {
         status: 403,
         error_key: Some("forbidden".to_owned()),
+        at_limit: None,
     };
     assert_eq!(
         MobileError::from(PhoneError::Unauthorised),
@@ -83,7 +84,7 @@ fn every_phone_client_failure_maps_to_what_the_app_acts_on() {
         MobileError::VersionTooOld
     );
     assert_eq!(
-        MobileError::from(PhoneError::from_status(502, None)),
+        MobileError::from(PhoneError::from_status(502, None, None)),
         MobileError::Refused { status: 502 }
     );
     assert_eq!(
@@ -95,7 +96,8 @@ fn every_phone_client_failure_maps_to_what_the_app_acts_on() {
     assert_eq!(
         MobileError::from(PhoneError::from_status(
             429,
-            Some("rate_limited".to_owned())
+            Some("rate_limited".to_owned()),
+            None
         )),
         MobileError::LimitRefused {
             limit: Limit::Instance {

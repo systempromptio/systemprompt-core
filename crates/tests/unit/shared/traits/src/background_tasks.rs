@@ -302,3 +302,17 @@ async fn blocking_work_hands_back_its_value() {
     let task = OwnedTask::spawn_blocking("sum", || (1..=10).sum::<u32>());
     assert_eq!(task.join_named().await.unwrap(), 55);
 }
+
+#[tokio::test(start_paused = true)]
+async fn a_cancelled_wait_leaves_the_task_running_for_the_next_wait() {
+    let (release, gate) = oneshot::channel::<()>();
+    let mut task = OwnedTask::spawn("drained", async move {
+        gate.await.unwrap();
+        "parked"
+    });
+    let cancelled = tokio::time::timeout(Duration::from_millis(10), task.wait()).await;
+    assert!(cancelled.is_err());
+    assert!(!task.is_finished());
+    release.send(()).unwrap();
+    assert_eq!(task.wait().await.unwrap(), "parked");
+}

@@ -57,6 +57,7 @@ use systemprompt_manifest::profile::NodeRole;
 
 use crate::routes::admin::services::RefreshLock;
 pub(super) use error::RouteMountError;
+pub use extension_mount::carries_composition_extensions;
 pub(crate) use oauth_mount::identity_bridge_auth;
 pub use protocol::Composed;
 use protocol::MountCtx;
@@ -144,14 +145,12 @@ fn build_routes(
         ),
         None => (None, None, None),
     };
-    let agent_cards = protocol::agent_cards(&mount)?;
     if serves(RouteGroup::Agent) {
         router = protocol::mount_agent(router, &mount)?;
     }
     if serves(RouteGroup::McpAndStream) {
         router = protocol::mount_mcp(router, &mount)?;
     }
-    router = protocol::mount_agent_cards(router, &mount, agent_cards)?;
     if serves(RouteGroup::ContentAndMisc) {
         router = mount_content(router, &mount, identity_api_keys)?;
     }

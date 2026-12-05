@@ -6,6 +6,7 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+use systemprompt_database::retry_conflicts;
 use systemprompt_identifiers::{DocumentProposalId, DocumentRevisionId};
 
 use super::DocumentService;
@@ -16,7 +17,7 @@ use crate::documents::models::{Document, DocumentRevision};
 use crate::documents::repository::{
     DocumentProposalRepository, DocumentRepository, DocumentRevisionRepository, HeadMove,
 };
-use crate::documents::transient::retry_conflicts;
+use crate::documents::transient::DOCUMENT_CONFLICTS;
 
 impl DocumentService {
     pub(super) async fn land_existing(
@@ -27,9 +28,10 @@ impl DocumentService {
         proposal: &DocumentProposalId,
     ) -> Result<bool, DocumentsError> {
         let proposed_now = &*proposed;
-        let landed_at =
-            retry_conflicts(|| self.land_existing_once(document, base, proposed_now, proposal))
-                .await?;
+        let landed_at = retry_conflicts(&DOCUMENT_CONFLICTS, || {
+            self.land_existing_once(document, base, proposed_now, proposal)
+        })
+        .await?;
         proposed.landed_at = landed_at;
         Ok(landed_at.is_some())
     }

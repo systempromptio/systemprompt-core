@@ -12,9 +12,10 @@
 //! `ServicesRefresh` handle, so a console that authorises a caller by its own
 //! rule can run the services refresh in-process. The routes that moved here
 //! from the server's own mount (the webhook, the event streams, the
-//! tool-execution lookup, and the OAuth, SSO, session and issue routes) never
-//! carried either extension and are placed without them; the passkey-link
-//! page shares the web root with decorated routes and carries both.
+//! tool-execution lookup, the services-tree sync, the OAuth, SSO, session and
+//! issue routes, and the web-root sets of the well-known agent cards and the
+//! passkey-link page) never carried either extension and are placed without
+//! them; the content routes at the web root keep both.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -22,22 +23,41 @@
 use super::RouteMountError;
 use super::protocol::MountCtx;
 use axum::{Extension, Router};
-use systemprompt_extension::router::{ApiBase, BasePath, full_path};
+use systemprompt_extension::RouteGroup;
+use systemprompt_extension::admitted::AdmittedRouteSet;
+use systemprompt_extension::router::{ApiBase, BasePath, BaseRef, WebBase, full_path};
 use systemprompt_governance::policy::GovernanceEngine;
 use systemprompt_traits::{ConfigWatch, StartupEvent, StartupEventSender};
 
 use crate::routes::admin::services::{RefreshLock, ServicesRefresh};
 use crate::services::middleware::mount_admitted;
 
-const UNDECORATED_BASES: &[BasePath] = &[
-    BasePath::Api(ApiBase::Webhook),
-    BasePath::Api(ApiBase::Stream),
-    BasePath::Api(ApiBase::McpExecutions),
-    BasePath::Api(ApiBase::Oauth),
-    BasePath::Api(ApiBase::Sso),
-    BasePath::Api(ApiBase::CoreUsers),
-    BasePath::Api(ApiBase::Issues),
+const UNDECORATED_BASES: &[BaseRef] = &[
+    BaseRef::Path(BasePath::Api(ApiBase::Webhook)),
+    BaseRef::Path(BasePath::Api(ApiBase::Stream)),
+    BaseRef::Path(BasePath::Api(ApiBase::McpExecutions)),
+    BaseRef::Path(BasePath::Api(ApiBase::Sync)),
+    BaseRef::Path(BasePath::Api(ApiBase::Oauth)),
+    BaseRef::Path(BasePath::Api(ApiBase::Sso)),
+    BaseRef::Path(BasePath::Api(ApiBase::CoreUsers)),
+    BaseRef::Path(BasePath::Api(ApiBase::Issues)),
 ];
+
+const UNDECORATED_AT: &[(BaseRef, RouteGroup)] = &[
+    (
+        BaseRef::Path(BasePath::Web(WebBase::Root)),
+        RouteGroup::WellKnown,
+    ),
+    (
+        BaseRef::Path(BasePath::Web(WebBase::Root)),
+        RouteGroup::Oauth,
+    ),
+];
+
+#[must_use]
+pub fn carries_composition_extensions(base: BaseRef, group: RouteGroup) -> bool {
+    !UNDECORATED_BASES.contains(&base) && !UNDECORATED_AT.contains(&(base, group))
+}
 
 pub(super) fn mount_extension_routes(
     router: Router,
@@ -51,8 +71,8 @@ pub(super) fn mount_extension_routes(
         .state()
         .get::<ConfigWatch<GovernanceEngine>>()?
         .clone();
-    let decorate = |base: BasePath, routes: Router| {
-        if UNDECORATED_BASES.contains(&base) {
+    let decorate = |set: &AdmittedRouteSet, routes: Router| {
+        if !carries_composition_extensions(set.set.base(), set.set.group()) {
             return routes;
         }
         routes

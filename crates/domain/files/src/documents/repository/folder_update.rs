@@ -5,7 +5,8 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use crate::documents::transient::retry_conflicts;
+use crate::documents::transient::DOCUMENT_CONFLICTS;
+use systemprompt_database::retry_conflicts;
 use systemprompt_identifiers::DocumentFolderId;
 use systemprompt_models::documents::AgentEditPolicy;
 
@@ -32,7 +33,7 @@ pub enum FolderUpdateOutcome {
 
 impl DocumentFolderRepository {
     pub async fn update(&self, update: FolderUpdate<'_>) -> RepoResult<FolderUpdateOutcome> {
-        retry_conflicts(|| self.update_once(update)).await
+        retry_conflicts(&DOCUMENT_CONFLICTS, || self.update_once(update)).await
     }
 
     async fn update_once(&self, update: FolderUpdate<'_>) -> RepoResult<FolderUpdateOutcome> {

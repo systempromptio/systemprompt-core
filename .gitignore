@@ -120,6 +120,7 @@ scripts/*
 !scripts/test-db.sh
 !scripts/lint-module-order.py
 !scripts/test-lint-module-order.py
+!scripts/test-lint-owned-tasks.py
 !scripts/lint-platform-confinement.py
 !scripts/lint-environment-effects.py
 !scripts/environment-effects-exemptions.txt

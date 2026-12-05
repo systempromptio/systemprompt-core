@@ -1,0 +1,19 @@
+[root]
+section = "Breaking"
+area = "Remote session caps"
+text = "A Remote start refused at the per-user or per-node cap carries `at_limit: { held, limit }` in the error envelope, the phone client keeps it on `Refusal`, and `ChatSendFault::RemoteUserAtLimit { active, limit }` and `RemoteNodeAtLimit { limit }` carry it to the app; a cap refusal without a count reads as a generic `Refused`. The UniFFI enum change is breaking for the generated Swift and Kotlin bindings. Migrate by binding the new fields in exhaustive switches and passing the count to `PhoneError::from_status`."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Added"
+text = "`api::LimitCount { held, limit }`, `ApiError::at_limit` with `with_at_limit`, serialised only when set, and `ErrorEnvelope::at_limit`."
+
+[[crate]]
+name = "systemprompt-client"
+section = "Breaking"
+text = "`Refusal` gains `at_limit: Option<LimitCount>` and `PhoneError::from_status` takes it as a third argument."
+
+[[crate]]
+name = "systemprompt-mobile"
+section = "Breaking"
+text = "`ChatSendFault::RemoteUserAtLimit` becomes `RemoteUserAtLimit { active, limit }` and `RemoteNodeAtLimit` becomes `RemoteNodeAtLimit { limit }`; regenerated Swift and Kotlin bindings change these cases from unit to associated-value cases."

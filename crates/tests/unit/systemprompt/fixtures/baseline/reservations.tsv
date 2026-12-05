@@ -85,6 +85,8 @@ install-conferral	git-source-sync	managed_resources	Arc<dyn ConferralIssuer<dyn 
 install-conferral	member-cipher	kernel	Arc<dyn ConferralIssuer<dyn MemberCipher>>
 install-conferral	scoped-tokens	kernel	Arc<dyn ConferralIssuer<dyn ScopedTokenMinter>>
 install-conferral	share-tokens	kernel	Arc<dyn ConferralIssuer<dyn ShareTokenSigner>>
+path	agent-http	/.well-known/agent-card.json	Exact
+path	agent-http	/.well-known/agent-cards	Subtree
 path	agent-http	/api/v1/agents/registry	Exact
 path	agent-http	/api/v1/core/artifacts	Subtree
 path	agent-http	/api/v1/core/contexts	Subtree
@@ -162,6 +164,7 @@ sealed-row	identity-plugin-tokens	oauth	identity-http
 sealed-row	identity-sign-in-sessions	users	identity-http
 sealed-row	identity-signing-keys	kernel	identity-http
 sealed-row	identity-token-authority	kernel	identity-http
+shape	agent-http	/	Path(Web(Root))	WellKnown	Plain	A2a,Admin,Anon,Mcp,Service,User	-	public	Public	-	-	-	Default	GET /.well-known/agent-card.json,GET /.well-known/agent-cards,GET /.well-known/agent-cards/{agent_name}
 shape	agent-http	/api/v1/agents/registry	Path(Api(AgentsRegistry))	Agent	ReservedPrefix	A2a,Admin,Anon,Mcp,Service,User	-	public	Public	agent_registry	AgentRegistry	-	Default	GET /
 shape	agent-http	/api/v1/core/artifacts	Path(Api(CoreArtifacts))	Agent	ReservedPrefix	Admin,User	-	-	User	artifacts	Artifacts	-	Default	-
 shape	agent-http	/api/v1/core/contexts	Path(Api(CoreContexts))	Agent	ReservedPrefix	Admin,User	-	-	User	contexts	Contexts	-	Default	-
@@ -177,6 +180,7 @@ shape	analytics-http	/api/v1/analytics	Path(Api(Analytics))	ContentAndMisc	Reser
 shape	analytics-http	/track/engagement	Path(Web(TrackEngagement))	ContentAndMisc	WebPath	A2a,Admin,Anon,Mcp,Service,User	-	public	Public	content	Content	-	Default	-
 shape	brain-http	/api/v1/admin/brain	Path(Api(AdminBrain))	ContentAndMisc	ReservedPrefix	Admin	-	-	User	brain	Brain	-	Default	-
 shape	brain-http	/api/v1/brain	Path(Api(Brain))	ContentAndMisc	ReservedPrefix	Admin,User	-	-	User	brain	Brain	-	Default	-
+shape	cloud	/api/v1/sync	Path(Api(Sync))	ContentAndMisc	ReservedPrefix	Service	-	-	User	-	-	-	Default	-
 shape	content-http	/	Path(Web(Root))	ContentAndMisc	Plain	A2a,Admin,Anon,Mcp,Service,User	-	public	Public	content	Content	-	Default	GET /r/{short_code}
 shape	content-http	/api/v1/content	Path(Api(Content))	ContentAndMisc	ReservedPrefix	A2a,Admin,Anon,Mcp,Service,User	-	public	Public	content	Content	-	Default	-
 shape	content-http	/api/v1/content	Path(Api(Content))	ContentAndMisc	ReservedPrefix	Admin	-	-	User	content	Content	-	Default	GET /links,GET /links/{link_id}/performance,GET /links/{link_id}/clicks,GET /links/campaigns/{campaign_id}/performance,GET /links/journey

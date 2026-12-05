@@ -11,7 +11,8 @@ use systemprompt_api::services::middleware::{MountError, RoutePlan, recheck, rou
 use systemprompt_extension::admitted::AdmittedRouteSet;
 use systemprompt_extension::router::{
     Allowance, ApiBase, BasePath, BaseRef, BodyLimit, NamedBodyLimit, ResponseContract,
-    RouteCondition, RouteDef, RouteLimits, RouteSet, RouteSpec, TokenGateDecl, holds_base,
+    RouteCondition, RouteDef, RouteLimits, RouteSet, RouteSpec, TokenGateDecl, WebBase, holds_base,
+    holds_routes,
 };
 use systemprompt_extension::{
     AuthzPolicy, ContextKind, HandlerVerifier, ProtectionLayer, RateLimit, RouteGroup, StandingTag,
@@ -155,6 +156,82 @@ fn a_base_is_held_through_the_most_specific_row_covering_it_by_its_reach() {
     assert!(
         !holds_base(table, "/api/v1/consumer-devices", "agent-http"),
         "a prefix row's text reach is held by its owner alone"
+    );
+}
+
+const ROOT_SPEC: RouteSpec =
+    RouteSpec::new(AuthzPolicy::public(), ContextKind::Public, PLAIN_LIMITS);
+
+fn root_set(paths: &[&'static str]) -> RouteSet {
+    paths
+        .iter()
+        .fold(
+            RouteSet::at::<ProbeState>(BasePath::Web(WebBase::Root), RouteGroup::WellKnown),
+            |set, path| set.route(http::Method::GET, *path, ok, ROOT_SPEC),
+        )
+        .build()
+}
+
+#[test]
+fn a_root_set_is_held_when_each_route_lies_in_a_row_its_owner_holds() {
+    let table = systemprompt_test_fixtures::reservations();
+    let cards = root_set(&[
+        "/.well-known/agent-card.json",
+        "/.well-known/agent-cards",
+        "/.well-known/agent-cards/{agent_name}",
+    ]);
+    assert!(!holds_base(table, "/", "agent-http"));
+    assert!(holds_routes(
+        table,
+        cards.base(),
+        cards.defs(),
+        "agent-http"
+    ));
+    assert!(
+        !holds_routes(table, cards.base(), cards.defs(), "content-http"),
+        "rows another member holds are not held"
+    );
+    let wider = root_set(&["/.well-known/agent-card.json", "/.well-known/jwks.json"]);
+    assert!(
+        !holds_routes(table, wider.base(), wider.defs(), "agent-http"),
+        "one route under the kernel's own row withholds the set"
+    );
+}
+
+#[test]
+fn the_kernel_refuses_an_unthrottled_root_set_with_a_route_under_a_kernel_row() {
+    let unthrottled = RouteSpec::new(
+        AuthzPolicy::public(),
+        ContextKind::Public,
+        RouteLimits {
+            rate: RateLimit::unthrottled(),
+            body: BodyLimit::Default,
+        },
+    );
+    let set = RouteSet::at::<ProbeState>(BasePath::Web(WebBase::Root), RouteGroup::WellKnown)
+        .route(
+            http::Method::GET,
+            "/.well-known/agent-card.json",
+            ok,
+            unthrottled,
+        )
+        .route(http::Method::GET, "/.well-known/jwks.json", ok, unthrottled)
+        .build();
+    let outcome = recheck(&forged(
+        vec![AdmittedRouteSet {
+            owner: ExtensionId::new("agent-http"),
+            standing: StandingTag::Core,
+            set,
+            handles: Vec::new(),
+        }],
+        vec![],
+    ));
+    assert!(
+        matches!(
+            &outcome,
+            Err(MountError::SelectionOnUnownedBase { owner, .. }) if owner.as_str() == "agent-http"
+        ),
+        "{outcome:?}"
     );
 }
 

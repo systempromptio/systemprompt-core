@@ -7,7 +7,7 @@ use chrono::{DateTime, Utc};
 use serde::{Serialize, Serializer};
 use systemprompt_identifiers::TraceId;
 
-use super::{ApiError, ErrorCode, ValidationError};
+use super::{ApiError, ErrorCode, LimitCount, ValidationError};
 
 #[derive(Serialize)]
 struct WireApiError<'a> {
@@ -21,6 +21,8 @@ struct WireApiError<'a> {
     path: Option<&'a str>,
     #[serde(skip_serializing_if = "no_validation_errors")]
     validation_errors: &'a [ValidationError],
+    #[serde(skip_serializing_if = "Option::is_none")]
+    at_limit: Option<LimitCount>,
     timestamp: DateTime<Utc>,
     #[serde(skip_serializing_if = "Option::is_none")]
     trace_id: Option<&'a TraceId>,
@@ -55,6 +57,7 @@ impl Serialize for ApiError {
             error_key: self.error_key.as_deref(),
             path: self.path.as_deref(),
             validation_errors,
+            at_limit: self.at_limit,
             timestamp: self.timestamp,
             trace_id: self.trace_id.as_ref(),
         }

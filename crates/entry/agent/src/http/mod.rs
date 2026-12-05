@@ -20,8 +20,9 @@
 //! `/api/v1/webhook` (authenticated, a user context, the `webhook` rate scope,
 //! agent role group) and [`stream::stream_routes`] at `/api/v1/stream` (user,
 //! a user context, the `stream` rate scope, MCP-and-stream role group); both
-//! bases are the member's reserved prefixes. [`AgentHttpSurface`] builds the
-//! well-known agent cards, which the API mounts with its own layering.
+//! bases are the member's reserved prefixes. [`agent_cards::agent_card_routes`]
+//! serves the well-known agent cards at the web root (public, a public
+//! context, no rate limit, well-known role group).
 //!
 //! Handlers read [`AgentHttpState`] (repositories built from the database
 //! handle, the [`ContextEventPublisher`] the member provides, and the UI
@@ -40,11 +41,8 @@ pub mod events;
 pub mod registry;
 pub mod responses;
 pub mod stream;
-mod surface;
 pub mod tasks;
 pub mod webhook;
-
-pub use surface::AgentHttpSurface;
 
 use std::sync::Arc;
 

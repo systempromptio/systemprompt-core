@@ -22,7 +22,7 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use crate::documents::transient::retry_conflicts;
+use crate::documents::transient::DOCUMENT_CONFLICTS;
 use std::time::Duration;
 
 use systemprompt_identifiers::{AgentName, DocumentEditSessionId, DocumentId, UserId};
@@ -165,7 +165,8 @@ impl DocumentCollabRepository {
         update: &[u8],
         author: UpdateAuthor<'_>,
     ) -> RepoResult<CollabAppend> {
-        retry_conflicts(|| self.append_on_once(session, validated_through, update, author)).await
+        let append = || self.append_on_once(session, validated_through, update, author);
+        systemprompt_database::retry_conflicts(&DOCUMENT_CONFLICTS, append).await
     }
 
     async fn append_on_once(

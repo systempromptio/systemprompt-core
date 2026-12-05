@@ -1,0 +1,24 @@
+[root]
+section = "Breaking"
+area = "Routes"
+text = "The well-known agent cards (`GET /.well-known/agent-card.json`, `/.well-known/agent-cards` and `/.well-known/agent-cards/{agent_name}`) are a route set of the `agent-http` member at the web root, admitted and re-checked with the composition: public, a public request context, no rate limit and the default body limit, in the well-known role group, as before. `/.well-known/agent-card.json` (exact) and `/.well-known/agent-cards` (subtree) are reserved to `agent-http` in every build, nested in the kernel's `/.well-known`. Migrate: drop `AgentSurface`; build the routes from `systemprompt_agent_entry::http::agent_cards::agent_card_routes`."
+
+[[crate]]
+name = "systemprompt-extension"
+section = "Breaking"
+text = "Removed `router::{AgentSurface, DynAgentSurface, AgentRouteState, AgentSurfaceRoutes, AgentSurfaceError}`. Added `router::holds_routes`: a set selecting a core-only word is held when its base is, or when each route's full path lies in a reserved row its owner holds. `mount_admitted`'s decorate hook takes the admitted set. `reserved::ReservationError` gains `GatewayPrefixOwnerNotCore`: a handed-over table naming a non-core gateway-prefix owner is refused."
+
+[[crate]]
+name = "systemprompt-agent-entry"
+section = "Breaking"
+text = "Removed `http::AgentHttpSurface`. Added `http::agent_cards::agent_card_routes` and `FromState` for `AgentCardsState`."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Added"
+text = "`ApiPaths::WELLKNOWN_AGENT_CARD_ROUTE`."
+
+[[crate]]
+name = "systemprompt"
+section = "Changed"
+text = "The reference composition reserves `/.well-known/agent-card.json` and `/.well-known/agent-cards` to `agent-http`, with a web-root privileged shape pinned to the three agent-card routes."
