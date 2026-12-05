@@ -43,9 +43,13 @@ pub struct LivePageServer {
 pub struct LivePages {
     policy: LivePagesPolicy,
     servers: BTreeMap<McpServerId, LivePageServer>,
-    spent: Arc<Mutex<HashMap<(UserId, DocumentId, McpServerId), (i64, u32)>>>,
-    warned: Arc<Mutex<HashSet<(McpServerId, McpToolName, Option<String>)>>>,
+    spent: Arc<Mutex<ReadSpend>>,
+    warned: Arc<Mutex<UnpinnedSeen>>,
 }
+
+type ReadSpend = HashMap<(UserId, DocumentId, McpServerId), (i64, u32)>;
+
+type UnpinnedSeen = HashSet<(McpServerId, McpToolName, Option<String>)>;
 
 const WARNED_CAP: usize = 1024;
 

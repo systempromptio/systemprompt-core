@@ -80,9 +80,11 @@ impl CallPath {
     }
 }
 
-/// The audit row of one call: its outcome, duration, the hash of its input
-/// (absent when the input was not a JSON object) and how it was admitted
-/// (absent when it was refused before it ran), never its input or result.
+/// The audit row of one call, never its input or result.
+///
+/// It holds the outcome, the duration, the hash of the input (absent when the
+/// input was not a JSON object) and how the call was admitted (absent when it
+/// was refused before it ran).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ToolCallAudit {
     pub user: UserId,
