@@ -18,9 +18,9 @@ use systemprompt_models::auth::AuthenticatedUser;
 use systemprompt_models::documents::{DocumentAction, Projection};
 use systemprompt_traits::StoredFileRead;
 
+use super::held_writes::Decision;
 use super::support::blocking;
 use super::{DocumentService, HistoryPage, SearchResult, StreamRequest};
-use crate::documents::access::AccessTarget;
 use crate::documents::error::DocumentsError;
 use crate::documents::models::{Document, DocumentRevision};
 use crate::documents::repository::SearchPage;
@@ -35,11 +35,8 @@ impl DocumentService {
         action: DocumentAction,
         trace: &TraceId,
     ) -> Result<Document, DocumentsError> {
-        self.access
-            .authorize(who, AccessTarget::Document(document.clone()), action, trace)
-            .await?
-            .document
-            .ok_or_else(|| DocumentsError::not_found("document", document))
+        self.decide_document(who, document, (action, Decision::Audited), trace)
+            .await
     }
 
     pub(super) async fn load_document(
