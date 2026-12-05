@@ -1,0 +1,9 @@
+[root]
+section = "Fixed"
+area = "Notifications"
+text = "The feed, unread counts, notification targets and push badges re-check subject visibility when read: a row whose subject the reader can no longer see is not served, not counted and not opened, and a hidden unread row is closed."
+
+[[crate]]
+name = "systemprompt-notifications"
+section = "Fixed"
+text = "`NotificationPipeline::still_visible` and `withhold_hidden_unread` re-check rows at read; `feed`, `unread_state`, `target` and delivery badge counts skip rows the reader can no longer see."
