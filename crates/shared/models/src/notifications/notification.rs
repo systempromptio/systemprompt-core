@@ -56,7 +56,8 @@ impl FromStr for DeliveryState {
     }
 }
 
-/// One recipient's notification row.
+/// One recipient's notification row. `seen_at` is when any surface first
+/// recorded it as seen, so a second device learns what another already showed.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct Notification {
     pub id: NotificationId,
@@ -77,6 +78,7 @@ pub struct Notification {
     pub last_event_at: DateTime<Utc>,
     pub created_at: DateTime<Utc>,
     pub read_at: Option<DateTime<Utc>>,
+    pub seen_at: Option<DateTime<Utc>>,
     pub escalated_from: Option<Attention>,
     pub escalation_note: Option<String>,
     pub held_until: Option<DateTime<Utc>>,

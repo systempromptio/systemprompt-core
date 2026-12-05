@@ -77,6 +77,7 @@ pub struct Notification {
     pub last_event_at: DateTime<Utc>,
     pub created_at: DateTime<Utc>,
     pub read_at: Option<DateTime<Utc>>,
+    pub seen_at: Option<DateTime<Utc>>,
     pub escalated_from: Option<Attention>,
     pub escalation_note: Option<String>,
     pub held_until: Option<DateTime<Utc>>,

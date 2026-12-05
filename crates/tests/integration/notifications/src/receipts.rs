@@ -75,6 +75,39 @@ async fn seen_records_the_surface_it_was_marked_on() {
     h.finish().await;
 }
 
+#[tokio::test]
+async fn a_seen_on_one_surface_is_read_back_by_every_feed() {
+    let h = Harness::new("notif_seen_converges").await;
+    let author = h.user("author", &[]).await;
+    let reader = h.user("reader", &[]).await;
+    let (event, _) = mention(&author, &reader, &DocumentId::generate(), Utc::now());
+    h.emit(&event).await;
+    h.drain().await;
+    let row = h.rows_for(&reader).await.remove(0);
+    let unseen = h
+        .service
+        .feed(&reader, FeedQuery::default())
+        .await
+        .expect("feed");
+    assert_eq!(unseen.notifications[0].seen_at, None);
+
+    h.service
+        .seen(&reader, std::slice::from_ref(&row.id), SURFACE_BRIDGE)
+        .await
+        .expect("seen");
+    let page = h
+        .service
+        .feed(&reader, FeedQuery::default())
+        .await
+        .expect("feed");
+
+    let shown = &page.notifications[0];
+    assert_eq!(shown.id, row.id);
+    assert!(shown.seen_at.is_some(), "the bridge seen is on the feed");
+    assert_eq!(shown.read_at, None, "seen is not read");
+    h.finish().await;
+}
+
 async fn all_receipts(h: &Harness) -> i64 {
     sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM notification_receipts")
         .fetch_one(h.pool.write_pool().as_ref())

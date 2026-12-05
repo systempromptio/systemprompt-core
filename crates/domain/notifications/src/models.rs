@@ -139,6 +139,7 @@ pub(crate) struct NotificationRow {
     pub(crate) last_event_at: DateTime<Utc>,
     pub(crate) created_at: DateTime<Utc>,
     pub(crate) read_at: Option<DateTime<Utc>>,
+    pub(crate) seen_at: Option<DateTime<Utc>>,
     pub(crate) escalated_from: Option<String>,
     pub(crate) escalation_note: Option<String>,
     pub(crate) held_until: Option<DateTime<Utc>>,
@@ -168,6 +169,7 @@ impl TryFrom<NotificationRow> for Notification {
             last_event_at: row.last_event_at,
             created_at: row.created_at,
             read_at: row.read_at,
+            seen_at: row.seen_at,
             escalated_from: parse_opt(
                 "notifications.escalated_from",
                 row.escalated_from.as_deref(),

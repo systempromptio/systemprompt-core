@@ -1,0 +1,9 @@
+[root]
+section = "Breaking"
+area = "Notifications"
+text = "A notification carries `seen_at`, the first time any surface recorded it as seen, on `/api/v1/notifications`, `/v1/bridge/notifications` and in the mobile bindings' `Notification` record, so a second device learns what another already showed. A client that builds `Notification` by struct literal adds the field; JSON without the key reads as `None`."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Breaking"
+text = "`notifications::Notification` gains `seen_at: Option<DateTime<Utc>>`."
