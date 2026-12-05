@@ -46,7 +46,10 @@ pub use browser::{Browser, BrowserError};
 pub use browser_sign_in::{BrowserSignIn, SignInCancel};
 pub use error::AccountsError;
 pub use handle::{Accounts, AccountsConfig, computer_name};
-pub use person::PersonSessions;
+pub use person::{
+    PersonAnswer, PersonBody, PersonCallError, PersonHold, PersonHoldParts, PersonKeep,
+    PersonKeepError, PersonOpenError, PersonPkce, PersonRequest, PersonSessions, PersonSignOut,
+};
 pub use probe::{ProbeResult, ProbedInstance};
 pub use session::Renewed;
 pub use snapshot::{AccountsSnapshot, PendingKeyOffer};

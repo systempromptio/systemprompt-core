@@ -1,0 +1,34 @@
+[root]
+section = "Added"
+area = "Mobile"
+text = "The phone can hold the person's UI session beside its device credential. An app that names its operator-declared `person_ui` client (`SignInOptions::person`, a private-use-scheme redirect) asks for it on the browser sign-in with a second PKCE challenge; the redeemed `ui_code` opens it through the device crate's `PersonHold`, its refresh token is sealed as a second vault entry beside the PAT, the UI-session token stays in memory and is sent only to the person routes (revocation, documents, uploads, document folders). A pairing code, a passkey or an instance that redeems nothing leaves it absent without failing the sign-in. Signing out revokes it on the instance, wipes it whatever the instance answers and reports whether the instance acknowledged the sign-out (`SignedOut::person`; an acknowledgement, not proof of revocation); `Session::person_session` says whether one is held."
+
+[[crate]]
+name = "systemprompt-harness"
+section = "Breaking"
+text = "`client::sign_in::CredentialVault` gains `keep_person`, `open_person` and `forget_person`, the person's UI-session refresh token kept beside each instance's PAT; implement them over the same store under a separate key. `SignInSettings` gains `person: Option<PersonUiClient>` and `client::session::SignedOut` gains `person: PersonEnded`; set `person: None` in a struct literal."
+
+[[crate]]
+name = "systemprompt-harness"
+section = "Added"
+text = "A browser sign-in whose settings name a `person_ui` client adds its PKCE request to the device-link page and opens the person's UI session from the redeemed `ui_code` (`PersonHold`, kept through `client::sign_in::VaultPersonKeep`); a restore finds it again. `Session::take_person` hands it out once and it is never part of the `ClientContext`. Sign-out revokes it on the instance and wipes it (`PersonEnded::{NotHeld, Acknowledged, LocalOnly}`). `SealedVault` is reached at `client::sign_in::SealedVault` only; `client::sign_in::platform::SealedVault` is gone."
+
+[[crate]]
+name = "systemprompt-mobile"
+section = "Breaking"
+text = "`SignInOptions` gains `person: Option<PersonSignIn>` (`client_id` as the `ClientId` binding type, `redirect_uri`, `scope` of the operator's `person_ui` client) and `SignedOut` gains `person: PersonEnded`; regenerate the Swift and Kotlin bindings and pass `person: nil`/`null` to keep the device credential alone. Added `Session::person_session() -> PersonSessionState { Absent, Held, Ended }`. No exported call returns the person's tokens."
+
+[[crate]]
+name = "systemprompt-users"
+section = "Breaking"
+text = "`UserRepository::is_device_key_active` takes `issued_after: Option<DateTime<Utc>>`; a key created at or before it does not stand. Pass `None` for no lifetime ceiling."
+
+[[crate]]
+name = "systemprompt-users"
+section = "Fixed"
+text = "A device key keeps a person's UI session standing and renewing only while the deployment's API-key lifetime ceiling (`security.api_keys.max_lifetime_days`) admits it, as on the API routes (`UserService::with_api_key_lifetime`, set by the users member's composed user directory)."
+
+[[crate]]
+name = "systemprompt-oauth-issuance"
+section = "Fixed"
+text = "`TokenRequest`'s Debug output shows only whether each secret field is present. A device-bound refresh refused for a missing or wrong device key answers exactly what an unknown refresh token answers and logs a warning under `event = \"device_bound_refresh_without_key\"`."

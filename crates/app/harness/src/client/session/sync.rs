@@ -9,11 +9,14 @@ use std::sync::{Arc, Weak};
 
 use chrono::{DateTime, Utc};
 use systemprompt_client::PhoneError;
+use systemprompt_device::accounts::PersonHold;
 use systemprompt_device::client::{ClientError, ManifestFetch};
 use systemprompt_models::sessions::ClientSurface;
 use systemprompt_traits::OwnedTask;
 
-use super::state::{Features, KeyTrust, SignOutReason, SignedOut, SyncFault, SyncState, SyncStop};
+use super::state::{
+    Features, KeyTrust, PersonEnded, SignOutReason, SignedOut, SyncFault, SyncState, SyncStop,
+};
 use super::{Inner, Session};
 use crate::client::core::{ClientContext, Fault, Phase, admit};
 use crate::client::sign_in::{PinError, SignInStep, host_refusal};
@@ -184,6 +187,7 @@ impl Session {
                 .is_ok_and(|revocation| revocation.revoked),
             SignOutReason::CredentialRefused => false,
         };
+        let person = person_ended(parts.person.as_ref()).await;
         let credential_removed = parts.platform.vault.forget(&parts.facts.address).is_ok();
         let ended = self.inner.context.lock().take();
         if let Some(context) = ended {
@@ -197,6 +201,7 @@ impl Session {
                 reason,
                 credential_removed,
                 push_token_revoked,
+                person,
             });
         });
         let paths = parts.paths.clone();
@@ -205,5 +210,16 @@ impl Session {
             state.phase = Phase::Content;
             state.signed_out = Some(reason);
         });
+    }
+}
+
+async fn person_ended(person: Option<&PersonHold>) -> PersonEnded {
+    let Some(hold) = person.filter(|hold| hold.is_held()) else {
+        return PersonEnded::NotHeld;
+    };
+    if hold.sign_out().await.acknowledged {
+        PersonEnded::Acknowledged
+    } else {
+        PersonEnded::LocalOnly
     }
 }

@@ -103,6 +103,7 @@ pub(crate) async fn sign_in_on(app: &App, instance: &ScriptedInstance) -> Arc<Se
                 redirect: REDIRECT.to_owned(),
                 device_name: Some("phone-1".to_owned()),
                 managed: None,
+                person: None,
             },
             Arc::clone(&sheet) as _,
         )

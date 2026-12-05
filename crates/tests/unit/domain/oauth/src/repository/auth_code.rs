@@ -1,7 +1,7 @@
 // DB-backed authorization-code persistence tests (HMAC-at-rest store/consume,
 // single-use, mandatory redirect-uri and PKCE S256 checks).
 
-use systemprompt_identifiers::{AuthorizationCode, ClientId, RefreshTokenId, UserId};
+use systemprompt_identifiers::{AuthorizationCode, ClientId, RefreshTokenId, SessionId, UserId};
 use systemprompt_oauth::repository::{
     AuthCodeParams, AuthCodeRedemption, MintAuthCodeParams, OAuthRepository, RefreshTokenLineage,
     RefreshTokenParams,
@@ -18,6 +18,7 @@ struct Ctx {
     user_id: UserId,
     redirect_uri: String,
     pkce: PkcePair,
+    session_id: SessionId,
 }
 
 async fn setup() -> Ctx {
@@ -41,6 +42,7 @@ async fn setup() -> Ctx {
         user_id,
         redirect_uri,
         pkce: pkce_pair(),
+        session_id: SessionId::generate(),
     }
 }
 
@@ -318,6 +320,7 @@ fn code_refresh_token<'a>(
         authenticated_at: chrono::Utc::now(),
         session_started_at: chrono::Utc::now(),
         lineage: RefreshTokenLineage::AuthorizationCode(code),
+        session_id: &ctx.session_id,
     }
 }
 

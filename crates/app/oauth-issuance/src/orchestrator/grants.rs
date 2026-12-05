@@ -9,13 +9,13 @@
 //! refresh hands both forward unchanged, for every client.
 //!
 //! A refresh token that descends from a device link is rotated only while
-//! the device key the link issued still stands. Otherwise its whole family is
-//! revoked and the refresh is refused, before the token is consumed.
+//! the device key the link issued still stands, and only for a caller that
+//! presents that key (see `device_bound`).
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use systemprompt_identifiers::{ApiKeyId, AuthorizationCode, ClientId, RefreshTokenId};
+use systemprompt_identifiers::{AuthorizationCode, ClientId, RefreshTokenId};
 use systemprompt_oauth::OauthError;
 use systemprompt_oauth::repository::{OAuthRepository, RefreshTokenLineage};
 use systemprompt_oauth::services::validation::validate_client_credentials;
@@ -147,6 +147,8 @@ impl TokenIssuanceOrchestrator<'_> {
         {
             self.require_device_link(&device_key, &refresh_token)
                 .await?;
+            self.require_device_possession(&device_key, request.device_pat.as_deref())
+                .await?;
         }
 
         let consumed = repo
@@ -193,34 +195,6 @@ impl TokenIssuanceOrchestrator<'_> {
         );
 
         Ok(token_response)
-    }
-
-    async fn require_device_link(
-        &self,
-        device_key: &ApiKeyId,
-        refresh_token: &RefreshTokenId,
-    ) -> IssuanceResult<()> {
-        let stands = self
-            .state
-            .user_provider()
-            .device_key_stands(device_key)
-            .await
-            .map_err(|error| IssuanceError::server("Device link lookup failed", error))?;
-        if stands {
-            return Ok(());
-        }
-        let revoked = self
-            .repo()
-            .revoke_refresh_token_family_of(refresh_token)
-            .await?;
-        tracing::info!(
-            device_key_id = %device_key,
-            revoked,
-            "Refresh refused: the device link the session was issued with no longer stands"
-        );
-        Err(IssuanceError::InvalidRefreshToken {
-            reason: "The device link this session was issued with was revoked".to_owned(),
-        })
     }
 }
 

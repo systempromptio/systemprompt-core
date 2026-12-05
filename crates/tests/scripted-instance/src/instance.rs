@@ -42,7 +42,7 @@ use crate::routes::brain::BrainStore;
 use crate::routes::drive::DriveStore;
 use crate::routes::release::HarnessRelease;
 use crate::script::ModelScript;
-use crate::state::{InstanceState, lock};
+use crate::state::{InstanceState, PersonGrant, lock};
 use crate::token::Keys;
 use crate::user::{TestPat, TestUser};
 use crate::verdict::VerdictScript;
@@ -488,6 +488,7 @@ impl ScriptedInstanceBuilder {
             open_streams: AtomicUsize::new(0),
             refusing: AtomicBool::new(false),
             key_rotated: AtomicBool::new(false),
+            person: Mutex::new(PersonGrant::default()),
         });
 
         let app = router::router(Arc::clone(&state), self.mounted);

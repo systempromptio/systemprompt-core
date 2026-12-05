@@ -45,6 +45,11 @@ impl ApiKeyLifetime {
         }
     }
 
+    pub fn issued_after(self, now: DateTime<Utc>) -> Option<DateTime<Utc>> {
+        self.max_days
+            .map(|max_days| now - chrono::TimeDelta::days(i64::from(max_days)))
+    }
+
     pub fn admits(self, created_at: Option<DateTime<Utc>>, now: DateTime<Utc>) -> bool {
         let Some(max_days) = self.max_days else {
             return true;

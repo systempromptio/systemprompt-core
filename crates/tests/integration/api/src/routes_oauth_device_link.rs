@@ -2,9 +2,11 @@
 //! redeeming the link's code yields the device key and an authorization code
 //! only the holder of the PKCE verifier can turn into a `ui` session, the
 //! session reports the browser's sign-in time, its refresh stops once the
-//! device key is revoked, a link approved without a UI request yields the key
-//! alone, and a UI request is refused for anything but a declared `person_ui`
-//! client with a registered redirect, an S256 challenge and a declared scope.
+//! device key is revoked (a refresh presents the device key it is bound to;
+//! see `routes_oauth_device_bound_refresh`), a link approved without a UI
+//! request yields the key alone, and a UI request is refused for anything but a
+//! declared `person_ui` client with a registered redirect, an S256 challenge
+//! and a declared scope.
 
 use std::sync::Arc;
 
@@ -18,7 +20,8 @@ use systemprompt_oauth::services::{
 use systemprompt_test_fixtures::{PkcePair, oauth_fixture_repository, pkce_pair};
 use systemprompt_users::{ApiKeyLifetime, ApiKeyService, UserRepository, UserService};
 
-use super::routes_oauth_person_ui::{Person, claims, person, refresh, send};
+use super::routes_oauth_device_bound_refresh::refresh_holding;
+use super::routes_oauth_person_ui::{Person, claims, person, send};
 
 const SIGNED_IN_AGO_SECS: i64 = 90;
 
@@ -53,7 +56,7 @@ async fn redeem_link(p: &Person, code: &str) -> anyhow::Result<(StatusCode, Valu
     Ok((status, body_of(&text)))
 }
 
-async fn redeem_ui_code(
+pub(super) async fn redeem_ui_code(
     p: &Person,
     ui_code: &str,
     verifier: &str,
@@ -78,7 +81,7 @@ async fn redeem_ui_code(
     Ok((status, body_of(&text)))
 }
 
-async fn linked(p: &Person, pair: &PkcePair) -> anyhow::Result<Value> {
+pub(super) async fn linked(p: &Person, pair: &PkcePair) -> anyhow::Result<Value> {
     let issued = issue_device_link_code(
         &oauth_fixture_repository(&p.pool),
         &users_of(p),
@@ -91,7 +94,7 @@ async fn linked(p: &Person, pair: &PkcePair) -> anyhow::Result<Value> {
     Ok(link)
 }
 
-fn text_of<'a>(value: &'a Value, field: &str) -> &'a str {
+pub(super) fn text_of<'a>(value: &'a Value, field: &str) -> &'a str {
     value[field].as_str().unwrap_or_default()
 }
 
@@ -117,7 +120,8 @@ async fn a_device_link_yields_the_key_and_a_ui_session_for_the_verifier_holder()
         "auth_time is the browser's sign-in, not the redemption: {claimed}"
     );
 
-    let (status, rotated) = refresh(&p, text_of(&tokens, "refresh_token")).await?;
+    let pat = text_of(&link, "pat");
+    let (status, rotated) = refresh_holding(&p, text_of(&tokens, "refresh_token"), pat).await?;
     assert_eq!(status, StatusCode::OK, "{rotated}");
     Ok(())
 }
@@ -142,7 +146,8 @@ async fn revoking_the_device_key_ends_the_ui_session_at_its_next_refresh() -> an
     let link = linked(&p, &pair).await?;
     let (status, tokens) = redeem_ui_code(&p, text_of(&link, "ui_code"), &pair.verifier).await?;
     assert_eq!(status, StatusCode::OK, "{tokens}");
-    let (status, rotated) = refresh(&p, text_of(&tokens, "refresh_token")).await?;
+    let pat = text_of(&link, "pat");
+    let (status, rotated) = refresh_holding(&p, text_of(&tokens, "refresh_token"), pat).await?;
     assert_eq!(
         status,
         StatusCode::OK,
@@ -157,10 +162,10 @@ async fn revoking_the_device_key_ends_the_ui_session_at_its_next_refresh() -> an
     assert_eq!(issued.len(), 1, "the link minted one device key");
     assert!(keys.revoke(&issued[0].id, &p.user).await?);
 
-    let (status, refused) = refresh(&p, text_of(&rotated, "refresh_token")).await?;
+    let (status, refused) = refresh_holding(&p, text_of(&rotated, "refresh_token"), pat).await?;
     assert_eq!(status, StatusCode::BAD_REQUEST, "{refused}");
     assert!(refused["access_token"].is_null(), "{refused}");
-    let (status, again) = refresh(&p, text_of(&rotated, "refresh_token")).await?;
+    let (status, again) = refresh_holding(&p, text_of(&rotated, "refresh_token"), pat).await?;
     assert_eq!(
         status,
         StatusCode::BAD_REQUEST,

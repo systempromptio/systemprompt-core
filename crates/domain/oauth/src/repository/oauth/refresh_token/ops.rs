@@ -4,7 +4,9 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use chrono::Utc;
-use systemprompt_identifiers::{ApiKeyId, ClientId, RefreshTokenFamilyId, RefreshTokenId, UserId};
+use systemprompt_identifiers::{
+    ApiKeyId, ClientId, RefreshTokenFamilyId, RefreshTokenId, SessionId, UserId,
+};
 
 use super::{ConsumedRefreshToken, RefreshTokenHolder, RefreshTokenLineage, RefreshTokenParams};
 use crate::error::{OauthError, OauthResult, ValidationError};
@@ -26,10 +28,11 @@ impl OAuthRepository {
                 sqlx::query!(
                     "INSERT INTO oauth_refresh_tokens (token_id, client_id, user_id, scope, \
                      expires_at, created_at, family_id, resource, authenticated_at, \
-                     session_started_at, device_key_id)
+                     session_started_at, device_key_id, session_id)
                      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10,
                              (SELECT device_key_id FROM oauth_refresh_tokens
-                              WHERE family_id = $7 AND device_key_id IS NOT NULL LIMIT 1))",
+                              WHERE family_id = $7 AND device_key_id IS NOT NULL LIMIT 1),
+                             $11)",
                     token_id_hash,
                     params.client_id as _,
                     params.user_id as _,
@@ -39,7 +42,8 @@ impl OAuthRepository {
                     family_id as _,
                     params.resource,
                     params.authenticated_at,
-                    params.session_started_at
+                    params.session_started_at,
+                    params.session_id as _
                 )
                 .execute(self.write_pool_ref())
                 .await?;
@@ -49,8 +53,8 @@ impl OAuthRepository {
                 let inserted = sqlx::query!(
                     "INSERT INTO oauth_refresh_tokens (token_id, client_id, user_id, scope, \
                      expires_at, created_at, family_id, resource, authenticated_at, \
-                     session_started_at, device_key_id)
-                     SELECT $1, $2, $3, $4, $5, $6, $1, $7, $9, $10, device_key_id
+                     session_started_at, device_key_id, session_id)
+                     SELECT $1, $2, $3, $4, $5, $6, $1, $7, $9, $10, device_key_id, $11
                      FROM oauth_auth_codes
                      WHERE code = $8 AND refresh_token_id = $1
                      FOR UPDATE",
@@ -63,7 +67,8 @@ impl OAuthRepository {
                     params.resource,
                     code_hash,
                     params.authenticated_at,
-                    params.session_started_at
+                    params.session_started_at,
+                    params.session_id as _
                 )
                 .execute(self.write_pool_ref())
                 .await?;
@@ -250,5 +255,25 @@ impl OAuthRepository {
             client_id: ClientId::new(row.client_id),
             user_id: UserId::new(row.user_id),
         }))
+    }
+
+    pub async fn refresh_family_holds_session(
+        &self,
+        token_id: &RefreshTokenId,
+        session_id: &SessionId,
+    ) -> OauthResult<bool> {
+        let token_id_hash = self.hash_at_rest(token_id.as_str())?;
+        let held = sqlx::query_scalar!(
+            r#"SELECT EXISTS(
+                 SELECT 1 FROM oauth_refresh_tokens token
+                   JOIN oauth_refresh_tokens kin ON kin.family_id = token.family_id
+                  WHERE token.token_id = $1 AND kin.session_id = $2
+               ) AS "held!""#,
+            token_id_hash,
+            session_id as _
+        )
+        .fetch_one(self.write_pool_ref())
+        .await?;
+        Ok(held)
     }
 }

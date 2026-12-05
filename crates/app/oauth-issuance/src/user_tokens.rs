@@ -2,8 +2,7 @@
 //! (`authorization_code` and `refresh_token`).
 //!
 //! Resolves the granted permissions against the user's own, binds an OAuth
-//! session, signs the access token and stores the rotated refresh token,
-//! carrying the refresh-token family forward when one is given.
+//! session, signs the access token and stores the refresh token with it.
 //!
 //! Every token carries the grant's sign-in time as `auth_time`, from the code
 //! or the refresh token it rotates, so a refresh never passes for a sign-in.
@@ -259,6 +258,7 @@ async fn create_jwt_and_refresh_token(
         authenticated_at: params.authenticated_at,
         session_started_at: params.session_started_at,
         lineage: params.lineage,
+        session_id,
     })
     .await?;
 

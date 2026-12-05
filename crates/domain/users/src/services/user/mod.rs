@@ -16,6 +16,11 @@
 //! built without reassignments refuses to merge rather than delete a user
 //! whose rows it cannot move.
 //!
+//! A device key keeps a person's session renewing only while the deployment's
+//! API-key lifetime ceiling ([`ApiKeyLifetime`]) still admits it, the same
+//! ceiling the API routes apply; the composition root sets it with
+//! [`UserService::with_api_key_lifetime`].
+//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
@@ -34,11 +39,13 @@ use systemprompt_identifiers::{SessionId, UserId};
 use crate::error::Result;
 use crate::models::{User, UserActivity, UserRole, UserSession, UserStatus, UserWithSessions};
 use crate::repository::{PurgeOutcome, UpdateUserParams, UserRepository};
+use crate::services::api_key_lifetime::ApiKeyLifetime;
 
 #[derive(Clone)]
 pub struct UserService {
     pub(super) repository: Arc<UserRepository>,
     pub(super) owner_reassignments: Arc<AdmittedOwnerReassignments>,
+    pub(super) api_key_lifetime: ApiKeyLifetime,
 }
 
 impl fmt::Debug for UserService {
@@ -52,6 +59,7 @@ impl fmt::Debug for UserService {
         f.debug_struct("UserService")
             .field("repository", &self.repository)
             .field("owner_reassignments", &domains)
+            .field("api_key_lifetime", &self.api_key_lifetime)
             .finish()
     }
 }
@@ -61,7 +69,14 @@ impl UserService {
         Self {
             repository,
             owner_reassignments: Arc::default(),
+            api_key_lifetime: ApiKeyLifetime::unbounded(),
         }
+    }
+
+    #[must_use]
+    pub const fn with_api_key_lifetime(mut self, lifetime: ApiKeyLifetime) -> Self {
+        self.api_key_lifetime = lifetime;
+        self
     }
 
     #[must_use]

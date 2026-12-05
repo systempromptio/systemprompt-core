@@ -133,6 +133,7 @@ impl Drive {
             redirect: REDIRECT.to_owned(),
             device_name: Some("phone-1".to_owned()),
             managed,
+            person: None,
         };
         let browser: Arc<dyn BrowserLauncher> = Arc::clone(&self.sheet) as _;
         self.app.sign_in(options, browser).map_err(|e| failed(&e))

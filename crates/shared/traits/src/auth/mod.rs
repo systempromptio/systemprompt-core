@@ -273,6 +273,10 @@ pub trait UserProvider: Send + Sync {
     async fn device_key_stands(&self, _key: &ApiKeyId) -> AuthResult<bool> {
         Ok(false)
     }
+
+    async fn device_key_presented(&self, _key: &ApiKeyId, _presented: &str) -> AuthResult<bool> {
+        Ok(false)
+    }
 }
 
 pub type DynUserProvider = std::sync::Arc<dyn UserProvider>;

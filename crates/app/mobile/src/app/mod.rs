@@ -11,11 +11,14 @@
 
 mod features;
 mod managed;
+mod options;
+mod pins;
 mod platform;
 mod signed_in;
 
 pub use features::{ProductFeature, compiled_features};
 pub use managed::{ManagedConfig, ManagedConfigFault};
+pub use options::{PersonSignIn, SignInOptions};
 
 pub(crate) use signed_in::{SignedIn, SignedInSlot};
 
@@ -80,19 +83,6 @@ pub enum VersionCheck {
         update_address: String,
     },
     NotOffered,
-}
-
-/// How this app signs in.
-///
-/// `redirect` is the address the browser sheet returns to (the app's custom
-/// scheme or verified link); `managed` is the configuration a
-/// device-management console gives the app, read by the app from the
-/// platform and passed in unchanged, or none when nothing manages it.
-#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
-pub struct SignInOptions {
-    pub redirect: String,
-    pub device_name: Option<String>,
-    pub managed: Option<ManagedConfig>,
 }
 
 /// The phone composition.
@@ -172,12 +162,14 @@ impl App {
             stream_policy: StreamPolicy::default(),
             features: compiled_features(),
             product_features: features::product(&self.facts.product_features),
+            person: options.person.as_ref().map(PersonSignIn::client),
         };
         let passkey_offered = platform.passkeys.is_some();
         let slot = Arc::clone(&self.signed);
         let established: machine::Established = Arc::new(move |session| {
             slot.hold(Arc::new(SignedIn::new(
                 session.clone(),
+                session.take_person(),
                 Arc::clone(&branding),
             )));
         });

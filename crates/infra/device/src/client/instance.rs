@@ -120,6 +120,16 @@ impl SpClient {
         )
     }
 
+    pub(crate) fn request(&self, method: reqwest::Method, url: Url) -> RequestBuilder {
+        self.claim(
+            self.inner
+                .http
+                .reqwest()
+                .request(method, url)
+                .header(ACCEPT, "application/json"),
+        )
+    }
+
     pub(crate) fn get_bytes(&self, url: Url) -> RequestBuilder {
         self.claim(self.inner.http.reqwest().get(url).header(ACCEPT, "*/*"))
     }

@@ -179,13 +179,13 @@ async fn only_a_live_device_key_stands() {
 
     assert!(
         ctx.repo
-            .is_device_key_active(&device.record.id)
+            .is_device_key_active(&device.record.id, None)
             .await
             .expect("device key")
     );
     assert!(
         !ctx.repo
-            .is_device_key_active(&personal.record.id)
+            .is_device_key_active(&personal.record.id, None)
             .await
             .expect("user key"),
         "a key a person minted is not a device link"
@@ -198,7 +198,7 @@ async fn only_a_live_device_key_stands() {
     );
     assert!(
         !ctx.repo
-            .is_device_key_active(&device.record.id)
+            .is_device_key_active(&device.record.id, None)
             .await
             .expect("revoked device key")
     );

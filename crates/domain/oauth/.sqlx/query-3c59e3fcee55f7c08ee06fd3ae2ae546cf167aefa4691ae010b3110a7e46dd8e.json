@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO oauth_refresh_tokens (token_id, client_id, user_id, scope, expires_at, created_at, family_id, resource, authenticated_at, session_started_at, device_key_id, session_id)\n                     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10,\n                             (SELECT device_key_id FROM oauth_refresh_tokens\n                              WHERE family_id = $7 AND device_key_id IS NOT NULL LIMIT 1),\n                             $11)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Varchar",
+        "Varchar",
+        "Text",
+        "Timestamptz",
+        "Timestamptz",
+        "Text",
+        "Text",
+        "Timestamptz",
+        "Timestamptz",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "3c59e3fcee55f7c08ee06fd3ae2ae546cf167aefa4691ae010b3110a7e46dd8e"
+}

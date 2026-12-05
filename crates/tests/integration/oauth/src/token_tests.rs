@@ -2,7 +2,9 @@
 
 use crate::{cleanup_test_user, create_test_user, setup_test_db};
 use chrono::Utc;
-use systemprompt_identifiers::{AuthorizationCode, ClientId, RefreshTokenFamilyId, RefreshTokenId};
+use systemprompt_identifiers::{
+    AuthorizationCode, ClientId, RefreshTokenFamilyId, RefreshTokenId, SessionId,
+};
 use systemprompt_oauth::repository::{
     AuthCodeParams, AuthCodeRedemption, ClientRepository, CreateClientParams, RefreshTokenLineage,
     RefreshTokenParams,
@@ -266,6 +268,7 @@ async fn test_refresh_token_lifecycle() {
             "fam-{}",
             uuid::Uuid::new_v4()
         ))),
+        session_id: &SessionId::generate(),
     };
     repo.store_refresh_token(params)
         .await
@@ -318,6 +321,7 @@ async fn test_refresh_token_expiration() {
             "fam-{}",
             uuid::Uuid::new_v4()
         ))),
+        session_id: &SessionId::generate(),
     };
     repo.store_refresh_token(params)
         .await
@@ -362,6 +366,7 @@ async fn test_refresh_token_revocation() {
             "fam-{}",
             uuid::Uuid::new_v4()
         ))),
+        session_id: &SessionId::generate(),
     };
     repo.store_refresh_token(params)
         .await

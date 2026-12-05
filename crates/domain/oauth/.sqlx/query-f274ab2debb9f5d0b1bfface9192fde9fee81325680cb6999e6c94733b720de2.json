@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO oauth_refresh_tokens (token_id, client_id, user_id, scope, expires_at, created_at, family_id, resource, authenticated_at, session_started_at, device_key_id, session_id)\n                     SELECT $1, $2, $3, $4, $5, $6, $1, $7, $9, $10, device_key_id, $11\n                     FROM oauth_auth_codes\n                     WHERE code = $8 AND refresh_token_id = $1\n                     FOR UPDATE",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Varchar",
+        "Varchar",
+        "Text",
+        "Timestamptz",
+        "Timestamptz",
+        "Text",
+        "Text",
+        "Timestamptz",
+        "Timestamptz",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "f274ab2debb9f5d0b1bfface9192fde9fee81325680cb6999e6c94733b720de2"
+}
