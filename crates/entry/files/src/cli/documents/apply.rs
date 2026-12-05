@@ -9,8 +9,12 @@
 //! operator command, not the owner, made the grant. The scope is set only
 //! here, so the refusal of a share from an agent session stands.
 //!
-//! A user grant that already holds the requested level and has not expired is
-//! left as it is and reported `unchanged`.
+//! A grant never lowers a level: a user whose unexpired grant already holds
+//! the requested level is reported `unchanged`, and one holding a higher level
+//! is reported `held at a higher level`; neither grant is written. The
+//! comparison is `AccessLevel`'s derived order, its declaration order
+//! `view < comment < edit < share < own`. Granting to the target's owner is
+//! refused.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -35,6 +39,7 @@ const OPERATOR_ACTOR: &str = "admin documents grant";
 pub(super) enum Outcome {
     Granted,
     Unchanged,
+    HeldHigher,
 }
 
 impl Outcome {
@@ -44,6 +49,7 @@ impl Outcome {
         match self {
             Self::Granted => "granted",
             Self::Unchanged => "unchanged",
+            Self::HeldHigher => "held at a higher level",
         }
     }
 }
@@ -82,17 +88,26 @@ impl<'a> Operator<'a> {
             .ok_or(GrantFailure::StoreDisabled)?;
         let owner = self.owner(&line.target).await?;
         let grantee = self.grantee(&line.grantee).await?;
+        if grantee == owner.id {
+            return Err(GrantFailure::GranteeIsOwner { grantee });
+        }
         let level = line.level.access();
         Box::pin(act_as(DocumentActor::system(self.actor.clone()), async {
             let held = service.grants(&owner, &line.target, &self.trace).await?;
             let now = Utc::now();
-            if held.iter().any(|grant| {
-                grant.subject_kind == USER_SUBJECT_KIND
-                    && grant.subject_value == grantee.as_str()
-                    && grant.access_level == level
-                    && !grant.is_expired(now)
-            }) {
-                return Ok(Outcome::Unchanged);
+            let strongest = held
+                .iter()
+                .filter(|grant| {
+                    grant.subject_kind == USER_SUBJECT_KIND
+                        && grant.subject_value == grantee.as_str()
+                        && !grant.is_expired(now)
+                })
+                .map(|grant| grant.access_level)
+                .max();
+            match strongest {
+                Some(current) if current > level => return Ok(Outcome::HeldHigher),
+                Some(current) if current == level => return Ok(Outcome::Unchanged),
+                Some(_) | None => {},
             }
             let display = subject_display(self.users, USER_SUBJECT_KIND, grantee.as_str()).await?;
             let request = ShareRequest {

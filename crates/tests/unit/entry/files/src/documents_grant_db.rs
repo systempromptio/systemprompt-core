@@ -337,3 +337,71 @@ async fn a_trashed_target_is_refused() {
     .expect_err("a trashed folder takes no grant");
     assert!(held(&setup, &target.id, &reader.id).await.is_empty());
 }
+
+#[tokio::test]
+async fn a_grant_never_lowers_a_held_level() {
+    let setup = setup().await;
+    let pool = setup.app.db_pool();
+    let owner = registered(pool, "grant-owner", true).await;
+    let reader = registered(pool, "grant-reader", true).await;
+    let target = folder(&setup, &owner).await;
+
+    run(
+        &setup,
+        &single(&target.id, reader.id.as_str(), GrantLevel::Edit),
+    )
+    .await
+    .expect("edit applies");
+    run(
+        &setup,
+        &single(&target.id, reader.id.as_str(), GrantLevel::View),
+    )
+    .await
+    .expect("a lower level is reported, not an error");
+    assert_eq!(
+        held(&setup, &target.id, &reader.id).await,
+        [AccessLevel::Edit]
+    );
+}
+
+#[tokio::test]
+async fn granting_to_the_owner_is_refused() {
+    let setup = setup().await;
+    let pool = setup.app.db_pool();
+    let owner = registered(pool, "grant-owner", true).await;
+    let target = folder(&setup, &owner).await;
+
+    run(
+        &setup,
+        &single(&target.id, owner.id.as_str(), GrantLevel::View),
+    )
+    .await
+    .expect_err("the owner is never granted a level");
+    assert!(held(&setup, &target.id, &owner.id).await.is_empty());
+}
+
+#[tokio::test]
+async fn a_directory_or_named_pipe_is_refused_before_any_grant() {
+    let setup = setup().await;
+    let dir = tempfile::tempdir().expect("temp dir");
+    let pipe = dir.path().join("grants.fifo");
+    let made = std::process::Command::new("mkfifo")
+        .arg(&pipe)
+        .status()
+        .expect("mkfifo runs");
+    assert!(made.success());
+    for path in [dir.path().to_path_buf(), pipe] {
+        let args = GrantArgs {
+            document: None,
+            folder: None,
+            to: None,
+            level: None,
+            from_file: Some(path.clone()),
+        };
+        let error = run(&setup, &args).await.expect_err("not a regular file");
+        assert!(
+            format!("{error:#}").contains("not a regular file"),
+            "{path:?}: {error:#}"
+        );
+    }
+}

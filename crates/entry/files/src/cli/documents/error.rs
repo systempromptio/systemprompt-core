@@ -42,6 +42,9 @@ pub enum GrantFailure {
     #[error("no active user has the verified email {grantee}")]
     NoVerifiedEmail { grantee: String },
 
+    #[error("{grantee} owns the target; the owner is never granted a level")]
+    GranteeIsOwner { grantee: UserId },
+
     #[error("the document store is disabled on this installation (files.documents.enabled)")]
     StoreDisabled,
 
@@ -49,10 +52,16 @@ pub enum GrantFailure {
     Documents(Box<DocumentsError>),
 
     #[error(transparent)]
-    Users(#[from] UserError),
+    Users(Box<UserError>),
 
     #[error(transparent)]
     Repository(#[from] RepositoryError),
+}
+
+impl From<UserError> for GrantFailure {
+    fn from(error: UserError) -> Self {
+        Self::Users(Box::new(error))
+    }
 }
 
 impl From<DocumentsError> for GrantFailure {
