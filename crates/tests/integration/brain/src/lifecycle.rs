@@ -156,6 +156,24 @@ async fn an_upheld_dispute_retires_the_fact() {
     h.finish().await;
 }
 
+async fn until_a_lock_waiter(h: &Harness) {
+    for _ in 0..200 {
+        let waiting: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM pg_locks l JOIN pg_stat_activity a ON a.pid = l.pid \
+             WHERE NOT l.granted AND a.datname = current_database() \
+             AND a.query ILIKE '%brain_facts%'",
+        )
+        .fetch_one(&h.pg)
+        .await
+        .expect("lock waiters");
+        if waiting > 0 {
+            return;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(25)).await;
+    }
+    panic!("no statement ever waited on the held brain_facts row");
+}
+
 #[tokio::test]
 async fn a_confirm_waiting_on_a_dispute_in_flight_is_refused_once_it_lands() {
     let h = Harness::new("brain_lifecycle_confirm_race").await;
@@ -171,7 +189,7 @@ async fn a_confirm_waiting_on_a_dispute_in_flight_is_refused_once_it_lands() {
     let caller = Harness::caller(&owner, &[]);
     let id = fact.id.clone();
     let confirm = tokio::spawn(async move { service.confirm(&caller, &id).await });
-    tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+    until_a_lock_waiter(&h).await;
     assert!(!confirm.is_finished(), "the confirm waits on the row lock");
     sqlx::query("UPDATE brain_facts SET status = 'disputed' WHERE id = $1")
         .bind(fact.id.as_str())
