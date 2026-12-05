@@ -36,6 +36,7 @@
 
 ### Fixed
 
+- **API (gateway):** `GET /v1/bridge/profile` asks the authz hook about up to eight models at once instead of one at a time. In `webhook` mode each question is an HTTP round trip, so the profile took one round trip per catalogue model (about two seconds for twenty models). Each model is still decided on its own: a failed or timed-out probe withholds only that model, the listed order is unchanged and no decision is cached.
 - **CLI (security):** `infra services stop`, `restart api`, a confirmed `cleanup` and the `serve` port-conflict path signal an API server only when it belongs to this installation. The marker a server carries was the same on every installation, so a server of another installation listening on the profile's port passed the ownership check and was sent `SIGTERM`. The marker now carries the installation root (`paths.system`); a listener carrying another root or the unscoped marker is reported and left running, and `stop` prints `API server not running` when nothing of this installation holds the port. A server started by an earlier build carries the unscoped marker and is stopped by hand once.
 
 ## [0.88.0] - 2026-11-30
