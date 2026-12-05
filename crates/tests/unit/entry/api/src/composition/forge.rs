@@ -2,7 +2,7 @@
 //! owner, assembled through the hidden facade constructor.
 
 use systemprompt_extension::admitted::{AdmittedGatewayRoute, AdmittedParts, AdmittedRouteSet};
-use systemprompt_extension::reserved::{CoreId, PRIVILEGED_SHAPES, PrivilegedShape};
+use systemprompt_extension::reserved::PrivilegedShape;
 use systemprompt_extension::router::{
     Allowance, ApiBase, BasePath, BaseRef, BodyLimit, GatewayPath, RouteLimits, RouteSet, RouteSpec,
 };
@@ -31,12 +31,12 @@ pub(super) const PLAIN_LIMITS: RouteLimits = RouteLimits {
 };
 
 pub(super) fn entry(
-    owner: CoreId,
+    owner: &'static str,
     base: BaseRef,
     allowance: Allowance,
 ) -> &'static PrivilegedShape {
-    PRIVILEGED_SHAPES
-        .iter()
+    systemprompt_test_fixtures::reservations()
+        .shapes()
         .find(|e| e.owner == owner && e.base == base && e.allowance == allowance)
         .expect("the privileged shape is listed")
 }
@@ -87,6 +87,7 @@ pub(super) fn forged(
     gateway_routes: Vec<AdmittedGatewayRoute>,
 ) -> Admitted {
     Admitted::__from_facade(AdmittedParts {
+        reservations: systemprompt_test_fixtures::reservations(),
         withheld: Vec::new(),
         members: Vec::new(),
         routes,
@@ -99,7 +100,7 @@ pub(super) const ANALYTICS: BasePath = BasePath::Api(ApiBase::Analytics);
 
 pub(super) fn analytics_set() -> RouteSet {
     let shape = entry(
-        CoreId::AnalyticsHttp,
+        "analytics-http",
         BaseRef::Path(ANALYTICS),
         Allowance::ReservedPrefix,
     );

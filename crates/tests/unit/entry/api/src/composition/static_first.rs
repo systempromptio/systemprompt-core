@@ -91,6 +91,7 @@ async fn layers(guards: ProtectionGuards) -> MountLayers {
     let config = fixture_config("postgres://localhost/static-first");
     let db = test_db_pool().await;
     MountLayers {
+        reservations: systemprompt_test_fixtures::reservations(),
         limits: RateLimitState::new(&config, Arc::new(UserRateLimitBucketRepository::new(&db))),
         public: PublicContextMiddleware::new(),
         user: UserOnlyContextMiddleware::new(NoContext),

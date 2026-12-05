@@ -20,6 +20,7 @@ pub(super) fn admitted_with(id: &'static str, validator: Option<DomainConfigFn>)
         Contributions::__new(owner.clone(), &mut sink).domain_config(validator);
     }
     Admitted::__from_facade(AdmittedParts {
+        reservations: systemprompt_test_fixtures::reservations(),
         withheld: Vec::new(),
         members: vec![AdmittedMember {
             secret_grants: Vec::new(),

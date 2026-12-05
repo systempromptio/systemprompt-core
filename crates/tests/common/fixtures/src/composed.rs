@@ -130,6 +130,7 @@ fn admitted_over(mut members: Vec<AdmittedMember>, parts: ComposedParts) -> Admi
         withheld: Vec::new(),
         members,
         gateway_routes: parts.gateway_routes,
+        reservations: systemprompt::composition::reservations(),
         ..AdmittedParts::default()
     })
 }

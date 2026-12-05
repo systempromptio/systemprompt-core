@@ -3,7 +3,6 @@
 //! reserved path, and a pinned core route drifted at its base are refused.
 
 use systemprompt_api::services::middleware::{MountError, recheck};
-use systemprompt_extension::reserved::{CoreId, PRIVILEGED_SHAPES};
 use systemprompt_extension::router::{ApiBase, BasePath, BaseRef, RouteSpec};
 use systemprompt_extension::{AuthzPolicy, ContextKind, RouteGroup};
 
@@ -51,11 +50,11 @@ fn an_extension_base_held_by_or_enclosing_a_reserved_path_is_refused() {
 
 #[test]
 fn every_pinned_core_route_drifted_at_its_base_is_refused() {
-    for listed in PRIVILEGED_SHAPES {
+    for listed in systemprompt_test_fixtures::reservations().shapes() {
         let (BaseRef::Path(base), Some(routes)) = (listed.base, listed.routes) else {
             continue;
         };
-        if listed.owner == CoreId::Kernel {
+        if listed.owner == "kernel" {
             continue;
         }
         for (method, path) in routes {
@@ -73,7 +72,7 @@ fn every_pinned_core_route_drifted_at_its_base_is_refused() {
             let drifted = RouteSpec::new(policy, context, exact.limits);
             let result = recheck(&forged(
                 vec![routed(
-                    listed.owner.id(),
+                    listed.owner,
                     set(base, listed.group, &[(method.clone(), path, drifted)]),
                     vec![],
                 )],

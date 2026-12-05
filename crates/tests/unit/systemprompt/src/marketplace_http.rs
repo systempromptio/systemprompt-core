@@ -22,11 +22,10 @@ use systemprompt_extension::admitted::{AdmittedCommand, DeclaredCommandParts};
 use systemprompt_extension::cli::{
     CommandDecl, CommandDescriptor, DataImpact, KernelGrant, parents,
 };
-use systemprompt_extension::reserved::CoreId;
 use systemprompt_identifiers::ExtensionId;
 
 use crate::cli_probe::{ProbeGroup, SkillsGroup};
-use crate::probe::{build, profile};
+use crate::probe::{build, core_owner, profile};
 
 const OWNER: &str = "marketplace-http";
 const GROUPS: [&str; 3] = ["marketplace", "plugins", "skills"];
@@ -58,9 +57,10 @@ fn resolved(args: &[&str]) -> ResolvedCommand {
 
 fn forged(owner: &str, decl: CommandDecl) -> DeclaredCommands {
     DeclaredCommands::__from_facade(DeclaredCommandParts {
+        reservations: systemprompt::composition::reservations(),
         commands: vec![AdmittedCommand {
             owner: ExtensionId::new(owner),
-            core: CoreId::for_id(owner),
+            core: core_owner(owner),
             decl,
         }],
     })
@@ -197,7 +197,7 @@ fn a_forged_install_claiming_the_core_skills_path_is_refused() {
             matches!(
                 error,
                 RegistryError::ReservedPath {
-                    owner: CoreId::MarketplaceHttp,
+                    owner: "marketplace-http",
                     ..
                 }
             ),

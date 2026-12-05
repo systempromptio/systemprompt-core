@@ -51,6 +51,7 @@ use std::sync::Arc;
 use systemprompt_config::paths::AppPaths;
 use systemprompt_database::DbPool;
 use systemprompt_extension::prelude::*;
+use systemprompt_extension::reserved::HELD_CALL_LEDGER_ROW;
 use systemprompt_extension::revision_bundles::DynRevisionBundleSource;
 use systemprompt_governance::policy::ApprovalRepository;
 use systemprompt_manifest::Config;
@@ -71,6 +72,8 @@ use crate::retention::{AgentRunDirsCleanupJob, AgentRunRetention};
 use crate::runner::{AgentRunnerService, AgentRunnerSources, a2a_origin};
 use crate::schedules::SessionScheduleJob;
 use crate::sessions::{DynSessionRuntime, SessionRepository, SessionService};
+
+const DRIVE_HELD_WRITES_ROW: ConferralName = ConferralName::new("drive-held-writes");
 
 #[derive(Debug, Clone, Copy, Default)]
 pub struct AgentRunsExtension;
@@ -107,11 +110,8 @@ impl Extension for AgentRunsExtension {
             .provide(crate::provides::approval_service)
             .provide(crate::provides::held_call_visibility)
             .provide(crate::provides::schedule_visibility)
-            .provide_conferred(ConferralRow::HeldCallLedger, HeldCalls::provide)
-            .provide_conferred(
-                ConferralRow::DriveHeldWrites,
-                HeldCalls::provide_drive_writes,
-            )
+            .provide_conferred(HELD_CALL_LEDGER_ROW, HeldCalls::provide)
+            .provide_conferred(DRIVE_HELD_WRITES_ROW, HeldCalls::provide_drive_writes)
             .provide(
                 |r: &Resolved<'_>| -> Result<AgentRunRetention, ProvideError> {
                     let config = r.get::<Arc<Config>>()?;

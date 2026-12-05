@@ -24,7 +24,6 @@ use std::sync::Arc;
 
 use systemprompt_database::DbPool;
 use systemprompt_extension::prelude::*;
-use systemprompt_extension::reserved::ConferralRow;
 use systemprompt_extension::service_process::ServiceProcessSlot;
 use systemprompt_identifiers::InstanceId;
 use systemprompt_manifest::Config;
@@ -44,6 +43,8 @@ use crate::services::agent_orchestration::process_set::AgentProcessSet;
 use crate::services::agent_orchestration::status_view::AgentStatusView;
 use crate::services::registry::AgentCardSite;
 use crate::services::registry_provider::LiveAgentRegistry;
+
+const AGENT_SECRET_PRESENCE_ROW: ConferralName = ConferralName::new("agent-secret-presence");
 
 #[derive(Debug, Clone, Copy, Default)]
 pub struct AgentExtension;
@@ -96,7 +97,7 @@ impl Extension for AgentExtension {
         crate::jobs::rollups::contribute(c);
         provide_seams(c);
         c.provide_conferred(
-            ConferralRow::AgentSecretPresence,
+            AGENT_SECRET_PRESENCE_ROW,
             |r: &Resolved<'_>| -> Result<Arc<dyn SecretPresence>, ProvideError> {
                 Ok(Arc::new(StoredSecretPresence(
                     r.get::<Arc<dyn SecretStore>>()?,

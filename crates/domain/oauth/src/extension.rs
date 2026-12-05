@@ -16,12 +16,15 @@ use std::sync::Arc;
 use systemprompt_extension::prelude::*;
 
 use systemprompt_database::DbPool;
-use systemprompt_extension::reserved::ConferralRow;
 use systemprompt_models::auth::DynTokenRevocations;
 use systemprompt_traits::{CacheEpochView, DynBridgeHostFilterMigration};
 
 use crate::jobs::OauthCleanupJob;
 use crate::repository::{BridgeHostPrefsRepository, JtiRevocationChecker};
+
+const IDENTITY_OAUTH_REPOSITORIES_ROW: ConferralName =
+    ConferralName::new("identity-oauth-repositories");
+const IDENTITY_PLUGIN_TOKENS_ROW: ConferralName = ConferralName::new("identity-plugin-tokens");
 
 #[derive(Debug, Clone, Copy, Default)]
 pub struct OauthExtension;
@@ -47,12 +50,12 @@ impl Extension for OauthExtension {
         c.migrations(extension_migrations!())
             .requires::<systemprompt_traits::DynUserProvider>()
             .provide_conferred(
-                ConferralRow::IdentityOAuthRepositories,
+                IDENTITY_OAUTH_REPOSITORIES_ROW,
                 crate::provides::oauth_repositories,
             )
             .provide_sealed_after_governance(crate::provides::session_issuer)
             .provide_conferred_after_governance(
-                ConferralRow::IdentityPluginTokens,
+                IDENTITY_PLUGIN_TOKENS_ROW,
                 crate::provides::plugin_token_minter,
             )
             .job(OauthCleanupJob)

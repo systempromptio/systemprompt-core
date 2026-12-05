@@ -7,7 +7,6 @@ use systemprompt_extension::cli::{
     CommandClaim, CommandDecl, CommandDescriptor, DescribeCommand, GrantedPlane, KernelGrant,
     parents,
 };
-use systemprompt_extension::reserved::CoreId;
 use systemprompt_identifiers::ExtensionId;
 use systemprompt_identity_entry::cli::bridge::BridgeCommands;
 use systemprompt_identity_entry::cli::keys::KeysCommands;
@@ -15,8 +14,8 @@ use systemprompt_identity_entry::cli::users::UsersCommands;
 
 fn stamped(decl: CommandDecl) -> AdmittedCommand {
     AdmittedCommand {
-        owner: ExtensionId::new(CoreId::IdentityHttp.id()),
-        core: Some(CoreId::IdentityHttp),
+        owner: ExtensionId::new("identity-http"),
+        core: Some("identity-http"),
         decl,
     }
 }
@@ -24,6 +23,7 @@ fn stamped(decl: CommandDecl) -> AdmittedCommand {
 pub fn declared() -> DeclaredCommands {
     let preserving: &'static [CommandClaim] = &[CommandClaim::PreservesData];
     DeclaredCommands::__from_facade(DeclaredCommandParts {
+        reservations: systemprompt_test_fixtures::reservations(),
         commands: vec![
             stamped(
                 CommandDecl::group_under::<parents::Admin, UsersCommands>()
@@ -68,4 +68,13 @@ pub fn descriptor_of(matches: &ArgMatches) -> CommandDescriptor {
 
 pub fn descriptor(args: &[&str]) -> CommandDescriptor {
     descriptor_of(&matches(args))
+}
+
+#[test]
+fn an_identity_command_resolves_holding_the_identity_plane() {
+    let resolved = registry()
+        .resolve(&matches(&["admin", "bridge", "signing-key-fingerprint"]))
+        .expect("the command resolves")
+        .expect("the command is a contributed command");
+    assert!(resolved.identity_plane);
 }

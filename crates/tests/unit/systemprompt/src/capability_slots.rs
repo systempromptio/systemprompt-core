@@ -25,7 +25,6 @@ use systemprompt_extension::brain::{
     SourceAccess, SourceAccessError, SourceContent, SourceContentError, SourceVerdict,
 };
 use systemprompt_extension::contribute::build_slot;
-use systemprompt_extension::reserved::CoreId;
 use systemprompt_extension::router::{
     Allowance, ApiBase, BasePath, BaseRef, GatewayPath, RouteSpec,
 };
@@ -314,7 +313,7 @@ fn bridge_notifications_gateway_route_carries_the_bearer_window() {
     );
 
     let listed = shape(
-        CoreId::NotificationsHttp,
+        "notifications-http",
         BaseRef::Gateway(GatewayPath::BridgeNotifications),
         Allowance::GatewayRoute,
     );

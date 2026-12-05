@@ -82,6 +82,7 @@ async fn layers() -> MountLayers {
     let config = fixture_config("postgres://localhost/reserved-literal");
     let db = test_db_pool().await;
     MountLayers {
+        reservations: systemprompt_test_fixtures::reservations(),
         limits: RateLimitState::new(&config, Arc::new(UserRateLimitBucketRepository::new(&db))),
         public: PublicContextMiddleware::new(),
         user: UserOnlyContextMiddleware::new(NoContext),

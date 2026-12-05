@@ -76,6 +76,13 @@ use crate::registry::GatewayEngines;
 use systemprompt_extension::router::DynGatewayOperations;
 use systemprompt_extension::{MetricDescriptor, MetricKind};
 
+const GATEWAY_ENGINES_ROW: ConferralName = ConferralName::new("gateway-engines");
+const GATEWAY_AT_REST_ROW: ConferralName = ConferralName::new("gateway-at-rest");
+const GATEWAY_MANIFEST_SIGNER_ROW: ConferralName = ConferralName::new("gateway-manifest-signer");
+const BRIDGE_RELEASE_SOURCE_ROW: ConferralName = ConferralName::new("bridge-release-source");
+const GATEWAY_SETTINGS_ROW: ConferralName = ConferralName::new("gateway-settings");
+const BRIDGE_EVENT_STREAM_ROW: ConferralName = ConferralName::new("bridge-event-stream");
+
 const METRICS: [MetricDescriptor; 4] = [
     MetricDescriptor {
         name: crate::audit::metrics::GATEWAY_OVERHEAD_SECONDS,
@@ -125,7 +132,7 @@ impl Extension for GatewayExtension {
         c.slot::<OverrideSlot>();
         c.slot::<SafetyScannerSlot>();
         c.slot::<OutboundSlot>();
-        c.provide_conferred_after_governance(ConferralRow::GatewayEngines, provide_engines);
+        c.provide_conferred_after_governance(GATEWAY_ENGINES_ROW, provide_engines);
         c.provide_sealed_after_governance(
             |r: &Resolved<'_>| -> Result<DynGatewayOperations, ProvideError> {
                 Ok(Arc::new(GatewayKernelOperations::new(
@@ -137,34 +144,34 @@ impl Extension for GatewayExtension {
             c.metric(metric);
         }
         c.provide_conferred(
-            ConferralRow::GatewayAtRest,
+            GATEWAY_AT_REST_ROW,
             |r: &Resolved<'_>| -> Result<Arc<GatewayAtRest>, ProvideError> { Ok(at_rest(r)) },
         );
         c.provide_sealed(|r: &Resolved<'_>| -> Result<DynSealedFiles, ProvideError> {
             Ok(Arc::new(JournalFiles(r.get::<Arc<GatewayAtRest>>()?)))
         });
         c.provide_conferred(
-            ConferralRow::GatewayManifestSigner,
+            GATEWAY_MANIFEST_SIGNER_ROW,
             |r: &Resolved<'_>| -> Result<Option<Arc<GatewayManifestSigner>>, ProvideError> {
                 Ok(r.optional::<SigningKeys>()
                     .map(|keys| Arc::new(GatewayManifestSigner::new(keys))))
             },
         );
         c.provide_conferred(
-            ConferralRow::BridgeReleaseSource,
+            BRIDGE_RELEASE_SOURCE_ROW,
             |r: &Resolved<'_>| -> Result<Option<Arc<BridgeReleaseSource>>, ProvideError> {
                 Ok(r.optional::<Arc<dyn SecretLookup>>()
                     .map(|lookup| Arc::new(BridgeReleaseSource::new(lookup))))
             },
         );
         c.provide_conferred(
-            ConferralRow::GatewaySettings,
+            GATEWAY_SETTINGS_ROW,
             |r: &Resolved<'_>| -> Result<Option<Arc<GatewaySettingsView>>, ProvideError> {
                 Ok(settings(r))
             },
         );
         c.provide_conferred(
-            ConferralRow::BridgeEventStream,
+            BRIDGE_EVENT_STREAM_ROW,
             |r: &Resolved<'_>| -> Result<Option<Arc<BridgeEventStream>>, ProvideError> {
                 Ok(r.optional::<Arc<EventRouter>>()
                     .map(|router| Arc::new(BridgeEventStream::new(&router))))

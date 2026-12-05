@@ -1,7 +1,6 @@
 use axum::body::Body;
 use axum::http::{HeaderMap, Request};
 use axum::response::Response;
-use systemprompt_extension::reserved::CoreId;
 use systemprompt_extension::router::{GatewayRouteState, GatewaySurface, GatewaySurfaceRoutes};
 use systemprompt_gateway_entry::http::GatewayHttpSurface;
 use systemprompt_identifiers::ExtensionId;
@@ -11,7 +10,7 @@ use systemprompt_runtime::AppContext;
 use tower::ServiceExt;
 
 pub fn surface_routes(ctx: &AppContext) -> GatewaySurfaceRoutes {
-    let owner = ExtensionId::new(CoreId::GatewayHttp.id());
+    let owner = ExtensionId::new("gateway-http");
     let standing = ctx
         .admitted()
         .built()

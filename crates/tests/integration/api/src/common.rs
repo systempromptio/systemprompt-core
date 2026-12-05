@@ -267,9 +267,7 @@ pub fn agent_http_state(ctx: &AppContext) -> systemprompt_agent_entry::http::Age
 pub fn documents_state(
     ctx: &AppContext,
 ) -> Result<systemprompt_files_entry::http::documents::DocumentsState> {
-    let owner = systemprompt_identifiers::ExtensionId::new(
-        systemprompt_extension::reserved::CoreId::FilesHttp.id(),
-    );
+    let owner = systemprompt_identifiers::ExtensionId::new("files-http");
     let state = systemprompt_extension::router::FilesRouteState {
         resolved: ctx
             .kernel()
@@ -284,9 +282,7 @@ pub fn documents_state(
 pub fn issues_state(
     ctx: &AppContext,
 ) -> Result<systemprompt_files_entry::http::issues::IssuesState> {
-    let owner = systemprompt_identifiers::ExtensionId::new(
-        systemprompt_extension::reserved::CoreId::FilesHttp.id(),
-    );
+    let owner = systemprompt_identifiers::ExtensionId::new("files-http");
     let state = systemprompt_extension::router::FilesRouteState {
         resolved: ctx
             .kernel()

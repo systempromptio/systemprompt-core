@@ -2,11 +2,11 @@
 //! reference composition equals the committed fixtures row for row, with no
 //! expected-delta table.
 //!
-//! `fixtures/baseline/reservations.tsv` holds one row per kernel reserved
-//! path, privileged shape, reserved CLI path, built-in gateway prefix,
-//! sealed conferral row, install conferral row, and conferral an admitted
-//! member provides (row, provider, holder, value type with module paths
-//! dropped); a host-seeded row's value type is `host-seed`.
+//! `fixtures/baseline/reservations.tsv` holds one row per reserved path of
+//! the admission handoff's reservation table, privileged shape, reserved CLI
+//! path, built-in gateway prefix, sealed conferral row, install conferral row,
+//! and conferral an admitted member provides (row, provider, holder, value type
+//! with module paths dropped); a host-seeded row's value type is `host-seed`.
 //! `fixtures/baseline/route_table.tsv` holds one row per served (method,
 //! path): owner, group, allowed caller types, handler verifier, public or
 //! not, context, rate scope, budget and bearer window, body limit, extra
@@ -29,10 +29,7 @@
 use std::collections::BTreeSet;
 
 use systemprompt::{CompositionError, reference};
-use systemprompt_extension::reserved::{
-    BUILTIN_GATEWAY_PREFIXES, INSTALL_CONFERRALS, PRIVILEGED_SHAPES, RESERVED_CLI_PATHS,
-    RESERVED_PATHS, SEALED_CONFERRALS,
-};
+use systemprompt_extension::reserved::{BUILTIN_GATEWAY_PREFIXES, INSTALL_CONFERRALS};
 use systemprompt_extension::router::{RouteLimits, full_path};
 use systemprompt_extension::{Admitted, AuthzPolicy, ContextKind};
 use systemprompt_models::auth::UserType;
@@ -101,17 +98,16 @@ fn spec_cells(policy: AuthzPolicy, context: ContextKind, limits: RouteLimits) ->
     )
 }
 
-fn static_reservations() -> BTreeSet<String> {
+fn static_reservations(admitted: &Admitted) -> BTreeSet<String> {
+    let table = admitted.reservations();
     let mut rows = BTreeSet::new();
-    for reserved in RESERVED_PATHS {
+    for reserved in table.paths() {
         rows.insert(format!(
             "path\t{}\t{}\t{:?}",
-            reserved.owner.id(),
-            reserved.path,
-            reserved.reach
+            reserved.owner, reserved.path, reserved.reach
         ));
     }
-    for entry in PRIVILEGED_SHAPES {
+    for entry in table.shapes() {
         let routes = entry.routes.map_or_else(
             || "-".to_owned(),
             |routes| {
@@ -124,7 +120,7 @@ fn static_reservations() -> BTreeSet<String> {
         );
         rows.insert(format!(
             "shape\t{}\t{}\t{:?}\t{:?}\t{:?}\t{}\t{routes}",
-            entry.owner.id(),
+            entry.owner,
             entry.base.path(),
             entry.base,
             entry.group,
@@ -132,10 +128,10 @@ fn static_reservations() -> BTreeSet<String> {
             spec_cells(entry.shape.policy, entry.shape.context, entry.shape.limits),
         ));
     }
-    for cli in RESERVED_CLI_PATHS {
+    for cli in table.cli() {
         rows.insert(format!(
             "cli\t{}\t{}\t{:?}\t{:?}",
-            cli.owner.id(),
+            cli.owner,
             cli.path.join(" "),
             cli.grants,
             cli.claims
@@ -144,18 +140,15 @@ fn static_reservations() -> BTreeSet<String> {
     for prefix in BUILTIN_GATEWAY_PREFIXES {
         rows.insert(format!("gateway-prefix\tkernel\t{prefix}"));
     }
-    for sealed in SEALED_CONFERRALS {
+    for sealed in table.conferrals() {
         rows.insert(format!(
             "sealed-row\t{}\t{}\t{}",
-            sealed.row.name(),
-            sealed.provider,
-            sealed.holder.id()
+            sealed.row, sealed.provider, sealed.holder
         ));
         if sealed.provider == "kernel" {
             rows.insert(format!(
                 "conferral\t{}\tkernel\t{}\t{HOST_SEED}",
-                sealed.row.name(),
-                sealed.holder.id()
+                sealed.row, sealed.holder
             ));
         }
     }
@@ -163,7 +156,7 @@ fn static_reservations() -> BTreeSet<String> {
         rows.insert(format!(
             "install-conferral\t{}\t{}\t{}",
             install.name(),
-            install.provider(),
+            table.install_provider(*install).unwrap_or("-"),
             short_type(install.issuer_type_name())
         ));
     }
@@ -171,6 +164,7 @@ fn static_reservations() -> BTreeSet<String> {
 }
 
 fn provided_conferrals(admitted: &Admitted) -> BTreeSet<String> {
+    let table = admitted.reservations();
     admitted
         .built()
         .members()
@@ -179,9 +173,9 @@ fn provided_conferrals(admitted: &Admitted) -> BTreeSet<String> {
                 entry.conferral().map(|row| {
                     format!(
                         "conferral\t{}\t{}\t{}\t{}",
-                        row.name(),
+                        row.as_str(),
                         member.owner.as_str(),
-                        row.entry().holder.id(),
+                        table.holder_of(row).unwrap_or("-"),
                         short_type(entry.type_name())
                     )
                 })
@@ -191,7 +185,7 @@ fn provided_conferrals(admitted: &Admitted) -> BTreeSet<String> {
 }
 
 fn reservations(admitted: &Admitted) -> BTreeSet<String> {
-    let mut rows = static_reservations();
+    let mut rows = static_reservations(admitted);
     rows.extend(provided_conferrals(admitted));
     rows
 }

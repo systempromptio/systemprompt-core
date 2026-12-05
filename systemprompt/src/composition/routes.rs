@@ -6,14 +6,14 @@
 #![cfg(feature = "api")]
 
 use systemprompt_extension::admitted::{AdmittedGatewayRoute, AdmittedRouteSet};
-use systemprompt_extension::reserved::CoreId;
 use systemprompt_extension::router::{
     Allowance, ApiBase, BasePath, BaseRef, GatewayDefRefusal, RouteDef, RouteSet, WebBase,
-    first_overlap, path_covers, refused_gateway_def, refused_reservation,
+    first_overlap, path_covers, refused_gateway_def, refused_reservation, reserved_below,
 };
 use systemprompt_extension::{ContributionError, StandingTag};
 
 use super::error::CompositionError;
+use super::reference::reservations;
 use super::{Conferral, DeclaredMember};
 
 pub(super) fn admit_route_set(
@@ -22,8 +22,13 @@ pub(super) fn admit_route_set(
 ) -> Result<AdmittedRouteSet, CompositionError> {
     let base = set.base();
     let BaseRef::Path(path) = base else {
-        return Err(wrong_kind(member, base));
+        return Err(contribution(member, ContributionError::RouteSetKind(base)));
     };
+    if let BasePath::Api(ApiBase::Extension(prefix)) = path
+        && reserved_below(reservations(), prefix).is_some()
+    {
+        return Err(contribution(member, ContributionError::InvalidBase(prefix)));
+    }
     let conferrals: Vec<&'static Conferral> = member
         .standing
         .terms()
@@ -119,12 +124,9 @@ fn admit_services(
 }
 
 fn admit_reserved(member: &DeclaredMember, set: &RouteSet) -> Result<(), CompositionError> {
-    let holder = match member.standing.tag() {
-        StandingTag::Core => CoreId::for_id(member.id.as_str()),
-        StandingTag::Install => None,
-    };
+    let holder = (member.standing.tag() == StandingTag::Core).then_some(member.id.as_str());
     for def in set.defs() {
-        if let Some(reserved) = refused_reservation(set.base(), def, holder) {
+        if let Some(reserved) = refused_reservation(reservations(), set.base(), def, holder) {
             return Err(CompositionError::ReservedPrefix {
                 owner: member.id.clone(),
                 prefix: reserved.path,
@@ -134,10 +136,10 @@ fn admit_reserved(member: &DeclaredMember, set: &RouteSet) -> Result<(), Composi
     Ok(())
 }
 
-fn wrong_kind(member: &DeclaredMember, base: BaseRef) -> CompositionError {
+fn contribution(member: &DeclaredMember, source: ContributionError) -> CompositionError {
     CompositionError::Contribution {
         owner: member.id.clone(),
-        source: ContributionError::RouteSetKind(base),
+        source,
     }
 }
 
@@ -157,7 +159,7 @@ fn admit_unconferred(
     if base == BasePath::Web(WebBase::TrackEngagement) {
         return Err(refuse(Allowance::WebPath));
     }
-    if let Some(prefix) = base.reserved_prefix() {
+    if let Some(prefix) = base.reserved_prefix(reservations()) {
         return Err(CompositionError::ReservedPrefix {
             owner: member.id.clone(),
             prefix,
@@ -191,7 +193,8 @@ pub(super) fn admit_gateway_route(
     decl: systemprompt_extension::router::GatewayRouteDecl,
 ) -> Result<AdmittedGatewayRoute, CompositionError> {
     let Some(path) = decl.path() else {
-        return Err(wrong_kind(member, decl.router.base()));
+        let kind = ContributionError::RouteSetKind(decl.router.base());
+        return Err(contribution(member, kind));
     };
     let base = BaseRef::Gateway(path);
     let Some(conferral) = member.standing.terms().and_then(|terms| {

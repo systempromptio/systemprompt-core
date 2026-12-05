@@ -6,18 +6,19 @@ use systemprompt_cli::kernel::{CommandRegistry, RegistryError, kernel_commands};
 use systemprompt_extension::DeclaredCommands;
 use systemprompt_extension::admitted::{AdmittedCommand, DeclaredCommandParts};
 use systemprompt_extension::cli::{CommandDecl, KernelGrant};
-use systemprompt_extension::reserved::CoreId;
 use systemprompt_identifiers::ExtensionId;
 
 use crate::cli_probe::{AnalyticsGroup, CloudGroup, ProbeGroup};
+use crate::probe::core_owner;
 
 fn forged(commands: Vec<(&str, CommandDecl)>) -> DeclaredCommands {
     DeclaredCommands::__from_facade(DeclaredCommandParts {
+        reservations: systemprompt::composition::reservations(),
         commands: commands
             .into_iter()
             .map(|(owner, decl)| AdmittedCommand {
                 owner: ExtensionId::new(owner),
-                core: CoreId::for_id(owner),
+                core: core_owner(owner),
                 decl,
             })
             .collect(),
@@ -37,10 +38,7 @@ fn forged_install_at_cloud_is_refused() {
     .expect_err("an install id cannot hold the cloud path");
     assert!(matches!(
         error,
-        RegistryError::ReservedPath {
-            owner: CoreId::Cloud,
-            ..
-        }
+        RegistryError::ReservedPath { owner: "cloud", .. }
     ));
 }
 
@@ -57,7 +55,7 @@ fn forged_core_id_at_another_core_path_is_refused() {
     assert!(matches!(
         error,
         RegistryError::ReservedPath {
-            owner: CoreId::AnalyticsHttp,
+            owner: "analytics-http",
             ..
         }
     ));

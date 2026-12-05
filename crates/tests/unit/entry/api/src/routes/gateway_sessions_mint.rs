@@ -11,7 +11,6 @@ use axum::extract::Request;
 use axum::http::{StatusCode, header};
 use std::sync::Arc;
 use systemprompt_database::DbPool;
-use systemprompt_extension::reserved::CoreId;
 use systemprompt_extension::router::{GatewayRouteState, GatewaySurface};
 use systemprompt_gateway_entry::http::GatewayHttpSurface;
 use systemprompt_identifiers::{ExtensionId, UserId};
@@ -48,7 +47,7 @@ async fn create_session(
     ctx: systemprompt_runtime::AppContext,
     request: Request,
 ) -> Result<(StatusCode, serde_json::Value), String> {
-    let owner = ExtensionId::new(CoreId::GatewayHttp.id());
+    let owner = ExtensionId::new("gateway-http");
     let standing = ctx
         .admitted()
         .built()

@@ -52,6 +52,7 @@ mod static_setup;
 use axum::Router;
 use std::sync::Arc;
 use systemprompt_extension::RouteGroup;
+use systemprompt_extension::reserved::Reservations;
 use systemprompt_manifest::profile::NodeRole;
 
 use crate::routes::admin::services::RefreshLock;
@@ -125,7 +126,7 @@ fn build_routes(
 
     install_metrics(ctx, &composed)?;
 
-    let layers = mount_layers(ctx, role)?;
+    let layers = mount_layers(ctx, role, composed.admitted.reservations())?;
     let refresh_lock = RefreshLock::default();
 
     let mount = MountCtx {
@@ -193,7 +194,11 @@ fn build_routes(
     finish_router(router, &mount, events)
 }
 
-fn mount_layers(ctx: &AppContext, role: NodeRole) -> Result<MountLayers, RouteMountError> {
+fn mount_layers(
+    ctx: &AppContext,
+    role: NodeRole,
+    reservations: Reservations,
+) -> Result<MountLayers, RouteMountError> {
     let jwt_extractor = JwtContextExtractor::from_kernel(ctx.kernel().state())?;
     let limits = if role.shares_process_ownership() {
         RateLimitState::from_context(ctx)?.unmetered()
@@ -207,6 +212,7 @@ fn mount_layers(ctx: &AppContext, role: NodeRole) -> Result<MountLayers, RouteMo
         .max_route_body_bytes;
     Ok(MountLayers {
         body_ceiling,
+        reservations,
         limits,
         public: PublicContextMiddleware::new(),
         user: UserOnlyContextMiddleware::new(jwt_extractor.clone()),

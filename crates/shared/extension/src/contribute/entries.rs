@@ -12,7 +12,7 @@ use systemprompt_provider_contracts::{Conferred, Dependencies, DuplicateDependen
 
 use super::error::ProvideError;
 use super::resolved::Resolved;
-use crate::reserved::ConferralRow;
+use crate::reserved::{ConferralName, Reservations};
 
 type ErasedValue = Arc<dyn Any + Send + Sync>;
 type ComputeFn = Box<dyn Fn(&Resolved<'_>) -> Result<ErasedValue, ProvideError> + Send + Sync>;
@@ -48,7 +48,7 @@ pub enum ProvidePhase {
 pub struct ProvideEntry {
     phase: ProvidePhase,
     sealed: bool,
-    conferral: Option<(ConferralRow, ConferFn)>,
+    conferral: Option<(ConferralName, ConferFn)>,
     type_id: TypeId,
     type_name: &'static str,
     compute: ComputeFn,
@@ -68,11 +68,11 @@ impl ProvideEntry {
     }
 
     #[must_use]
-    pub fn conferral(&self) -> Option<ConferralRow> {
+    pub fn conferral(&self) -> Option<ConferralName> {
         self.conferral.map(|(row, _)| row)
     }
 
-    pub(crate) fn conferred<T, F>(phase: ProvidePhase, row: ConferralRow, f: F) -> Self
+    pub(crate) fn conferred<T, F>(phase: ProvidePhase, row: ConferralName, f: F) -> Self
     where
         T: Clone + Send + Sync + 'static,
         F: Fn(&Resolved<'_>) -> Result<T, ProvideError> + Send + Sync + 'static,
@@ -143,7 +143,7 @@ impl std::fmt::Debug for ProvideEntry {
 pub struct ProvidedValue {
     value: ErasedValue,
     insert: InsertFn,
-    conferral: Option<(ConferralRow, ConferFn)>,
+    conferral: Option<(ConferralName, ConferFn)>,
 }
 
 impl ProvidedValue {
@@ -152,14 +152,19 @@ impl ProvidedValue {
         state: &mut Dependencies,
         provider: &ExtensionId,
     ) -> Result<(), DuplicateDependency> {
-        match self.conferral {
-            Some((row, confer)) => confer(
+        let holder = self.conferral.and_then(|(row, confer)| {
+            Reservations::sealed_in(state)
+                .and_then(|reservations| reservations.holder_of(row))
+                .map(|holder| (row, confer, holder))
+        });
+        match holder {
+            Some((row, confer, holder)) => confer(
                 state,
                 provider,
                 self.value,
                 Conferred {
-                    holder: ExtensionId::new(row.entry().holder.id()),
-                    row: row.name(),
+                    holder: ExtensionId::new(holder),
+                    row: row.as_str(),
                 },
             ),
             None => (self.insert)(state, provider, self.value),

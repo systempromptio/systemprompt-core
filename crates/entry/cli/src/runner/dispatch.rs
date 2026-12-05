@@ -132,6 +132,11 @@ pub(super) async fn dispatch_command(selected: Selected, ctx: &CommandContext) -
                 Some((owner, standing)) => member.owned_by(owner.clone(), standing),
                 None => member,
             };
+            let member = if registered.identity_plane {
+                member.holding_identity_plane()
+            } else {
+                member
+            };
             registered
                 .parsed
                 .run(&member)

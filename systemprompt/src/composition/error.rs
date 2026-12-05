@@ -141,6 +141,11 @@ pub enum CompositionError {
         owner: ExtensionId,
         path: &'static [&'static str],
     },
+    #[error("{owner} provides under conferral row {row}, which no reservation row gives it")]
+    UnlistedConferral {
+        owner: ExtensionId,
+        row: &'static str,
+    },
     #[error("{leaf} attaches under {parent:?}, which nothing provides")]
     ParentMissing {
         leaf: &'static str,

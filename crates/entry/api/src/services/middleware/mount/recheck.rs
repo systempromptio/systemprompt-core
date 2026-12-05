@@ -3,12 +3,12 @@
 //! Every admitted route set and gateway route that uses a privilege — a
 //! reserved prefix, a closed core base, the engagement web path, a
 //! handler-verified policy, the UI-session context, the agent body limit, a
-//! kernel handle or a gateway path — must match a [`PRIVILEGED_SHAPES`] entry
-//! exactly (base, group, allowance, shape, routes); its owner must be that
-//! entry's [`CoreId`]; and no owner may hold privileges under two core ids. A
-//! handoff built any other way than by the composition therefore gains
-//! nothing beyond a listed shape. A nested service is never privileged: it
-//! is held only by an install, at an unreserved extension base or the web
+//! kernel handle or a gateway path — must match a privileged shape of the
+//! handoff's sealed [`Reservations`] table exactly (base, group, allowance,
+//! shape, routes); its owner must be that shape's owner id; and no owner may
+//! hold privileges under two owner ids. A handoff therefore gains nothing
+//! beyond a shape the composition wrote. A nested service is never privileged:
+//! it is held only by an install, at an unreserved extension base or the web
 //! root, with no other allowance. Every def's full path — a parameter
 //! segment, a catch-all and a service prefix with everything below it
 //! included — reaches no reserved path its holder does not own
@@ -26,9 +26,7 @@
 use std::collections::HashMap;
 
 use systemprompt_extension::admitted::{AdmittedGatewayRoute, AdmittedRouteSet};
-use systemprompt_extension::reserved::{
-    BUILTIN_GATEWAY_PREFIXES, CoreId, PRIVILEGED_SHAPES, PrivilegedShape,
-};
+use systemprompt_extension::reserved::{BUILTIN_GATEWAY_PREFIXES, PrivilegedShape, Reservations};
 use systemprompt_extension::router::{
     Allowance, ApiBase, BasePath, BaseRef, BodyLimit, GatewayDefRefusal, RouteDef, RouteSet,
     WebBase, first_overlap, path_covers, refused_gateway_def, refused_reservation, reserved_below,
@@ -40,30 +38,32 @@ use systemprompt_models::modules::ApiPaths;
 use super::MountError;
 
 pub fn recheck(admitted: &Admitted) -> Result<(), MountError> {
-    let mut holders: HashMap<ExtensionId, CoreId> = HashMap::new();
+    let table = admitted.reservations();
+    let mut holders: HashMap<ExtensionId, &'static str> = HashMap::new();
     for set in admitted.routes() {
-        recheck_route_set(set, &mut holders)?;
-        recheck_reserved(set)?;
+        recheck_route_set(table, set, &mut holders)?;
+        recheck_reserved(table, set)?;
     }
     for route in admitted.gateway_routes() {
-        recheck_gateway_route(route, &mut holders)?;
+        recheck_gateway_route(table, route, &mut holders)?;
     }
     refuse_route_conflicts(admitted.routes(), admitted.gateway_routes())
 }
 
 fn recheck_route_set(
+    table: Reservations,
     admitted: &AdmittedRouteSet,
-    holders: &mut HashMap<ExtensionId, CoreId>,
+    holders: &mut HashMap<ExtensionId, &'static str>,
 ) -> Result<(), MountError> {
     let set = &admitted.set;
     let base = path_base(set)?;
-    let reserved = base.reserved_prefix();
+    let reserved = base.reserved_prefix(table);
     let path_ref = BaseRef::Path(base);
-    if let Some(prefix) = reserved.filter(|_| !listed_at(path_ref)) {
+    if let Some(prefix) = reserved.filter(|_| !listed_at(table, path_ref)) {
         return Err(MountError::ReservedPrefix(prefix));
     }
     if let BasePath::Api(ApiBase::Extension(path)) = base
-        && let Some(below) = reserved_below(path)
+        && let Some(below) = reserved_below(table, path)
     {
         return Err(MountError::ReservedPrefix(below.path));
     }
@@ -82,7 +82,7 @@ fn recheck_route_set(
     for def in set.defs() {
         let spec = &def.spec;
         let verifier = spec.policy.handler_verifier();
-        needed.extend(pinned_at(path_ref, def).map(|pinned| pinned.allowance));
+        needed.extend(pinned_at(table, path_ref, def).map(|pinned| pinned.allowance));
         needed.extend(verifier.map(Allowance::HandlerVerified));
         needed.extend((spec.context == ContextKind::UserUi).then_some(Allowance::UiSession));
         needed.extend((spec.limits.body == BodyLimit::Agent).then_some(Allowance::BodyLimit));
@@ -94,8 +94,8 @@ fn recheck_route_set(
     }
     let allowance = needed.first().copied().unwrap_or(Allowance::Plain);
     for def in set.defs() {
-        let entry = matching_entry(path_ref, set.group(), def).ok_or(match reserved {
-            Some(prefix) if !listed_at(path_ref) => MountError::ReservedPrefix(prefix),
+        let entry = matching_entry(table, path_ref, set.group(), def).ok_or(match reserved {
+            Some(prefix) if !listed_at(table, path_ref) => MountError::ReservedPrefix(prefix),
             _ => MountError::UnlistedPrivilege {
                 base: path_ref,
                 allowance,
@@ -104,8 +104,8 @@ fn recheck_route_set(
         check_owner(path_ref, &admitted.owner, entry.owner, holders)?;
     }
     for handle in &admitted.handles {
-        let entry = PRIVILEGED_SHAPES
-            .iter()
+        let entry = table
+            .shapes()
             .find(|entry| {
                 entry.base == path_ref
                     && entry.group == set.group()
@@ -140,21 +140,22 @@ fn recheck_services(
     Ok(())
 }
 
-fn recheck_reserved(admitted: &AdmittedRouteSet) -> Result<(), MountError> {
-    let holder = match admitted.standing {
-        StandingTag::Core => CoreId::for_id(admitted.owner.as_str()),
-        StandingTag::Install => None,
-    };
+fn recheck_reserved(table: Reservations, admitted: &AdmittedRouteSet) -> Result<(), MountError> {
+    let holder = (admitted.standing == StandingTag::Core).then_some(admitted.owner.as_str());
     for def in admitted.set.defs() {
-        if let Some(reserved) = refused_reservation(admitted.set.base(), def, holder) {
+        if let Some(reserved) = refused_reservation(table, admitted.set.base(), def, holder) {
             return Err(MountError::ReservedPrefix(reserved.path));
         }
     }
     Ok(())
 }
 
-fn pinned_at(base: BaseRef, def: &RouteDef) -> Option<&'static PrivilegedShape> {
-    PRIVILEGED_SHAPES.iter().find(|entry| {
+fn pinned_at(
+    table: Reservations,
+    base: BaseRef,
+    def: &RouteDef,
+) -> Option<&'static PrivilegedShape> {
+    table.shapes().find(|entry| {
         entry.base == base
             && entry.routes.is_some_and(|routes| {
                 routes
@@ -164,17 +165,18 @@ fn pinned_at(base: BaseRef, def: &RouteDef) -> Option<&'static PrivilegedShape> 
     })
 }
 
-fn listed_at(base: BaseRef) -> bool {
-    PRIVILEGED_SHAPES.iter().any(|entry| entry.base == base)
+fn listed_at(table: Reservations, base: BaseRef) -> bool {
+    table.shapes().any(|entry| entry.base == base)
 }
 
 fn matching_entry(
+    table: Reservations,
     base: BaseRef,
     group: systemprompt_extension::RouteGroup,
     def: &RouteDef,
 ) -> Option<&'static PrivilegedShape> {
-    let at_base: Vec<&'static PrivilegedShape> = PRIVILEGED_SHAPES
-        .iter()
+    let at_base: Vec<&'static PrivilegedShape> = table
+        .shapes()
         .filter(|entry| {
             entry.base == base && !matches!(entry.allowance, Allowance::KernelHandle(_))
         })
@@ -202,15 +204,15 @@ fn matching_entry(
 fn check_owner(
     base: BaseRef,
     owner: &ExtensionId,
-    expected: CoreId,
-    holders: &mut HashMap<ExtensionId, CoreId>,
+    expected: &'static str,
+    holders: &mut HashMap<ExtensionId, &'static str>,
 ) -> Result<(), MountError> {
     let mismatch = || MountError::PrivilegeOwnerMismatch {
         base,
         owner: owner.clone(),
         expected,
     };
-    if owner.as_str() != expected.id() {
+    if owner.as_str() != expected {
         return Err(mismatch());
     }
     match holders.insert(owner.clone(), expected) {
@@ -220,8 +222,9 @@ fn check_owner(
 }
 
 fn recheck_gateway_route(
+    table: Reservations,
     route: &AdmittedGatewayRoute,
-    holders: &mut HashMap<ExtensionId, CoreId>,
+    holders: &mut HashMap<ExtensionId, &'static str>,
 ) -> Result<(), MountError> {
     let Some(path) = route.decl.path() else {
         return Err(MountError::RouteSetKind(route.decl.router.base()));
@@ -246,8 +249,8 @@ fn recheck_gateway_route(
             None => {},
         }
     }
-    let entry = PRIVILEGED_SHAPES
-        .iter()
+    let entry = table
+        .shapes()
         .find(|entry| {
             entry.base == base
                 && entry.allowance == Allowance::GatewayRoute

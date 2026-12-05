@@ -17,7 +17,7 @@
 
 use std::sync::Arc;
 
-use systemprompt_extension::reserved::ConferralRow;
+use systemprompt_extension::reserved::HELD_CALL_LEDGER_ROW;
 use systemprompt_identifiers::{CallId, McpServerId, McpToolName, ServiceName};
 use systemprompt_loader::ServicesState;
 use systemprompt_models::RequestContext;
@@ -71,7 +71,7 @@ pub(super) fn ledger(ctx: &AppContext, service: &ServiceName) -> Option<DynHeldC
     let state = ctx.kernel().state();
     let conferred = state
         .conferral_of::<DynHeldCallLedger>()
-        .is_some_and(|conferred| conferred.row == ConferralRow::HeldCallLedger.name());
+        .is_some_and(|conferred| conferred.row == HELD_CALL_LEDGER_ROW.as_str());
     if !conferred || !state.is_sealed::<DynHeldCallLedger>() {
         tracing::warn!(%service, "no held-call ledger is conferred on the proxy");
         return None;

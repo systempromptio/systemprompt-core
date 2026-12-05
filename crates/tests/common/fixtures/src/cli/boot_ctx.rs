@@ -1,8 +1,8 @@
-use crate::{ensure_test_bootstrap, fixture_admitted, AppContextSeeds as _};
+use crate::{AppContextSeeds as _, ensure_test_bootstrap, fixture_admitted};
 use systemprompt_cli::kernel::MemberHost;
 use systemprompt_cli::{CommandContext, EnvOverrides};
-use systemprompt_extension::cli::{CliConfig, CommandDescriptor, GrantedPlane, KernelGrant};
 use systemprompt_extension::StandingTag;
+use systemprompt_extension::cli::{CliConfig, CommandDescriptor, GrantedPlane, KernelGrant};
 use systemprompt_identifiers::ExtensionId;
 
 fn booted(boot: &systemprompt_loader::BootContext) -> systemprompt_loader::BootContext {
@@ -117,4 +117,5 @@ pub fn identity(ctx: &CommandContext) -> MemberHost<'_> {
             .with_grant(KernelGrant::ConfigPlaneWriter(GrantedPlane::Identity)),
     )
     .owned_by(ExtensionId::new("identity-http"), StandingTag::Core)
+    .holding_identity_plane()
 }

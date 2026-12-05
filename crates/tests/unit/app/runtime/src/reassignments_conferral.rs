@@ -4,7 +4,7 @@
 
 use std::sync::Arc;
 
-use systemprompt_extension::reserved::{ConferralRow, CoreId};
+use systemprompt_extension::reserved::OWNER_REASSIGNMENTS_ROW;
 use systemprompt_extension::{AdmittedOwnerReassignments, Resolved, StandingTag};
 use systemprompt_identifiers::ExtensionId;
 use systemprompt_provider_contracts::Dependencies;
@@ -30,11 +30,8 @@ fn the_kernel_confers_the_owner_reassignments_on_identity_http_alone() {
     let conferred = state
         .conferral_of::<Reassignments>()
         .expect("the reassignments are conferred");
-    assert_eq!(conferred.holder.as_str(), CoreId::IdentityHttp.id());
-    assert_eq!(
-        conferred.row,
-        ConferralRow::IdentityOwnerReassignments.name()
-    );
+    assert_eq!(conferred.holder.as_str(), "identity-http");
+    assert_eq!(conferred.row, OWNER_REASSIGNMENTS_ROW.as_str());
 }
 
 #[test]

@@ -15,7 +15,6 @@ use systemprompt_extension::cli::{
     CliCommandGroup, CommandClaim, CommandDecl, CommandDescriptor, CommandError, CommandHost,
     CommandOutput, DataImpact, DbUrlRouting, DescribeCommand, RoutingClass,
 };
-use systemprompt_extension::reserved::{CoreId, RESERVED_CLI_PATHS};
 use systemprompt_identifiers::ExtensionId;
 
 use crate::cli_probe::AnalyticsGroup;
@@ -68,8 +67,9 @@ described_group!(
     CommandDescriptor::PROFILE_ONLY
 );
 
-fn forged(owner: &str, core: Option<CoreId>, decl: CommandDecl) -> DeclaredCommands {
+fn forged(owner: &str, core: Option<&'static str>, decl: CommandDecl) -> DeclaredCommands {
     DeclaredCommands::__from_facade(DeclaredCommandParts {
+        reservations: systemprompt::composition::reservations(),
         commands: vec![AdmittedCommand {
             owner: ExtensionId::new(owner),
             core,
@@ -138,8 +138,8 @@ fn the_registry_refuses_a_forged_claim_its_path_does_not_confer() {
     ));
     let error = CommandRegistry::build(
         &forged(
-            CoreId::AnalyticsHttp.id(),
-            Some(CoreId::AnalyticsHttp),
+            "analytics-http",
+            Some("analytics-http"),
             CommandDecl::group::<AnalyticsGroup>().claiming(&[CommandClaim::LocalDatabase]),
         ),
         &kernel_commands(),
@@ -154,8 +154,8 @@ fn the_registry_refuses_a_forged_claim_its_path_does_not_confer() {
     ));
     CommandRegistry::build(
         &forged(
-            CoreId::AnalyticsHttp.id(),
-            Some(CoreId::AnalyticsHttp),
+            "analytics-http",
+            Some("analytics-http"),
             CommandDecl::group::<AnalyticsGroup>().claiming(&[CommandClaim::DirectDatabase]),
         ),
         &kernel_commands(),
@@ -219,8 +219,8 @@ fn an_install_database_command_is_remote_mutating_destructive_and_profile_bound(
 fn direct_database_routing_is_projected_from_the_declaration() {
     let registry = CommandRegistry::build(
         &forged(
-            CoreId::AnalyticsHttp.id(),
-            Some(CoreId::AnalyticsHttp),
+            "analytics-http",
+            Some("analytics-http"),
             CommandDecl::group::<AnalyticsGroup>().claiming(&[CommandClaim::DirectDatabase]),
         ),
         &kernel_commands(),
@@ -233,8 +233,8 @@ fn direct_database_routing_is_projected_from_the_declaration() {
 
     let registry = CommandRegistry::build(
         &forged(
-            CoreId::AnalyticsHttp.id(),
-            Some(CoreId::AnalyticsHttp),
+            "analytics-http",
+            Some("analytics-http"),
             CommandDecl::group::<AnalyticsGroup>(),
         ),
         &kernel_commands(),
@@ -248,21 +248,21 @@ fn direct_database_routing_is_projected_from_the_declaration() {
 
 #[test]
 fn the_direct_database_claim_is_listed_only_on_the_bare_url_paths() {
-    let direct: Vec<(CoreId, Vec<&str>)> = RESERVED_CLI_PATHS
-        .iter()
+    let direct: Vec<(&'static str, Vec<&str>)> = systemprompt::composition::reservations()
+        .cli()
         .filter(|row| row.claims.contains(&CommandClaim::DirectDatabase))
         .map(|row| (row.owner, row.path.to_vec()))
         .collect();
     assert_eq!(
         direct,
         vec![
-            (CoreId::AnalyticsHttp, vec!["analytics"]),
-            (CoreId::AnalyticsHttp, vec!["core", "content", "popular"]),
-            (CoreId::ContentHttp, vec!["core", "content"]),
-            (CoreId::FilesHttp, vec!["core", "files"]),
-            (CoreId::IdentityHttp, vec!["admin", "users"]),
-            (CoreId::IdentityHttp, vec!["admin", "keys"]),
-            (CoreId::IdentityHttp, vec!["admin", "bridge"]),
+            ("analytics-http", vec!["analytics"]),
+            ("analytics-http", vec!["core", "content", "popular"]),
+            ("content-http", vec!["core", "content"]),
+            ("files-http", vec!["core", "files"]),
+            ("identity-http", vec!["admin", "users"]),
+            ("identity-http", vec!["admin", "keys"]),
+            ("identity-http", vec!["admin", "bridge"]),
         ]
     );
 }

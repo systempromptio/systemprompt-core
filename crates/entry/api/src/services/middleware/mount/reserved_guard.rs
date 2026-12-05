@@ -7,7 +7,8 @@
 //! a reserved path whose owner is not composed, an unmatched path inside a
 //! reserved namespace, or a percent-encoded spelling of a reserved literal.
 //! [`refuse_reserved`] decodes each segment of the original request path and
-//! answers `404` when the decoded path falls under a reserved entry
+//! answers `404` when the decoded path falls under a reserved entry of the
+//! composition's reservation table
 //! (`systemprompt_extension::router::reserved_answering`); a segment that does
 //! not decode to UTF-8 is refused the same way, and so is a segment that a
 //! normalising proxy could read differently: one that decodes to `.` or
@@ -26,19 +27,35 @@ use axum::extract::{OriginalUri, Request};
 use axum::http::StatusCode;
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
-use systemprompt_extension::reserved::WEB_ROOT_BASE_PATH;
+use systemprompt_extension::reserved::{Reservations, WEB_ROOT_BASE_PATH};
 use systemprompt_extension::router::reserved_answering;
 use systemprompt_models::api::ApiError;
 use systemprompt_models::modules::ApiPaths;
 
 use crate::services::middleware::rate_limit::{LayerReach, layer_with};
 
-pub(super) fn guarded(router: Router, reach: LayerReach) -> Router {
-    layer_with(router, reach, axum::middleware::from_fn(refuse_reserved))
+pub(super) fn guarded(router: Router, reach: LayerReach, reservations: Reservations) -> Router {
+    layer_with(
+        router,
+        reach,
+        axum::middleware::from_fn(move |request: Request, next: Next| {
+            refuse_reserved(reservations, request, next)
+        }),
+    )
 }
 
-pub(super) fn guarded_site(router: Router, reach: LayerReach) -> Router {
-    layer_with(router, reach, axum::middleware::from_fn(refuse_core_family))
+pub(super) fn guarded_site(
+    router: Router,
+    reach: LayerReach,
+    reservations: Reservations,
+) -> Router {
+    layer_with(
+        router,
+        reach,
+        axum::middleware::from_fn(move |request: Request, next: Next| {
+            refuse_core_family(reservations, request, next)
+        }),
+    )
 }
 
 fn decoded_path(path: &str) -> Option<String> {
@@ -60,7 +77,7 @@ fn ambiguous(segment: &str) -> bool {
     segment == "." || segment == ".." || segment.contains(['/', '\\', ';'])
 }
 
-fn falls_under_reserved(path: &str, root_admitted: bool) -> bool {
+fn falls_under_reserved(reservations: Reservations, path: &str, root_admitted: bool) -> bool {
     let mut decoded = Vec::new();
     for segment in path.split('/') {
         match urlencoding::decode(segment) {
@@ -70,7 +87,7 @@ fn falls_under_reserved(path: &str, root_admitted: bool) -> bool {
         }
     }
     let segments: Vec<&str> = decoded.iter().map(String::as_str).collect();
-    reserved_answering(&segments, None)
+    reserved_answering(reservations, &segments, None)
         .is_some_and(|entry| !(root_admitted && entry.path == WEB_ROOT_BASE_PATH))
 }
 
@@ -90,17 +107,17 @@ fn not_found(path: String) -> Response {
         .into_response()
 }
 
-async fn refuse_reserved(request: Request, next: Next) -> Response {
+async fn refuse_reserved(reservations: Reservations, request: Request, next: Next) -> Response {
     let path = original_path(&request);
-    if falls_under_reserved(&path, false) {
+    if falls_under_reserved(reservations, &path, false) {
         return not_found(path);
     }
     next.run(request).await
 }
 
-async fn refuse_core_family(request: Request, next: Next) -> Response {
+async fn refuse_core_family(reservations: Reservations, request: Request, next: Next) -> Response {
     let path = original_path(&request);
-    if falls_under_reserved(&path, true) || falls_under_core_family(&path) {
+    if falls_under_reserved(reservations, &path, true) || falls_under_core_family(&path) {
         return not_found(path);
     }
     next.run(request).await

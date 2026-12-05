@@ -59,7 +59,7 @@ pub use declared::Declared;
 use declared::DeclaredMember;
 pub(super) use standing::{CoreTerms, Member, Standing};
 
-pub use reference::{CORE_MEMBER_IDS, reference};
+pub use reference::{CORE_MEMBER_IDS, reference, reservations};
 
 pub(super) type Conferral = PrivilegedShape;
 

@@ -67,6 +67,8 @@ mod governance_slots;
 #[cfg(test)]
 mod handed;
 #[cfg(test)]
+mod handoff_checks;
+#[cfg(test)]
 mod identity_grants;
 #[cfg(test)]
 mod install_refusals;

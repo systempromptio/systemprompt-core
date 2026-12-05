@@ -6,14 +6,15 @@
 
 #[cfg(feature = "slack")]
 pub(super) mod slack {
-    use super::super::shapes::{AGENTS_RATE, limits, shape};
-    use super::super::{CoreId, PrivilegedShape};
-    use crate::authz::{AuthzPolicy, HandlerVerifier};
-    use crate::protection::{ContextKind, RouteGroup};
-    use crate::router::{Allowance, ApiBase, BasePath, BaseRef};
+    use systemprompt_extension::reserved::{AGENTS_RATE, PrivilegedShape};
+    use systemprompt_extension::router::{Allowance, ApiBase, BasePath, BaseRef};
+    use systemprompt_extension::{AuthzPolicy, ContextKind, HandlerVerifier, RouteGroup};
 
-    pub(in crate::reserved) const SHAPES: &[PrivilegedShape] = &[PrivilegedShape {
-        owner: CoreId::Slack,
+    use super::super::core_id::CoreId;
+    use super::super::parts::{limits, shape};
+
+    pub(crate) const SHAPES: &[PrivilegedShape] = &[PrivilegedShape {
+        owner: CoreId::Slack.id(),
         base: BaseRef::Path(BasePath::Api(ApiBase::Slack)),
         group: RouteGroup::Messaging,
         allowance: Allowance::HandlerVerified(HandlerVerifier::SlackSignature),
@@ -28,19 +29,20 @@ pub(super) mod slack {
 
 #[cfg(not(feature = "slack"))]
 pub(super) mod slack {
-    pub(in crate::reserved) const SHAPES: &[super::super::PrivilegedShape] = &[];
+    pub(crate) const SHAPES: &[systemprompt_extension::reserved::PrivilegedShape] = &[];
 }
 
 #[cfg(feature = "teams")]
 pub(super) mod teams {
-    use super::super::shapes::{AGENTS_RATE, limits, shape};
-    use super::super::{CoreId, PrivilegedShape};
-    use crate::authz::{AuthzPolicy, HandlerVerifier};
-    use crate::protection::{ContextKind, RouteGroup};
-    use crate::router::{Allowance, ApiBase, BasePath, BaseRef};
+    use systemprompt_extension::reserved::{AGENTS_RATE, PrivilegedShape};
+    use systemprompt_extension::router::{Allowance, ApiBase, BasePath, BaseRef};
+    use systemprompt_extension::{AuthzPolicy, ContextKind, HandlerVerifier, RouteGroup};
 
-    pub(in crate::reserved) const SHAPES: &[PrivilegedShape] = &[PrivilegedShape {
-        owner: CoreId::Teams,
+    use super::super::core_id::CoreId;
+    use super::super::parts::{limits, shape};
+
+    pub(crate) const SHAPES: &[PrivilegedShape] = &[PrivilegedShape {
+        owner: CoreId::Teams.id(),
         base: BaseRef::Path(BasePath::Api(ApiBase::Teams)),
         group: RouteGroup::Messaging,
         allowance: Allowance::HandlerVerified(HandlerVerifier::TeamsBotToken),
@@ -55,5 +57,5 @@ pub(super) mod teams {
 
 #[cfg(not(feature = "teams"))]
 pub(super) mod teams {
-    pub(in crate::reserved) const SHAPES: &[super::super::PrivilegedShape] = &[];
+    pub(crate) const SHAPES: &[systemprompt_extension::reserved::PrivilegedShape] = &[];
 }

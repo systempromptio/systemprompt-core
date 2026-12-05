@@ -1,13 +1,13 @@
 //! The kernel's own resolution steps over the admitted members: the
 //! reservation of the types only the kernel inserts, the refusal of a
-//! core-only type (the token revocation store, `oauth` alone; the Git source
-//! sync issuer, `managed_resources` alone; the agent invocation issuer,
-//! `agent-http` alone; the gateway operations, `gateway`
-//! alone; the documents kernel work, `documents` alone: the API calls both
-//! with the kernel's own resolution) provided by any other member, the
+//! core-only type (the token revocation store, `oauth` alone; the gateway
+//! operations, `gateway` alone; the documents kernel work, `documents` alone:
+//! the API calls both with the kernel's own resolution; and the issuer of each
+//! install conferral the kernel does not issue itself, the provider the
+//! handoff's reservation table names alone) provided by any other member, the
 //! refusal of a provided conferral issuer the kernel seeds, the refusal of a
-//! conferred provide its reserved row does not name, and the gateway guard
-//! set it builds.
+//! conferred provide whose row the handoff's reservation table does not give
+//! its provider, and the gateway guard set it builds.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -16,7 +16,7 @@ use std::any::TypeId;
 use std::sync::Arc;
 
 use systemprompt_extension::contribute::ProvideEntry;
-use systemprompt_extension::reserved::InstallConferral;
+use systemprompt_extension::reserved::{INSTALL_CONFERRALS, InstallConferral, Reservations};
 use systemprompt_extension::{
     AdmittedOwnerReassignments, AudienceResolvers, BuiltState, ConferralDeclarations,
     GatewayGuards, MemberResolved, Resolved, SecretDeclarations, StandingTag,
@@ -29,8 +29,9 @@ use systemprompt_models::auth::DynTokenRevocations;
 
 use super::KernelError;
 
-const fn kernel_inserted() -> [TypeId; 10] {
+const fn kernel_inserted() -> [TypeId; 11] {
     [
+        TypeId::of::<Reservations>(),
         TypeId::of::<Arc<ConferralDeclarations>>(),
         InstallConferral::MemberCipher.issuer_type_id(),
         InstallConferral::ShareTokens.issuer_type_id(),
@@ -70,27 +71,34 @@ pub(super) fn refuse_kernel_types(built: &BuiltState) -> Result<(), KernelError>
     Ok(())
 }
 
-const fn core_only_provides() -> [(TypeId, &'static str); 6] {
-    [
-        (TypeId::of::<DynTokenRevocations>(), "oauth"),
-        (TypeId::of::<DynGatewayOperations>(), "gateway"),
-        (TypeId::of::<DynDocumentsKernel>(), "documents"),
-        (
-            InstallConferral::GitSourceSync.issuer_type_id(),
-            InstallConferral::GitSourceSync.provider(),
-        ),
-        (
-            InstallConferral::AgentInvocations.issuer_type_id(),
-            InstallConferral::AgentInvocations.provider(),
-        ),
-        (
-            InstallConferral::DocumentGrants.issuer_type_id(),
-            InstallConferral::DocumentGrants.provider(),
-        ),
-    ]
+const KERNEL_CORE_ONLY: [(TypeId, &str); 3] = [
+    (TypeId::of::<DynTokenRevocations>(), "oauth"),
+    (TypeId::of::<DynGatewayOperations>(), "gateway"),
+    (TypeId::of::<DynDocumentsKernel>(), "documents"),
+];
+
+const UNISSUED_PROVIDER: &str = "";
+
+fn core_only_provides(reservations: Reservations) -> Vec<(TypeId, &'static str)> {
+    let issuers = INSTALL_CONFERRALS
+        .iter()
+        .filter(|row| !row.kernel_issued())
+        .map(|row: &InstallConferral| {
+            (
+                row.issuer_type_id(),
+                reservations
+                    .install_provider(*row)
+                    .unwrap_or(UNISSUED_PROVIDER),
+            )
+        });
+    KERNEL_CORE_ONLY.into_iter().chain(issuers).collect()
 }
 
-pub(super) fn refuse_core_only_provides(built: &BuiltState) -> Result<(), KernelError> {
+pub(super) fn refuse_core_only_provides(
+    built: &BuiltState,
+    reservations: Reservations,
+) -> Result<(), KernelError> {
+    let core_only = core_only_provides(reservations);
     for member in built.members() {
         let open_entries = member
             .sink
@@ -103,10 +111,7 @@ pub(super) fn refuse_core_only_provides(built: &BuiltState) -> Result<(), Kernel
             .iter()
             .map(|record| (record.built().type_id(), record.built().type_name()));
         for (type_id, type_name) in open_entries.chain(slot_built) {
-            let Some((_, provider)) = core_only_provides()
-                .into_iter()
-                .find(|(id, _)| *id == type_id)
-            else {
+            let Some(&(_, provider)) = core_only.iter().find(|(id, _)| *id == type_id) else {
                 continue;
             };
             if member.owner.as_str() != provider || member.standing != StandingTag::Core {
@@ -121,7 +126,10 @@ pub(super) fn refuse_core_only_provides(built: &BuiltState) -> Result<(), Kernel
     Ok(())
 }
 
-pub(super) fn refuse_unlisted_conferrals(built: &BuiltState) -> Result<(), KernelError> {
+pub(super) fn refuse_unlisted_conferrals(
+    built: &BuiltState,
+    reservations: Reservations,
+) -> Result<(), KernelError> {
     for member in built.members() {
         for row in member
             .sink
@@ -129,16 +137,32 @@ pub(super) fn refuse_unlisted_conferrals(built: &BuiltState) -> Result<(), Kerne
             .iter()
             .filter_map(ProvideEntry::conferral)
         {
-            let listed = row.entry().provider == member.owner.as_str();
+            let listed = reservations
+                .conferral(row.as_str())
+                .is_some_and(|entry| entry.provider == member.owner.as_str());
             if !listed || member.standing != StandingTag::Core {
                 return Err(KernelError::UnlistedConferral {
                     owner: member.owner.clone(),
-                    row: row.name(),
+                    row: row.as_str(),
                 });
             }
         }
     }
     Ok(())
+}
+
+pub(super) fn refuse_unlisted_core_members(
+    built: &BuiltState,
+    reservations: Reservations,
+) -> Result<(), KernelError> {
+    match built.members().find(|member| {
+        member.standing == StandingTag::Core && !reservations.is_core_id(member.owner.as_str())
+    }) {
+        Some(member) => Err(KernelError::UnlistedCoreMember {
+            owner: member.owner.clone(),
+        }),
+        None => Ok(()),
+    }
 }
 
 pub(super) fn gateway_guards(

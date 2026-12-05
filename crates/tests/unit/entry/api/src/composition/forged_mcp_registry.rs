@@ -10,7 +10,6 @@ use axum::routing::get;
 use http::Method;
 use systemprompt_api::services::middleware::{MountError, recheck};
 use systemprompt_extension::admitted::AdmittedRouteSet;
-use systemprompt_extension::reserved::CoreId;
 use systemprompt_extension::router::{Allowance, ApiBase, BasePath, BaseRef, RouteSet, WebBase};
 use systemprompt_extension::{RouteGroup, StandingTag};
 
@@ -18,7 +17,7 @@ use super::forge::{PLAIN_LIMITS, ProbeState, entry, forged, ok, routed, set, spe
 
 const REGISTRY: BasePath = BasePath::Api(ApiBase::McpRegistry);
 const ROOT: BasePath = BasePath::Web(WebBase::Root);
-const OWNER: &str = CoreId::McpHttp.id();
+const OWNER: &str = "mcp-http";
 
 fn rechecked(set: AdmittedRouteSet) -> Result<(), MountError> {
     recheck(&forged(vec![set], vec![]))
@@ -26,7 +25,7 @@ fn rechecked(set: AdmittedRouteSet) -> Result<(), MountError> {
 
 fn registry_set(paths: &[&'static str]) -> AdmittedRouteSet {
     let shape = entry(
-        CoreId::McpHttp,
+        "mcp-http",
         BaseRef::Path(REGISTRY),
         Allowance::ReservedPrefix,
     );
@@ -54,7 +53,7 @@ fn a_second_route_at_the_registry_base_is_refused() {
 #[test]
 fn mcp_http_reaching_any_other_path_under_the_mcp_base_is_refused() {
     let spec = spec_of(entry(
-        CoreId::McpHttp,
+        "mcp-http",
         BaseRef::Path(REGISTRY),
         Allowance::ReservedPrefix,
     ));
@@ -111,12 +110,12 @@ fn a_service_prefix_under_the_mcp_base_is_refused() {
 #[test]
 fn another_core_member_cannot_hold_the_registry_path() {
     let shape = entry(
-        CoreId::McpHttp,
+        "mcp-http",
         BaseRef::Path(REGISTRY),
         Allowance::ReservedPrefix,
     );
     let result = rechecked(routed(
-        CoreId::ContentHttp.id(),
+        "content-http",
         set(REGISTRY, shape.group, &[(Method::GET, "/", spec_of(shape))]),
         vec![],
     ));

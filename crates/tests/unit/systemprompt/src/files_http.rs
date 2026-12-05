@@ -120,6 +120,10 @@ fn deleting_a_file_is_destructive_and_the_reads_preserve_data() {
 #[test]
 fn a_profile_disabling_files_http_refuses_core_files_at_dispatch() {
     let command = resolved(&["core", "files", "list"]);
+    assert!(
+        !command.identity_plane,
+        "files-http holds no identity plane"
+    );
     let error = refuse_disabled(&command, &profile(&[OWNER]))
         .expect_err("the profile disables the command's owner");
     assert!(matches!(

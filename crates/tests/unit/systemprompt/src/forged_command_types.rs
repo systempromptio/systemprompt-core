@@ -2,15 +2,15 @@ use systemprompt_cli::kernel::{CommandRegistry, RegistryError, kernel_commands};
 use systemprompt_extension::DeclaredCommands;
 use systemprompt_extension::admitted::{AdmittedCommand, DeclaredCommandParts};
 use systemprompt_extension::cli::{CommandDecl, KernelGrant};
-use systemprompt_extension::reserved::CoreId;
 use systemprompt_identifiers::ExtensionId;
 
 use crate::cli_probe::CloudGroup;
 
-fn forged(core: Option<CoreId>) -> DeclaredCommands {
+fn forged(core: Option<&'static str>) -> DeclaredCommands {
     DeclaredCommands::__from_facade(DeclaredCommandParts {
+        reservations: systemprompt::composition::reservations(),
         commands: vec![AdmittedCommand {
-            owner: ExtensionId::new(CoreId::Cloud.id()),
+            owner: ExtensionId::new("cloud"),
             core,
             decl: CommandDecl::group::<CloudGroup>().requesting(&[KernelGrant::BootProfile]),
         }],
@@ -18,13 +18,7 @@ fn forged(core: Option<CoreId>) -> DeclaredCommands {
 }
 
 fn refused_as_cloud(error: &RegistryError) -> bool {
-    matches!(
-        error,
-        RegistryError::ReservedPath {
-            owner: CoreId::Cloud,
-            ..
-        }
-    )
+    matches!(error, RegistryError::ReservedPath { owner: "cloud", .. })
 }
 
 #[test]
@@ -36,13 +30,13 @@ fn a_core_id_without_core_standing_is_refused_its_reserved_path() {
 
 #[test]
 fn a_core_id_stamped_with_another_core_is_refused_its_reserved_path() {
-    let error = CommandRegistry::build(&forged(Some(CoreId::AnalyticsHttp)), &kernel_commands())
+    let error = CommandRegistry::build(&forged(Some("analytics-http")), &kernel_commands())
         .expect_err("the analytics standing cannot hold the cloud path");
     assert!(refused_as_cloud(&error), "{error:?}");
 }
 
 #[test]
 fn a_core_id_stamped_with_its_own_core_holds_its_reserved_path() {
-    CommandRegistry::build(&forged(Some(CoreId::Cloud)), &kernel_commands())
+    CommandRegistry::build(&forged(Some("cloud")), &kernel_commands())
         .expect("the cloud standing holds the cloud path and its grants");
 }

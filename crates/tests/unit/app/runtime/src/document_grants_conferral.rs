@@ -119,5 +119,9 @@ async fn an_issuer_not_provided_by_documents_is_never_handed_out() {
 #[test]
 fn the_row_names_documents_as_its_only_provider() {
     assert_eq!(InstallConferral::DocumentGrants.name(), "document-grants");
-    assert_eq!(InstallConferral::DocumentGrants.provider(), "documents");
+    assert_eq!(
+        systemprompt_test_fixtures::reservations()
+            .install_provider(InstallConferral::DocumentGrants),
+        Some("documents")
+    );
 }

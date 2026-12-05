@@ -5,7 +5,6 @@
 
 use systemprompt_api::services::middleware::{MountError, recheck};
 use systemprompt_extension::admitted::AdmittedGatewayRoute;
-use systemprompt_extension::reserved::CoreId;
 use systemprompt_extension::router::{
     Allowance, BaseRef, GatewayPath, GatewayRouteDecl, RouteMethod, RouteSpec,
 };
@@ -15,7 +14,7 @@ use super::forge::{entry, forged, gateway_set};
 
 fn bridge_route(paths: &[&'static str]) -> AdmittedGatewayRoute {
     let shape = entry(
-        CoreId::NotificationsHttp,
+        "notifications-http",
         BaseRef::Gateway(GatewayPath::BridgeNotifications),
         Allowance::GatewayRoute,
     );

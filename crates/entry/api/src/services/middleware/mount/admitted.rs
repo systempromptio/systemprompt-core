@@ -81,9 +81,9 @@ pub fn mount_admitted(
             };
             group = group.merge(
                 if set.standing == StandingTag::Install
-                    && shadows_reserved_literal(set.set.base(), def)
+                    && shadows_reserved_literal(admitted.reservations(), set.set.base(), def)
                 {
-                    reserved_guard::guarded(protected, LayerReach::Routes)
+                    reserved_guard::guarded(protected, LayerReach::Routes, admitted.reservations())
                 } else {
                     protected
                 },

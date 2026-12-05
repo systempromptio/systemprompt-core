@@ -1,12 +1,11 @@
 //! The schema composition every test database is installed from.
 //!
-//! The test workspace cannot take the `systemprompt` facade (its reference
-//! composition needs the facade's `full` feature), so [`core_members`] lists
-//! the schema-bearing core members of `systemprompt::reference()` in the same
-//! order. [`schema_admitted`] admits them with nothing disabled and no
-//! profile, and [`install_core_schemas`] installs them through the one install
-//! path, `install_admitted_schemas`, which also writes the table-ownership and
-//! purge records.
+//! [`core_members`] lists the schema-bearing core members of
+//! `systemprompt::reference()` in the same order. [`schema_admitted`] admits
+//! them with nothing disabled, no profile and the reference composition's
+//! reservation table, and [`install_core_schemas`] installs them through the
+//! one install path, `install_admitted_schemas`, which also writes the
+//! table-ownership and purge records.
 
 use systemprompt_database::{
     DatabaseProvider, MigrationConfig, SchemaInstallReport, SchemaName, install_admitted_schemas,
@@ -70,6 +69,7 @@ pub fn schema_admitted() -> Result<Admitted, ContributionError> {
     Ok(Admitted::__from_facade(AdmittedParts {
         withheld: Vec::new(),
         members,
+        reservations: systemprompt::composition::reservations(),
         ..AdmittedParts::default()
     }))
 }

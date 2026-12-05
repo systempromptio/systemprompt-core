@@ -43,9 +43,8 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use systemprompt_extension::prelude::*;
-use systemprompt_extension::reserved::CoreId;
 
-pub const MCP_HTTP_EXTENSION: &str = CoreId::McpHttp.id();
+pub const MCP_HTTP_EXTENSION: &str = "mcp-http";
 
 /// The member that contributes the MCP registry route set and commands.
 #[derive(Debug, Clone, Copy, Default)]

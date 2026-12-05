@@ -12,7 +12,6 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use axum::Router;
-use systemprompt_extension::reserved::CoreId;
 use systemprompt_extension::router::DynSyncSurface;
 use systemprompt_extension::{AuthzPolicy, ContextKind, RateBudget, RateLimit, RouteGroup};
 use systemprompt_identifiers::ExtensionId;
@@ -22,6 +21,8 @@ use systemprompt_models::modules::ApiPaths;
 use super::{MountCtx, declare};
 use crate::services::middleware::MountError;
 use crate::services::server::routes::RouteMountError;
+
+const CLOUD: &str = "cloud";
 
 pub(crate) fn mount_content_and_misc(
     router: Router,
@@ -33,7 +34,7 @@ pub(crate) fn mount_content_and_misc(
 }
 
 fn mount_sync(router: Router, mount: &MountCtx<'_>) -> Result<Router, RouteMountError> {
-    let owner = ExtensionId::new(CoreId::Cloud.id());
+    let owner = ExtensionId::new(CLOUD);
     let kernel = mount.composed.kernel;
     let (Some(standing), Some(surface)) = (
         mount.composed.admitted.built().standing_of(&owner),

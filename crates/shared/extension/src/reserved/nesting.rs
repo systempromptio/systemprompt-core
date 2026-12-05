@@ -6,15 +6,17 @@
 //! member's) is `Exact` or `Subtree`, never `Prefix`: a prefix row would
 //! hand its holder every path whose text continues it
 //! (`/api/v1/mcp/registryx`), beside routes the enclosing owner serves. Rows
-//! of one owner nested in each other are that owner's own business.
+//! of one owner nested in each other are that owner's own business. The
+//! composition checks its whole table, the kernel's rows included, the same
+//! way at compile time.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use super::{CoreId, RESERVED_PATHS, ReservedPath, ReservedReach};
+use super::{KERNEL_PATHS, ReservedPath, ReservedReach};
 
 const _: () = assert!(
-    nested_rows_are_bounded(RESERVED_PATHS),
+    nested_rows_are_bounded(KERNEL_PATHS),
     "a row nested under another owner's row must be Exact or Subtree, never Prefix"
 );
 
@@ -46,8 +48,8 @@ const fn encloses_text(outer: &ReservedPath, inner: &ReservedPath) -> bool {
     }
 }
 
-const fn same_owner(a: CoreId, b: CoreId) -> bool {
-    a as u8 == b as u8
+const fn same_owner(a: &str, b: &str) -> bool {
+    a.len() == b.len() && bytes_start_with(a.as_bytes(), b.as_bytes())
 }
 
 #[must_use]

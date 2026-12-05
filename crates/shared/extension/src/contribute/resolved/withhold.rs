@@ -9,12 +9,12 @@ use std::any::TypeId;
 use systemprompt_identifiers::ExtensionId;
 use systemprompt_provider_contracts::DependencyProvider;
 
-use crate::reserved::{CoreId, install_reads};
+use crate::reserved::{KERNEL_OWNER, install_reads};
 
 pub(super) fn provider_id(provider: Option<&DependencyProvider>) -> Option<&str> {
     match provider {
         Some(DependencyProvider::Extension(provider)) => Some(provider.as_str()),
-        Some(DependencyProvider::Host) => Some(CoreId::Kernel.id()),
+        Some(DependencyProvider::Host) => Some(KERNEL_OWNER),
         None => None,
     }
 }

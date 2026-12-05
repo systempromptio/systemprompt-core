@@ -123,5 +123,9 @@ fn the_row_names_agent_http_as_its_only_provider() {
         InstallConferral::AgentInvocations.name(),
         "agent-invocations"
     );
-    assert_eq!(InstallConferral::AgentInvocations.provider(), "agent-http");
+    assert_eq!(
+        systemprompt_test_fixtures::reservations()
+            .install_provider(InstallConferral::AgentInvocations),
+        Some("agent-http")
+    );
 }

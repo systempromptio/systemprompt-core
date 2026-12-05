@@ -3,18 +3,17 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use crate::authz::AuthzPolicy;
-use crate::protection::{ContextKind, RateLimit};
-use crate::router::{BodyLimit, RouteLimits, RouteShape};
+use systemprompt_extension::router::{BodyLimit, RouteLimits, RouteShape};
+use systemprompt_extension::{AuthzPolicy, ContextKind, RateLimit};
 
-pub(in crate::reserved) const fn limits(rate: RateLimit) -> RouteLimits {
+pub(super) const fn limits(rate: RateLimit) -> RouteLimits {
     RouteLimits {
         rate,
         body: BodyLimit::Default,
     }
 }
 
-pub(in crate::reserved) const fn shape(
+pub(super) const fn shape(
     policy: AuthzPolicy,
     context: ContextKind,
     limits: RouteLimits,

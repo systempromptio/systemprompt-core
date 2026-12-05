@@ -13,7 +13,6 @@ use axum::body::Body;
 use axum::extract::ConnectInfo;
 use axum::http::{Request, StatusCode, header};
 use systemprompt_api::services::server::{ReadinessState, setup_api_server};
-use systemprompt_extension::reserved::CoreId;
 use systemprompt_identifiers::ExtensionId;
 use systemprompt_manifest::profile::RateLimitsConfig;
 use systemprompt_test_fixtures::{ensure_test_bootstrap, fixture_config};
@@ -81,7 +80,7 @@ async fn the_files_routes_refuse_an_anonymous_caller_at_their_gates() -> Result<
 
 #[tokio::test]
 async fn disabling_files_http_unmounts_every_files_route() -> Result<()> {
-    let app = router(&[ExtensionId::new(CoreId::FilesHttp.id())]).await?;
+    let app = router(&[ExtensionId::new("files-http")]).await?;
     for uri in GATED {
         let (status, body) = get(&app, uri).await?;
         assert_eq!(status, StatusCode::NOT_FOUND, "{uri}: {body}");

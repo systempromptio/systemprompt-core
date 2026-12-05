@@ -15,7 +15,6 @@
 use std::sync::Arc;
 
 use axum::Router;
-use systemprompt_extension::reserved::CoreId;
 use systemprompt_extension::router::{DynMcpSurface, DynProxyBackendResolver};
 use systemprompt_extension::{AuthzPolicy, ContextKind, RateBudget, RateLimit, RouteProtection};
 use systemprompt_identifiers::ExtensionId;
@@ -24,12 +23,14 @@ use systemprompt_models::modules::ApiPaths;
 use super::MountCtx;
 use crate::services::middleware::{MountError, place};
 
+const MCP_HTTP: &str = "mcp-http";
+
 pub(in crate::services::server::routes) fn mount_mcp(
     router: Router,
     mount: &MountCtx<'_>,
 ) -> Result<Router, MountError> {
     let ctx = mount.ctx;
-    let owner = ExtensionId::new(CoreId::McpHttp.id());
+    let owner = ExtensionId::new(MCP_HTTP);
     let kernel = mount.composed.kernel;
     let (Some(standing), Some(surface), Some(backends)) = (
         mount.composed.admitted.built().standing_of(&owner),

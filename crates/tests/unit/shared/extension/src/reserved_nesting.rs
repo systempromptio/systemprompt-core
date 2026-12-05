@@ -1,17 +1,23 @@
 use systemprompt_extension::reserved::{
-    CoreId, RESERVED_PATHS, ReservedPath, ReservedReach, nested_rows_are_bounded,
-    nested_under_another_owner,
+    KERNEL_PATHS, ReservedPath, ReservedReach, nested_rows_are_bounded, nested_under_another_owner,
 };
 
+fn live_table() -> Vec<ReservedPath> {
+    systemprompt_test_fixtures::reservations()
+        .paths()
+        .copied()
+        .collect()
+}
+
 const KERNEL_MCP: ReservedPath = ReservedPath {
-    owner: CoreId::Kernel,
+    owner: "kernel",
     path: "/api/v1/mcp",
     reach: ReservedReach::Prefix,
 };
 
 fn member_row(reach: ReservedReach) -> ReservedPath {
     ReservedPath {
-        owner: CoreId::McpHttp,
+        owner: "mcp-http",
         path: "/api/v1/mcp/registry",
         reach,
     }
@@ -19,10 +25,12 @@ fn member_row(reach: ReservedReach) -> ReservedPath {
 
 #[test]
 fn every_row_nested_under_another_owners_row_is_bounded() {
-    assert!(nested_rows_are_bounded(RESERVED_PATHS));
-    for entry in RESERVED_PATHS
+    let table = live_table();
+    assert!(nested_rows_are_bounded(KERNEL_PATHS));
+    assert!(nested_rows_are_bounded(&table));
+    for entry in table
         .iter()
-        .filter(|entry| nested_under_another_owner(entry, RESERVED_PATHS))
+        .filter(|entry| nested_under_another_owner(entry, &table))
     {
         assert_ne!(
             entry.reach,
@@ -35,10 +43,11 @@ fn every_row_nested_under_another_owners_row_is_bounded() {
 
 #[test]
 fn the_live_table_holds_nested_member_rows() {
-    let nested: Vec<&str> = RESERVED_PATHS
+    let table = live_table();
+    let nested: Vec<&str> = table
         .iter()
-        .filter(|entry| entry.owner != CoreId::Kernel)
-        .filter(|entry| nested_under_another_owner(entry, RESERVED_PATHS))
+        .filter(|entry| entry.owner != "kernel")
+        .filter(|entry| nested_under_another_owner(entry, &table))
         .map(|entry| entry.path)
         .collect();
     assert!(nested.contains(&"/api/v1/mcp/registry"));
@@ -64,7 +73,7 @@ fn a_member_prefix_row_outside_kernel_rows_is_accepted() {
     let table = [
         KERNEL_MCP,
         ReservedPath {
-            owner: CoreId::MarketplaceHttp,
+            owner: "marketplace-http",
             path: "/api/v1/marketplace",
             reach: ReservedReach::Prefix,
         },
@@ -75,7 +84,7 @@ fn a_member_prefix_row_outside_kernel_rows_is_accepted() {
 #[test]
 fn a_row_under_an_exact_kernel_row_is_not_nested() {
     let kernel = ReservedPath {
-        owner: CoreId::Kernel,
+        owner: "kernel",
         path: "/api/v1",
         reach: ReservedReach::Exact,
     };
@@ -89,12 +98,12 @@ fn a_row_under_an_exact_kernel_row_is_not_nested() {
 fn a_prefix_row_nested_under_another_members_row_is_refused() {
     let table = [
         ReservedPath {
-            owner: CoreId::MarketplaceHttp,
+            owner: "marketplace-http",
             path: "/api/v1/marketplace",
             reach: ReservedReach::Prefix,
         },
         ReservedPath {
-            owner: CoreId::FilesHttp,
+            owner: "files-http",
             path: "/api/v1/marketplace/files",
             reach: ReservedReach::Prefix,
         },
@@ -107,12 +116,12 @@ fn a_prefix_row_nested_under_another_members_row_is_refused() {
 fn a_kernel_prefix_row_nested_under_a_members_row_is_refused() {
     let table = [
         ReservedPath {
-            owner: CoreId::ContentHttp,
+            owner: "content-http",
             path: "/api/v1/content",
             reach: ReservedReach::Subtree,
         },
         ReservedPath {
-            owner: CoreId::Kernel,
+            owner: "kernel",
             path: "/api/v1/content/internal",
             reach: ReservedReach::Prefix,
         },
@@ -124,12 +133,12 @@ fn a_kernel_prefix_row_nested_under_a_members_row_is_refused() {
 fn a_prefix_row_nested_under_its_own_owners_row_is_accepted() {
     let table = [
         ReservedPath {
-            owner: CoreId::AnalyticsHttp,
+            owner: "analytics-http",
             path: "/api/v1/analytics",
             reach: ReservedReach::Prefix,
         },
         ReservedPath {
-            owner: CoreId::AnalyticsHttp,
+            owner: "analytics-http",
             path: "/api/v1/analytics/events",
             reach: ReservedReach::Prefix,
         },

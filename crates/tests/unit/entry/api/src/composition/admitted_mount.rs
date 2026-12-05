@@ -18,7 +18,6 @@ use systemprompt_api::services::middleware::{
 };
 use systemprompt_api::services::server::routes::Composed;
 use systemprompt_extension::admitted::AdmittedRouteSet;
-use systemprompt_extension::reserved::CoreId;
 use systemprompt_extension::router::{BasePath, RouteSet, RouteSpec, WebBase};
 use systemprompt_extension::{AuthzPolicy, ContextKind, HandleId, RouteGroup, StandingTag};
 use systemprompt_models::RequestContext;
@@ -66,6 +65,7 @@ async fn layers() -> MountLayers {
     let config = fixture_config("postgres://localhost/admitted-mount");
     let db = test_db_pool().await;
     MountLayers {
+        reservations: systemprompt_test_fixtures::reservations(),
         limits: RateLimitState::new(&config, Arc::new(UserRateLimitBucketRepository::new(&db))),
         public: PublicContextMiddleware::new(),
         user: UserOnlyContextMiddleware::new(NoContext),
@@ -126,7 +126,7 @@ async fn mount_refuses_a_forged_owner_before_mounting() {
     assert!(matches!(
         mount("probe-forger", &|_| true).await,
         Err(MountError::PrivilegeOwnerMismatch {
-            expected: CoreId::AnalyticsHttp,
+            expected: "analytics-http",
             ..
         })
     ));
