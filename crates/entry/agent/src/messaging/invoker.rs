@@ -6,8 +6,11 @@
 //! the reply text, through the same A2A leg the chat-platform dispatcher uses
 //! (`A2aLeg`): the user is read by id and must be an active
 //! account; the agent must be configured and enabled
-//! ([`AgentInvokeError::UnknownAgent`] otherwise); its OAuth scopes must
-//! admit the user's own permissions, and the host's sealed authz hook must
+//! ([`AgentInvokeError::UnknownAgent`] otherwise); a service-only agent
+//! refuses every user, and its OAuth scopes must admit the permissions the
+//! user's roles carry ([`Permission::admits`] over
+//! [`BaseRoles::permissions_for`]: an agent that requires OAuth and declares
+//! no scope admits no one), and the host's sealed authz hook must
 //! allow the user the agent (`EntityRef::Agent`, decided through
 //! [`LateAuthzHook`], which refuses until the host binds the composed hook).
 //! Each refusal is [`AgentInvokeError::Denied`]. The bearer is minted with the
@@ -33,14 +36,14 @@ use systemprompt_governance::authz::{
 };
 use systemprompt_identifiers::{Actor, AgentId, ExtensionId, TraceId};
 use systemprompt_manifest::services::ServicesView;
-use systemprompt_models::auth::Permission;
+use systemprompt_models::auth::{BaseRoles, Permission};
 use systemprompt_traits::{
     AGENT_INVOCATION_TIMEOUT, AgentInvocation, AgentInvokeError, AgentInvoker, AgentReply,
     ConferralIssuer, MemberGrant,
 };
 use systemprompt_users::{User, UserRepository};
 
-use super::a2a::{A2aLeg, A2aTokenIssuer, AgentTurn, permissions_for};
+use super::a2a::{A2aLeg, A2aTokenIssuer, AgentTurn};
 use super::{DispatcherInputs, MessagingError};
 
 /// The sealed issuer of every member's agent invocation handle.
@@ -89,25 +92,12 @@ impl AgentInvokerIssuer {
 struct AgentGate {
     required: bool,
     service_only: bool,
-    scopes: Vec<Permission>,
+    scopes: Vec<String>,
 }
 
 impl AgentGate {
     fn admits(&self, permissions: &[Permission]) -> bool {
-        if self.service_only {
-            return false;
-        }
-        if !self.required || self.scopes.is_empty() {
-            return true;
-        }
-        self.scopes.iter().any(|scope| {
-            permissions.iter().any(|held| {
-                held == scope
-                    || (held.is_user_role()
-                        && scope.is_user_role()
-                        && held.hierarchy_level() >= scope.hierarchy_level())
-            })
-        })
+        !self.service_only && Permission::admits(&self.scopes, self.required, permissions)
     }
 }
 
@@ -122,7 +112,7 @@ impl InvokerCore {
         Ok(AgentGate {
             required: agent.oauth.required,
             service_only: agent.oauth.service_only,
-            scopes: agent.oauth.scopes.clone(),
+            scopes: agent.oauth.scopes.iter().map(ToString::to_string).collect(),
         })
     }
 
@@ -142,7 +132,7 @@ impl InvokerCore {
     ) -> Result<AgentReply, AgentInvokeError> {
         let gate = self.agent_gate(&request)?;
         let user = self.active_user(&request).await?;
-        if !gate.admits(&permissions_for(&user.roles)) {
+        if !gate.admits(&BaseRoles::permissions_for(&user.roles)) {
             return Err(AgentInvokeError::Denied(format!(
                 "the agent {} requires scopes the user does not hold",
                 request.agent
