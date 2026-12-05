@@ -1,4 +1,4 @@
 [root]
-section = "Fixed"
+section = "Breaking"
 area = "Agents"
-text = "An agent invocation from a member and the A2A server check an agent's OAuth scopes with `Permission::admits` over the permissions the user's roles carry. An agent that requires OAuth and declares no scope admits no one."
+text = "An agent invocation from a member and the A2A server check an agent's OAuth scopes with `Permission::admits` over the permissions the user's roles carry. An agent that requires OAuth and declares no scope admits no one, where a member invocation admitted every caller to it before; a service scope such as `a2a` must be held as a permission, and a held role admits a scope only when it grants it. Migrate: declare the scopes of every agent whose `oauth.required` is set, and grant the roles that run it."

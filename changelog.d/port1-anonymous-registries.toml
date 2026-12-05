@@ -1,12 +1,12 @@
 [root]
 section = "Breaking"
 area = "Public registries"
-text = "The public agent and MCP registries show an anonymous caller identity only: an agent card keeps its agent-identity extension (no system instructions, runtime status or MCP server list) and an MCP server entry carries its name, description and endpoint (no port, version, OAuth scopes or disabled servers). An authenticated caller sees the full listing."
+text = "The public agent and MCP registries show an anonymous caller identity only, and the agent registry shows the same to every non-administrator: an agent card keeps its agent-identity extension (no system instructions, runtime status or MCP server list) and an MCP server entry carries its name, description and endpoint (no port, version, OAuth scopes or disabled servers). The agent registry gives full cards to an administrator only; any other caller sees the identity-only card. The MCP registry gives the full listing to any authenticated caller."
 
 [[crate]]
 name = "systemprompt-agent-entry"
 section = "Breaking"
-text = "`handle_agent_registry` trims each card to its agent-identity extension for an anonymous caller."
+text = "`handle_agent_registry` trims each card to its agent-identity extension for every caller that is not an administrator."
 
 [[crate]]
 name = "systemprompt-mcp-entry"
