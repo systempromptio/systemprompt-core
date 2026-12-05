@@ -27,6 +27,9 @@ mod admin;
 mod repository;
 
 #[cfg(test)]
+mod trace_facts_queue;
+
+#[cfg(test)]
 mod lifecycle;
 
 #[cfg(test)]

@@ -4,19 +4,20 @@
 -- is written or deleted (log rows are never updated in place). A scheduler
 -- tick logs under a fresh `system:scheduler:*` trace of its own, so queuing
 -- those would make every tick a trace and the drainer feed itself; only an
--- ERROR from a tick is queued.
+-- ERROR from a tick is queued. The `system` trace id is the sentinel for a
+-- row that belongs to no trace and is never queued.
 CREATE OR REPLACE FUNCTION queue_trace_facts_log_rows()
 RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE keys TEXT[];
 BEGIN
     IF TG_OP = 'INSERT' THEN
         keys := ARRAY(SELECT DISTINCT n.trace_id::text FROM new_rows n
-                      WHERE n.trace_id IS NOT NULL AND n.trace_id <> ''
+                      WHERE n.trace_id IS NOT NULL AND n.trace_id <> '' AND n.trace_id <> 'system'
                         AND (n.client_id IS NULL OR n.client_id NOT LIKE 'system:scheduler:%'
                              OR n.level = 'ERROR'));
     ELSE
         keys := ARRAY(SELECT DISTINCT o.trace_id::text FROM old_rows o
-                      WHERE o.trace_id IS NOT NULL AND o.trace_id <> ''
+                      WHERE o.trace_id IS NOT NULL AND o.trace_id <> '' AND o.trace_id <> 'system'
                         AND (o.client_id IS NULL OR o.client_id NOT LIKE 'system:scheduler:%'
                              OR o.level = 'ERROR'));
     END IF;

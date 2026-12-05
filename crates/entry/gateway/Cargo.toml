@@ -38,6 +38,7 @@ http = [
     "dep:semver",
     "dep:async-trait",
     "dep:tokio",
+    "dep:futures-util",
     "dep:systemprompt-database",
     "dep:systemprompt-gateway",
     "dep:systemprompt-governance",
@@ -89,5 +90,6 @@ hex = { workspace = true, optional = true }
 semver = { workspace = true, optional = true }
 async-trait = { workspace = true, optional = true }
 tokio = { workspace = true, optional = true }
+futures-util = { workspace = true, optional = true }
 opentelemetry-proto = { workspace = true, optional = true }
 prost = { workspace = true, optional = true }

@@ -33,6 +33,8 @@ mod engines_injected;
 #[cfg(test)]
 mod failover;
 #[cfg(test)]
+mod gateway_access_log_trace;
+#[cfg(test)]
 mod gateway_slots;
 #[cfg(test)]
 mod google_credentials;
