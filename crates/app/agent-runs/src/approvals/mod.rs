@@ -23,6 +23,10 @@
 //! exact server and tool while the session is live. A caller with no session
 //! is held through the same ledger ([`HeldCalls`]'s `hold`).
 //!
+//! The owner is notified when a call is held, on every path, and only the
+//! owner sees that notice ([`HeldCallVisibility`]); deciding, expiring or
+//! timing out the held call marks the notice read.
+//!
 //! What a decider is shown is built by the instance, from the store's row and
 //! the session's record; the summary is the audit redaction of the input,
 //! never the raw arguments.
@@ -35,6 +39,7 @@ mod ledger;
 mod policy;
 mod repository;
 mod service;
+mod visibility;
 
 pub use job::ApprovalTimeoutJob;
 pub use ledger::HeldCalls;
@@ -45,3 +50,4 @@ pub use repository::{
 pub use service::{
     APPROVAL_REQUESTED_KIND, ApprovalDecider, ApprovalService, DecisionClock, DecisionSealer,
 };
+pub use visibility::HeldCallVisibility;

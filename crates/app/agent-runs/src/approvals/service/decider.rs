@@ -17,7 +17,9 @@
 //! window; a host that cannot seal records no allow and answers
 //! [`SessionsError::DecisionSealUnavailable`]. A held call no session holds is
 //! decided in one transaction with no session record to lock or settle, and an
-//! allow for the session given to it is recorded as a single allow.
+//! allow for the session given to it is recorded as a single allow. Recording a
+//! decision, or finding the held call past its time, marks its owner notice
+//! read.
 //!
 //! [`DecisionSealer`]: super::DecisionSealer
 //!
@@ -227,6 +229,9 @@ impl ApprovalDecider {
             ApprovalRepository::record_decision_in(&mut tx, call_id, verdict).await?
         {
             let response = recorded_response(&recorded, DecisionRecording::Recorded)?;
+            self.approvals
+                .settle_notice(&mut tx, &request.requested_by, call_id)
+                .await?;
             tx.commit().await?;
             return Ok(response);
         }
@@ -249,10 +254,13 @@ impl ApprovalDecider {
             return recorded_response(&current, DecisionRecording::AlreadyDecided);
         }
         if let Some(decided_at) = self.approvals.store.expire_one(call_id).await? {
-            if let Some(context_id) = context_id {
-                self.approvals
-                    .apply_timed_out(context_id, call_id, decided_at)
-                    .await?;
+            match context_id {
+                Some(context_id) => {
+                    self.approvals
+                        .apply_timed_out(context_id, call_id, decided_at)
+                        .await?;
+                },
+                None => self.approvals.settle_sessionless_notice(call_id).await?,
             }
             return Ok(expired_response(call_id, decided_at));
         }

@@ -11,7 +11,9 @@
 //! watch and is provided by the routes' member once the host seeds it), the
 //! held-call ledger the MCP proxy consults for a remote role's `tools/call`
 //! ([`HeldCalls`], sealed and conferred on the kernel under its reserved
-//! row, so no other member can provide it) and their timeout job,
+//! row, so no other member can provide it) and their timeout job, the
+//! held-call and session visibility the notifications slot appends for the
+//! owner notice ([`HeldCallVisibility`](crate::approvals::HeldCallVisibility)),
 //! scheduled sessions ([`ScheduleService`]) and their fire job, and the
 //! `Remote` runtime ([`RemoteRunHandler`], [`RemoteSessions`] as the node's
 //! [`DynSessionRuntime`]). The `Remote` launcher is the composition's
@@ -98,6 +100,7 @@ impl Extension for AgentRunsExtension {
                 .admitting_device_sessions(admit))
             })
             .provide(crate::provides::approval_service)
+            .provide(crate::provides::held_call_visibility)
             .provide_conferred(ConferralRow::HeldCallLedger, HeldCalls::provide)
             .provide(
                 |r: &Resolved<'_>| -> Result<AgentRunRetention, ProvideError> {

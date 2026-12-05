@@ -1,0 +1,4 @@
+[root]
+section = "Fixed"
+area = "Approvals"
+text = "The owner of a held call is notified on every hold path, a session's held call and a held call no session holds alike, and only that owner sees the notice: `agent-runs` provides a visibility for the `approval` and `session` subjects that shows a pending held call and its session to their owner and hides them from every other reader, administrators included. Deciding the held call, or its expiry, marks the owner's notice read in the same transaction."

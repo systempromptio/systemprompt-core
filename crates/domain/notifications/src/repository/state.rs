@@ -5,6 +5,10 @@
 //! channels that deliver only `human` attention announce it; surfaces that
 //! already hold a `delivered` receipt skip it.
 //!
+//! A settled subject (a held call that was decided or expired) marks read every
+//! unread row of its recipient about it, on the producer's connection, so the
+//! rows close in the same transaction as the change that settled the subject.
+//!
 //! Every transition to `pending` advances `delivery_seq` and restarts
 //! `pending_since`. [`NotificationRepository::finish_claim`] closes a row
 //! only at the sequence its delivery claim read, so a row re-pended while the
@@ -14,7 +18,7 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use systemprompt_identifiers::{NotificationId, UserId};
-use systemprompt_models::notifications::{DeliveryState, Notification};
+use systemprompt_models::notifications::{DeliveryState, Notification, SubjectRef};
 use systemprompt_traits::RepositoryError;
 
 use super::NotificationRepository;
@@ -52,6 +56,26 @@ impl NotificationRepository {
         )
         .fetch_all(&*self.pools.write)
         .await?)
+    }
+
+    pub async fn mark_read_by_subject(
+        conn: &mut sqlx::PgConnection,
+        recipient: &UserId,
+        subject: &SubjectRef,
+    ) -> Result<u64, RepositoryError> {
+        let settled = sqlx::query!(
+            r#"UPDATE notifications SET read_at = now(), held_until = NULL,
+                   delivery_state = CASE WHEN delivery_state = 'held' THEN 'delivered'
+                                         ELSE delivery_state END
+               WHERE recipient_user_id = $1 AND read_at IS NULL
+                 AND subjects @> jsonb_build_array(jsonb_build_object('kind', $2::text, 'id', $3::text))"#,
+            recipient as _,
+            subject.kind.as_str(),
+            subject.id.as_str(),
+        )
+        .execute(&mut *conn)
+        .await?;
+        Ok(settled.rows_affected())
     }
 
     pub async fn escalate(
