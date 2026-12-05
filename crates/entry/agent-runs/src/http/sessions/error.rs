@@ -9,7 +9,9 @@ use systemprompt_extension::capability_error_response;
 use systemprompt_extension::router::{ApiHttpError, IntoApiError};
 use systemprompt_identifiers::error::IdValidationError;
 use systemprompt_models::api::ApiError;
-use systemprompt_models::sessions::APPROVAL_POLICY_DENIED;
+use systemprompt_models::sessions::{
+    APPROVAL_POLICY_DENIED, REMOTE_NODE_AT_LIMIT, REMOTE_USER_AT_LIMIT,
+};
 
 const APPROVAL_INPUT_CHANGED: &str = "approval_input_changed";
 const PUBLISH_NOT_ADMITTED: &str = "publish_not_admitted";
@@ -64,8 +66,11 @@ fn remote_error(error: RemoteStartError) -> ApiError {
     match error {
         RemoteStartError::Sessions(error) => sessions_error(error),
         RemoteStartError::ModeUnavailable(_) => ApiError::forbidden(error.to_string()),
-        RemoteStartError::UserAtLimit { .. } | RemoteStartError::NodeAtLimit { .. } => {
-            ApiError::rate_limited(error.to_string())
+        RemoteStartError::UserAtLimit { .. } => {
+            ApiError::rate_limited(error.to_string()).with_error_key(REMOTE_USER_AT_LIMIT)
+        },
+        RemoteStartError::NodeAtLimit { .. } => {
+            ApiError::rate_limited(error.to_string()).with_error_key(REMOTE_NODE_AT_LIMIT)
         },
         RemoteStartError::WorkspaceUnsupported
         | RemoteStartError::InvalidCheckout { .. }

@@ -600,12 +600,14 @@ observability:
 
 ## `remote`
 
-`crates/shared/manifest/src/profile/remote.rs`. The operator's switch for the `Remote` execution mode, which runs a session's headless role on this server in the Linux sandbox. `Remote` has not completed its security review and is off unless this block switches it on; every other `Remote` value (isolation level, per-user and per-node caps, wall clock, process, checkout and write bounds) is the provisional one and does not move with it. While it is on, the server logs a warning at start-up naming the items owed before `Remote` may be on by default.
+`crates/shared/manifest/src/profile/remote.rs`. The operator's switch for the `Remote` execution mode, which runs a session's headless role on this server in the Linux sandbox. `Remote` has not completed its security review and is off unless this block switches it on; it also sets the per-user and per-node session caps. Every other `Remote` value (isolation level, wall clock, process, checkout and write bounds) is the provisional one and does not move with it. While it is on, the server logs a warning at start-up naming the items owed before `Remote` may be on by default.
 
 | Key | Type | Required | Default | Meaning |
 |-----|------|----------|---------|---------|
 | `enabled` | bool | no | `false` | Offer `Remote` and accept `Remote` starts. Off, the mode report gives `Remote` as unavailable with `NotEnabledOnThisInstance`. |
 | `cgroup_parent` | path | no | absent | The cgroup v2 directory delegated to this server; each role's process tree runs in a leaf of its own under it. With none, `Remote` is reported unavailable and every start is refused `IsolationUnavailable`. |
+| `per_user_sessions` | integer, 1 to 256 | no | `2` | How many `Remote` sessions one person may hold at once. A session counts while it is running, awaiting approval or idle (a chat left open after its reply), and stops counting when it ends. A start past the cap is refused `429 Too Many Requests` with `error_key` `remote_user_at_limit`; ending a session frees its place. |
+| `per_node_sessions` | integer, 1 to 256 | no | `8` | How many `Remote` roles this node runs at once. A start past it is refused `429` with `error_key` `remote_node_at_limit`. Must be at least `per_user_sessions`. |
 
 `Remote` is offered only on a Linux node whose kernel provides every guarantee a role needs: Landlock (ABI 6 for signal scoping), seccomp, user and network namespaces, and the delegated cgroup above. A node that lacks one reports `Remote` unavailable and logs which guarantees are missing; it is never started weaker.
 
@@ -613,7 +615,11 @@ observability:
 remote:
   enabled: true
   cgroup_parent: /sys/fs/cgroup/systemprompt
+  per_user_sessions: 4
+  per_node_sessions: 16
 ```
+
+A cap of `0`, a cap above `256`, or a `per_user_sessions` above `per_node_sessions` fails profile validation with an error naming the field.
 
 ## `${VAR}` interpolation
 

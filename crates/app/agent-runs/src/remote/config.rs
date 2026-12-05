@@ -1,12 +1,12 @@
 //! [`RemoteRuntimeConfig`]: every provisional value of the `Remote` runtime in
 //! one place.
 //!
-//! The isolation level, the per-user and per-node caps, the wall clock and
-//! the approval timeout are decisions reserved to people. Until they are
-//! made, [`RemoteRuntimeConfig::provisional`] holds the values the
-//! architecture gives: the `Sandbox` floor (the only level a node without a
-//! container or virtual-machine launcher can start), two concurrent sessions
-//! per user, eight per node, thirty minutes per session, the governance
+//! The isolation level, the wall clock and the approval timeout are
+//! decisions reserved to people. Until they are made,
+//! [`RemoteRuntimeConfig::provisional`] holds the values the architecture
+//! gives: the `Sandbox` floor (the only level a node without a container or
+//! virtual-machine launcher can start), the profile's default per-user and
+//! per-node caps (two and eight), thirty minutes per session, the governance
 //! store's fifteen-minute approval timeout, a checkout of at most one GiB
 //! that takes at most five minutes per step, and at most one GiB written by
 //! the role into its workspace and data root together while it runs.
@@ -22,10 +22,11 @@
 //! this server; each role's process tree gets a leaf of its own under it. A
 //! node with none cannot bound a role's tree, so it cannot start `Remote`.
 //!
-//! The operator sets both in the profile's `remote:` block
-//! ([`RemoteProfile`]), applied by [`RemoteRuntimeConfig::with_operator`];
-//! no other value moves with it. [`OWED_BEFORE_DEFAULT`] names what the
-//! security review still owes, logged whenever an operator switches it on.
+//! The operator sets both, and the per-user and per-node session caps, in
+//! the profile's `remote:` block ([`RemoteProfile`]), applied by
+//! [`RemoteRuntimeConfig::with_operator`]; no other value moves with it.
+//! [`OWED_BEFORE_DEFAULT`] names what the security review still owes, logged
+//! whenever an operator switches it on.
 //!
 //! [`ModeUnavailable::NotEnabledOnThisInstance`]: systemprompt_models::sessions::ModeUnavailable::NotEnabledOnThisInstance
 //!
@@ -40,8 +41,6 @@ use systemprompt_manifest::profile::RemoteProfile;
 use systemprompt_models::sessions::{InstanceModePolicy, RemoteIsolation};
 
 const REMOTE_SESSIONS_DIR: &str = "remote-sessions";
-const PROVISIONAL_PER_USER: u32 = 2;
-const PROVISIONAL_PER_NODE: u32 = 8;
 const PROVISIONAL_WALL_CLOCK: Duration = Duration::from_mins(30);
 const PROVISIONAL_APPROVAL_TIMEOUT: Duration = Duration::from_mins(15);
 const PROVISIONAL_PROCESSES: u32 = 256;
@@ -107,8 +106,8 @@ impl RemoteRuntimeConfig {
             cgroup_parent: None,
             isolation: RemoteIsolation::Sandbox,
             modes: InstanceModePolicy::every_mode(),
-            per_user_sessions: PROVISIONAL_PER_USER,
-            per_node_sessions: PROVISIONAL_PER_NODE,
+            per_user_sessions: RemoteProfile::DEFAULT_PER_USER_SESSIONS,
+            per_node_sessions: RemoteProfile::DEFAULT_PER_NODE_SESSIONS,
             wall_clock: PROVISIONAL_WALL_CLOCK,
             approval_timeout: PROVISIONAL_APPROVAL_TIMEOUT,
             process: RoleLimits {
@@ -129,6 +128,8 @@ impl RemoteRuntimeConfig {
     pub fn with_operator(mut self, operator: &RemoteProfile) -> Self {
         self.enabled = operator.enabled;
         self.cgroup_parent.clone_from(&operator.cgroup_parent);
+        self.per_user_sessions = operator.per_user_sessions;
+        self.per_node_sessions = operator.per_node_sessions;
         self
     }
 
