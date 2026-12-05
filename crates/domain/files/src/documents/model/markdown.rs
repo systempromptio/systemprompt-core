@@ -22,7 +22,7 @@ use super::document::DocumentSettings;
 use super::ids::IdSeq;
 use super::inline::InlineBuf;
 use super::layout::CalloutTone;
-use super::markdown_tags::{INLINE_TAGS, heading, tone};
+use super::markdown_tags::{INLINE_TAGS, heading, link_mark, tone};
 use super::rich_text::{Block, BlockKind, MarkKind, RichText};
 
 pub use super::markdown_degrade::degrade;
@@ -80,7 +80,22 @@ struct Builder {
 impl Builder {
     fn locate(&mut self, event: &Event<'_>, range: &Range<usize>) {
         let starts = matches!(event, Event::Start(_));
-        if self.open.is_none() && (starts || matches!(event, Event::Rule)) {
+        let opens = matches!(
+            event,
+            Event::Rule
+                | Event::Start(
+                    Tag::Heading { .. }
+                        | Tag::Paragraph
+                        | Tag::CodeBlock(_)
+                        | Tag::BlockQuote(_)
+                        | Tag::Item
+                        | Tag::List(_)
+                        | Tag::Table(_)
+                        | Tag::Image { .. }
+                        | Tag::FootnoteDefinition(_)
+                )
+        );
+        if self.open.is_none() && opens {
             self.open = Some(range.start);
         }
         self.at = (range.start, if starts { range.start } else { range.end });
@@ -218,10 +233,7 @@ impl Builder {
                 }
             },
             TagEnd::FootnoteDefinition => self.footnote = None,
-            TagEnd::MetadataBlock(_) => {
-                self.metadata = false;
-                self.open = None;
-            },
+            TagEnd::MetadataBlock(_) => self.metadata = false,
             TagEnd::List(_) => {
                 self.lists.pop();
             },
@@ -283,16 +295,4 @@ impl Builder {
             .push(Block::new(self.ids.next_id(), kind, String::new()));
         self.span();
     }
-}
-
-fn link_mark(dest: &str) -> MarkKind {
-    let mention = dest
-        .strip_prefix(super::inline::MENTION_SCHEME)
-        .map(|subject| MarkKind::Mention {
-            subject: subject.to_owned(),
-        })
-        .filter(|kind| kind.mention_subject().is_some_and(|parsed| parsed.is_ok()));
-    mention.unwrap_or_else(|| MarkKind::Link {
-        href: dest.to_owned(),
-    })
 }

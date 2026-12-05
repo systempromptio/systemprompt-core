@@ -109,3 +109,14 @@ fn outline_paths_never_reuse_the_line_or_retired_block_names() {
         }
     }
 }
+
+#[test]
+fn a_top_level_html_block_does_not_widen_the_next_block_lines() {
+    let source = "<div>\nraw\n</div>\n\n# Title\n\nBody text.\n";
+    let projection = MarkdownCodec.project(source.as_bytes()).expect("project");
+    let heading = projection
+        .nodes()
+        .find(|node| node.kind == NodeKind::Heading { level: 1 })
+        .expect("heading");
+    assert_eq!(heading.attrs.get("lines").map(String::as_str), Some("5-5"));
+}
