@@ -5,7 +5,9 @@
 //! family is revoked and the refresh refused. It is also rotated only for a
 //! caller that presents that key's secret beside it (the `device_pat` form
 //! field), so a refresh token taken off the device is refused on its own. A
-//! refused presentation consumes nothing and leaves the family standing.
+//! refused presentation consumes nothing, leaves the family standing and
+//! answers exactly what an unknown refresh token answers; the reason is logged
+//! only.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -66,8 +68,8 @@ impl TokenIssuanceOrchestrator<'_> {
             presented = presented.is_some(),
             "Refresh refused: the device key this session is bound to was not presented"
         );
-        Err(IssuanceError::InvalidGrant {
-            reason: "The device key this session is bound to was not presented".to_owned(),
+        Err(IssuanceError::InvalidRefreshToken {
+            reason: "Invalid refresh token".to_owned(),
         })
     }
 }

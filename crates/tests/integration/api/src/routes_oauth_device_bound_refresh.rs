@@ -2,7 +2,8 @@
 //! present the device key the link issued, over the real router: the refresh
 //! token alone is refused, so is one presented with another device's key or
 //! with a string that is no key, and none of these refusals consumes the token
-//! or ends the family, so the device that holds both still renews.
+//! or ends the family, so the device that holds both still renews. Each
+//! refusal answers what an unknown refresh token answers.
 
 use axum::body::Body;
 use axum::http::{Method, Request, StatusCode, header};
@@ -102,5 +103,25 @@ async fn a_string_that_is_no_key_is_refused() -> anyhow::Result<()> {
     }
     let (status, renewed) = refresh_holding(&p, &device.refresh, &device.pat).await?;
     assert_eq!(status, StatusCode::OK, "{renewed}");
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_refusal_for_the_missing_key_reads_as_an_unknown_token() -> anyhow::Result<()> {
+    let p = person(true).await?;
+    let device = signed_in(&p).await?;
+
+    let (unknown_status, unknown) = refresh_holding(&p, "rt-unknown", &device.pat).await?;
+    let (alone_status, alone) = refresh(&p, &device.refresh).await?;
+    let (wrong_status, wrong) = refresh_holding(&p, &device.refresh, "sp_not-a-key").await?;
+
+    for (status, refused) in [(alone_status, &alone), (wrong_status, &wrong)] {
+        assert_eq!(status, unknown_status, "{refused}");
+        assert_eq!(refused["error"], unknown["error"], "{refused}");
+        assert_eq!(
+            refused["error_description"], unknown["error_description"],
+            "{refused}"
+        );
+    }
     Ok(())
 }
