@@ -1,9 +1,10 @@
-//! [`ReplayService::dry_run`]: replays the brain consumer's events of a
-//! window under a chosen pipeline version on one transaction that is
-//! always rolled back, then diffs every fact a stored candidate landed on,
-//! unchanged ones included, against the stored ones. Extraction model calls do
-//! happen, capped by `max_events` and a share of the daily token budget;
-//! nothing they record survives.
+//! [`ReplayService::dry_run`]: replays the events a [`ReplayScope`] owns
+//! over a window, on the declarations and under the pipeline version a
+//! [`DryRun`] supplies, on one transaction that is always rolled back, then
+//! diffs every fact a stored candidate landed on, unchanged ones included,
+//! against the stored ones. Extraction model calls do happen, capped by
+//! `max_events` and an eighth of the daily token budget per run (a proposal
+//! replay is two runs); nothing they record survives.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -17,19 +18,62 @@ use systemprompt_events::services::durable::{OutboxConsumer, OutboxReplayWindow,
 use systemprompt_extension::brain::{AnalysisWindow, BrainModelClient};
 use systemprompt_identifiers::{BrainFactId, PipelineVersion};
 use systemprompt_manifest::profile::BrainProfile;
-use systemprompt_models::brain::{BRAIN_CONSUMER, BRAIN_EVENT_VERSION, BrainEvent};
+use systemprompt_models::brain::{
+    BRAIN_CONSUMER, BRAIN_EVENT_VERSION, BrainDocs, BrainEvent, ProposalBody, ReplayReport,
+    SynonymsDoc,
+};
 
 use super::budget::CountingModel;
-use super::diff::{self, ReplayReport};
+use super::diff;
 use super::store::ReplayRepository;
 use crate::error::BrainResult;
 use crate::pipeline::{BatchContext, BrainPipeline, PipelineSeams, ProcessOutcome};
-use crate::plane::load_declared_state;
 use crate::repository::BrainRepositories;
 
 const PAGE: i64 = 100;
 const DEFAULT_MAX_EVENTS: u64 = 500;
-const BUDGET_SHARE: u64 = 4;
+const BUDGET_SHARE: u64 = 8;
+
+/// The events a replay may read. Proposals and the brain declarations they
+/// change are installation-wide, so every proposal owns exactly the
+/// installation's brain consumer stream; the outbox read is filtered to that
+/// consumer and an event addressed to any other consumer is never read.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ReplayScope {
+    Installation,
+}
+
+impl ReplayScope {
+    #[must_use]
+    pub const fn of(body: &ProposalBody) -> Self {
+        match body {
+            ProposalBody::Bloat(_)
+            | ProposalBody::Relevance(_)
+            | ProposalBody::Coverage(_)
+            | ProposalBody::Extension { .. } => Self::Installation,
+        }
+    }
+
+    #[must_use]
+    pub const fn consumer(self) -> &'static str {
+        match self {
+            Self::Installation => BRAIN_CONSUMER,
+        }
+    }
+}
+
+/// One dry run's inputs: the window and scope it reads, the declarations it
+/// runs on, the version it reports and an optional event cap below the
+/// service's own.
+#[derive(Debug, Clone)]
+pub struct DryRun {
+    pub window: AnalysisWindow,
+    pub scope: ReplayScope,
+    pub docs: BrainDocs,
+    pub synonyms: SynonymsDoc,
+    pub version: PipelineVersion,
+    pub event_cap: Option<u64>,
+}
 
 /// Dry-runs the pipeline over past events; owns nothing it writes.
 #[derive(Debug, Clone)]
@@ -66,10 +110,18 @@ impl ReplayService {
 
     pub async fn dry_run(
         &self,
-        window: AnalysisWindow,
-        version: PipelineVersion,
+        run: DryRun,
         model: Arc<dyn BrainModelClient>,
     ) -> BrainResult<ReplayReport> {
+        let DryRun {
+            window,
+            scope,
+            docs,
+            synonyms,
+            version,
+            event_cap,
+        } = run;
+        let max_events = event_cap.map_or(self.max_events, |cap| cap.min(self.max_events));
         let budget = self.profile.extraction.daily_token_budget / BUDGET_SHARE;
         let counting = Arc::new(CountingModel::new(model, budget));
         let client: Arc<dyn BrainModelClient> = Arc::<CountingModel>::clone(&counting);
@@ -82,12 +134,13 @@ impl ReplayService {
             landed: BTreeSet::new(),
         };
         let mut tx = self.repos.write_pool().begin().await?;
-        let docs = load_declared_state(&mut tx).await?.docs();
-        let ctx = BatchContext::from_docs(docs, version, Utc::now());
+        let ctx = BatchContext::from_docs(docs, version, Utc::now()).with_synonyms(synonyms);
         let run = Run {
             pipeline: &pipeline,
             ctx: &ctx,
             counting: &counting,
+            scope,
+            max_events,
         };
         let replayed = self
             .replay_pages(&run, &mut tx, window, &mut progress)
@@ -123,13 +176,16 @@ impl ReplayService {
             after: None,
         };
         loop {
-            let items = self.outbox.replay_window(BRAIN_CONSUMER, &page).await?;
+            let items = self
+                .outbox
+                .replay_window(run.scope.consumer(), &page)
+                .await?;
             let Some(last) = items.last() else {
                 return Ok(());
             };
             page.after = Some(last.id.clone());
             for item in &items {
-                if progress.report.events >= self.max_events || run.counting.exhausted() {
+                if progress.report.events >= run.max_events || run.counting.exhausted() {
                     progress.report.truncated = true;
                     return Ok(());
                 }
@@ -148,6 +204,8 @@ struct Run<'a> {
     pipeline: &'a BrainPipeline,
     ctx: &'a BatchContext,
     counting: &'a CountingModel,
+    scope: ReplayScope,
+    max_events: u64,
 }
 
 impl Run<'_> {

@@ -1,0 +1,4 @@
+[root]
+section = "Fixed"
+area = "Brain proposal replay"
+text = "Replaying a brain proposal applies the proposal: the window is run on the live declarations and again with the proposal overlaid (a retired kind removed, importance weights scaled), under a derived, unrecorded pipeline version, and the report sets the two runs side by side. A replay with the same proposal, window and live version returns the stored report without spending tokens, and the dry run now loads synonyms like the drain does."

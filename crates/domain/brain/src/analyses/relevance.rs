@@ -8,14 +8,13 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use serde::{Deserialize, Serialize};
 use systemprompt_extension::brain::{AnalysisWindow, BrainAnalysis, BrainAnalysisError};
-use systemprompt_identifiers::{FactKindId, WorkflowId};
-use systemprompt_models::brain::{ProposalDraft, ProposalKind};
+use systemprompt_models::brain::{
+    ProposalBody, ProposalDraft, RELEVANCE_ANALYSIS, RelevanceDiff, WeightAdjustment,
+};
 
 use super::store::{AnalysisRepository, WorkflowKindUsage};
 
-pub const RELEVANCE_ANALYSIS: &str = "relevance";
 pub const IMPORTANCE_DOC: &str = "importance.yaml";
 
 /// Citation rates outside `low..=high`, over at least `min_injections`
@@ -37,22 +36,6 @@ impl Default for RelevanceThresholds {
             step: 0.5,
         }
     }
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct WeightAdjustment {
-    pub workflow: Option<WorkflowId>,
-    pub kind: FactKindId,
-    pub injected: i64,
-    pub cited: i64,
-    pub cite_rate: f64,
-    pub weight_factor: f64,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct RelevanceDiff {
-    pub target: String,
-    pub adjustments: Vec<WeightAdjustment>,
 }
 
 #[must_use]
@@ -82,32 +65,29 @@ pub fn weight_adjustment(
     })
 }
 
+#[must_use]
 pub fn relevance_drafts(
     usage: &[WorkflowKindUsage],
     thresholds: RelevanceThresholds,
-) -> Result<Vec<ProposalDraft>, serde_json::Error> {
+) -> Vec<ProposalDraft> {
     let adjustments: Vec<WeightAdjustment> = usage
         .iter()
         .filter_map(|u| weight_adjustment(u, thresholds))
         .collect();
     if adjustments.is_empty() {
-        return Ok(Vec::new());
+        return Vec::new();
     }
     let summary = format!(
         "Adjust {} importance weights by citation rate per workflow and kind",
         adjustments.len()
     );
-    let diff = RelevanceDiff {
-        target: IMPORTANCE_DOC.to_owned(),
-        adjustments,
-    };
-    Ok(vec![ProposalDraft {
-        analysis: RELEVANCE_ANALYSIS.to_owned(),
-        kind: ProposalKind::ConfigDiff,
+    vec![ProposalDraft {
         summary,
-        // JSON: the proposal body column stores the typed diff.
-        body: serde_json::to_value(diff)?,
-    }])
+        body: ProposalBody::Relevance(RelevanceDiff {
+            target: IMPORTANCE_DOC.to_owned(),
+            adjustments,
+        }),
+    }]
 }
 
 /// Drafts weight adjustments from injected versus cited counts.
@@ -135,9 +115,6 @@ impl BrainAnalysis for RelevanceAnalysis {
         window: AnalysisWindow,
     ) -> Result<Vec<ProposalDraft>, BrainAnalysisError> {
         let usage = self.store.workflow_kind_usage(window).await?;
-        relevance_drafts(&usage, self.thresholds).map_err(|e| BrainAnalysisError::Other {
-            analysis: RELEVANCE_ANALYSIS,
-            source: Box::new(e),
-        })
+        Ok(relevance_drafts(&usage, self.thresholds))
     }
 }

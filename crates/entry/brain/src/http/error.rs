@@ -1,8 +1,10 @@
 //! [`BrainHttpError`]: the one mapping of brain failures onto the HTTP error envelope.
 //!
 //! An unknown fact is 404, a refused action 403, an erased identity or an
-//! action the fact's state refuses 409, an undeclared kind or an invalid
-//! subject, statement, fields or filter 422, each with its `error_key`. A
+//! action the fact's state refuses 409, an undeclared kind, an invalid
+//! subject, statement, fields or filter, or a proposal that cannot be
+//! replayed 422, each with its `error_key`. Replay without a configured
+//! replay service is 503 `replay_unavailable`. A
 //! storage, outbox or notification failure is a fixed 503 body and any
 //! other failure the fixed 500 body, with the cause logged once by
 //! [`ApiHttpError`]. A failed role or subject-attribute lookup is the fixed 500
@@ -64,6 +66,13 @@ impl From<BrainError> for BrainHttpError {
             },
             BrainError::ProposalNotFound(_) => {
                 ApiError::not_found(error.to_string()).with_error_key("proposal_not_found")
+            },
+            BrainError::ReplayUnavailable => {
+                ApiError::service_unavailable("brain replay is unavailable")
+                    .with_error_key("replay_unavailable")
+            },
+            BrainError::ProposalUnreplayable { .. } => {
+                invalid(error.to_string(), "proposal_unreplayable")
             },
             BrainError::Forbidden { .. } => {
                 ApiError::forbidden(error.to_string()).with_error_key("brain_forbidden")

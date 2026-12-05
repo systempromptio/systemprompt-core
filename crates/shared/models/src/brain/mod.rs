@@ -29,8 +29,10 @@ pub mod kind_decl;
 pub mod outcome;
 pub mod payload;
 pub mod proposal;
+pub mod proposal_body;
 pub mod recall;
 pub mod recall_query;
+pub mod replay;
 pub mod revision;
 pub mod scope;
 pub mod source;
@@ -66,9 +68,18 @@ pub use payload::{
     CommentAnchorRef, CommentReopened, CommentResolved, RevisionLanded, SessionTurnClosed,
 };
 pub use proposal::{BrainProposal, ProposalDraft, ProposalKind, ProposalStatus};
+pub use proposal_body::{
+    BLOAT_ANALYSIS, BloatAction, BloatDiff, COVERAGE_ANALYSIS, CoverageAction, CoverageNote,
+    ProposalBody, ProposalBodyError, RELEVANCE_ANALYSIS, RelevanceDiff, StoredBody,
+    WeightAdjustment,
+};
 pub use recall::{
     FactRef, InjectionPlan, RecallAudit, RecallCtx, RecallQuery, RecallRerank, RerankedFact,
     RetrievalTier, ScoredFact, StoredBlock, TierRank, WithheldFact, WithheldReason,
+};
+pub use replay::{
+    ChangeCounts, ChangeDelta, CountDelta, OverlayEffect, ProposalReplayReport, ReplayChange,
+    ReplayKey, ReplayReport, WeightEffect,
 };
 pub use revision::{FactRevision, RevisionChange};
 pub use scope::{FactScope, ScopeLevel, UnknownScopeLevel};

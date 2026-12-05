@@ -17,18 +17,16 @@ pub mod coverage;
 pub mod relevance;
 pub mod store;
 
-pub use bloat::{BLOAT_ANALYSIS, BloatAction, BloatAnalysis, BloatDiff, BloatThresholds};
-pub use coverage::{COVERAGE_ANALYSIS, CoverageAnalysis, CoverageNote, CoverageThresholds};
-pub use relevance::{
-    RELEVANCE_ANALYSIS, RelevanceAnalysis, RelevanceDiff, RelevanceThresholds, WeightAdjustment,
-};
+pub use bloat::{BloatAnalysis, BloatThresholds};
+pub use coverage::{CoverageAnalysis, CoverageThresholds};
+pub use relevance::{RelevanceAnalysis, RelevanceThresholds};
 pub use store::{AnalysisRepository, KindUsage, ProjectRecalls, WorkflowKindUsage};
 
 use systemprompt_models::brain::{BrainProposal, ProposalDraft};
 
 #[must_use]
 pub fn same_proposal(draft: &ProposalDraft, open: &BrainProposal) -> bool {
-    draft.analysis == open.analysis && draft.kind == open.kind && draft.body == open.body
+    draft.body == open.body
 }
 
 #[must_use]
@@ -36,9 +34,7 @@ pub fn fresh_drafts(drafts: Vec<ProposalDraft>, open: &[BrainProposal]) -> Vec<P
     let mut fresh: Vec<ProposalDraft> = Vec::with_capacity(drafts.len());
     for draft in drafts {
         let stored = open.iter().any(|o| same_proposal(&draft, o));
-        let repeated = fresh
-            .iter()
-            .any(|f| f.analysis == draft.analysis && f.kind == draft.kind && f.body == draft.body);
+        let repeated = fresh.iter().any(|f| f.body == draft.body);
         if !stored && !repeated {
             fresh.push(draft);
         }
