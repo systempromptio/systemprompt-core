@@ -3,9 +3,12 @@
 //!
 //! The caller has already checked the viewer sees the document and read its
 //! manifest. Then: the call's admission ([`super::admit`]), the viewer's
-//! cache for a read, and the server's tool list as the viewer, which says
-//! whether the tool is a read (`readOnlyHint: true`) or a write; a write
-//! runs only on an approval of exactly this call, which the call spends.
+//! cache for a read, and the server's tool list as the viewer. A tool is a
+//! read only when the operator's policy lists it in the server's `reads` and
+//! the server does not mark it a write (`readOnlyHint: false` or
+//! `destructiveHint: true`); the server's hint never makes a read. Every
+//! other tool is a write, which runs only on an approval of exactly this
+//! call, which the call spends.
 //! Every admitted or refused call writes one audit row holding the outcome
 //! (`ok`, `cached` or the refusal key) and the duration, never the input or
 //! the result. A denial drops the viewer's cached reads from that server, so
@@ -229,7 +232,7 @@ async fn in_session(
             "the server lists no such tool for this viewer",
         ));
     };
-    let read = listed.read_only;
+    let read = call.live.reads(&request.server, &request.tool, listed.hint);
     if !read {
         spend_approval(call, request, key).await?;
     }

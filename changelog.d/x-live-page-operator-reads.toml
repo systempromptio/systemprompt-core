@@ -1,0 +1,19 @@
+[root]
+section = "Changed"
+area = "Documents"
+text = "A live page calls a tool without a per-call approval only when the operator lists it in the server's optional `reads` in `documents/live-pages.yaml` and the server does not mark it a write (`readOnlyHint: false` or `destructiveHint: true`); the viewer's consent is still required, and every other tool, an unknown or renamed one included, stays a write. A server's `readOnlyHint` never makes a read."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Added"
+text = "`ai::tools::McpToolHint` (`Unmarked`, `ReadOnly`, `Writes`) with `from_annotations` and `admits_read`; `LivePagesPolicy::lists_read` and the policy's optional per-server `reads` list."
+
+[[crate]]
+name = "systemprompt-mcp"
+section = "Added"
+text = "`McpClient::list_tools_hinted` returns each tool with the `McpToolHint` read from its annotations."
+
+[[crate]]
+name = "systemprompt-documents"
+section = "Breaking"
+text = "`ListedTool::read_only` is replaced by `ListedTool::hint: McpToolHint`; a call is a read only when `LivePages::reads` holds (operator-listed and not hinted a write). Migrate an implementor of `LivePageTools` by setting `hint` from the server's annotations, or `McpToolHint::Unmarked`."

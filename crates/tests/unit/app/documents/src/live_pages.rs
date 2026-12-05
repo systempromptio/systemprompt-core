@@ -11,6 +11,7 @@ use systemprompt_documents::live_pages::{
     is_whole_page, run_call, scope_states, servers_in,
 };
 use systemprompt_identifiers::{DocumentId, DocumentRevisionId, McpServerId, McpToolName, UserId};
+use systemprompt_models::ai::tools::McpToolHint;
 use systemprompt_models::auth::AuthenticatedUser;
 use systemprompt_models::documents::live_pages::{
     ApproveRequest, CacheOption, CacheTuning, CallRequest, Capabilities, ConsentState,
@@ -18,7 +19,7 @@ use systemprompt_models::documents::live_pages::{
 };
 use systemprompt_models::documents::{AccessLevel, DocumentFormat};
 
-const POLICY: &str = "live_pages:\n  servers:\n    crm:\n      tools: [lookup, update]\n      display_name: CRM\n    open:\n      tools: all\n";
+const POLICY: &str = "live_pages:\n  servers:\n    crm:\n      tools: [lookup, update, peek, sneak, risky]\n      reads: [lookup, peek, risky, drop]\n      display_name: CRM\n    open:\n      tools: all\n";
 
 fn server(name: &str) -> McpServerId {
     McpServerId::new(name)
@@ -399,11 +400,23 @@ impl LivePageTools for Tools {
         Ok(vec![
             ListedTool {
                 name: tool("lookup"),
-                read_only: true,
+                hint: McpToolHint::ReadOnly,
             },
             ListedTool {
                 name: tool("update"),
-                read_only: false,
+                hint: McpToolHint::Unmarked,
+            },
+            ListedTool {
+                name: tool("peek"),
+                hint: McpToolHint::Unmarked,
+            },
+            ListedTool {
+                name: tool("sneak"),
+                hint: McpToolHint::ReadOnly,
+            },
+            ListedTool {
+                name: tool("risky"),
+                hint: McpToolHint::Writes,
             },
         ])
     }
@@ -529,4 +542,122 @@ async fn an_unavailable_store_makes_no_page_live() {
         .await
         .expect_err("nothing declared");
     assert_eq!(refused.code, LivePageCode::NotInManifest);
+}
+
+#[test]
+fn reads_come_from_the_operator_and_the_hint_only_narrows() {
+    let policy = LivePagesPolicy::parse(POLICY).expect("policy parses");
+    assert!(policy.lists_read(&server("crm"), &tool("lookup")));
+    assert!(policy.lists_read(&server("crm"), &tool("peek")));
+    assert!(!policy.lists_read(&server("crm"), &tool("update")));
+    assert!(!policy.lists_read(&server("crm"), &tool("sneak")));
+    assert!(!policy.lists_read(&server("crm"), &tool("drop")));
+    assert!(!policy.lists_read(&server("open"), &tool("lookup")));
+    assert!(!policy.lists_read(&server("nowhere"), &tool("lookup")));
+    assert!(!LivePagesPolicy::default().lists_read(&server("crm"), &tool("lookup")));
+    let live = live();
+    assert!(live.reads(&server("crm"), &tool("peek"), McpToolHint::Unmarked));
+    assert!(live.reads(&server("crm"), &tool("lookup"), McpToolHint::ReadOnly));
+    assert!(!live.reads(&server("crm"), &tool("risky"), McpToolHint::Writes));
+    assert!(!live.reads(&server("crm"), &tool("sneak"), McpToolHint::ReadOnly));
+    assert!(!live.reads(&server("crm"), &tool("renamed"), McpToolHint::ReadOnly));
+}
+
+#[test]
+fn a_tool_hint_reads_the_annotations() {
+    assert_eq!(
+        McpToolHint::from_annotations(None, None),
+        McpToolHint::Unmarked
+    );
+    assert_eq!(
+        McpToolHint::from_annotations(Some(true), None),
+        McpToolHint::ReadOnly
+    );
+    assert_eq!(
+        McpToolHint::from_annotations(Some(true), Some(false)),
+        McpToolHint::ReadOnly
+    );
+    assert_eq!(
+        McpToolHint::from_annotations(Some(false), None),
+        McpToolHint::Writes
+    );
+    assert_eq!(
+        McpToolHint::from_annotations(Some(true), Some(true)),
+        McpToolHint::Writes
+    );
+    assert_eq!(
+        McpToolHint::from_annotations(None, Some(true)),
+        McpToolHint::Writes
+    );
+    assert!(McpToolHint::Unmarked.admits_read());
+    assert!(McpToolHint::ReadOnly.admits_read());
+    assert!(!McpToolHint::Writes.admits_read());
+}
+
+#[test]
+fn a_policy_without_reads_parses_and_lists_none() {
+    let policy = LivePagesPolicy::parse("live_pages:\n  servers:\n    crm:\n      tools: all\n")
+        .expect("policy parses");
+    assert!(policy.allows(&server("crm"), &tool("lookup")));
+    assert!(!policy.lists_read(&server("crm"), &tool("lookup")));
+    let every = LivePagesPolicy::parse(
+        "live_pages:\n  servers:\n    crm:\n      tools: all\n      reads: [lookup]\n",
+    )
+    .expect("policy parses");
+    assert!(every.lists_read(&server("crm"), &tool("lookup")));
+    assert!(!every.lists_read(&server("crm"), &tool("other")));
+}
+
+#[tokio::test]
+async fn only_an_operator_read_the_server_does_not_mark_a_write_skips_approval() {
+    let live = live();
+    let manifest = Capabilities::parse(
+        r#"{"mcp":{"servers":[{"server":"crm","tools":["peek","sneak","risky"]}]}}"#,
+    )
+    .expect("manifest parses");
+    let store = Memory {
+        consents: vec![granted("crm", true)],
+        ..Memory::default()
+    };
+    let user = viewer();
+    let document = DocumentId::generate();
+    let call = LivePageCall {
+        live: &live,
+        store: &store,
+        tools: &Tools,
+        viewer: &user,
+        session: None,
+        document: &document,
+        manifest: Some(&manifest),
+    };
+    let now = Utc::now();
+    run_call(call, &request("peek", None, None), now)
+        .await
+        .expect("an operator read with no hint runs without approval");
+    assert_eq!(
+        run_call(call, &request("sneak", None, None), now)
+            .await
+            .expect_err("a server's read-only claim is not trusted")
+            .code,
+        LivePageCode::ApprovalRequired
+    );
+    assert_eq!(
+        run_call(call, &request("risky", None, None), now)
+            .await
+            .expect_err("a server-marked write narrows an operator read")
+            .code,
+        LivePageCode::ApprovalRequired
+    );
+    let unconsented = Memory::default();
+    let call = LivePageCall {
+        store: &unconsented,
+        ..call
+    };
+    assert_eq!(
+        run_call(call, &request("peek", None, None), now)
+            .await
+            .expect_err("a read still needs the viewer's consent")
+            .code,
+        LivePageCode::ApprovalRequired
+    );
 }

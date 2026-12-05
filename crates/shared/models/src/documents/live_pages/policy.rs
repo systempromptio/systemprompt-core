@@ -5,7 +5,11 @@
 //! not name is closed to every page, and so is every server when the file is
 //! missing ([`LivePagesPolicy::default`]). A tool outside a server's list is
 //! answered `blocked_by_policy` at call time and refused at declaration time.
-//! A server's optional `display_name` is the name its viewer is shown.
+//! A server's optional `display_name` is the name its viewer is shown. A
+//! server's optional `reads` names the allowed tools the operator vouches
+//! for as reads: a page calls them with the viewer's consent and no
+//! per-call approval. Every other tool, an unknown or renamed one included,
+//! is a write; absent `reads` means none.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -23,6 +27,7 @@ pub const POLICY_FILE: &str = "live-pages.yaml";
 pub struct LivePagesPolicy {
     servers: BTreeMap<McpServerId, Allowed>,
     names: BTreeMap<McpServerId, String>,
+    reads: BTreeMap<McpServerId, BTreeSet<McpToolName>>,
 }
 
 #[derive(Debug, Clone)]
@@ -57,6 +62,8 @@ struct ServerRule {
     tools: ToolRule,
     #[serde(default)]
     display_name: Option<String>,
+    #[serde(default)]
+    reads: Vec<McpToolName>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -77,11 +84,15 @@ impl LivePagesPolicy {
         let file: PolicyFile = serde_yaml::from_str(text)?;
         let mut servers = BTreeMap::new();
         let mut names = BTreeMap::new();
+        let mut reads = BTreeMap::new();
         for (server, rule) in file.live_pages.servers {
             if let Some(name) = rule.display_name.as_deref().map(str::trim)
                 && !name.is_empty()
             {
                 names.insert(server.clone(), name.to_owned());
+            }
+            if !rule.reads.is_empty() {
+                reads.insert(server.clone(), rule.reads.into_iter().collect());
             }
             let allowed = match rule.tools {
                 ToolRule::Every(EveryTool::All) => Allowed::Every,
@@ -89,7 +100,11 @@ impl LivePagesPolicy {
             };
             servers.insert(server, allowed);
         }
-        Ok(Self { servers, names })
+        Ok(Self {
+            servers,
+            names,
+            reads,
+        })
     }
 
     #[must_use]
@@ -109,5 +124,14 @@ impl LivePagesPolicy {
             Some(Allowed::Listed(tools)) => tools.contains(tool),
             None => false,
         }
+    }
+
+    #[must_use]
+    pub fn lists_read(&self, server: &McpServerId, tool: &McpToolName) -> bool {
+        self.allows(server, tool)
+            && self
+                .reads
+                .get(server)
+                .is_some_and(|reads| reads.contains(tool))
     }
 }

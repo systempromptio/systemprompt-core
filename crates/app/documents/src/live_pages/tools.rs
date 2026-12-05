@@ -17,6 +17,7 @@ use std::sync::Arc;
 use serde_json::Value;
 use systemprompt_identifiers::{McpServerId, McpToolName};
 use systemprompt_models::RequestContext;
+use systemprompt_models::ai::tools::McpToolHint;
 use systemprompt_models::auth::AuthenticatedUser;
 
 use super::LivePageRefusal;
@@ -24,11 +25,12 @@ use super::LivePageRefusal;
 /// The live-page tool seam as a host holds it.
 pub type DynLivePageTools = Arc<dyn LivePageTools>;
 
-/// A tool a server lists for the viewer.
+/// A tool a server lists for the viewer, with the server's own hint about
+/// its effects.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ListedTool {
     pub name: McpToolName,
-    pub read_only: bool,
+    pub hint: McpToolHint,
 }
 
 /// The person a call is made as: their account and, when the request carries

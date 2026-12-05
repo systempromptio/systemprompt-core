@@ -13,6 +13,7 @@
 use std::collections::BTreeMap;
 
 use systemprompt_identifiers::{McpServerId, McpToolName};
+use systemprompt_models::ai::tools::McpToolHint;
 use systemprompt_models::auth::AuthenticatedUser;
 use systemprompt_models::documents::live_pages::{
     Capabilities, LivePageCode, LivePagesPolicy, ServerName,
@@ -59,6 +60,11 @@ impl LivePages {
     #[must_use]
     pub fn allows(&self, server: &McpServerId, tool: &McpToolName) -> bool {
         self.policy.allows(server, tool)
+    }
+
+    #[must_use]
+    pub fn reads(&self, server: &McpServerId, tool: &McpToolName, hint: McpToolHint) -> bool {
+        self.policy.lists_read(server, tool) && hint.admits_read()
     }
 
     #[must_use]

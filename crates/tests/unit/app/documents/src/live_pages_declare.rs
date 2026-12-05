@@ -15,6 +15,7 @@ use systemprompt_identifiers::{
     AgentName, ContextId, DocumentId, McpServerId, McpToolName, SessionId, TraceId, UserId,
 };
 use systemprompt_models::RequestContext;
+use systemprompt_models::ai::tools::McpToolHint;
 use systemprompt_models::auth::AuthenticatedUser;
 use systemprompt_models::documents::live_pages::{
     CONTRACT_VERSION, Capabilities, LivePageCode, LivePagesPolicy,
@@ -159,7 +160,7 @@ impl LivePageTools for SessionTools {
         assert_eq!(session.user_id(), &actor.user.id);
         Ok(vec![ListedTool {
             name: McpToolName::new("lookup"),
-            read_only: true,
+            hint: McpToolHint::ReadOnly,
         }])
     }
 }
