@@ -15,7 +15,11 @@
 //! routes. A row whose source is `hand:<file:line>` is mounted by the API
 //! server outside admission and is carried as read from that mount; once a
 //! route with its (method, path) is admitted, the admitted row must equal it
-//! cell for cell.
+//! in every cell but the source, and the owner where [`OWNER_MOVES`] gives
+//! the hand row's path to the member that serves it. The admitted extra cell
+//! is what the set selects: its token gate, its protection layers and its
+//! mount conditions; its body cell names a named body limit and its rate
+//! cells read `-` for an unthrottled route.
 //!
 //! With each member the composition lets be disabled turned off (with the
 //! members that depend on it), the projection equals the full composition's
@@ -30,8 +34,10 @@ use std::collections::BTreeSet;
 
 use systemprompt::{CompositionError, reference};
 use systemprompt_extension::reserved::{BUILTIN_GATEWAY_PREFIXES, INSTALL_CONFERRALS};
-use systemprompt_extension::router::{RouteLimits, full_path};
-use systemprompt_extension::{Admitted, AuthzPolicy, ContextKind};
+use systemprompt_extension::router::{
+    BodyLimit, RouteDef, RouteLimits, RouteSet, TokenGateDecl, full_path,
+};
+use systemprompt_extension::{Admitted, AuthzPolicy, ContextKind, RateBudget};
 use systemprompt_models::auth::UserType;
 use systemprompt_models::modules::ApiPaths;
 
@@ -73,6 +79,63 @@ fn short_type(name: &str) -> String {
     out
 }
 
+const OWNER_MOVES: &[(&str, &str)] = &[
+    ("/.well-known/agent-card.json", "agent-http"),
+    ("/.well-known/agent-cards", "agent-http"),
+    ("/api/public/gateway", "gateway-http"),
+    ("/api/v1/admin/api-keys", "identity-http"),
+    ("/api/v1/consumer", "marketplace-http"),
+    ("/api/v1/core/oauth", "identity-http"),
+    ("/api/v1/core/sso", "identity-http"),
+    ("/api/v1/core/users", "identity-http"),
+    ("/api/v1/document-folders", "files-http"),
+    ("/api/v1/documents", "files-http"),
+    ("/api/v1/internal/links", "documents"),
+    ("/api/v1/issues", "files-http"),
+    ("/api/v1/mcp/executions", "mcp-http"),
+    ("/api/v1/stream", "agent-http"),
+    ("/api/v1/sync", "cloud"),
+    ("/api/v1/uploads", "files-http"),
+    ("/api/v1/webhook", "agent-http"),
+    ("/auth/link-passkey", "identity-http"),
+    ("/s", "files-http"),
+    ("/v1", "gateway-http"),
+    ("/v1/auth/bridge", "identity-http"),
+    ("/v1/bridge/drive", "files-http"),
+];
+
+fn moved_owner(path: &str) -> Option<&'static str> {
+    OWNER_MOVES
+        .iter()
+        .filter(|(prefix, _)| {
+            path.strip_prefix(prefix)
+                .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+        })
+        .max_by_key(|(prefix, _)| prefix.len())
+        .map(|(_, member)| *member)
+}
+
+fn limit_cells(limits: RouteLimits) -> String {
+    let (scope, budget) = if limits.rate.budget == RateBudget::Unthrottled {
+        ("-".to_owned(), "-".to_owned())
+    } else {
+        (
+            limits.rate.scope.to_owned(),
+            format!("{:?}", limits.rate.budget),
+        )
+    };
+    let bearer = if limits.rate.bearer_window {
+        "bearer"
+    } else {
+        "-"
+    };
+    let body = match limits.body {
+        BodyLimit::Named(limit) => limit.label().to_owned(),
+        BodyLimit::Default | BodyLimit::Agent | BodyLimit::Bytes(_) => format!("{:?}", limits.body),
+    };
+    format!("{scope}\t{budget}\t{bearer}\t{body}")
+}
+
 fn spec_cells(policy: AuthzPolicy, context: ContextKind, limits: RouteLimits) -> String {
     let mut allowed: Vec<String> = policy.allowed().iter().map(|t| format!("{t:?}")).collect();
     allowed.sort();
@@ -84,17 +147,51 @@ fn spec_cells(policy: AuthzPolicy, context: ContextKind, limits: RouteLimits) ->
     } else {
         "-"
     };
-    let bearer = if limits.rate.bearer_window {
-        "bearer"
-    } else {
-        "-"
-    };
     format!(
-        "{}\t{verifier}\t{public}\t{context:?}\t{}\t{:?}\t{bearer}\t{:?}",
+        "{}\t{verifier}\t{public}\t{context:?}\t{}",
         dash(allowed.join(",")),
-        limits.rate.scope,
-        limits.rate.budget,
-        limits.body,
+        limit_cells(limits),
+    )
+}
+
+fn extra_cell(set: &RouteSet) -> String {
+    let mut parts: Vec<String> = Vec::new();
+    parts.extend(set.token_gate().map(TokenGateDecl::label));
+    parts.extend(set.layers().iter().map(|layer| format!("layer:{layer:?}")));
+    let conditions: Vec<&str> = set.conditions().iter().map(|c| c.label()).collect();
+    if !conditions.is_empty() {
+        parts.push(conditions.join("&"));
+    }
+    dash(parts.join(";"))
+}
+
+fn route_cells(set: &RouteSet, def: &RouteDef) -> String {
+    let spec = def.spec;
+    let Some(gate) = set.token_gate() else {
+        return format!(
+            "{}\t{}",
+            spec_cells(spec.policy, spec.context, spec.limits),
+            extra_cell(set)
+        );
+    };
+    let mut allowed: Vec<String> = gate
+        .policy()
+        .allowed()
+        .iter()
+        .map(|t| format!("{t:?}"))
+        .collect();
+    allowed.sort();
+    let verifier = spec
+        .policy
+        .handler_verifier()
+        .map_or_else(|| "-".to_owned(), |verifier| format!("{verifier:?}"));
+    format!(
+        "{}\t{verifier}\t-\t{:?}>{:?}\t{}\t{}",
+        dash(allowed.join(",")),
+        spec.context,
+        gate.context,
+        limit_cells(spec.limits),
+        extra_cell(set),
     )
 }
 
@@ -196,11 +293,11 @@ fn admitted_routes(admitted: &Admitted) -> BTreeSet<String> {
         let group = route.set.group();
         route.set.defs().iter().map(move |def| {
             format!(
-                "{}\t{}\t{}\t{group:?}\t{}\t-\t{ADMITTED}",
+                "{}\t{}\t{}\t{group:?}\t{}\t{ADMITTED}",
                 def.method,
                 full_path(base, def.path.as_str()),
                 route.owner.as_str(),
-                spec_cells(def.spec.policy, def.spec.context, def.spec.limits),
+                route_cells(&route.set, def),
             )
         })
     });
@@ -208,12 +305,12 @@ fn admitted_routes(admitted: &Admitted) -> BTreeSet<String> {
         let group = gateway.decl.router.group();
         gateway.decl.router.defs().iter().map(move |def| {
             format!(
-                "{}\t{}{}\t{}\t{group:?}\t{}\t-\t{ADMITTED}",
+                "{}\t{}{}\t{}\t{group:?}\t{}\t{ADMITTED}",
                 def.method,
                 ApiPaths::GATEWAY_BASE,
                 def.path.as_str(),
                 gateway.owner.as_str(),
-                spec_cells(def.spec.policy, def.spec.context, def.spec.limits),
+                route_cells(&gateway.decl.router, def),
             )
         })
     });
@@ -269,6 +366,18 @@ fn without_source(row: &str) -> &str {
 
 fn source(row: &str) -> &str {
     row.rsplit_once('\t').map_or("", |(_, source)| source)
+}
+
+fn as_admitted(row: &str) -> String {
+    let mut cells: Vec<&str> = without_source(row).split('\t').collect();
+    if let Some(member) = moved_owner(column(row, 1))
+        && source(row) != ADMITTED
+        && column(row, 2) == "kernel"
+        && let Some(owner) = cells.get_mut(2)
+    {
+        *owner = member;
+    }
+    format!("{}\t{ADMITTED}", cells.join("\t"))
 }
 
 fn carried() -> BTreeSet<&'static str> {
@@ -340,7 +449,7 @@ fn route_mismatch(admitted: &Admitted, carried: &BTreeSet<&str>) -> Option<Strin
         .copied()
         .filter(|row| in_shape(column(row, 2), carried))
         .filter(|row| source(row) == ADMITTED || live_keys.contains(&route_key(row)))
-        .map(|row| format!("{}\t{ADMITTED}", without_source(row)))
+        .map(as_admitted)
         .collect();
     let mut corrected: BTreeSet<String> = live.clone();
     corrected.extend(
