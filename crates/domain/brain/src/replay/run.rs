@@ -2,9 +2,14 @@
 //! over a window, on the declarations and under the pipeline version a
 //! [`DryRun`] supplies, on one transaction that is always rolled back, then
 //! diffs every fact a stored candidate landed on, unchanged ones included,
-//! against the stored ones. Extraction model calls do happen, capped by
-//! `max_events` and an eighth of the daily token budget per run (a proposal
-//! replay is two runs); nothing they record survives.
+//! against the stored ones.
+//!
+//! Extraction model calls do happen. A run is refused once the day's
+//! extraction budget is spent, and is capped by `max_events` and by an
+//! eighth of the daily token budget or what is left of it, whichever is
+//! smaller (a proposal replay is two runs). Nothing the calls record
+//! survives the rollback except their spend, which is written to the same
+//! token ledger live extraction draws from.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -23,7 +28,7 @@ use systemprompt_models::brain::{
     SynonymsDoc,
 };
 
-use super::budget::CountingModel;
+use super::budget::{CountingModel, record_spend, remaining_budget};
 use super::diff;
 use super::store::ReplayRepository;
 use crate::error::BrainResult;
@@ -34,10 +39,12 @@ const PAGE: i64 = 100;
 const DEFAULT_MAX_EVENTS: u64 = 500;
 const BUDGET_SHARE: u64 = 8;
 
-/// The events a replay may read. Proposals and the brain declarations they
-/// change are installation-wide, so every proposal owns exactly the
-/// installation's brain consumer stream; the outbox read is filtered to that
-/// consumer and an event addressed to any other consumer is never read.
+/// The events a replay may read.
+///
+/// Proposals and the brain declarations they change are installation-wide,
+/// so every proposal owns exactly the installation's brain consumer stream;
+/// the outbox read is filtered to that consumer and an event addressed to
+/// any other consumer is never read.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ReplayScope {
     Installation,
@@ -62,9 +69,10 @@ impl ReplayScope {
     }
 }
 
-/// One dry run's inputs: the window and scope it reads, the declarations it
-/// runs on, the version it reports and an optional event cap below the
-/// service's own.
+/// One dry run's inputs.
+///
+/// The window and scope it reads, the declarations it runs on, the version
+/// it reports and an optional event cap below the service's own.
 #[derive(Debug, Clone)]
 pub struct DryRun {
     pub window: AnalysisWindow,
@@ -122,7 +130,8 @@ impl ReplayService {
             event_cap,
         } = run;
         let max_events = event_cap.map_or(self.max_events, |cap| cap.min(self.max_events));
-        let budget = self.profile.extraction.daily_token_budget / BUDGET_SHARE;
+        let remaining = remaining_budget(self.repos.write_pool(), &self.profile).await?;
+        let budget = (self.profile.extraction.daily_token_budget / BUDGET_SHARE).min(remaining);
         let counting = Arc::new(CountingModel::new(model, budget));
         let client: Arc<dyn BrainModelClient> = Arc::<CountingModel>::clone(&counting);
         let pipeline =
@@ -151,10 +160,12 @@ impl ReplayService {
             Ok(()) => ReplayRepository::facts_in_transaction(&mut tx, &landed).await,
             Err(error) => {
                 tx.rollback().await?;
+                record_spend(self.repos.write_pool(), &counting, &report.pipeline_version).await?;
                 return Err(error);
             },
         };
         tx.rollback().await?;
+        record_spend(self.repos.write_pool(), &counting, &report.pipeline_version).await?;
         let written = written?;
         let stored = ReplayRepository::stored(self.repos.read_pool(), &written).await?;
         diff::tally(&mut report, &written, &stored);
@@ -251,8 +262,7 @@ fn decode(item: &ReplayItem) -> Option<BrainEvent> {
     serde_json::from_value(item.fact.data.clone()).ok()
 }
 
-/// A replay service with the model client its dry runs call, as a
-/// `BrainService` holds it.
+/// A replay service with the model client its dry runs call.
 #[derive(Clone)]
 pub struct ProposalReplay {
     pub service: Arc<ReplayService>,

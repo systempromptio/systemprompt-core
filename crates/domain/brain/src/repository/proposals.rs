@@ -54,8 +54,11 @@ struct ReplayRow {
     replay: Option<serde_json::Value>,
 }
 
-/// A proposal as a replay reads it: where it stands, the change it carries
-/// and the report its last replay stored.
+/// A proposal as a replay reads it.
+///
+/// Where it stands, the change it carries and the report its last replay
+/// stored; a stored report that no longer decodes is logged and read as
+/// absent, so the replay runs again.
 #[derive(Debug, Clone, PartialEq)]
 pub struct StoredProposal {
     pub status: ProposalStatus,
@@ -70,10 +73,18 @@ impl TryFrom<ReplayRow> for StoredProposal {
         Ok(Self {
             status: decode_enum::<ProposalStatus>("status", row.status)?,
             body: decode_body(row.analysis, row.kind, row.body)?,
-            report: row
-                .replay
-                .and_then(|stored| serde_json::from_value(stored).ok()),
+            report: row.replay.and_then(decode_report),
         })
+    }
+}
+
+fn decode_report(stored: serde_json::Value) -> Option<ProposalReplayReport> {
+    match serde_json::from_value(stored) {
+        Ok(report) => Some(report),
+        Err(error) => {
+            tracing::warn!(error = %error, "Stored brain proposal replay no longer decodes; it is recomputed");
+            None
+        },
     }
 }
 

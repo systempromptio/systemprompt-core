@@ -3,10 +3,10 @@
 //! declarations the proposal would leave.
 //!
 //! A bloat retirement removes the kind's declaration; a relevance proposal
-//! scales each named importance weight (an absent weight counts as 1.0) and
-//! the result must still validate. A materiality raise names no field to
-//! require, and a coverage or extension proposal names no configuration
-//! change, so none of them has an overlay.
+//! scales each named importance weight (an absent weight counts as 1.0) of
+//! a kind that is still declared, and the result must still validate. A
+//! materiality raise names no field to require, and a coverage or extension
+//! proposal names no configuration change, so none of them has an overlay.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -19,7 +19,7 @@ use systemprompt_models::brain::{
 use crate::error::UnreplayableReason;
 use crate::plane::DeclaredBrain;
 
-const ABSENT_WEIGHT: f64 = 1.0;
+pub const ABSENT_WEIGHT: f64 = 1.0;
 
 pub fn overlay(
     body: &ProposalBody,
@@ -57,6 +57,13 @@ fn reweight(
     diff: &RelevanceDiff,
     declared: &mut DeclaredBrain,
 ) -> Result<OverlayEffect, UnreplayableReason> {
+    if let Some(missing) = diff
+        .adjustments
+        .iter()
+        .find(|a| !declared.kinds.iter().any(|decl| decl.kind == a.kind))
+    {
+        return Err(UnreplayableReason::KindNotDeclared(missing.kind.clone()));
+    }
     let importance = declared
         .importance
         .get_or_insert_with(ImportanceConfig::default);

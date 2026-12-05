@@ -78,6 +78,10 @@ fn an_unreplayable_proposal_is_422_with_its_key() {
     }));
     assert_eq!(key.as_deref(), Some("proposal_unreplayable"));
     assert!(message.contains("cannot be replayed"), "{message}");
+    assert!(
+        message.contains("not open"),
+        "the 422 names the reason: {message}"
+    );
 }
 
 #[test]

@@ -58,6 +58,8 @@ mod plane_round_trip;
 #[cfg(test)]
 mod proposals;
 #[cfg(test)]
+mod proposals_budget;
+#[cfg(test)]
 mod purge;
 #[cfg(test)]
 mod read_visibility;

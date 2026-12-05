@@ -1,13 +1,15 @@
 use std::collections::BTreeMap;
 
+use systemprompt_brain::analyses::relevance::relevance_drafts;
+use systemprompt_brain::analyses::{RelevanceThresholds, WorkflowKindUsage};
 use systemprompt_brain::error::UnreplayableReason;
 use systemprompt_brain::plane::DeclaredBrain;
 use systemprompt_brain::replay::overlay;
 use systemprompt_identifiers::{PipelineVersion, WorkflowId};
 use systemprompt_models::brain::{
-    BloatAction, BloatDiff, ChangeCounts, ChangeDelta, CoverageAction, CoverageNote, KindDecl,
-    Materiality, OverlayEffect, ProposalBody, ProposalKind, RelevanceDiff, ReplayReport,
-    WeightAdjustment,
+    BloatAction, BloatDiff, ChangeCounts, ChangeDelta, CoverageAction, CoverageNote,
+    ImportanceConfig, KindDecl, Materiality, OverlayEffect, ProposalBody, ProposalKind,
+    RelevanceDiff, ReplayReport, WeightAdjustment,
 };
 
 use crate::fixtures::kind;
@@ -153,9 +155,60 @@ fn workflow_weights_alone_are_not_capture_visible() {
     assert!((adjustments[0].to - 0.5).abs() < f64::EPSILON);
 }
 
+fn often_cited(id: &str) -> WorkflowKindUsage {
+    WorkflowKindUsage {
+        workflow: None,
+        kind: kind(id),
+        injections: 100,
+        citations: 80,
+    }
+}
+
 #[test]
-fn a_weight_raised_above_one_fails_validation() {
-    let mut brain = declared(&["high"]);
+fn a_raise_from_an_absent_weight_drafts_nothing() {
+    let brain = declared(&["high"]);
+    let importance = brain.importance.clone().unwrap_or_default();
+    let drafts = relevance_drafts(
+        &[often_cited("high")],
+        &importance,
+        RelevanceThresholds::default(),
+    );
+    assert!(drafts.is_empty(), "{drafts:?}");
+}
+
+#[test]
+fn a_raise_from_below_the_ceiling_lands_at_one_and_replays() {
+    let mut importance = ImportanceConfig::default();
+    importance.base.kind_weight.insert(kind("high"), 0.95);
+    let mut brain = DeclaredBrain {
+        importance: Some(importance.clone()),
+        ..declared(&["high"])
+    };
+    let drafts = relevance_drafts(
+        &[often_cited("high")],
+        &importance,
+        RelevanceThresholds::default(),
+    );
+    assert_eq!(drafts.len(), 1, "{drafts:?}");
+
+    let effect = overlay(&drafts[0].body, &mut brain).expect("the raise replays");
+
+    let OverlayEffect::Reweight { adjustments } = effect else {
+        panic!("a relevance overlay reweights");
+    };
+    assert!((adjustments[0].from - 0.95).abs() < f64::EPSILON);
+    assert!(adjustments[0].to <= 1.0, "{adjustments:?}");
+    assert!((adjustments[0].to - 1.0).abs() < 1e-9, "{adjustments:?}");
+}
+
+#[test]
+fn a_weight_raised_after_drafting_is_refused_as_invalid() {
+    let mut importance = ImportanceConfig::default();
+    importance.base.kind_weight.insert(kind("high"), 0.9);
+    let mut brain = DeclaredBrain {
+        importance: Some(importance),
+        ..declared(&["high"])
+    };
     let refused = overlay(&relevance(vec![adjust(None, "high", 1.5)]), &mut brain);
     assert!(
         matches!(refused, Err(UnreplayableReason::OverlayInvalid(_))),
@@ -164,13 +217,14 @@ fn a_weight_raised_above_one_fails_validation() {
 }
 
 #[test]
-fn a_weight_on_an_undeclared_kind_fails_validation() {
+fn a_weight_on_an_undeclared_kind_names_the_kind() {
     let mut brain = declared(&["low"]);
     let refused = overlay(&relevance(vec![adjust(None, "ghost", 0.5)]), &mut brain);
     assert!(
-        matches!(refused, Err(UnreplayableReason::OverlayInvalid(_))),
+        matches!(refused, Err(UnreplayableReason::KindNotDeclared(ref k)) if k.as_str() == "ghost"),
         "{refused:?}"
     );
+    assert_eq!(brain, declared(&["low"]));
 }
 
 #[test]

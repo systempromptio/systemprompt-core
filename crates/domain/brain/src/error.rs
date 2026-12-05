@@ -80,8 +80,10 @@ pub enum BrainError {
     Cursor(#[from] crate::models::CursorError),
 }
 
-/// Why a proposal has no replay: it is decided, or its change cannot be
-/// applied to the declarations a capture replay runs on.
+/// Why a proposal has no replay.
+///
+/// It is decided, or its change cannot be applied to the declarations a
+/// capture replay runs on.
 #[derive(Debug, thiserror::Error)]
 pub enum UnreplayableReason {
     #[error("the proposal is {0:?}, not open")]

@@ -41,8 +41,10 @@ impl ChangeCounts {
     }
 }
 
-/// One dry run: the events processed again under a pipeline version and
-/// what each fact write would have changed.
+/// One dry run of the capture pipeline over past events.
+///
+/// The events processed again under a pipeline version and what each fact
+/// write would have changed.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ReplayReport {
     pub pipeline_version: PipelineVersion,
@@ -142,8 +144,9 @@ fn signed(after: u64, before: u64) -> i64 {
     }
 }
 
-/// One importance weight as the proposal changes it. A workflow weight is
-/// applied at recall, so a capture replay cannot see it.
+/// One importance weight as the proposal changes it.
+///
+/// A workflow weight is applied at recall, so a capture replay cannot see it.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct WeightEffect {
     pub workflow: Option<WorkflowId>,
@@ -171,8 +174,10 @@ impl OverlayEffect {
     }
 }
 
-/// The key a stored replay is reused under: the same proposal, window and
-/// live pipeline version replay to the same report without running.
+/// The key a stored replay is reused under.
+///
+/// The same proposal, window and live pipeline version replay to the same
+/// report without running.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ReplayKey {
     pub proposal_id: BrainProposalId,
@@ -181,10 +186,12 @@ pub struct ReplayKey {
     pub baseline_version: PipelineVersion,
 }
 
-/// A proposal's replay: the window run on the live declarations and again
-/// with the proposal applied, and the difference. `capture_visible` is
-/// false when every change the proposal makes acts only at recall, so the
-/// delta is zero by construction.
+/// A proposal's replay and its difference from the live baseline.
+///
+/// The window run on the live declarations and again with the proposal
+/// applied, and the difference. `capture_visible` is false when every
+/// change the proposal makes acts only at recall, so the delta is zero by
+/// construction.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ProposalReplayReport {
     pub proposal_id: BrainProposalId,

@@ -167,6 +167,8 @@ async fn a_non_admin_may_not_list_decide_or_replay_proposals() {
     let who = h.user("member", &["user"]).await;
     let caller = Harness::caller(&who, &["user"]);
     let id = draft(&h, "drop pricing").await;
+    attach(&h);
+    let calls = h.model.calls();
 
     assert!(matches!(
         h.service.proposals(&caller, 10).await,
@@ -184,7 +186,41 @@ async fn a_non_admin_may_not_list_decide_or_replay_proposals() {
         h.service.replay_proposal(&caller, &id, window()).await,
         Err(BrainError::Forbidden { .. })
     ));
+    assert_eq!(h.model.calls(), calls, "a refused replay calls no model");
+    assert_eq!(stored_replay(&h, &id).await, None);
     assert_eq!(decision(&h, &id).await, ("open".to_owned(), None, false));
+    h.finish().await;
+}
+
+#[tokio::test]
+async fn a_non_admin_may_not_read_a_stored_replay() {
+    let h = Harness::new("brain_proposal_refused_stored").await;
+    let who = admin(&h).await;
+    let admin_caller = Harness::caller(&who, ADMIN);
+    let member = h.user("member", &["user"]).await;
+    let caller = Harness::caller(&member, &["user"]);
+    let id = draft(&h, "drop pricing").await;
+    attach(&h);
+    let window = window();
+    h.service
+        .replay_proposal(&admin_caller, &id, window)
+        .await
+        .expect("admin replay");
+    let stored = stored_replay(&h, &id).await;
+    assert!(
+        stored.is_some(),
+        "negative control: the admin report is stored"
+    );
+    let calls = h.model.calls();
+
+    let refused = h.service.replay_proposal(&caller, &id, window).await;
+
+    assert!(
+        matches!(refused, Err(BrainError::Forbidden { .. })),
+        "{refused:?}"
+    );
+    assert_eq!(h.model.calls(), calls);
+    assert_eq!(stored_replay(&h, &id).await, stored);
     h.finish().await;
 }
 
@@ -366,6 +402,7 @@ async fn a_decided_proposal_is_unreplayable() {
         "{refused:?}"
     );
     assert_eq!(stored_replay(&h, &approved).await, None);
+    assert_eq!(stored_replay(&h, &rejected).await, None);
     h.finish().await;
 }
 

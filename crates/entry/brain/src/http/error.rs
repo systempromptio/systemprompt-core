@@ -71,8 +71,8 @@ impl From<BrainError> for BrainHttpError {
                 ApiError::service_unavailable("brain replay is unavailable")
                     .with_error_key("replay_unavailable")
             },
-            BrainError::ProposalUnreplayable { .. } => {
-                invalid(error.to_string(), "proposal_unreplayable")
+            BrainError::ProposalUnreplayable { ref reason, .. } => {
+                invalid(format!("{error}: {reason}"), "proposal_unreplayable")
             },
             BrainError::Forbidden { .. } => {
                 ApiError::forbidden(error.to_string()).with_error_key("brain_forbidden")

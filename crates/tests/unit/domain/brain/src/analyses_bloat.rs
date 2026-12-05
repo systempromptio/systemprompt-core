@@ -8,9 +8,20 @@ use systemprompt_brain::analyses::{
 };
 use systemprompt_identifiers::{BrainProposalId, WorkflowId};
 use systemprompt_models::brain::{
-    BLOAT_ANALYSIS, BloatAction, BloatDiff, BrainProposal, ProposalBody, ProposalDraft,
-    ProposalKind, ProposalStatus,
+    BLOAT_ANALYSIS, BloatAction, BloatDiff, BrainProposal, ImportanceConfig, ProposalBody,
+    ProposalDraft, ProposalKind, ProposalStatus,
 };
+
+fn weighted(weights: &[(&str, f64)]) -> ImportanceConfig {
+    let mut importance = ImportanceConfig::default();
+    for (kind, weight) in weights {
+        importance
+            .base
+            .kind_weight
+            .insert(crate::fixtures::kind(kind), *weight);
+    }
+    importance
+}
 
 fn usage(kind: &str, facts: i64, injections: i64, citations: i64) -> KindUsage {
     KindUsage {
@@ -109,20 +120,22 @@ fn bloat_draft_is_a_config_diff_naming_the_kind() {
 #[test]
 fn relevance_lowers_uncited_and_raises_cited_kinds() {
     let t = RelevanceThresholds::default();
-    let low = weight_adjustment(&cited(None, "low", 100, 1), t).expect("low");
+    let low = weight_adjustment(&cited(None, "low", 100, 1), 1.0, t).expect("low");
     assert!(low.weight_factor < 1.0);
-    let high = weight_adjustment(&cited(None, "high", 100, 80), t).expect("high");
+    let high = weight_adjustment(&cited(None, "high", 100, 80), 0.5, t).expect("high");
     assert!(high.weight_factor > 1.0);
-    assert!(weight_adjustment(&cited(None, "mid", 100, 20), t).is_none());
-    assert!(weight_adjustment(&cited(None, "thin", t.min_injections - 1, 0), t).is_none());
+    assert!(weight_adjustment(&cited(None, "mid", 100, 20), 0.5, t).is_none());
+    assert!(weight_adjustment(&cited(None, "thin", t.min_injections - 1, 0), 0.5, t).is_none());
 }
 
 #[test]
 fn relevance_drafts_one_diff_or_none() {
     let t = RelevanceThresholds::default();
-    assert!(relevance_drafts(&[cited(None, "mid", 100, 20)], t).is_empty());
+    let importance = weighted(&[("high", 0.5)]);
+    assert!(relevance_drafts(&[cited(None, "mid", 100, 20)], &importance, t).is_empty());
     let drafts = relevance_drafts(
         &[cited(None, "low", 100, 1), cited(None, "high", 100, 80)],
+        &importance,
         t,
     );
     assert_eq!(drafts.len(), 1);
@@ -145,7 +158,7 @@ fn relevance_adjusts_a_kind_per_workflow() {
     ];
     let adjusted: Vec<_> = usage
         .iter()
-        .filter_map(|u| weight_adjustment(u, t))
+        .filter_map(|u| weight_adjustment(u, 0.5, t))
         .map(|a| {
             (
                 a.workflow.map(|w| w.as_str().to_owned()),

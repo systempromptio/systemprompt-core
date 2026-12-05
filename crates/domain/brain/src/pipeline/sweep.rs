@@ -24,7 +24,8 @@ use super::{BrainPipeline, metrics};
 use crate::error::BrainResult;
 use crate::index::{self, BRAIN_FACT_INDEX};
 use crate::repository::{
-    BrainLocks, FactCounts, SearchTermsRepository, WorkingSetCounts, WorkingSetRepository,
+    BrainLocks, ExtractionRepository, FactCounts, SearchTermsRepository, WorkingSetCounts,
+    WorkingSetRepository,
 };
 
 /// What one sweep observed; `None` from [`BrainPipeline::sweep`] means
@@ -50,10 +51,7 @@ impl BrainPipeline {
             tx.rollback().await?;
             return Ok(None);
         }
-        let day_start = now
-            .date_naive()
-            .and_hms_opt(0, 0, 0)
-            .map_or(now, |midnight| midnight.and_utc());
+        let day_start = ExtractionRepository::day_start(now);
         let index_backlog = projection::drain(
             self.repos.write_pool(),
             BRAIN_FACT_INDEX,
