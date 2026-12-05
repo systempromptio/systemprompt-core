@@ -4,11 +4,10 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::HashMap;
 
-use serde::{Deserialize, Serialize};
-use systemprompt_identifiers::{FactKindId, PipelineVersion};
-use systemprompt_models::brain::FactStatus;
+use systemprompt_identifiers::FactKindId;
+use systemprompt_models::brain::{FactStatus, ReplayChange, ReplayReport};
 
 /// One fact's identity, statement and status, replayed or stored.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -17,69 +16,6 @@ pub struct FactState {
     pub identity_hash: String,
     pub statement_hash: String,
     pub status: FactStatus,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum ReplayChange {
-    Create,
-    Revise,
-    Dispute,
-    Unchanged,
-}
-
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct ChangeCounts {
-    pub create: u64,
-    pub revise: u64,
-    pub dispute: u64,
-    pub unchanged: u64,
-}
-
-impl ChangeCounts {
-    pub const fn record(&mut self, change: ReplayChange) {
-        match change {
-            ReplayChange::Create => self.create += 1,
-            ReplayChange::Revise => self.revise += 1,
-            ReplayChange::Dispute => self.dispute += 1,
-            ReplayChange::Unchanged => self.unchanged += 1,
-        }
-    }
-}
-
-/// What a dry run would have done to the stored facts.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct ReplayReport {
-    pub pipeline_version: PipelineVersion,
-    pub events: u64,
-    pub failed: u64,
-    pub undecodable: u64,
-    pub truncated: bool,
-    pub would_create: u64,
-    pub would_revise: u64,
-    pub would_dispute: u64,
-    pub unchanged: u64,
-    pub tokens: u64,
-    pub per_kind: BTreeMap<FactKindId, ChangeCounts>,
-}
-
-impl ReplayReport {
-    #[must_use]
-    pub const fn new(pipeline_version: PipelineVersion) -> Self {
-        Self {
-            pipeline_version,
-            events: 0,
-            failed: 0,
-            undecodable: 0,
-            truncated: false,
-            would_create: 0,
-            would_revise: 0,
-            would_dispute: 0,
-            unchanged: 0,
-            tokens: 0,
-            per_kind: BTreeMap::new(),
-        }
-    }
 }
 
 #[must_use]

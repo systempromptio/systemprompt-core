@@ -1,0 +1,4 @@
+[root]
+section = "Breaking"
+area = "Notifications"
+text = "`NotificationSink` gains the required method `settle_subject`, which marks read a recipient's unread notifications about one subject on the caller's connection; every implementation must provide it (a sink built without notifications returns `NotificationSinkError::Unavailable`). `NotificationRepository::mark_read_by_subject` is new, and `core_seam::HeldCallVisibility` names the held-call visibility seam."

@@ -27,8 +27,8 @@ mod widen;
 
 pub use approval::{
     APPROVAL_POLICY_DENIED, ApprovalDecidedPayload, ApprovalDecision, ApprovalDecisionRequest,
-    ApprovalDecisionResponse, ApprovalOutcome, ApprovalRequestedPayload, ApprovalView,
-    DecisionRecording, PendingApprovals, input_hash,
+    ApprovalDecisionResponse, ApprovalOutcome, ApprovalRequestedPayload, ApprovalSession,
+    ApprovalView, DecisionRecording, PendingApprovals, input_hash,
 };
 pub use control::{
     ClientControl, ControlAck, ControlBatch, ControlEnvelope, ControlSendRequest, DeskDecision,
@@ -54,9 +54,10 @@ pub use record::{
     SessionProvenance, SessionState, SessionSummary, SetSessionArchivedRequest,
 };
 pub use remote::{
-    REMOTE_NODE_AT_LIMIT, REMOTE_USER_AT_LIMIT, ROLE_PURPOSE_PREFIX, RemoteIsolation,
-    RepositoryCheckout, StartRemoteSessionRequest, StartRemoteSessionResponse, WorkspaceSource,
-    is_role_purpose, role_context, role_purpose,
+    REMOTE_NODE_AT_LIMIT, REMOTE_NOT_RUNNING, REMOTE_OTHER_NODE, REMOTE_STATE_LOST,
+    REMOTE_USER_AT_LIMIT, ROLE_PURPOSE_PREFIX, RemoteIsolation, RepositoryCheckout,
+    StartRemoteSessionRequest, StartRemoteSessionResponse, WorkspaceSource, is_role_purpose,
+    role_context, role_purpose,
 };
 pub use role::{
     DriveWrite, ENGINE_SERVER, HELD_CALL_HEADER, HELD_CALL_META_KEY, HeldTarget, RemoteReply,

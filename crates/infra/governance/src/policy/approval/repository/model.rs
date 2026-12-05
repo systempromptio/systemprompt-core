@@ -208,6 +208,7 @@ impl DecisionRecord {
 /// `UPDATE` so a row edited after the read is not spent.
 #[derive(Debug, Clone, Copy)]
 pub struct VerifiedAllow<'a> {
+    pub status: ApprovalStatus,
     pub decided_at: DateTime<Utc>,
     pub admits_until: DateTime<Utc>,
     pub seal: &'a str,

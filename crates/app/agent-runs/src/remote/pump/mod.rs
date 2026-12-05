@@ -17,12 +17,25 @@
 //! refuses leaves the call waiting for the owner, and so does every grant of
 //! a session started without one. The
 //! decision the approval store records comes back as `Decided` and is answered
-//! to the role's engine. Steering and cancel pass straight through. The role's
+//! to the role's engine. Steering and cancel pass straight through; a steer's
+//! text is recorded first as the owner's message in the current turn, since
+//! the role records only what the assistant says, and kept until the role
+//! says it took it. Every event is recorded under the pump's turn: the first
+//! prompt's turn, or the next one for a re-launched role.
+//!
+//! The role's `turn_ended` line, read while it holds no call, ends the turn:
+//! a `RUN_FINISHED` event closes it in the log, and what the turn becomes is
+//! decided under the record's lock (`release`): released, or for a session a
+//! schedule started completed, when nothing waits; cancelled when a cancel
+//! reached the pump; and otherwise re-launched at once by this same pump,
+//! which keeps its node slot, its directory lock and its control channel, for
+//! the steers the role never took and those that arrived since. The role's
 //! `finished` line, the end of its output, the wall clock and shutdown each end
 //! the pump; a role whose credentials were not revoked keeps its data root for
-//! the start-up sweep. A role that failed, refused its sandbox or ran out of
-//! time leaves a `RUN_ERROR` naming how, so the session's log says why it
-//! stopped.
+//! the start-up sweep. A command that cannot be written to a role that has
+//! already exited is kept in the pump's account, not treated as a failure. A
+//! role that failed, refused its sandbox or ran out of time leaves a
+//! `RUN_ERROR` naming how, so the session's log says why it stopped.
 //!
 //! What the role writes is bounded: every `WRITTEN_POLL` the pump measures the
 //! workspace and the data root together, and past the session's `written_bytes`
@@ -36,65 +49,38 @@
 use std::collections::HashMap;
 use std::time::Duration;
 
-use chrono::Utc;
 use systemprompt_governance::policy::ApprovalRepository;
-use systemprompt_identifiers::{ContextId, MessageId, UserId};
-use systemprompt_models::agui::{
-    AgUiEvent, MessageRole, TextMessageContentPayload, TextMessageEndPayload,
-    TextMessageStartPayload,
-};
+use systemprompt_identifiers::{AgentName, ContextId, InstanceId, UserId};
 use systemprompt_models::sessions::{
-    DeviceControl, RemoteReply, RemoteRoleControl, RemoteRoleOutcome, ResourceRef, TurnIndex,
-    WorkspaceSource,
+    DeviceControl, RemoteRoleControl, RemoteRoleOutcome, TurnIndex, WorkspaceSource,
 };
-use tokio::sync::{OwnedSemaphorePermit, mpsc};
+use tokio::sync::OwnedSemaphorePermit;
 use tokio_util::sync::CancellationToken;
 
 mod control;
 mod ending;
 mod lines;
+mod release;
 mod streams;
-use control::{reply_of, send};
-use ending::{Ending, past_written_bound};
+mod turns;
+use control::send;
+pub(crate) use ending::run_error;
+use ending::{Ending, Forwarded, Stop, past_written_bound};
 use streams::Streams;
+pub(crate) use turns::{FIRST_TURN, prompt_events, record_unrun};
 
 use super::error::RemoteRunError;
 use super::grants::SessionGrants;
+use super::handler::RemoteRunHandler;
 use super::launcher::{RoleGuard, RoleProcess};
 use super::owner::SessionOwner;
-use super::runtime::RemoteSessions;
+use super::runtime::{ControlReceiver, RemoteSessions};
 use super::targets::HeldTargets;
 use super::workspace::{SessionDirs, leave_changes, retain_for_sweep};
 use crate::approvals::ApprovalService;
 use crate::sessions::SessionService;
 
 const WRITTEN_POLL: Duration = Duration::from_secs(1);
-pub(crate) const PROMPT_TURN: TurnIndex = TurnIndex(1);
-
-pub(crate) fn prompt_events(context_id: &ContextId, prompt: &str) -> Vec<AgUiEvent> {
-    let message_id = MessageId::new(format!("{context_id}-prompt"));
-    let now = Utc::now();
-    vec![
-        AgUiEvent::TextMessageStart {
-            timestamp: now,
-            payload: TextMessageStartPayload {
-                message_id: message_id.clone(),
-                role: MessageRole::User,
-            },
-        },
-        AgUiEvent::TextMessageContent {
-            timestamp: now,
-            payload: TextMessageContentPayload {
-                message_id: message_id.clone(),
-                delta: prompt.to_owned(),
-            },
-        },
-        AgUiEvent::TextMessageEnd {
-            timestamp: now,
-            payload: TextMessageEndPayload { message_id },
-        },
-    ]
-}
 
 enum Next {
     Shutdown,
@@ -107,12 +93,13 @@ enum Next {
 pub(crate) struct Pump {
     pub(crate) context_id: ContextId,
     pub(crate) owner: UserId,
+    pub(crate) agent: AgentName,
     pub(crate) sessions: SessionService,
     pub(crate) approvals: ApprovalService,
     pub(crate) grants: SessionGrants,
     pub(crate) store: ApprovalRepository,
     pub(crate) running: RemoteSessions,
-    pub(crate) control: mpsc::UnboundedReceiver<DeviceControl>,
+    pub(crate) control: ControlReceiver,
     pub(crate) targets: HeldTargets,
     pub(crate) wall_clock: Duration,
     pub(crate) approval_timeout: Duration,
@@ -121,45 +108,73 @@ pub(crate) struct Pump {
     pub(crate) workspace: WorkspaceSource,
     pub(crate) slot: OwnedSemaphorePermit,
     pub(crate) held: SessionOwner,
+    pub(crate) node_id: InstanceId,
+    pub(crate) turn: TurnIndex,
+    pub(crate) forwarded: Forwarded,
+    pub(crate) cancelled: bool,
+    pub(crate) release_on_turn_end: bool,
+    pub(crate) relauncher: RemoteRunHandler,
 }
 
 impl Pump {
-    pub(crate) async fn run(mut self, process: RoleProcess, cancel: CancellationToken) {
-        let RoleProcess {
-            output,
-            input,
-            guard,
-        } = process;
-        let mut streams = Streams {
-            output,
-            partial: Vec::new(),
-            read: 0,
-            input,
-            held: HashMap::new(),
-        };
-        let outcome = match self.drive(&mut streams, &cancel).await {
-            Ok(outcome) => outcome,
-            Err(error) => {
-                tracing::warn!(context_id = %self.context_id, %error, "remote session pump failed");
-                Ending::Role(RemoteRoleOutcome::Failed)
-            },
-        };
-        self.finish(outcome, streams, guard).await;
+    pub(crate) async fn run(mut self, mut process: RoleProcess, cancel: CancellationToken) {
+        loop {
+            let RoleProcess {
+                output,
+                input,
+                guard,
+            } = process;
+            let mut streams = Streams {
+                output,
+                partial: Vec::new(),
+                read: 0,
+                input,
+                held: HashMap::new(),
+            };
+            let stop = match self.drive(&mut streams, &cancel).await {
+                Ok(stop) => stop,
+                Err(error) => {
+                    tracing::warn!(context_id = %self.context_id, %error, "remote session pump failed");
+                    Stop::End(Ending::Role(RemoteRoleOutcome::Failed))
+                },
+            };
+            let next = match stop {
+                Stop::End(outcome) => return self.finish(outcome, streams, guard).await,
+                Stop::TurnEnded {
+                    session,
+                    unabsorbed,
+                } => {
+                    drop(streams);
+                    self.turn_over(&session, unabsorbed, guard).await
+                },
+            };
+            let Some(next) = next else {
+                return self.leave();
+            };
+            process = next;
+        }
     }
 
-    async fn finish(self, outcome: Ending, streams: Streams, guard: Box<dyn RoleGuard>) {
-        self.running.unregister(&self.context_id);
+    fn leave(self) {
+        let Self { held, slot, .. } = self;
+        drop(held);
+        drop(slot);
+    }
+
+    async fn finish(mut self, outcome: Ending, streams: Streams, guard: Box<dyn RoleGuard>) {
+        let unrun = self.take_unrun(Vec::new());
         drop(streams);
         let revoked = guard.finish(outcome.role_end()).await;
         leave_changes(&self.dirs, &self.workspace, revoked.is_ok()).await;
         if let Some(event) = outcome.record(self.written_bytes)
             && let Err(error) = self
                 .sessions
-                .append_next(&self.context_id, PROMPT_TURN, vec![event])
+                .append_next(&self.context_id, self.turn, vec![event])
                 .await
         {
             tracing::warn!(context_id = %self.context_id, %error, "why the pump ended a remote session was not recorded");
         }
+        record_unrun(&self.sessions, &self.context_id, &unrun, None).await;
         let recorded = self
             .sessions
             .update_state(&self.context_id, outcome.state())
@@ -177,7 +192,7 @@ impl Pump {
         &mut self,
         streams: &mut Streams,
         cancel: &CancellationToken,
-    ) -> Result<Ending, RemoteRunError> {
+    ) -> Result<Stop, RemoteRunError> {
         let deadline = tokio::time::sleep(self.wall_clock);
         tokio::pin!(deadline);
         let mut measure = tokio::time::interval(WRITTEN_POLL);
@@ -193,85 +208,30 @@ impl Pump {
             match next {
                 Next::Shutdown => {
                     send(streams.input.as_mut(), &RemoteRoleControl::Abort {}).await?;
-                    return Ok(Ending::Role(RemoteRoleOutcome::Aborted));
+                    return Ok(Stop::End(Ending::Role(RemoteRoleOutcome::Aborted)));
                 },
                 Next::Deadline => {
                     send(streams.input.as_mut(), &RemoteRoleControl::Abort {}).await?;
-                    return Ok(Ending::Role(RemoteRoleOutcome::TimedOut));
+                    return Ok(Stop::End(Ending::Role(RemoteRoleOutcome::TimedOut)));
                 },
                 Next::Measure => {
                     if let Some(ending) =
                         past_written_bound(&self.context_id, &self.dirs, self.written_bytes).await
                     {
-                        return Ok(ending);
+                        return Ok(Stop::End(ending));
                     }
                 },
                 Next::Control(None) => {},
                 Next::Control(Some(command)) => self.apply(streams, command).await?,
                 Next::Line(line) => match line? {
-                    None => return Ok(Ending::Role(RemoteRoleOutcome::Failed)),
+                    None => return Ok(Stop::End(Ending::Role(RemoteRoleOutcome::Failed))),
                     Some(text) => {
-                        if let Some(outcome) = self.take(streams, &text).await? {
-                            return Ok(Ending::Role(outcome));
+                        if let Some(stop) = self.take(streams, &text).await? {
+                            return Ok(stop);
                         }
                     },
                 },
             }
         }
-    }
-
-    async fn apply(
-        &self,
-        streams: &mut Streams,
-        command: DeviceControl,
-    ) -> Result<(), RemoteRunError> {
-        let control = match command {
-            DeviceControl::Steer { text, context } => RemoteRoleControl::Steer {
-                text: ResourceRef::fold_into(&text, &context),
-            },
-            DeviceControl::Cancel => RemoteRoleControl::Abort {},
-            DeviceControl::Answer {
-                question_id,
-                answers,
-            } => RemoteRoleControl::Answer {
-                id: question_id,
-                answers,
-            },
-            DeviceControl::Desk {
-                request_id,
-                decision,
-                text,
-            } => RemoteRoleControl::Desk {
-                id: request_id,
-                decision,
-                text,
-            },
-            DeviceControl::Permit {
-                permission_id,
-                reply,
-            } => {
-                if !matches!(reply, RemoteReply::Reject { .. }) {
-                    tracing::warn!(context_id = %self.context_id, permission = %permission_id, "an allow is recorded only through the approval route; refused");
-                    return Ok(());
-                }
-                RemoteRoleControl::Reply {
-                    id: permission_id,
-                    reply,
-                    input_hash: None,
-                }
-            },
-            DeviceControl::Decided(decision) => {
-                let Some(id) = streams.held.remove(decision.call_id()) else {
-                    tracing::debug!(call_id = %decision.call_id(), "decision for a call the role no longer holds");
-                    return Ok(());
-                };
-                RemoteRoleControl::Reply {
-                    id,
-                    reply: reply_of(decision.outcome()),
-                    input_hash: decision.input_hash().map(str::to_owned),
-                }
-            },
-        };
-        send(streams.input.as_mut(), &control).await
     }
 }

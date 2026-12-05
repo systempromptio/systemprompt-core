@@ -41,6 +41,10 @@ pub fn step_kind(step: &SignInStep) -> SignInStepKind {
         SignInStep::Pairing => SignInStepKind::Pairing,
         SignInStep::Exchanging { path } => SignInStepKind::Exchanging { path: *path },
         SignInStep::SignedIn => SignInStepKind::SignedIn,
+        SignInStep::Failed { at, fault } => SignInStepKind::Failed {
+            at: at.clone(),
+            fault: fault_kind(fault),
+        },
     }
 }
 

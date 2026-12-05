@@ -1,6 +1,13 @@
-//! Controls a client sends a session: queued for the device that runs it or
-//! handed to the runtime that runs it here, and the state and grants the
-//! runtime reports back.
+//! Controls a client sends a session: queued for the device that runs it,
+//! handed to the runtime that runs it here, or, for a released `Remote`
+//! session, answered `Released` so the caller re-launches or ends it; and
+//! the state and grants the runtime reports back.
+//!
+//! A control for a session the instance runs is handed to the runtime while
+//! the record is still locked, so it is serialised against the end of the
+//! session's turn: it reaches the role's channel before the turn is decided,
+//! or it finds the session released. A session the instance runs that is
+//! neither running nor awaiting approval takes no control.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -14,7 +21,8 @@ use super::super::error::{SessionsError, SessionsResult};
 use super::super::repository::SessionRepository;
 use super::super::repository::control::NewControl;
 use super::super::repository::records::LockedRecord;
-use super::convert::{cursor_of, state_str};
+use super::super::runtime::SessionRuntimeError;
+use super::convert::{cursor_of, instance_kept, is_live, state_str};
 use super::{CONTROL_TTL, ControlDelivery, Handoff, Routed, SessionService};
 
 impl SessionService {
@@ -29,8 +37,14 @@ impl SessionService {
             .await?
             .filter(|locked| locked.user_id == *owner)
             .ok_or_else(|| SessionsError::SessionNotFound(context_id.clone()))?;
-        if locked.provenance == "instance" && self.runtime.is_none() {
+        if instance_kept(&locked.provenance) && self.runtime.is_none() {
             return Err(SessionsError::RuntimeUnavailable(context_id.clone()));
+        }
+        if locked.state == state_str(SessionState::Released) {
+            return Ok(ControlDelivery::Released);
+        }
+        if instance_kept(&locked.provenance) && !is_live(&locked.state) {
+            return Err(SessionRuntimeError::NotRunning(context_id.clone()).into());
         }
         let routed = self
             .route_in_tx(
@@ -41,14 +55,15 @@ impl SessionService {
                 Some(owner),
             )
             .await?;
-        tx.commit().await?;
-        match routed {
-            Routed::Queued(delivery) => Ok(delivery),
+        let delivery = match routed {
+            Routed::Queued(delivery) => delivery,
             Routed::Handoff(handoff) => {
                 self.hand_off(handoff, true).await?;
-                Ok(ControlDelivery::HandedToRuntime)
+                ControlDelivery::HandedToRuntime
             },
-        }
+        };
+        tx.commit().await?;
+        Ok(delivery)
     }
 
     #[expect(

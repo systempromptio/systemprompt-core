@@ -1,0 +1,4 @@
+[root]
+section = "Breaking"
+area = "Security"
+text = "`Jwk` gains `crv` and `x`, and `n`/`e` become `Option<String>`; an RSA member serialises exactly as before. `impl From<&Jwk> for VerificationKey` is replaced by `Jwk::verification_key()`, which returns `None` for a key no verifier may use. `VerificationKey` gains `Okp { kid, x }`, an `Ed25519` key bound to `EdDSA`. Migrate a struct literal by adding the fields, a reader of `n`/`e` by unwrapping the option, and an exhaustive `match` by adding the arm."

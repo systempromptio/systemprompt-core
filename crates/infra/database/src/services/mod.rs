@@ -33,4 +33,6 @@ pub use provider::DatabaseProvider;
 pub use schema_linter::{
     LintError, LintSeverity, created_table_names, lint_declarative_schema, lint_declarative_schemas,
 };
-pub use transaction::{BoxFuture, with_transaction_retry};
+pub use transaction::{
+    BoxFuture, CONFLICT_RETRY_ATTEMPTS, retry_transaction_conflicts, with_transaction_retry,
+};

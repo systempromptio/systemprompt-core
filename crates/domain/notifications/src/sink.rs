@@ -4,6 +4,9 @@
 //! producer's own connection, so the event commits or rolls back with the
 //! change that caused it.
 //!
+//! Settling a subject marks read the recipient's unread notification rows about
+//! it, on the same connection.
+//!
 //! The row is fact-only: it carries no SSE payload, so nothing reaches the
 //! actor's stream.
 //!
@@ -20,11 +23,13 @@ use systemprompt_events::services::durable::{
 use systemprompt_extension::notifications::{
     DynNotificationSink, NotificationSink, NotificationSinkError,
 };
-use systemprompt_identifiers::{Actor, InstanceId};
+use systemprompt_identifiers::{Actor, InstanceId, UserId};
 use systemprompt_models::notifications::{
-    NOTIFICATION_EVENT_VERSION, NOTIFICATIONS_CONSUMER, NotificationEvent,
+    NOTIFICATION_EVENT_VERSION, NOTIFICATIONS_CONSUMER, NotificationEvent, SubjectRef,
 };
 use systemprompt_traits::RepositoryError;
+
+use crate::repository::NotificationRepository;
 
 /// Appends notification events to the durable outbox.
 #[derive(Debug, Clone)]
@@ -94,5 +99,14 @@ impl NotificationSink for OutboxNotificationSink {
             ),
         })?;
         Ok(())
+    }
+
+    async fn settle_subject(
+        &self,
+        conn: &mut sqlx::PgConnection,
+        recipient: &UserId,
+        subject: &SubjectRef,
+    ) -> Result<u64, NotificationSinkError> {
+        Ok(NotificationRepository::mark_read_by_subject(conn, recipient, subject).await?)
     }
 }

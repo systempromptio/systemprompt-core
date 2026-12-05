@@ -23,7 +23,7 @@ use super::convert::{detail_of, next_fire, reason_str, start_request, summary_of
 use super::error::{ScheduleError, ScheduleResult};
 use super::repository::ScheduleRepository;
 use super::rows::{FireRecord, ScheduleDefinition, ScheduleRow};
-use crate::remote::{RemoteRunHandler, RemoteStartError, SessionGrants};
+use crate::remote::{RemoteRunHandler, RemoteStartError, SessionGrants, StartOrigin};
 
 const DEFAULT_LIST_LIMIT: u32 = 50;
 const MAX_LIST_LIMIT: u32 = 200;
@@ -43,11 +43,9 @@ pub struct ScheduleService {
 }
 
 fn found(id: &ScheduledJobId, changed: bool) -> ScheduleResult<()> {
-    if changed {
-        Ok(())
-    } else {
-        Err(ScheduleError::NotFound(id.clone()))
-    }
+    changed
+        .then_some(())
+        .ok_or_else(|| ScheduleError::NotFound(id.clone()))
 }
 
 impl ScheduleService {
@@ -238,8 +236,10 @@ impl ScheduleService {
             .remote
             .as_ref()
             .ok_or(RemoteStartError::RuntimeUnavailable)?;
-        let request = start_request(row)?;
-        Ok(handler.start(&row.user_id, request, grants).await?)
+        let origin = StartOrigin::Schedule(row.id.clone());
+        Ok(handler
+            .start(&row.user_id, start_request(row)?, grants, origin)
+            .await?)
     }
 
     pub async fn fire_due(&self, now: DateTime<Utc>, limit: i64) -> ScheduleResult<FirePass> {

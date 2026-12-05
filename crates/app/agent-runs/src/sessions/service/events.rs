@@ -23,7 +23,8 @@ use super::super::transcript::{
 };
 use super::SessionService;
 use super::convert::{
-    PendingEvent, cursor_of, custom_event, pending_event, position, reserved_custom, turn_of,
+    PendingEvent, cursor_of, custom_event, instance_kept, pending_event, position, reserved_custom,
+    turn_of,
 };
 
 impl SessionService {
@@ -102,7 +103,7 @@ impl SessionService {
         let locked = SessionRepository::lock_record(&mut tx, context_id)
             .await?
             .ok_or_else(|| SessionsError::SessionNotFound(context_id.clone()))?;
-        if locked.provenance != "instance" {
+        if !instance_kept(&locked.provenance) {
             return Err(SessionsError::DeviceReported(context_id.clone()));
         }
         let (next, _) = SessionRepository::find_next_position(&mut tx, context_id).await?;
@@ -127,7 +128,7 @@ impl SessionService {
         locked: &LockedRecord,
         custom: &SessionCustomEvent,
     ) -> SessionsResult<Option<SessionCursor>> {
-        if locked.provenance != "instance" {
+        if !instance_kept(&locked.provenance) {
             return Ok(None);
         }
         let (next, turn) = SessionRepository::find_next_position(conn, context_id).await?;

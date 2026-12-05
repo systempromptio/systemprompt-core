@@ -210,7 +210,8 @@ async fn only_an_admin_reads_and_decides_proposals() -> Result<()> {
         Some(window),
     )
     .await?;
-    assert_eq!(status, StatusCode::FORBIDDEN, "{body}");
+    assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE, "{body}");
+    assert_eq!(body["error_key"], "replay_unavailable", "{body}");
     Ok(())
 }
 

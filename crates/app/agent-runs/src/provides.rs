@@ -7,13 +7,19 @@
 use std::sync::Arc;
 
 use systemprompt_database::DbPool;
-use systemprompt_extension::DynNotificationSink;
 use systemprompt_extension::prelude::{ProvideError, Resolved};
+use systemprompt_extension::{DynNotificationSink, ResourceVisibility};
 use systemprompt_governance::policy::ApprovalRepository;
+use systemprompt_traits::CoreSeam;
+use systemprompt_traits::core_seam::HeldCallVisibility as HeldCallVisibilityKind;
 use systemprompt_users::UserRepository;
 
-use crate::approvals::{ApprovalLinkRepository, ApprovalService, DecisionSealer};
-use crate::sessions::SessionService;
+use crate::approvals::{
+    ApprovalLinkRepository, ApprovalService, DecisionSealer, HeldCallVisibility,
+};
+use crate::sessions::{SessionRepository, SessionService};
+
+type HeldCallVisibilitySeam = CoreSeam<dyn ResourceVisibility, HeldCallVisibilityKind>;
 
 pub(crate) fn approval_service(r: &Resolved<'_>) -> Result<ApprovalService, ProvideError> {
     let db = r.get::<DbPool>()?;
@@ -25,4 +31,15 @@ pub(crate) fn approval_service(r: &Resolved<'_>) -> Result<ApprovalService, Prov
         r.optional::<DynNotificationSink>(),
     )
     .sealing_with(DecisionSealer::provide(r)))
+}
+
+pub(crate) fn held_call_visibility(
+    r: &Resolved<'_>,
+) -> Result<HeldCallVisibilitySeam, ProvideError> {
+    let db = r.get::<DbPool>()?;
+    let seam: Arc<dyn ResourceVisibility> = Arc::new(HeldCallVisibility::new(
+        ApprovalLinkRepository::new(&db),
+        SessionRepository::new(&db),
+    ));
+    Ok(CoreSeam::new(seam))
 }

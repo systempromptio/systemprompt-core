@@ -6,7 +6,7 @@ use systemprompt_agent_runs::remote::{
 use systemprompt_agent_runs::{
     RemoteRuntimeConfig, RemoteSessions, RemoteStartError, SessionRuntime,
 };
-use systemprompt_identifiers::ContextId;
+use systemprompt_identifiers::{ContextId, InstanceId};
 use systemprompt_models::sessions::{
     ClientSurface, DeviceControl, ExecutionMode, InstanceModePolicy, ModeAvailability,
     ModeUnavailable, RemoteIsolation,
@@ -102,7 +102,7 @@ fn remote_carries_the_nodes_isolation_answer_and_a_disallowed_remote_says_so() {
 
 #[test]
 fn the_provisional_defaults_are_the_documented_ones() {
-    let config = RemoteRuntimeConfig::provisional(Path::new("/data"));
+    let config = RemoteRuntimeConfig::provisional(Path::new("/data"), InstanceId::new("test-node"));
     assert!(!config.enabled);
     assert_eq!(config.isolation, RemoteIsolation::Sandbox);
     assert_eq!(config.per_user_sessions, 2);
@@ -155,7 +155,7 @@ pub(crate) async fn checked_out() -> (tempfile::TempDir, SessionDirs) {
     git(&dirs.workspace, &["commit", "-q", "-m", "first"]);
     seal_base(
         &dirs,
-        &RemoteRuntimeConfig::provisional(dir.path()).checkout,
+        &RemoteRuntimeConfig::provisional(dir.path(), InstanceId::new("test-node")).checkout,
     )
     .await
     .unwrap();
@@ -232,7 +232,8 @@ async fn a_checkout_copy_past_its_size_bound_fails_the_session() {
     let dirs = SessionDirs::under(dir.path().join("session"));
     std::fs::create_dir_all(dirs.workspace.join(".git")).unwrap();
     std::fs::write(dirs.workspace.join(".git/objects"), vec![0_u8; 4096]).unwrap();
-    let mut limits = RemoteRuntimeConfig::provisional(dir.path()).checkout;
+    let mut limits =
+        RemoteRuntimeConfig::provisional(dir.path(), InstanceId::new("test-node")).checkout;
     limits.max_bytes = 1024;
     let refused = seal_base(&dirs, &limits).await.unwrap_err();
     assert!(
@@ -250,7 +251,8 @@ async fn a_checkout_copy_past_its_timeout_fails_the_session() {
     let dirs = SessionDirs::under(dir.path().join("session"));
     std::fs::create_dir_all(dirs.workspace.join(".git")).unwrap();
     std::fs::write(dirs.workspace.join(".git/HEAD"), "ref: refs/heads/main\n").unwrap();
-    let mut limits = RemoteRuntimeConfig::provisional(dir.path()).checkout;
+    let mut limits =
+        RemoteRuntimeConfig::provisional(dir.path(), InstanceId::new("test-node")).checkout;
     limits.timeout = std::time::Duration::ZERO;
     let refused = seal_base(&dirs, &limits).await.unwrap_err();
     assert!(

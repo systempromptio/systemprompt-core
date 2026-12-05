@@ -17,7 +17,7 @@ use std::sync::Arc;
 use anyhow::Result;
 use serde_json::{Value, json};
 use systemprompt_agent_runs::approvals::{
-    ApprovalLinkRepository, DecisionPolicy, DecisionSealer, HeldCalls,
+    ApprovalLinkRepository, DecisionClock, DecisionPolicy, DecisionSealer, HeldCalls,
 };
 use systemprompt_agent_runs::remote::HeldTargets;
 use systemprompt_agent_runs::sessions::{NewSession, SessionRepository};
@@ -50,7 +50,7 @@ pub(super) const SERVER: &str = "calendar";
 pub(super) const TOOL: &str = "create_event";
 
 pub(super) struct Ledger {
-    _ctx: Arc<AppContext>,
+    ctx: Arc<AppContext>,
     pub(super) pool: DbPool,
     sessions: SessionService,
     pub(super) decider: ApprovalDecider,
@@ -59,6 +59,15 @@ pub(super) struct Ledger {
 }
 
 pub(super) fn mount(pool: &DbPool, ctx: Arc<AppContext>, policy: DecisionPolicy) -> Ledger {
+    mount_deciding_at(pool, ctx, policy, Arc::new(chrono::Utc::now))
+}
+
+fn mount_deciding_at(
+    pool: &DbPool,
+    ctx: Arc<AppContext>,
+    policy: DecisionPolicy,
+    clock: DecisionClock,
+) -> Ledger {
     let sessions = SessionService::new(SessionRepository::new(pool), None);
     let store = ApprovalRepository::new(pool.write_pool().as_ref().clone());
     let approvals = ApprovalService::new(
@@ -68,14 +77,26 @@ pub(super) fn mount(pool: &DbPool, ctx: Arc<AppContext>, policy: DecisionPolicy)
         Arc::new(UserRepository::new(pool)),
         Some(fixture_notification_sink(pool)),
     )
-    .sealing_with(DecisionSealer::from_store(&*fixture_secret_store()));
+    .sealing_with(DecisionSealer::from_store(&*fixture_secret_store()))
+    .deciding_at(clock);
     Ledger {
-        _ctx: ctx,
+        ctx,
         pool: pool.clone(),
         sessions,
         decider: ApprovalDecider::new(approvals.clone(), policy),
         store,
         held: HeldCalls::new(approvals),
+    }
+}
+
+impl Ledger {
+    pub(super) fn deciding_at(&self, clock: DecisionClock) -> Result<Self> {
+        Ok(mount_deciding_at(
+            &self.pool,
+            Arc::clone(&self.ctx),
+            super::routes_sessions::permitting()?,
+            clock,
+        ))
     }
 }
 
@@ -100,6 +121,7 @@ pub(super) async fn session(state: &Ledger, owner: &UserId) -> Result<ContextId>
             provenance: &SessionProvenance::Instance,
             isolation: Some(RemoteIsolation::Sandbox),
             workspace: &WorkspaceSource::None,
+            node_id: None,
         })
         .await?;
     Ok(context_id)
@@ -526,8 +548,14 @@ async fn a_named_held_call_still_pending_denied_or_expired_is_refused_despite_a_
         send(&state, named(&context_id, &owner, &denied)).await?,
         refused(HeldCallRefusal::Denied)
     );
-    let expired = hold_lapsing(&state, &owner, &context_id).await?;
-    tokio::time::sleep(std::time::Duration::from_millis(1_200)).await;
+    let expired = held(&state, &owner, &context_id).await?;
+    sqlx::query(
+        "UPDATE approval_requests SET expires_at = NOW() - INTERVAL '1 second' \
+         WHERE call_id = $1 AND status = 'pending'",
+    )
+    .bind(expired.as_str())
+    .execute(state.pool.write_pool().as_ref())
+    .await?;
     assert!(
         state.store.expire_one(&expired).await?.is_some(),
         "the held call lapsed and the store marked it expired"
@@ -537,36 +565,6 @@ async fn a_named_held_call_still_pending_denied_or_expired_is_refused_despite_a_
         refused(HeldCallRefusal::Denied)
     );
     Ok(())
-}
-
-pub(super) async fn hold_lapsing(
-    state: &Ledger,
-    owner: &UserId,
-    context_id: &ContextId,
-) -> Result<CallId> {
-    let call_id = CallId::new(format!("call-{}", uuid::Uuid::new_v4()));
-    let target = target(SERVER, TOOL);
-    state
-        .store
-        .open_unique(&NewApprovalRequest {
-            call_id: &call_id,
-            tool_name: &target.governed_name(),
-            server_name: &McpServerId::try_new("engine")?,
-            target: Some(&target),
-            arguments: &arguments(),
-            requested_by: owner,
-            session_id: None,
-            trace_id: None,
-            rule: "remote_session_ask",
-            expires_in_seconds: 1,
-        })
-        .await?;
-    state
-        .decider
-        .approvals()
-        .record_requested(context_id, &call_id, None)
-        .await?;
-    Ok(call_id)
 }
 
 #[tokio::test]

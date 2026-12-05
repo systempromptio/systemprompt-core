@@ -18,6 +18,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use async_trait::async_trait;
+use systemprompt_identifiers::engine::SessionId as EngineSessionId;
 use systemprompt_identifiers::{AgentName, ContextId, UserId};
 use systemprompt_models::sessions::{ModeAvailability, RemoteIsolation};
 use tokio::io::{AsyncBufRead, AsyncWrite};
@@ -25,8 +26,9 @@ use tokio::io::{AsyncBufRead, AsyncWrite};
 use super::config::RoleLimits;
 use super::error::{RemoteStartError, RoleNotRevoked};
 
-/// One role to start: whose session it is, what it is asked, and the
-/// session's own directories and bounds.
+/// One role to start: whose session it is, what it is asked, the session's
+/// own directories and bounds, and the engine session a re-launched role
+/// re-opens (`resume`, absent for a first start).
 #[derive(Debug, Clone, Copy)]
 pub struct RoleLaunch<'a> {
     pub context_id: &'a ContextId,
@@ -39,6 +41,7 @@ pub struct RoleLaunch<'a> {
     pub isolation: RemoteIsolation,
     pub process: RoleLimits,
     pub wall_clock: Duration,
+    pub resume: Option<&'a EngineSessionId>,
 }
 
 /// How the pump finishes a started role: `Exit` waits for a role that ended

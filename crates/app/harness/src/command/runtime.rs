@@ -137,6 +137,8 @@ where
         data_root: Some(launch.state),
         sync_timeout: Duration::from_secs(launch.sync_timeout_secs),
         timeout: launch.timeout_secs.map(Duration::from_secs),
+        resume: None,
+        release_on_idle: false,
     };
     let opening = Opening::Confined(Box::new(ConfinedLaunch {
         confinement: launch.confinement,

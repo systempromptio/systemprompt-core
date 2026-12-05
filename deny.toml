@@ -105,6 +105,7 @@ external-default-features = "allow"
 allow = []
 deny = [
     { crate = "validator", reason = "Removed in favour of hand-written checks; a field rule is a few lines next to the type it guards, and the derive carried seven crates." },
+    { crate = "ring", wrappers = ["systemprompt-device"], reason = "TLS and JWT verification run on aws-lc-rs, the provider that offers the hybrid post-quantum key exchange X25519MLKEM768. A dependency that enables ring would put a second, classical-only TLS provider in the build. The device crate seals its iOS keystore records with ring's AEAD and opens no TLS connection with it." },
 ]
 skip = []
 skip-tree = []

@@ -1,6 +1,6 @@
-use systemprompt_brain::replay::{FactState, ReplayChange, ReplayReport, classify, tally};
+use systemprompt_brain::replay::{FactState, classify, tally};
 use systemprompt_identifiers::PipelineVersion;
-use systemprompt_models::brain::FactStatus;
+use systemprompt_models::brain::{FactStatus, ReplayChange, ReplayReport};
 
 fn fact(kind: &str, identity: &str, statement: &str, status: FactStatus) -> FactState {
     FactState {

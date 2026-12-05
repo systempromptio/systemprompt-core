@@ -6,10 +6,10 @@
 //! key does not need (`use`, `key_ops`, `x5c`, `x5t`, and any provider
 //! extension such as Entra ID's `issuer` / `cloud_instance_name`) are optional
 //! or ignored, and each key is pinned to exactly one algorithm — RS256 for an
-//! RSA key, ES256 for a P-256 EC key. A key that cannot verify either — an
-//! `OKP` key, another curve, an encryption key, a key bound to another
-//! algorithm, or one without a `kid` — is dropped from the set rather than
-//! failing it.
+//! RSA key, ES256 for a P-256 EC key, `EdDSA` for an `Ed25519` `OKP` key. A
+//! key that can verify none of them — another curve, an encryption key, a key
+//! bound to another algorithm, or one without a `kid` — is dropped from the
+//! set rather than failing it.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -25,6 +25,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 pub const RS256: &str = "RS256";
 pub const ES256: &str = "ES256";
 pub const EDDSA: &str = "EdDSA";
+const ED25519: &str = "Ed25519";
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 pub struct Jwks {
@@ -67,7 +68,7 @@ impl Jwk {
     pub fn from_ed25519_public_key(public_key: &VerifyingKey, kid: String) -> Self {
         Self {
             kty: "OKP".to_owned(),
-            crv: Some("Ed25519".to_owned()),
+            crv: Some(ED25519.to_owned()),
             alg: EDDSA.to_owned(),
             use_: "sig".to_owned(),
             kid,
@@ -79,14 +80,21 @@ impl Jwk {
 
     #[must_use]
     pub fn verification_key(&self) -> Option<VerificationKey> {
-        if self.kty != "RSA" {
+        if self.use_ != "sig" {
             return None;
         }
-        Some(VerificationKey::Rsa {
-            kid: self.kid.clone(),
-            n: self.n.clone()?,
-            e: self.e.clone()?,
-        })
+        match (self.kty.as_str(), self.crv.as_deref()) {
+            ("RSA", _) => Some(VerificationKey::Rsa {
+                kid: self.kid.clone(),
+                n: self.n.clone()?,
+                e: self.e.clone()?,
+            }),
+            ("OKP", Some(ED25519)) if self.alg == EDDSA => Some(VerificationKey::Okp {
+                kid: self.kid.clone(),
+                x: ed25519_x(self.x.clone())?,
+            }),
+            _ => None,
+        }
     }
 }
 
@@ -95,12 +103,13 @@ impl Jwk {
 pub enum VerificationKey {
     Rsa { kid: String, n: String, e: String },
     Ec { kid: String, x: String, y: String },
+    Okp { kid: String, x: String },
 }
 
 impl VerificationKey {
     pub fn kid(&self) -> &str {
         match self {
-            Self::Rsa { kid, .. } | Self::Ec { kid, .. } => kid,
+            Self::Rsa { kid, .. } | Self::Ec { kid, .. } | Self::Okp { kid, .. } => kid,
         }
     }
 
@@ -108,6 +117,7 @@ impl VerificationKey {
         match self {
             Self::Rsa { .. } => Algorithm::RS256,
             Self::Ec { .. } => Algorithm::ES256,
+            Self::Okp { .. } => Algorithm::EdDSA,
         }
     }
 
@@ -115,6 +125,7 @@ impl VerificationKey {
         match self {
             Self::Rsa { n, e, .. } => DecodingKey::from_rsa_components(n, e),
             Self::Ec { x, y, .. } => DecodingKey::from_ec_components(x, y),
+            Self::Okp { x, .. } => DecodingKey::from_ed_components(x),
         }
     }
 }
@@ -160,6 +171,14 @@ fn present(value: Option<String>) -> Option<String> {
     value.filter(|v| !v.is_empty())
 }
 
+fn ed25519_x(value: Option<String>) -> Option<String> {
+    value.filter(|x| {
+        URL_SAFE_NO_PAD
+            .decode(x)
+            .is_ok_and(|raw| raw.len() == ed25519_dalek::PUBLIC_KEY_LENGTH)
+    })
+}
+
 impl PublishedKey {
     // Why: RFC 7517 §4.2/§4.3 restrict a key's purpose and §4.4 its algorithm;
     // RFC 8725 §3.1 forbids verifying with a key bound to another algorithm.
@@ -178,24 +197,31 @@ impl PublishedKey {
             Some("RSA") => RS256,
             // Why: RFC 7518 §3.4 binds ES256 to the P-256 curve.
             Some("EC") if self.crv.as_deref() == Some("P-256") => ES256,
+            // Why: RFC 8037 §3.1 binds EdDSA to an OKP key; Ed25519 is the one
+            // curve accepted.
+            Some("OKP") if self.crv.as_deref() == Some(ED25519) => EDDSA,
             _ => return None,
         };
         if self.alg.as_deref().is_some_and(|alg| alg != pinned) {
             return None;
         }
         let kid = present(self.kid)?;
-        if pinned == RS256 {
-            Some(VerificationKey::Rsa {
+        match pinned {
+            RS256 => Some(VerificationKey::Rsa {
                 kid,
                 n: present(self.n)?,
                 e: present(self.e)?,
-            })
-        } else {
-            Some(VerificationKey::Ec {
+            }),
+            ES256 => Some(VerificationKey::Ec {
                 kid,
                 x: present(self.x)?,
                 y: present(self.y)?,
-            })
+            }),
+            EDDSA => Some(VerificationKey::Okp {
+                kid,
+                x: ed25519_x(self.x)?,
+            }),
+            _ => None,
         }
     }
 }

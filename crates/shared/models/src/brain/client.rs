@@ -10,13 +10,9 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use std::collections::BTreeMap;
-
 use chrono::{DateTime, SecondsFormat, Utc};
 use serde::{Deserialize, Serialize};
-use systemprompt_identifiers::{
-    BrainDisputeId, BrainFactId, EventOutboxId, FactKindId, PipelineVersion,
-};
+use systemprompt_identifiers::{BrainDisputeId, BrainFactId, EventOutboxId, FactKindId};
 
 use super::{BrainFact, FactRef, FactStatus, SubjectKey, WithheldReason};
 
@@ -150,32 +146,6 @@ pub struct ResolveRequest {
 pub struct ReplayRequest {
     pub since: DateTime<Utc>,
     pub until: DateTime<Utc>,
-}
-
-/// What a replay would do to one kind's facts.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct ChangeCounts {
-    pub create: u64,
-    pub revise: u64,
-    pub dispute: u64,
-    pub unchanged: u64,
-}
-
-/// A proposal's dry-run replay: the events processed again under a pipeline
-/// version and what each fact write would have changed.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct ReplayReport {
-    pub pipeline_version: PipelineVersion,
-    pub events: u64,
-    pub failed: u64,
-    pub undecodable: u64,
-    pub truncated: bool,
-    pub would_create: u64,
-    pub would_revise: u64,
-    pub would_dispute: u64,
-    pub unchanged: u64,
-    pub tokens: u64,
-    pub per_kind: BTreeMap<FactKindId, ChangeCounts>,
 }
 
 /// Why an `x-systemprompt-memory-ids` value does not read as

@@ -1,0 +1,4 @@
+[root]
+section = "Added"
+area = "OAuth"
+text = "A trusted issuer (`security.trusted_issuers`, SSO) may sign with `EdDSA`. An issuer's `OKP` key on curve `Ed25519` is read from its JWKS and bound to `EdDSA`, as an RSA key is to RS256 and a P-256 key to ES256; the token's header algorithm must equal the key's. An `OKP` key on another curve, or one bound to another algorithm, is dropped from the set."

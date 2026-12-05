@@ -3,23 +3,30 @@
 //! How often an injected fact of a kind was cited, per workflow the recall
 //! selected. A kind cited rarely under a workflow gets a lower importance
 //! weight there, one cited often a higher one, as one config diff over
-//! `importance.yaml`.
+//! `importance.yaml`. A raise is measured from the live weight (an absent
+//! weight counts as 1.0) and stops at the 1.0 ceiling, so a weight already
+//! at the ceiling is never proposed for a raise.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use serde::{Deserialize, Serialize};
 use systemprompt_extension::brain::{AnalysisWindow, BrainAnalysis, BrainAnalysisError};
 use systemprompt_identifiers::{FactKindId, WorkflowId};
-use systemprompt_models::brain::{ProposalDraft, ProposalKind};
+use systemprompt_models::brain::{
+    ImportanceConfig, ProposalBody, ProposalDraft, RELEVANCE_ANALYSIS, RelevanceDiff,
+    WeightAdjustment,
+};
 
 use super::store::{AnalysisRepository, WorkflowKindUsage};
+use crate::replay::overlay::ABSENT_WEIGHT;
 
-pub const RELEVANCE_ANALYSIS: &str = "relevance";
 pub const IMPORTANCE_DOC: &str = "importance.yaml";
+const MAX_WEIGHT: f64 = 1.0;
 
-/// Citation rates outside `low..=high`, over at least `min_injections`
-/// injections, move a kind's weight by `step`.
+/// When a citation rate moves a kind's weight, and by how much.
+///
+/// Rates outside `low..=high`, over at least `min_injections` injections,
+/// move the weight by `step`.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct RelevanceThresholds {
     pub min_injections: i64,
@@ -39,25 +46,39 @@ impl Default for RelevanceThresholds {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct WeightAdjustment {
-    pub workflow: Option<WorkflowId>,
-    pub kind: FactKindId,
-    pub injected: i64,
-    pub cited: i64,
-    pub cite_rate: f64,
-    pub weight_factor: f64,
+#[must_use]
+pub fn live_weight(
+    importance: &ImportanceConfig,
+    workflow: Option<&WorkflowId>,
+    kind: &FactKindId,
+) -> f64 {
+    let declared = match workflow {
+        None => importance.base.kind_weight.get(kind),
+        Some(workflow) => importance
+            .in_context
+            .workflow_weight
+            .get(workflow)
+            .and_then(|weights| weights.get(kind)),
+    };
+    declared.copied().unwrap_or(ABSENT_WEIGHT)
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct RelevanceDiff {
-    pub target: String,
-    pub adjustments: Vec<WeightAdjustment>,
+fn raised_factor(current: f64, step: f64) -> Option<f64> {
+    if current >= MAX_WEIGHT || current <= 0.0 {
+        return None;
+    }
+    let target = (current * (1.0 + step)).min(MAX_WEIGHT);
+    let mut factor = target / current;
+    while current * factor > MAX_WEIGHT {
+        factor = factor.next_down();
+    }
+    Some(factor)
 }
 
 #[must_use]
 pub fn weight_adjustment(
     usage: &WorkflowKindUsage,
+    current: f64,
     thresholds: RelevanceThresholds,
 ) -> Option<WeightAdjustment> {
     if usage.injections < thresholds.min_injections.max(1) {
@@ -68,7 +89,7 @@ pub fn weight_adjustment(
     let weight_factor = if cite_rate < thresholds.low {
         1.0 - thresholds.step
     } else if cite_rate > thresholds.high {
-        1.0 + thresholds.step
+        raised_factor(current, thresholds.step)?
     } else {
         return None;
     };
@@ -82,45 +103,58 @@ pub fn weight_adjustment(
     })
 }
 
+#[must_use]
 pub fn relevance_drafts(
     usage: &[WorkflowKindUsage],
+    importance: &ImportanceConfig,
     thresholds: RelevanceThresholds,
-) -> Result<Vec<ProposalDraft>, serde_json::Error> {
+) -> Vec<ProposalDraft> {
     let adjustments: Vec<WeightAdjustment> = usage
         .iter()
-        .filter_map(|u| weight_adjustment(u, thresholds))
+        .filter_map(|u| {
+            let current = live_weight(importance, u.workflow.as_ref(), &u.kind);
+            weight_adjustment(u, current, thresholds)
+        })
         .collect();
     if adjustments.is_empty() {
-        return Ok(Vec::new());
+        return Vec::new();
     }
     let summary = format!(
         "Adjust {} importance weights by citation rate per workflow and kind",
         adjustments.len()
     );
-    let diff = RelevanceDiff {
-        target: IMPORTANCE_DOC.to_owned(),
-        adjustments,
-    };
-    Ok(vec![ProposalDraft {
-        analysis: RELEVANCE_ANALYSIS.to_owned(),
-        kind: ProposalKind::ConfigDiff,
+    vec![ProposalDraft {
         summary,
-        // JSON: the proposal body column stores the typed diff.
-        body: serde_json::to_value(diff)?,
-    }])
+        body: ProposalBody::Relevance(RelevanceDiff {
+            target: IMPORTANCE_DOC.to_owned(),
+            adjustments,
+        }),
+    }]
 }
 
 /// Drafts weight adjustments from injected versus cited counts.
+///
+/// The live importance config it measures raises from is read at the
+/// composition root and handed to the constructor.
 #[derive(Debug, Clone)]
 pub struct RelevanceAnalysis {
     store: AnalysisRepository,
+    importance: ImportanceConfig,
     thresholds: RelevanceThresholds,
 }
 
 impl RelevanceAnalysis {
     #[must_use]
-    pub const fn new(store: AnalysisRepository, thresholds: RelevanceThresholds) -> Self {
-        Self { store, thresholds }
+    pub const fn new(
+        store: AnalysisRepository,
+        importance: ImportanceConfig,
+        thresholds: RelevanceThresholds,
+    ) -> Self {
+        Self {
+            store,
+            importance,
+            thresholds,
+        }
     }
 }
 
@@ -135,9 +169,6 @@ impl BrainAnalysis for RelevanceAnalysis {
         window: AnalysisWindow,
     ) -> Result<Vec<ProposalDraft>, BrainAnalysisError> {
         let usage = self.store.workflow_kind_usage(window).await?;
-        relevance_drafts(&usage, self.thresholds).map_err(|e| BrainAnalysisError::Other {
-            analysis: RELEVANCE_ANALYSIS,
-            source: Box::new(e),
-        })
+        Ok(relevance_drafts(&usage, &self.importance, self.thresholds))
     }
 }

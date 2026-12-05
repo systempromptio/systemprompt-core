@@ -41,7 +41,8 @@ use systemprompt_models::brain::{FactSource, SourceText};
 use systemprompt_models::notifications::{AudienceSubject, SubjectRef};
 use systemprompt_provider_contracts::Dependencies;
 use systemprompt_traits::core_seam::{
-    DocumentSourceAccess, DocumentSourceContent, DocumentVisibility, IssueVisibility, RoleAudience,
+    DocumentSourceAccess, DocumentSourceContent, DocumentVisibility, HeldCallVisibility,
+    IssueVisibility, RoleAudience,
 };
 use systemprompt_traits::{CoreSeam, DynSessionTelemetry};
 
@@ -545,6 +546,12 @@ fn the_owning_members_provide_the_core_seams() {
             CoreSeam<dyn NotificationAudienceResolver, RoleAudience>,
         >()),
         ["users"]
+    );
+    assert_eq!(
+        provider_of(TypeId::of::<
+            CoreSeam<dyn ResourceVisibility, HeldCallVisibility>,
+        >()),
+        ["agent_runs"]
     );
     for ty in [
         TypeId::of::<CoreSeam<dyn ResourceVisibility, DocumentVisibility>>(),

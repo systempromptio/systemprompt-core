@@ -1,8 +1,10 @@
 //! [`ApprovalLinkRepository`] reads the session links of held calls.
 //!
 //! It answers which session a held call belongs to, the owner's pending held
-//! calls, a held call with its session's owner as a remote role's `tools/call`
-//! is checked against it, and the session's standing grant for it.
+//! calls (those of the owner's sessions and those no session holds that the
+//! owner's call opened), a held call with its session's owner as a remote
+//! role's `tools/call` is checked against it, and the session's standing grant
+//! for it.
 //!
 //! A held allow is spent through governance's approval store
 //! (`ApprovalRepository::update_spent`) only after `find_held` has read the
@@ -67,10 +69,17 @@ pub struct HeldCallScope<'a> {
 }
 
 /// An allow for the session the approval decider recorded for its requester,
-/// read with the columns its seal covers so the ledger can verify it.
+/// read with every column its seal covers so the ledger can verify it: a row
+/// whose decision, holder or target was edited after it was sealed does not
+/// verify.
 #[derive(Debug, Clone)]
 pub struct StandingAllow {
     pub call_id: CallId,
+    pub status: ApprovalStatus,
+    pub requested_by: UserId,
+    pub context_id: ContextId,
+    pub server: McpServerId,
+    pub tool: McpToolName,
     pub args_digest: String,
     pub approver_id: UserId,
     pub decided_at: DateTime<Utc>,
@@ -78,11 +87,12 @@ pub struct StandingAllow {
     pub seal: String,
 }
 
-/// A pending held call of one of the owner's sessions.
+/// A pending held call of the owner: one of the owner's sessions holds it, or
+/// no session holds it and the owner's call was held.
 #[derive(Debug, Clone)]
 pub struct PendingLink {
     pub call_id: CallId,
-    pub context_id: ContextId,
+    pub context_id: Option<ContextId>,
 }
 
 /// What linking a held call to a session found.
@@ -127,10 +137,11 @@ impl ApprovalLinkRepository {
     pub async fn list_pending_for(&self, owner: &UserId) -> SessionsResult<Vec<PendingLink>> {
         let rows = sqlx::query!(
             r#"
-            SELECT a.call_id AS "call_id!: CallId", a.context_id AS "context_id!: ContextId"
+            SELECT a.call_id AS "call_id!: CallId", a.context_id AS "context_id: ContextId"
             FROM approval_requests a
-            JOIN session_records r ON r.context_id = a.context_id
-            WHERE r.user_id = $1 AND a.status = 'pending' AND a.expires_at > NOW()
+            LEFT JOIN session_records r ON r.context_id = a.context_id
+            WHERE a.status = 'pending' AND a.expires_at > NOW()
+              AND (r.user_id = $1 OR (a.context_id IS NULL AND a.requested_by = $1))
             ORDER BY a.created_at, a.call_id
             "#,
             owner as _,
@@ -193,6 +204,11 @@ impl ApprovalLinkRepository {
         let rows = sqlx::query!(
             r#"
             SELECT a.call_id AS "call_id!: CallId",
+                   a.status,
+                   a.requested_by AS "requested_by: UserId",
+                   a.context_id AS "context_id!: ContextId",
+                   a.mcp_server AS "mcp_server!: McpServerId",
+                   a.mcp_tool AS "mcp_tool!: McpToolName",
                    a.args_digest,
                    a.approver_id AS "approver_id!: UserId",
                    a.decided_at AS "decided_at!",
@@ -218,17 +234,28 @@ impl ApprovalLinkRepository {
         )
         .fetch_all(&*self.pool)
         .await?;
-        Ok(rows
-            .into_iter()
-            .map(|r| StandingAllow {
-                call_id: r.call_id,
-                args_digest: r.args_digest,
-                approver_id: r.approver_id,
-                decided_at: r.decided_at,
-                admits_until: r.allow_admits_until,
-                seal: r.decision_seal,
+        rows.into_iter()
+            .map(|r| {
+                let status =
+                    ApprovalStatus::parse(&r.status).ok_or_else(|| SessionsError::Corrupt {
+                        column: "approval_requests.status",
+                        value: r.status.clone(),
+                    })?;
+                Ok(StandingAllow {
+                    call_id: r.call_id,
+                    status,
+                    requested_by: r.requested_by,
+                    context_id: r.context_id,
+                    server: r.mcp_server,
+                    tool: r.mcp_tool,
+                    args_digest: r.args_digest,
+                    approver_id: r.approver_id,
+                    decided_at: r.decided_at,
+                    admits_until: r.allow_admits_until,
+                    seal: r.decision_seal,
+                })
             })
-            .collect())
+            .collect()
     }
 
     /// The widening a held call asks for, from its `approval_requested`

@@ -2,6 +2,13 @@
 //! the decision transaction, recording a new request and notifying its
 //! owner, and expiring the requests whose deadline passed.
 //!
+//! The owner notice names the held call and, when a session holds it, that
+//! session; it carries nothing the owner's approval view does not show. Every
+//! settlement (a recorded decision, a timeout, an expiry, with or without a
+//! session) marks the owner's unread notices about the held call read in the
+//! transaction that settles it, or right after the expiry for a held call no
+//! session holds.
+//!
 //! An allow for the session writes a tool grant only for a held call with no
 //! managed MCP target: a held call with one is its own standing grant, bound
 //! to its server and tool as two fields, so no grant keyed by its governed
@@ -12,6 +19,7 @@
 
 use chrono::{DateTime, Utc};
 use sqlx::PgConnection;
+use systemprompt_extension::DynNotificationSink;
 use systemprompt_governance::policy::{ApprovalRepository, ApprovalRequest};
 use systemprompt_identifiers::{AgentName, CallId, ContextId, UserId};
 use systemprompt_models::notifications::{
@@ -28,6 +36,12 @@ use crate::sessions::repository::records::LockedRecord;
 use crate::sessions::service::{Routed, state_str};
 use crate::sessions::{SessionRepository, SessionsError, SessionsResult};
 use systemprompt_models::sessions::SessionState;
+
+pub(super) struct HeldNotice<'a> {
+    pub(super) owner: &'a UserId,
+    pub(super) call_id: &'a CallId,
+    pub(super) session: Option<(&'a ContextId, &'a AgentName)>,
+}
 
 impl ApprovalService {
     #[expect(
@@ -62,6 +76,8 @@ impl ApprovalService {
         });
         let routed = self
             .settle_in_tx(conn, context_id, locked, &event, decision, Some(decider))
+            .await?;
+        self.settle_notice(conn, &locked.user_id, &request.call_id)
             .await?;
         Ok(Some(routed))
     }
@@ -100,6 +116,8 @@ impl ApprovalService {
                 RecordedDecision::timed_out(call_id.clone()),
                 None,
             )
+            .await?;
+        self.settle_notice(&mut tx, &locked.user_id, call_id)
             .await?;
         tx.commit().await?;
         if let Routed::Handoff(handoff) = routed {
@@ -154,7 +172,7 @@ impl ApprovalService {
             .find_session(context_id)
             .await?
             .ok_or_else(|| SessionsError::SessionNotFound(context_id.clone()))?;
-        let view = self.view_of(&request, &session, widening).await?;
+        let view = self.view_of(&request, Some(&session), widening).await?;
         let mut tx = self.repo().pool().begin().await?;
         let locked = SessionRepository::lock_record(&mut tx, context_id)
             .await?
@@ -187,54 +205,87 @@ impl ApprovalService {
                 state_str(SessionState::AwaitingApproval),
             )
             .await?;
-            self.notify_requested(&mut tx, &locked.user_id, &view.agent, call_id, context_id)
-                .await?;
+            let notice = HeldNotice {
+                owner: &locked.user_id,
+                call_id,
+                session: Some((context_id, &session.agent_name)),
+            };
+            self.notify_requested(&mut tx, &notice).await?;
         }
         tx.commit().await?;
         Ok(view)
     }
 
-    #[expect(
-        clippy::too_many_arguments,
-        reason = "one step of the decision transaction: the connection, the locked record and the decision's parts are each a distinct input"
-    )]
+    fn sink(&self) -> Option<&DynNotificationSink> {
+        self.notifications
+            .as_ref()
+            .filter(|sink| sink.is_available())
+    }
+
     pub(super) async fn notify_requested(
         &self,
         conn: &mut PgConnection,
-        owner: &UserId,
-        agent: &AgentName,
-        call_id: &CallId,
-        context_id: &ContextId,
+        notice: &HeldNotice<'_>,
     ) -> SessionsResult<()> {
-        let Some(sink) = self
-            .notifications
-            .as_ref()
-            .filter(|sink| sink.is_available())
-        else {
-            tracing::debug!(call_id = %call_id, "notifications unavailable; approval not notified");
+        let Some(sink) = self.sink() else {
+            tracing::debug!(call_id = %notice.call_id, "notifications unavailable; approval not notified");
             return Ok(());
         };
-        let event = NotificationEvent::new(
+        let mut event = NotificationEvent::new(
             NotificationKind::new(APPROVAL_REQUESTED_KIND)?,
-            owner.clone(),
+            notice.owner.clone(),
             Utc::now(),
         )
         .with_actor_is_system(true)
-        .with_via_agent(agent.clone())
-        .with_subject(SubjectRef::new(APPROVAL_SUBJECT, call_id.as_str()))
-        .with_subject(SubjectRef::new(SESSION_SUBJECT, context_id.as_str()))
-        .with_direct_recipient(owner.clone(), Some(Attention::Human))
-        .with_sender_attention(Attention::Human);
+        .with_subject(SubjectRef::new(APPROVAL_SUBJECT, notice.call_id.as_str()));
+        if let Some((context_id, agent)) = notice.session {
+            event = event
+                .with_via_agent(agent.clone())
+                .with_subject(SubjectRef::new(SESSION_SUBJECT, context_id.as_str()));
+        }
+        let event = event
+            .with_direct_recipient(notice.owner.clone(), Some(Attention::Human))
+            .with_sender_attention(Attention::Human);
         sink.emit(conn, &event).await?;
         Ok(())
+    }
+
+    pub(super) async fn settle_notice(
+        &self,
+        conn: &mut PgConnection,
+        owner: &UserId,
+        call_id: &CallId,
+    ) -> SessionsResult<()> {
+        let Some(sink) = self.sink() else {
+            return Ok(());
+        };
+        sink.settle_subject(
+            conn,
+            owner,
+            &SubjectRef::new(APPROVAL_SUBJECT, call_id.as_str()),
+        )
+        .await?;
+        Ok(())
+    }
+
+    pub(super) async fn settle_sessionless_notice(&self, call_id: &CallId) -> SessionsResult<()> {
+        let Some(held) = self.links.find_held(call_id).await? else {
+            return Ok(());
+        };
+        let mut conn = self.repo().pool().acquire().await?;
+        self.settle_notice(&mut *conn, &held.requested_by, call_id)
+            .await
     }
 
     pub async fn expire_due(&self, limit: i64) -> SessionsResult<usize> {
         let expired = self.store.expire_due(limit).await?;
         for approval in &expired {
-            if let Some(context_id) = self.links.find_session_of(&approval.call_id).await? {
-                self.apply_timed_out(&context_id, &approval.call_id, approval.decided_at)
-                    .await?;
+            match self.links.find_session_of(&approval.call_id).await? {
+                Some(context_id) => {
+                    self.apply_timed_out(&context_id, &approval.call_id, approval.decided_at)
+                        .await?;
+                },
+                None => self.settle_sessionless_notice(&approval.call_id).await?,
             }
         }
         Ok(expired.len())

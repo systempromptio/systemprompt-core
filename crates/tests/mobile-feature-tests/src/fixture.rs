@@ -12,7 +12,7 @@ use systemprompt_mobile::{
     App, AppFacts, BrowserLauncher, MobilePlatform, Session, SignInOptions, SignInPath,
 };
 use systemprompt_models::sessions::{
-    ApprovalView, ExecutionMode, SessionProvenance, SessionState, SessionSummary,
+    ApprovalSession, ApprovalView, ExecutionMode, SessionProvenance, SessionState, SessionSummary,
 };
 use systemprompt_scripted_instance::ScriptedInstance;
 
@@ -207,10 +207,12 @@ pub(crate) fn approval(expires_in_minutes: i64) -> ApprovalView {
     let now = Utc::now();
     ApprovalView {
         call_id: CallId::generate(),
-        context_id: ContextId::generate(),
-        agent: agent(),
-        mode: ExecutionMode::Remote,
-        provenance: SessionProvenance::Instance,
+        session: Some(ApprovalSession {
+            context_id: ContextId::generate(),
+            agent: agent(),
+            mode: ExecutionMode::Remote,
+            provenance: SessionProvenance::Instance,
+        }),
         tool: "edit".to_owned(),
         target: None,
         summary: "Edit src/lib.rs".to_owned(),

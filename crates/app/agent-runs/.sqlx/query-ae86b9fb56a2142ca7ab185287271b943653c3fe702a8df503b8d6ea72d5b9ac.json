@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n            SELECT r.context_id AS \"context_id: ContextId\", r.user_id AS \"user_id: UserId\",\n                   r.agent_name, r.mode, r.provenance, r.device_id AS \"device_id: DeviceId\",\n                   r.state, COALESCE(r.title, c.name, r.agent_name) AS \"title!\",\n                   (SELECT COUNT(*) FROM approval_requests a\n                    WHERE a.context_id = r.context_id\n                      AND a.status = 'pending' AND a.expires_at > NOW()) AS \"pending_approvals!\",\n                   (r.provenance = 'device' AND (r.device_seen_at IS NULL\n                    OR r.device_seen_at < NOW() - INTERVAL '90 seconds')) AS \"device_offline!\",\n                   r.created_at, r.updated_at, (r.archived_at IS NOT NULL) AS \"archived!\"\n            FROM session_records r\n            LEFT JOIN user_contexts c ON c.context_id = r.context_id\n            WHERE r.context_id = $1\n            ",
+  "query": "\n            SELECT r.context_id AS \"context_id: ContextId\", r.user_id AS \"user_id: UserId\",\n                   r.agent_name, r.mode, r.provenance, r.device_id AS \"device_id: DeviceId\",\n                   r.schedule_id AS \"schedule_id: ScheduledJobId\", r.state, COALESCE(r.title, c.name, r.agent_name) AS \"title!\",\n                   (SELECT COUNT(*) FROM approval_requests a\n                    WHERE a.context_id = r.context_id\n                      AND a.status = 'pending' AND a.expires_at > NOW()) AS \"pending_approvals!\",\n                   (r.provenance = 'device' AND (r.device_seen_at IS NULL\n                    OR r.device_seen_at < NOW() - INTERVAL '90 seconds')) AS \"device_offline!\",\n                   r.created_at, r.updated_at, (r.archived_at IS NOT NULL) AS \"archived!\"\n            FROM session_records r\n            LEFT JOIN user_contexts c ON c.context_id = r.context_id\n            WHERE r.context_id = $1\n            ",
   "describe": {
     "columns": [
       {
@@ -71,6 +71,17 @@
       },
       {
         "ordinal": 6,
+        "name": "schedule_id: ScheduledJobId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "session_records",
+            "name": "schedule_id"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
         "name": "state",
         "type_info": "Text",
         "origin": {
@@ -81,25 +92,25 @@
         }
       },
       {
-        "ordinal": 7,
+        "ordinal": 8,
         "name": "title!",
         "type_info": "Text",
         "origin": "Expression"
       },
       {
-        "ordinal": 8,
+        "ordinal": 9,
         "name": "pending_approvals!",
         "type_info": "Int8",
         "origin": "Expression"
       },
       {
-        "ordinal": 9,
+        "ordinal": 10,
         "name": "device_offline!",
         "type_info": "Bool",
         "origin": "Expression"
       },
       {
-        "ordinal": 10,
+        "ordinal": 11,
         "name": "created_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -110,7 +121,7 @@
         }
       },
       {
-        "ordinal": 11,
+        "ordinal": 12,
         "name": "updated_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -121,7 +132,7 @@
         }
       },
       {
-        "ordinal": 12,
+        "ordinal": 13,
         "name": "archived!",
         "type_info": "Bool",
         "origin": "Expression"
@@ -139,6 +150,7 @@
       false,
       false,
       true,
+      true,
       false,
       null,
       null,
@@ -148,5 +160,5 @@
       null
     ]
   },
-  "hash": "631c7e6728fc1a51968c1d7c0c0ccc16ee0b9675f7ece02071ead8daa7544e30"
+  "hash": "ae86b9fb56a2142ca7ab185287271b943653c3fe702a8df503b8d6ea72d5b9ac"
 }

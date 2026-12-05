@@ -1,13 +1,14 @@
 use axum::http::StatusCode;
 use axum::response::IntoResponse;
 use systemprompt_brain::BrainError;
+use systemprompt_brain::error::UnreplayableReason;
 use systemprompt_brain_entry::http::BrainHttpError;
 use systemprompt_extension::brain::RecallError;
 use systemprompt_governance::authz::AuthzError;
 use systemprompt_identifiers::error::IdValidationError;
 use systemprompt_identifiers::{BrainProposalId, FactKindId};
 use systemprompt_models::brain::{
-    BrainEventKind, StatementError, SubjectKeyError, UnknownFactStatus,
+    BrainEventKind, ProposalStatus, StatementError, SubjectKeyError, UnknownFactStatus,
 };
 use systemprompt_traits::RepositoryError;
 
@@ -48,6 +49,39 @@ fn an_unknown_proposal_is_404() {
     let (key, message) = key_of(error);
     assert_eq!(key.as_deref(), Some("proposal_not_found"));
     assert!(message.contains("proposal"), "{message}");
+}
+
+#[test]
+fn replay_without_a_replay_service_is_503_with_its_key() {
+    let error = BrainHttpError::from(BrainError::ReplayUnavailable);
+    let status = BrainHttpError::from(BrainError::ReplayUnavailable)
+        .into_response()
+        .status();
+    assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
+    let (key, _) = key_of(error);
+    assert_eq!(key.as_deref(), Some("replay_unavailable"));
+}
+
+#[test]
+fn an_unreplayable_proposal_is_422_with_its_key() {
+    let id = BrainProposalId::new("00000000-0000-4000-8000-0000000000b2");
+    let status = BrainHttpError::from(BrainError::ProposalUnreplayable {
+        id: id.clone(),
+        reason: UnreplayableReason::NoConcreteChange,
+    })
+    .into_response()
+    .status();
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    let (key, message) = key_of(BrainHttpError::from(BrainError::ProposalUnreplayable {
+        id,
+        reason: UnreplayableReason::NotOpen(ProposalStatus::Approved),
+    }));
+    assert_eq!(key.as_deref(), Some("proposal_unreplayable"));
+    assert!(message.contains("cannot be replayed"), "{message}");
+    assert!(
+        message.contains("not open"),
+        "the 422 names the reason: {message}"
+    );
 }
 
 #[test]

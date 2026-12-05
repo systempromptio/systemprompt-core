@@ -8,9 +8,11 @@
 
 use serde_json::{Map, Value};
 use systemprompt_identifiers::{BrainDisputeId, BrainFactId, BrainProposalId, EventOutboxId};
-use systemprompt_models::brain::client::{FactWhy, ReplayReport, ReplayRequest, ResolveRequest};
+use systemprompt_models::brain::client::{FactWhy, ReplayRequest, ResolveRequest};
 use systemprompt_models::brain::views::{FactView, FactViewPage};
-use systemprompt_models::brain::{BrainProposal, EnteredFact, FactRevision, SubjectKey};
+use systemprompt_models::brain::{
+    BrainProposal, EnteredFact, FactRevision, ProposalReplayReport, SubjectKey,
+};
 
 use super::{BrainService, Change};
 use crate::members::brain::client::FactQuery;
@@ -170,7 +172,7 @@ impl BrainService {
         &self,
         proposal: &BrainProposalId,
         window: &ReplayRequest,
-    ) -> Result<ReplayReport, BrainError> {
+    ) -> Result<ProposalReplayReport, BrainError> {
         self.call(Change::Proposals, |client| async move {
             client.replay(proposal, window).await
         })

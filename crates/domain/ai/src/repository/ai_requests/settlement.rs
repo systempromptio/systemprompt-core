@@ -2,10 +2,18 @@
 //! outcome — usage, cost, response payload, assistant text and tool calls for
 //! a completion, or the error for a failure — under an owner check.
 //!
+//! The request row's terminal update is the settlement's first write to
+//! `ai_requests`, so its statement triggers lock the rollup rows in their
+//! fixed order (context, gateway session, usage) before the assistant turn's
+//! inserts raise `message_count` and `tool_call_count` on that row. A
+//! settlement Postgres aborts as one side of a deadlock or serialization
+//! conflict runs again through `retry_transaction_conflicts`.
+//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 use sqlx::{Postgres, Transaction};
+use systemprompt_database::retry_transaction_conflicts;
 use systemprompt_identifiers::{AiRequestId, UserId};
 use systemprompt_models::text::{json_without_nul, without_nul};
 use systemprompt_traits::{RepositoryError, RequestStatus};
@@ -51,6 +59,18 @@ impl AiRequestRepository {
         owner: &UserId,
         outcome: SettlementOutcome<'_>,
     ) -> Result<(), RepositoryError> {
+        retry_transaction_conflicts("AI request settlement", || {
+            self.settle_once(request_id, owner, &outcome)
+        })
+        .await
+    }
+
+    async fn settle_once(
+        &self,
+        request_id: &AiRequestId,
+        owner: &UserId,
+        outcome: &SettlementOutcome<'_>,
+    ) -> Result<(), RepositoryError> {
         let mut tx = self.write_pool().begin().await?;
         let stored_owner = sqlx::query_scalar!(
             "SELECT user_id FROM ai_requests WHERE id = $1 FOR UPDATE",
@@ -67,7 +87,7 @@ impl AiRequestRepository {
         }
         match outcome {
             SettlementOutcome::Completed(completion) => {
-                settle_completion(&mut tx, request_id, &completion).await?;
+                settle_completion(&mut tx, request_id, completion).await?;
             },
             SettlementOutcome::Failed(failure) => {
                 let usage = failure.usage.unwrap_or_default();
@@ -134,10 +154,6 @@ async fn settle_completion(
             "a different terminal response is already settled",
         ));
     }
-    if !turn_recorded(tx, request_id, completion).await? {
-        insert_turn(tx, request_id, completion).await?;
-    }
-    upsert_response_payload(tx, request_id, completion).await?;
     let usage = completion.usage;
     let finish_reason = completion.finish_reason.map(without_nul);
     sqlx::query!(
@@ -170,6 +186,10 @@ async fn settle_completion(
     )
     .execute(&mut **tx)
     .await?;
+    if !turn_recorded(tx, request_id, completion).await? {
+        insert_turn(tx, request_id, completion).await?;
+    }
+    upsert_response_payload(tx, request_id, completion).await?;
     Ok(())
 }
 

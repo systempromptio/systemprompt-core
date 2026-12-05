@@ -92,6 +92,10 @@ mod routes_sessions;
 #[cfg(test)]
 mod approval_integrity;
 #[cfg(test)]
+mod approval_seal_scope;
+#[cfg(test)]
+mod held_call_notice;
+#[cfg(test)]
 mod held_everywhere;
 #[cfg(test)]
 mod role_call_forged;
@@ -107,6 +111,8 @@ mod role_held_calls;
 mod routes_bridge_sessions_device;
 #[cfg(test)]
 mod routes_remote_opt_in;
+#[cfg(test)]
+mod routes_remote_release;
 #[cfg(test)]
 mod routes_remote_sessions;
 #[cfg(test)]

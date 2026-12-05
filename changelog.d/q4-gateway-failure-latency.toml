@@ -1,0 +1,9 @@
+[root]
+section = "Fixed"
+area = "AI gateway"
+text = "A failed gateway request records the latency measured up to the failure; it was stored as 0 unless the provider had streamed usage first."
+
+[[crate]]
+name = "systemprompt-gateway"
+section = "Fixed"
+text = "A failure receipt carries the measured latency and upstream latency whether or not it carries partial usage."

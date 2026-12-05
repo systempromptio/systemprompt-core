@@ -18,11 +18,12 @@ use super::errors::{
     PublishPolicyError, VisibilityError,
 };
 
-/// Appends a notification event to the outbox on the caller's connection;
-/// injected at composition roots as [`DynNotificationSink`].
+/// Appends a notification event to the outbox on the caller's connection, and
+/// marks read a recipient's unread notifications about a subject that is
+/// settled; injected at composition roots as [`DynNotificationSink`].
 ///
 /// A server built without the notifications fabric injects a sink whose
-/// `is_available` is `false` and whose `emit` returns
+/// `is_available` is `false` and whose `emit` and `settle_subject` return
 /// [`NotificationSinkError::Unavailable`]; producers check availability
 /// before their transaction and skip recording rather than roll back.
 ///
@@ -38,6 +39,13 @@ pub trait NotificationSink: Send + Sync {
         conn: &mut sqlx::PgConnection,
         event: &NotificationEvent,
     ) -> Result<(), NotificationSinkError>;
+
+    async fn settle_subject(
+        &self,
+        conn: &mut sqlx::PgConnection,
+        recipient: &UserId,
+        subject: &SubjectRef,
+    ) -> Result<u64, NotificationSinkError>;
 }
 
 #[cfg(feature = "sqlx")]

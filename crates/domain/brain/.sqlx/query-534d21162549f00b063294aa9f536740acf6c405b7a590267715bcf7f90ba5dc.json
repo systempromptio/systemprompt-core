@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO brain_extractions\n                 (id, outbox_id, pipeline_version, extractor, kind, raw_output,\n                  input_tokens, output_tokens)\n             VALUES ($1, $1, $2, 'replay', 'replay', '{}'::jsonb, $3, $4)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Int4",
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "534d21162549f00b063294aa9f536740acf6c405b7a590267715bcf7f90ba5dc"
+}

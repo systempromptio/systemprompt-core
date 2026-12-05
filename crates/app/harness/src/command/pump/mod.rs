@@ -15,6 +15,8 @@
 
 mod asks;
 
+pub use asks::TurnEnd;
+
 use std::io::{self, Write};
 use std::time::Duration;
 
@@ -80,6 +82,7 @@ pub(crate) struct Pump<'a, W: Write + Send> {
     pub(crate) failure: Option<SessionFailure>,
     pub(crate) interrupted: Option<ExitStatus>,
     pub(crate) titled: bool,
+    pub(crate) steers_taken: u32,
 }
 
 pub(crate) async fn expired(deadline: Option<Instant>) {

@@ -135,6 +135,7 @@ pub(crate) async fn remote_session(state: &Sessions, owner: &UserId) -> Result<C
             provenance: &SessionProvenance::Instance,
             isolation: Some(RemoteIsolation::Sandbox),
             workspace: &WorkspaceSource::None,
+            node_id: None,
         })
         .await?;
     Ok(context_id)
@@ -173,6 +174,7 @@ async fn device_session(state: &Sessions, owner: &UserId) -> Result<ContextId> {
             },
             isolation: None,
             workspace: &WorkspaceSource::None,
+            node_id: None,
         })
         .await?;
     Ok(context_id)
@@ -807,8 +809,13 @@ async fn a_device_publishes_reserved_events_only_for_its_own_held_calls() -> Res
     .await?;
     assert_eq!(status, StatusCode::NOT_FOUND);
     assert_eq!(
-        state.approvals.view(&victim, &call_id).await?.context_id,
-        held_in
+        state
+            .approvals
+            .view(&victim, &call_id)
+            .await?
+            .session
+            .map(|session| session.context_id),
+        Some(held_in)
     );
 
     let own_call = hold_call(&state, &attacker, &local, 900).await?;

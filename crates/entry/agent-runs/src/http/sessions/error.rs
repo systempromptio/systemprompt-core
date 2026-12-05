@@ -4,13 +4,15 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+use systemprompt_agent_runs::sessions::SessionRuntimeError;
 use systemprompt_agent_runs::{RemoteStartError, ScheduleError, SessionsError};
 use systemprompt_extension::capability_error_response;
 use systemprompt_extension::router::{ApiHttpError, IntoApiError};
 use systemprompt_identifiers::error::IdValidationError;
 use systemprompt_models::api::ApiError;
 use systemprompt_models::sessions::{
-    APPROVAL_POLICY_DENIED, REMOTE_NODE_AT_LIMIT, REMOTE_USER_AT_LIMIT,
+    APPROVAL_POLICY_DENIED, REMOTE_NODE_AT_LIMIT, REMOTE_NOT_RUNNING, REMOTE_OTHER_NODE,
+    REMOTE_STATE_LOST, REMOTE_USER_AT_LIMIT,
 };
 
 const APPROVAL_INPUT_CHANGED: &str = "approval_input_changed";
@@ -20,6 +22,7 @@ const PUBLISH_GAP: &str = "publish_gap";
 const PUBLISH_UNOPENED: &str = "publish_unopened";
 const DEVICE_REQUIRED: &str = "device_required";
 const SESSION_LIVE: &str = "session_live";
+const DECISION_SEAL_UNAVAILABLE: &str = "decision_seal_unavailable";
 
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum SessionsHttpError {
@@ -71,6 +74,16 @@ fn remote_error(error: RemoteStartError) -> ApiError {
         },
         RemoteStartError::NodeAtLimit { .. } => {
             ApiError::rate_limited(error.to_string()).with_error_key(REMOTE_NODE_AT_LIMIT)
+        },
+        RemoteStartError::NotRunning => {
+            ApiError::conflict(error.to_string()).with_error_key(REMOTE_NOT_RUNNING)
+        },
+        RemoteStartError::StateLost => {
+            ApiError::conflict(error.to_string()).with_error_key(REMOTE_STATE_LOST)
+        },
+        RemoteStartError::OtherNode => {
+            ApiError::service_unavailable("Another node keeps this session's state")
+                .with_error_key(REMOTE_OTHER_NODE)
         },
         RemoteStartError::WorkspaceUnsupported
         | RemoteStartError::InvalidCheckout { .. }
@@ -137,8 +150,16 @@ fn sessions_error(error: SessionsError) -> ApiError {
         SessionsError::SeqConflict { .. } | SessionsError::DeviceReported(_) => {
             ApiError::conflict(error.to_string())
         },
+        SessionsError::Runtime(SessionRuntimeError::NotRunning(_)) => {
+            ApiError::conflict(error.to_string()).with_error_key(REMOTE_NOT_RUNNING)
+        },
         SessionsError::RuntimeUnavailable(_) | SessionsError::Runtime(_) => {
             ApiError::service_unavailable("The session runtime is not available")
+        },
+        SessionsError::DecisionSealUnavailable(_) => {
+            tracing::error!(%error, "an allow cannot be sealed on this host");
+            ApiError::service_unavailable("Approval decisions cannot be recorded on this host")
+                .with_error_key(DECISION_SEAL_UNAVAILABLE)
         },
         other => ApiError::internal("Session storage failed", other),
     }

@@ -185,6 +185,8 @@ async fn a_sandboxed_run_is_confined_by_its_launcher_and_its_kernel() {
             data_root: Some(root.clone()),
             sync_timeout: Duration::from_secs(30),
             timeout: Some(Duration::from_secs(120)),
+            resume: None,
+            release_on_idle: false,
         },
         instance: instance.base_url().to_owned(),
         token: Zeroizing::new(instance.pat().as_str().to_owned()),

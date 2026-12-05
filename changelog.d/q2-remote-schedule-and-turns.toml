@@ -1,0 +1,4 @@
+[root]
+section = "Fixed"
+area = "Remote sessions"
+text = "A `Remote` session a schedule started records the schedule as its provenance and completes when its turn ends, instead of holding a place under the per-user cap until the wall clock. A steer's text is recorded in the session log and transcript as the owner's message, and every event is recorded under its own turn index; each ended turn is closed by a `RUN_FINISHED` event."

@@ -105,7 +105,7 @@ impl BatchContext {
     }
 }
 
-fn prompt_versions(kinds: &[KindDecl]) -> BTreeMap<FactKindId, String> {
+pub(crate) fn prompt_versions(kinds: &[KindDecl]) -> BTreeMap<FactKindId, String> {
     kinds
         .iter()
         .filter_map(|kind| Some((kind.kind.clone(), kind.prompt_version()?.to_owned())))

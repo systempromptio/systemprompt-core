@@ -8,7 +8,7 @@ use systemprompt_documents::NotificationsUnavailableSink;
 use systemprompt_extension::DynNotificationSink;
 use systemprompt_extension::brain::{AnalysisWindow, BrainAnalysis, BrainAnalysisError};
 use systemprompt_manifest::profile::BrainProfile;
-use systemprompt_models::brain::{ProposalDraft, ProposalKind};
+use systemprompt_models::brain::{ProposalBody, ProposalDraft, ProposalKind};
 use systemprompt_test_fixtures::composed::Probe;
 use systemprompt_test_fixtures::{
     DisposableDb, ensure_test_bootstrap, fixture_brain_kernel_with, fixture_job_context_over,
@@ -29,10 +29,12 @@ impl BrainAnalysis for DraftingAnalysis {
     ) -> Result<Vec<ProposalDraft>, BrainAnalysisError> {
         assert!(window.since < window.until);
         let draft = ProposalDraft {
-            analysis: "test-drafting".to_owned(),
-            kind: ProposalKind::FactActions,
             summary: "retire stale pricing".to_owned(),
-            body: serde_json::json!({"actions": ["retire"]}),
+            body: ProposalBody::Extension {
+                analysis: "test-drafting".to_owned(),
+                kind: ProposalKind::FactActions,
+                note: serde_json::json!({"actions": ["retire"]}),
+            },
         };
         Ok(vec![draft.clone(), draft])
     }

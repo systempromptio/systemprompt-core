@@ -7,7 +7,8 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use systemprompt_extension::{NotificationSink, NotificationSinkError};
-use systemprompt_models::notifications::NotificationEvent;
+use systemprompt_identifiers::UserId;
+use systemprompt_models::notifications::{NotificationEvent, SubjectRef};
 
 /// A [`NotificationSink`] that records nothing and says so.
 #[derive(Debug, Clone, Copy, Default)]
@@ -24,6 +25,15 @@ impl NotificationSink for NotificationsUnavailableSink {
         _conn: &mut sqlx::PgConnection,
         _event: &NotificationEvent,
     ) -> Result<(), NotificationSinkError> {
+        Err(NotificationSinkError::Unavailable)
+    }
+
+    async fn settle_subject(
+        &self,
+        _conn: &mut sqlx::PgConnection,
+        _recipient: &UserId,
+        _subject: &SubjectRef,
+    ) -> Result<u64, NotificationSinkError> {
         Err(NotificationSinkError::Unavailable)
     }
 }

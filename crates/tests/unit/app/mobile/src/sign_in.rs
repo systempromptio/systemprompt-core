@@ -368,7 +368,7 @@ async fn a_pairing_code_signs_in() {
 }
 
 #[tokio::test]
-async fn a_refused_pairing_code_returns_to_pairing_with_a_typed_fault() {
+async fn a_refused_pairing_code_fails_with_a_typed_fault_and_retry_returns_to_pairing() {
     let instance = ScriptedInstance::builder()
         .refused_pairing_code("PAIR-OLD", PairingRefusal::Expired)
         .refused_pairing_code(
@@ -395,8 +395,17 @@ async fn a_refused_pairing_code_returns_to_pairing_with_a_typed_fault() {
     for code in ["PAIR-OLD", "PAIR-BUSY", "PAIR-NEVER"] {
         sign_in.pairing_code(code.to_owned()).await.expect("sent");
         let state = sign_in.state();
-        assert_eq!(state.step, SignInStep::Pairing, "{code}: back to typing");
+        assert!(
+            matches!(state.step, SignInStep::Failed { .. }),
+            "{code}: the exchange failed"
+        );
         seen.push(state.phase);
+        sign_in.retry().await.expect("retried");
+        assert_eq!(
+            sign_in.state().step,
+            SignInStep::Pairing,
+            "{code}: back to typing"
+        );
     }
 
     assert_eq!(

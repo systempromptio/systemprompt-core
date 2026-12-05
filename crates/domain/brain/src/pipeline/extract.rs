@@ -184,11 +184,8 @@ impl BrainPipeline {
     }
 
     async fn check_budget(&self, conn: &mut PgConnection, now: DateTime<Utc>) -> BrainResult<()> {
-        let day_start = now
-            .date_naive()
-            .and_hms_opt(0, 0, 0)
-            .map_or(now, |midnight| midnight.and_utc());
-        let used = ExtractionRepository::tokens_since(conn, day_start).await?;
+        let used =
+            ExtractionRepository::tokens_since(conn, ExtractionRepository::day_start(now)).await?;
         let budget = i64::try_from(self.profile.extraction.daily_token_budget).unwrap_or(i64::MAX);
         if used >= budget {
             metrics::budget_exhausted();

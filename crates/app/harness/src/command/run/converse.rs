@@ -1,6 +1,9 @@
 //! The conversation of one headless run: its prompts in turn, then the
 //! control feed's commands while the session is idle, each turn followed
-//! until the session is idle again and its outcome read.
+//! until the session is idle again and its outcome read. A one-turn run
+//! writes `turn_ended` and returns once a turn leaves nothing waiting; the
+//! line counts every steer and prompt taken from the control feed, and the
+//! run reads nothing from the feed after it.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -10,6 +13,7 @@ use std::io::Write;
 use systemprompt_engine::run::{Admitted, PromptInput};
 use systemprompt_models::session::Session;
 use systemprompt_models::session::run::Delivery;
+use systemprompt_models::sessions::RemoteRoleLine;
 use tokio::time::Instant;
 
 use super::Parts;
@@ -53,6 +57,7 @@ pub(super) async fn converse<W: Write + Send>(
         failure: None,
         interrupted: None,
         titled: !session.title.is_empty(),
+        steers_taken: 0,
     };
     pump.emit(&RunEvent::Started {
         session_id: session.id.clone(),
@@ -66,17 +71,32 @@ pub(super) async fn converse<W: Write + Send>(
     for (index, text) in request.prompts.iter().enumerate() {
         turn(&mut pump, text.clone(), index == 0, &limits).await?;
     }
+    while_open(&mut pump, &limits, request.release_on_idle).await
+}
+
+async fn while_open<W: Write + Send>(
+    pump: &mut Pump<'_, W>,
+    limits: &Limits<'_>,
+    release: bool,
+) -> Result<(), Stop> {
+    if ended(pump, release)? {
+        return Ok(());
+    }
     loop {
-        match pump.while_idle(&limits).await.map_err(Stop::of_pump)? {
+        match pump.while_idle(limits).await.map_err(Stop::of_pump)? {
             Idle::Closed => break,
-            Idle::Running => follow(&mut pump, false, &limits).await?,
+            Idle::Running => follow(pump, false, limits).await?,
             Idle::Command(ControlCommand::Prompt { text } | ControlCommand::Steer { text }) => {
-                turn(&mut pump, text, false, &limits).await?;
+                pump.steers_taken = pump.steers_taken.saturating_add(1);
+                turn(pump, text, false, limits).await?;
             },
             Idle::Command(command) => pump.carry_out(command).await.map_err(Stop::of_pump)?,
         }
         if pump.interrupted.is_some() {
             break;
+        }
+        if ended(pump, release)? {
+            return Ok(());
         }
     }
     pump.interrupted.map_or(Ok(()), |status| {
@@ -85,6 +105,20 @@ pub(super) async fn converse<W: Write + Send>(
             message: None,
         })
     })
+}
+
+fn ended<W: Write + Send>(pump: &mut Pump<'_, W>, release: bool) -> Result<bool, Stop> {
+    if !release || !pump.turn_end().releases() {
+        return Ok(false);
+    }
+    let line = RemoteRoleLine::TurnEnded {
+        session: pump.root.clone(),
+        steers: pump.steers_taken,
+    };
+    pump.out
+        .emit_line(&line)
+        .map_err(|error| Stop::of_pump(PumpError::Output(error)))?;
+    Ok(true)
 }
 
 async fn turn<W: Write + Send>(

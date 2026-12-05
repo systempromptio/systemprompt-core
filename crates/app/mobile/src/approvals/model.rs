@@ -11,8 +11,8 @@ use chrono::{DateTime, Utc};
 use systemprompt_harness::client::approvals::{DecidedApproval, Recording};
 use systemprompt_identifiers::{AgentName, CallId, ContextId, McpServerId, McpToolName, UserId};
 use systemprompt_models::sessions::{
-    AbsolutePath, ApprovalDecision, ApprovalOutcome, ApprovalView, ExecutionMode, HeldTarget,
-    NetworkDestination, PathAccess, PolicyWidening, SessionProvenance,
+    AbsolutePath, ApprovalDecision, ApprovalOutcome, ApprovalSession, ApprovalView, ExecutionMode,
+    HeldTarget, NetworkDestination, PathAccess, PolicyWidening, SessionProvenance,
 };
 
 uniffi::custom_type!(AbsolutePath, String, {
@@ -49,12 +49,17 @@ pub struct HeldTarget {
 }
 
 #[uniffi::remote(Record)]
-pub struct ApprovalView {
-    pub call_id: CallId,
+pub struct ApprovalSession {
     pub context_id: ContextId,
     pub agent: AgentName,
     pub mode: ExecutionMode,
     pub provenance: SessionProvenance,
+}
+
+#[uniffi::remote(Record)]
+pub struct ApprovalView {
+    pub call_id: CallId,
+    pub session: Option<ApprovalSession>,
     pub tool: String,
     pub target: Option<HeldTarget>,
     pub summary: String,

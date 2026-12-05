@@ -8,9 +8,8 @@ use axum::http::StatusCode;
 use axum::{Extension, Json};
 use systemprompt_identifiers::BrainProposalId;
 use systemprompt_models::RequestContext;
-use systemprompt_models::brain::BrainProposal;
+use systemprompt_models::brain::{BrainProposal, ProposalReplayReport};
 
-use systemprompt_brain::replay::ReplayReport;
 use systemprompt_extension::brain::AnalysisWindow;
 
 use super::dto::{LimitParams, ReplayBody};
@@ -52,7 +51,7 @@ pub(super) async fn replay(
     Extension(req_ctx): Extension<RequestContext>,
     Path(id): Path<BrainProposalId>,
     Json(body): Json<ReplayBody>,
-) -> Result<Json<ReplayReport>, BrainHttpError> {
+) -> Result<Json<ProposalReplayReport>, BrainHttpError> {
     let (service, caller) = state.open(&req_ctx)?;
     let window = AnalysisWindow {
         since: body.since,

@@ -165,11 +165,7 @@ async fn remaining_budget(
     repos: &BrainRepositories,
     profile: &BrainProfile,
 ) -> Result<u64, systemprompt_traits::RepositoryError> {
-    let now = Utc::now();
-    let day_start = now
-        .date_naive()
-        .and_hms_opt(0, 0, 0)
-        .map_or(now, |midnight| midnight.and_utc());
+    let day_start = ExtractionRepository::day_start(Utc::now());
     let used = ExtractionRepository::tokens_since(repos.read_pool(), day_start).await?;
     let budget = profile.consolidation.budget_tokens(&profile.extraction);
     Ok(budget.saturating_sub(u64::try_from(used).unwrap_or(0)))

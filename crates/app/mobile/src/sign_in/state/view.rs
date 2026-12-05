@@ -12,7 +12,7 @@ use systemprompt_harness::client::sign_in::{
     self as machine, InstanceLabel, SignInFaultKind, SignInStepKind, SignInView,
 };
 
-use super::{SignInFault, SignInPhase, SignInSnapshot, SignInStep};
+use super::{SignInFault, SignInPhase, SignInSnapshot, SignInStage, SignInStep};
 
 impl From<&SignInSnapshot> for SignInView {
     fn from(snapshot: &SignInSnapshot) -> Self {
@@ -54,6 +54,24 @@ fn step_view(step: &SignInStep) -> SignInStepKind {
             path: path.map(machine::SignInPath::from),
         },
         SignInStep::SignedIn => SignInStepKind::SignedIn,
+        SignInStep::Failed { at, fault } => SignInStepKind::Failed {
+            at: stage_view(at),
+            fault: fault_view(fault),
+        },
+    }
+}
+
+fn stage_view(stage: &SignInStage) -> machine::SignInStage {
+    match stage {
+        SignInStage::Discovering { address } => machine::SignInStage::Discovering {
+            address: address.clone(),
+        },
+        SignInStage::Authorizing { path } => machine::SignInStage::Authorizing {
+            path: machine::SignInPath::from(*path),
+        },
+        SignInStage::Exchanging { path } => machine::SignInStage::Exchanging {
+            path: path.map(machine::SignInPath::from),
+        },
     }
 }
 

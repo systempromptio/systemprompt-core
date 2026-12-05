@@ -14,7 +14,7 @@ use systemprompt_ai::repository::ai_requests::{
     UsageSource,
 };
 
-use super::{PartialUsage, Receipt, Settlement};
+use super::{Receipt, Settlement};
 
 pub(super) async fn settle(settlement: &Settlement, receipt: &Receipt) -> Result<()> {
     if let Some(error) = &receipt.accounting_failure {
@@ -69,7 +69,7 @@ pub(super) async fn settle(settlement: &Settlement, receipt: &Receipt) -> Result
             },
         })
     } else if let Some(error) = &receipt.failure {
-        failed_outcome(error, receipt.partial.as_ref())
+        failed_outcome(error, receipt)
     } else {
         return Err(GatewayAuditError::Invariant(
             "A pending receipt has nothing to settle",
@@ -107,13 +107,14 @@ const fn settlement_usage(raw: [u32; 6]) -> SettlementUsage {
 // Why: a provider bills what it streamed before the stream broke, so a
 // failure carrying partial usage settles with it; absent usage leaves the
 // stored columns untouched rather than writing zeroes over them.
-fn failed_outcome<'a>(error: &'a str, partial: Option<&'a PartialUsage>) -> SettlementOutcome<'a> {
+fn failed_outcome<'a>(error: &'a str, receipt: &Receipt) -> SettlementOutcome<'a> {
+    let partial = receipt.partial.as_ref();
     SettlementOutcome::Failed(SettledFailure {
         error,
         usage: partial.map(|p| settlement_usage(p.usage)),
         cost_microdollars: partial.map_or(0, |p| p.cost),
-        latency_ms: partial.map(|p| p.latency),
-        upstream_latency_ms: partial.and_then(|p| p.upstream_latency),
+        latency_ms: receipt.latency_ms,
+        upstream_latency_ms: receipt.upstream_latency_ms,
     })
 }
 

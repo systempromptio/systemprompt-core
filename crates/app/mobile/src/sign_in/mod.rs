@@ -22,8 +22,8 @@ mod state;
 pub use sheets::BrowserLauncher;
 pub use state::{
     AttachmentLimits, InstanceFacts, PasskeyFailure, PasskeyRequest, SignInFault, SignInListener,
-    SignInPath, SignInPhase, SignInSnapshot, SignInStep, SignOutReason, UpdateOffer, VaultFailure,
-    VersionFloors,
+    SignInPath, SignInPhase, SignInSnapshot, SignInStage, SignInStep, SignOutReason, UpdateOffer,
+    VaultFailure, VersionFloors,
 };
 
 use std::fmt;
@@ -98,7 +98,8 @@ impl SignIn {
             | machine::SignInStep::Options { .. }
             | machine::SignInStep::Pairing
             | machine::SignInStep::Exchanging { .. }
-            | machine::SignInStep::SignedIn => {},
+            | machine::SignInStep::SignedIn
+            | machine::SignInStep::Failed { .. } => {},
         }
     }
 }
@@ -159,5 +160,13 @@ impl SignIn {
 
     pub async fn back(&self) -> Result<(), MobileError> {
         self.act(machine::SignInAction::Back).await
+    }
+
+    pub async fn retry(&self) -> Result<(), MobileError> {
+        self.act(machine::SignInAction::Retry).await
+    }
+
+    pub async fn cancel(&self) -> Result<(), MobileError> {
+        self.act(machine::SignInAction::Cancel).await
     }
 }

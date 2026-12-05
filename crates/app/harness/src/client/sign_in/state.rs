@@ -20,7 +20,7 @@ use super::platform::{
 };
 use crate::client::core::{Clock, Lifecycle, Phase, ProductFeature};
 use crate::client::session::SignOutReason;
-pub use systemprompt_screens::sign_in::{SignInPath, UpdateOffer};
+pub use systemprompt_screens::sign_in::{SignInPath, SignInStage, UpdateOffer};
 
 /// The app as the instance's version floor judges it, and the host id its
 /// composition presents (sent only by an app that is not a phone).
@@ -97,6 +97,10 @@ pub enum SignInStep {
         path: Option<SignInPath>,
     },
     SignedIn,
+    Failed {
+        at: SignInStage,
+        fault: SignInFault,
+    },
 }
 
 /// Why the last sign-in action failed.
@@ -139,4 +143,6 @@ pub enum SignInAction {
     PasskeyAnswered(PasskeyResponse),
     PairingCode(String),
     Back,
+    Retry,
+    Cancel,
 }

@@ -1,4 +1,5 @@
 mod budgeted_db;
+mod conflict_retry;
 mod connection;
 mod connection_budget;
 mod connection_budget_live;

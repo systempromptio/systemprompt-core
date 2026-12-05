@@ -9,12 +9,12 @@ use systemprompt_identifiers::{
     AiRequestId, ContextId, GatewayConversationId, ProviderRequestId, SessionId, TaskId, TraceId,
     UserId,
 };
-use systemprompt_models::attribution::TrafficClass;
 use systemprompt_models::text::without_nul;
 use systemprompt_traits::RepositoryError;
 
 use super::AiRequestRepository;
 use super::attributions::insert_attributions;
+use super::insert::{AdmittedColumns, insert_request_row};
 
 impl AiRequestRepository {
     #[must_use = "this returns a Result that should not be ignored"]
@@ -129,7 +129,7 @@ impl AiRequestRepository {
         record: &AiRequestRecord,
     ) -> Result<AiRequestId, RepositoryError> {
         let mut tx = self.write_pool().begin().await?;
-        if !insert_request_row(&mut tx, id, record, false).await? {
+        if !insert_request_row(&mut tx, id, record, AdmittedColumns::default()).await? {
             return Err(RepositoryError::conflict(
                 "AI request",
                 id,
@@ -140,100 +140,6 @@ impl AiRequestRepository {
         tx.commit().await?;
         Ok(id.clone())
     }
-}
-
-fn traffic_of(record: &AiRequestRecord) -> Result<TrafficClass, RepositoryError> {
-    TrafficClass::of(&record.attribution).ok_or_else(|| {
-        RepositoryError::invalid_argument("attribution.traffic", "not a traffic class")
-    })
-}
-
-const fn is_terminal(status: RequestStatus) -> bool {
-    matches!(
-        status,
-        RequestStatus::Completed | RequestStatus::Failed | RequestStatus::Rejected
-    )
-}
-
-pub(super) async fn insert_request_row(
-    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
-    id: &AiRequestId,
-    record: &AiRequestRecord,
-    has_offered_tools: bool,
-) -> Result<bool, RepositoryError> {
-    let use_completed_at = is_terminal(record.status);
-    let (actor_kind, actor_id) = record.actor.audit_columns();
-    let traffic = traffic_of(record)?;
-    let error_message = record.error_message.as_deref().map(without_nul);
-
-    let inserted = sqlx::query!(
-            r#"
-            INSERT INTO ai_requests (
-                id, request_id, user_id, session_id, task_id, context_id,
-                gateway_conversation_id, provider_request_id, trace_id,
-                mcp_execution_id, provider, model, max_tokens, tokens_used, input_tokens, output_tokens,
-                cache_hit, cache_read_tokens, cache_creation_tokens, is_streaming,
-                cost_microdollars, latency_ms, status, error_message,
-                actor_kind, actor_id, requested_model, instance_id, reasoning_tokens,
-                client_session_id, request_kind, client_kind, wire_protocol,
-                client_attestation, api_key_id, has_offered_tools, credential, endpoint,
-                traffic, created_at, updated_at, completed_at
-            )
-            VALUES (
-                $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13,
-                $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24,
-                $25, $26, $27, $28, $29, $31, $32, $33, $34, $35, $36, $37, $38, $39,
-                $40,
-                CURRENT_TIMESTAMP, CURRENT_TIMESTAMP,
-                CASE WHEN $30 THEN CURRENT_TIMESTAMP ELSE NULL END
-            )
-            ON CONFLICT (id) DO NOTHING
-            RETURNING id
-            "#,
-            id as _,
-            record.request_id as _,
-            record.user_id as _,
-            record.session_id as _,
-            record.task_id as _,
-            record.context_id as _,
-            record.gateway_conversation_id as _,
-            record.provider_request_id as _,
-            record.trace_id as _,
-            record.mcp_execution_id as _,
-            record.provider,
-            record.model,
-            record.max_tokens,
-            record.tokens.tokens_used,
-            record.tokens.input_tokens,
-            record.tokens.output_tokens,
-            record.cache.hit,
-            record.cache.read_tokens,
-            record.cache.creation_tokens,
-            record.is_streaming,
-            record.cost_microdollars,
-            record.latency_ms,
-            record.status.as_str(),
-            error_message.as_deref(),
-            actor_kind,
-            actor_id,
-            record.requested_model.as_deref(),
-            record.instance_id as _,
-            record.tokens.reasoning_tokens,
-            use_completed_at,
-            record.client_session_id as _,
-            record.request_kind.as_str(),
-            record.origin.client.as_str(),
-            record.origin.wire.as_str(),
-            record.origin.attestation.as_str(),
-            record.attribution.api_key_id as _,
-            has_offered_tools,
-            record.hop.as_ref().map(|h| &h.credential),
-            record.hop.as_ref().map(|h| &h.endpoint),
-            traffic.as_str()
-        )
-        .fetch_optional(&mut **tx)
-        .await?;
-    Ok(inserted.is_some())
 }
 
 pub(crate) async fn update_served_hop_with<'e, E>(

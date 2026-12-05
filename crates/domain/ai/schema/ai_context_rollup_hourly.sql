@@ -15,7 +15,10 @@
 -- its rows, a delete subtracts them, and an update subtracts the old version
 -- and adds the new one for rows whose rolled-up columns changed. A row that
 -- falls to zero requests is removed; a surviving row that lost requests has
--- its `last_activity` re-read for its own conversation-hour.
+-- its `last_activity` re-read for its own conversation-hour. An update whose
+-- rolled-up columns changed first locks, in primary-key order, every row of
+-- each conversation-hour it subtracts from, adds to or re-reads, so two
+-- updates on one conversation take its rows in one order.
 -- `refresh_ai_context_rollup_hourly(keys)` rebuilds whole hours (keys are
 -- `YYYY-MM-DDTHH:00:00Z`) from `ai_requests`; migration 054 queues every hour
 -- that predates the table and the `backfill_rollups` job drains them.
@@ -92,6 +95,13 @@ BEGIN
         EXECUTE ai_context_rollup_upsert_sql('SELECT n.*, 1 AS sign FROM new_rows n');
         RETURN NULL;
     ELSIF TG_OP = 'UPDATE' THEN
+        EXECUTE 'SELECT 1 FROM ai_context_rollup_hourly r WHERE (r.bucket, r.context_id) IN ('
+            || 'SELECT date_trunc(''hour'', o.created_at, ''UTC''), o.context_id '
+            || 'FROM old_rows o JOIN new_rows n ON n.id = o.id WHERE ' || changed
+            || ' UNION SELECT date_trunc(''hour'', n.created_at, ''UTC''), n.context_id '
+            || 'FROM new_rows n JOIN old_rows o ON o.id = n.id WHERE ' || changed
+            || ') ORDER BY r.bucket, r.user_id, r.context_id, r.model, r.agent_name, r.traffic, '
+            || 'r.status FOR UPDATE';
         EXECUTE ai_context_rollup_upsert_sql(
             'SELECT n.*, 1 AS sign FROM new_rows n JOIN old_rows o ON o.id = n.id WHERE ' || changed
             || ' UNION ALL SELECT o.*, -1 AS sign FROM old_rows o JOIN new_rows n ON n.id = o.id WHERE '

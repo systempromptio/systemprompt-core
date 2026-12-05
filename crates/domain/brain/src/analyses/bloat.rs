@@ -7,14 +7,12 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use serde::{Deserialize, Serialize};
 use systemprompt_extension::brain::{AnalysisWindow, BrainAnalysis, BrainAnalysisError};
-use systemprompt_identifiers::FactKindId;
-use systemprompt_models::brain::{ProposalDraft, ProposalKind};
+use systemprompt_models::brain::{
+    BLOAT_ANALYSIS, BloatAction, BloatDiff, ProposalBody, ProposalDraft,
+};
 
 use super::store::{AnalysisRepository, KindUsage};
-
-pub const BLOAT_ANALYSIS: &str = "bloat";
 
 /// When a kind counts as bloated: at least `min_facts` live facts and at
 /// most one injection per `facts_per_injection` facts.
@@ -33,21 +31,6 @@ impl Default for BloatThresholds {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum BloatAction {
-    RetireKind,
-    RaiseMateriality,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct BloatDiff {
-    pub kind: FactKindId,
-    pub facts: i64,
-    pub injections: i64,
-    pub action: BloatAction,
-}
-
 #[must_use]
 pub fn bloat_decision(usage: &KindUsage, thresholds: BloatThresholds) -> Option<BloatAction> {
     if usage.facts < thresholds.min_facts {
@@ -61,30 +44,22 @@ pub fn bloat_decision(usage: &KindUsage, thresholds: BloatThresholds) -> Option<
         .then_some(BloatAction::RaiseMateriality)
 }
 
-pub fn bloat_drafts(
-    usage: &[KindUsage],
-    thresholds: BloatThresholds,
-) -> Result<Vec<ProposalDraft>, serde_json::Error> {
+#[must_use]
+pub fn bloat_drafts(usage: &[KindUsage], thresholds: BloatThresholds) -> Vec<ProposalDraft> {
     usage
         .iter()
         .filter_map(|u| bloat_decision(u, thresholds).map(|action| (u, action)))
-        .map(|(u, action)| {
-            let diff = BloatDiff {
+        .map(|(u, action)| ProposalDraft {
+            summary: format!(
+                "Kind {} holds {} live facts but was injected {} times",
+                u.kind, u.facts, u.injections
+            ),
+            body: ProposalBody::Bloat(BloatDiff {
                 kind: u.kind.clone(),
                 facts: u.facts,
                 injections: u.injections,
                 action,
-            };
-            Ok(ProposalDraft {
-                analysis: BLOAT_ANALYSIS.to_owned(),
-                kind: ProposalKind::ConfigDiff,
-                summary: format!(
-                    "Kind {} holds {} live facts but was injected {} times",
-                    u.kind, u.facts, u.injections
-                ),
-                // JSON: the proposal body column stores the typed diff.
-                body: serde_json::to_value(diff)?,
-            })
+            }),
         })
         .collect()
 }
@@ -114,9 +89,6 @@ impl BrainAnalysis for BloatAnalysis {
         window: AnalysisWindow,
     ) -> Result<Vec<ProposalDraft>, BrainAnalysisError> {
         let usage = self.store.kind_usage(window).await?;
-        bloat_drafts(&usage, self.thresholds).map_err(|e| BrainAnalysisError::Other {
-            analysis: BLOAT_ANALYSIS,
-            source: Box::new(e),
-        })
+        Ok(bloat_drafts(&usage, self.thresholds))
     }
 }

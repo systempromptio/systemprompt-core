@@ -215,6 +215,9 @@ impl HeadlessRoleLauncher {
             launch.wall_clock.as_secs().max(1).to_string().into(),
         ];
         role.extend(["--prompt-file".into(), prompt.into_os_string()]);
+        if let Some(session) = launch.resume {
+            role.extend(["--resume".into(), session.as_str().into()]);
+        }
         let mut process =
             sandbox::launch_in(&policy, &self.spec(&launch, &role), leaf).map_err(launch_error)?;
         let stdout = process.child().stdout.take();

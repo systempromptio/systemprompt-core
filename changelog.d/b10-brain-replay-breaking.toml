@@ -1,0 +1,14 @@
+[root]
+section = "Breaking"
+area = "Brain proposal replay"
+text = "`ProposalDraft` and `BrainProposal` carry a typed `body: ProposalBody` in place of `analysis: String`, `kind: ProposalKind` and `body: serde_json::Value`; the wire keys `analysis`, `kind` and `body` are unchanged. `POST /api/v1/brain/proposals/{id}/replay` returns a `ProposalReplayReport` (baseline run, proposed run, delta), answers 503 `replay_unavailable` when replay is not configured (was 403) and 422 `proposal_unreplayable` for a decided proposal or one whose change has no overlay. `BrainError` gains `ReplayUnavailable` and `ProposalUnreplayable`; `ReplayService::dry_run` takes a `DryRun`. Migrate by building proposals from `ProposalBody` and updating exhaustive matches on `BrainError`."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Breaking"
+text = "`ProposalDraft`/`BrainProposal` hold `body: ProposalBody`; `BloatDiff`, `BloatAction`, `RelevanceDiff`, `WeightAdjustment`, `CoverageNote`, `CoverageAction` and the analysis names move here from `systemprompt-brain`; `brain::client::{ReplayReport, ChangeCounts}` move to `brain::replay` beside `ProposalReplayReport`."
+
+[[crate]]
+name = "systemprompt-brain"
+section = "Breaking"
+text = "`BrainError::{ReplayUnavailable, ProposalUnreplayable}` and `UnreplayableReason` are added; `replay_proposal` returns `ProposalReplayReport`; `ReplayService::dry_run(DryRun, model)`; the analysis draft functions return `Vec<ProposalDraft>`; `ProposalRepository::attach_replay` takes `&ProposalReplayReport`."

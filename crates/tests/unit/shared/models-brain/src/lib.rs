@@ -10,6 +10,8 @@ mod declarations_refusals;
 #[cfg(test)]
 mod profile;
 #[cfg(test)]
+mod proposal_body;
+#[cfg(test)]
 mod render;
 #[cfg(test)]
 mod source;

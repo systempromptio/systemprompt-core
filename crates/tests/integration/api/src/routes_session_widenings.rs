@@ -79,6 +79,7 @@ async fn session(state: &Approvals, owner: &UserId, mode: ExecutionMode) -> Resu
             provenance: &provenance,
             isolation,
             workspace: &WorkspaceSource::None,
+            node_id: None,
         })
         .await?;
     Ok(context_id)

@@ -24,12 +24,13 @@ pub const APPROVAL_POLICY_DENIED: &str = "approval_policy_denied";
 /// A held call as its owner sees it, from `GET`
 /// [`crate::ApiPaths::APPROVALS`] or [`crate::ApiPaths::APPROVAL_ROUTE`].
 ///
-/// Only the held call's requester (the owner of its session) is shown it.
+/// Only the held call's requester (the owner of its session, or for a held
+/// call no session holds, the user whose call was held) is shown it.
 /// `summary` is the server's redaction of the input, by the same rules as audit
 /// views (`systemprompt_logging::sanitize`); the raw arguments never leave the
-/// instance on this route. `mode` and `provenance` are the session's, so the
-/// decider sees whether the call would run on a machine and whether the
-/// instance witnessed the session or a device reported it. The instance's own
+/// instance on this route. `session` is the session that holds the call,
+/// absent for a call no session holds; on the wire its fields sit beside the
+/// view's own and are omitted together. The instance's own
 /// verdict ran before a person was asked, so what is offered here is only
 /// what policy left to a person. `rule` names the governance rule that held
 /// the call, when the instance recorded one. `target` names the managed MCP
@@ -38,10 +39,8 @@ pub const APPROVAL_POLICY_DENIED: &str = "approval_policy_denied";
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ApprovalView {
     pub call_id: CallId,
-    pub context_id: ContextId,
-    pub agent: AgentName,
-    pub mode: ExecutionMode,
-    pub provenance: SessionProvenance,
+    #[serde(flatten)]
+    pub session: Option<ApprovalSession>,
     pub tool: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub target: Option<HeldTarget>,
@@ -54,6 +53,19 @@ pub struct ApprovalView {
     pub rule: Option<String>,
     pub requested_at: DateTime<Utc>,
     pub expires_at: DateTime<Utc>,
+}
+
+/// The session that holds a held call, as its owner is shown it.
+///
+/// `mode` and `provenance` are the session's, so the decider sees whether the
+/// call would run on a machine and whether the instance witnessed the session
+/// or a device reported it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ApprovalSession {
+    pub context_id: ContextId,
+    pub agent: AgentName,
+    pub mode: ExecutionMode,
+    pub provenance: SessionProvenance,
 }
 
 #[must_use]

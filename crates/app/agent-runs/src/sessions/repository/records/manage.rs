@@ -3,7 +3,8 @@
 //! together, so another user's session is never changed.
 //!
 //! A delete takes only a session that is not live: one that is running or
-//! holds a call, and a `Remote` session still idle on its runtime, are kept.
+//! holds a call, a released `Remote` session whose state its node still
+//! keeps, and a `Remote` session still idle on its runtime, are kept.
 //! The session's log, transcript, grants and queued control go with it by
 //! foreign key.
 //!
@@ -63,7 +64,7 @@ impl SessionRepository {
             r#"
             DELETE FROM session_records
             WHERE context_id = $1 AND user_id = $2
-              AND state NOT IN ('running', 'awaiting_approval')
+              AND state NOT IN ('running', 'awaiting_approval', 'released')
               AND NOT (mode = 'remote' AND state = 'idle')
             "#,
             context_id as _,

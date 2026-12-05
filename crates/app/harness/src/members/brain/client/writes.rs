@@ -11,10 +11,10 @@ use serde_json::{Map, Value};
 use systemprompt_device::protocol::paths;
 use systemprompt_identifiers::{BrainDisputeId, BrainFactId, BrainProposalId, EventOutboxId};
 use systemprompt_models::brain::client::{
-    DisputeCreated, DisputeRequest, EnterAccepted, FieldsRequest, ReplayReport, ReplayRequest,
-    ResolveRequest, RetractRequest,
+    DisputeCreated, DisputeRequest, EnterAccepted, FieldsRequest, ReplayRequest, ResolveRequest,
+    RetractRequest,
 };
-use systemprompt_models::brain::{EnteredFact, FactRevision};
+use systemprompt_models::brain::{EnteredFact, FactRevision, ProposalReplayReport};
 
 use super::BrainClient;
 use crate::members::brain::error::BrainError;
@@ -123,7 +123,7 @@ impl BrainClient {
         &self,
         proposal: &BrainProposalId,
         window: &ReplayRequest,
-    ) -> Result<ReplayReport, BrainError> {
+    ) -> Result<ProposalReplayReport, BrainError> {
         let id = proposal.to_string();
         let url = self.url(paths::BRAIN_PROPOSALS, &[id.as_str(), "replay"])?;
         let call = Call::new(Method::POST, url, REPLAY).json(window)?;

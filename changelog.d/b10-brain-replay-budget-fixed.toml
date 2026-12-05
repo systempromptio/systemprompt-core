@@ -1,0 +1,9 @@
+[root]
+section = "Fixed"
+area = "Brain proposal replay"
+text = "A proposal replay draws from the installation's daily extraction token budget: each run's spend is written to the extraction token ledger after its rollback, and a run is refused with 503 `brain_unavailable` once the day's budget is spent. The relevance analysis raises a weight from its live value and stops at 1.0, so its proposals replay instead of failing validation; a relevance proposal on a kind no longer declared is refused as `KindNotDeclared`, and the 422 `proposal_unreplayable` message names the reason."
+
+[[crate]]
+name = "systemprompt-brain"
+section = "Breaking"
+text = "`RelevanceAnalysis::new` takes the live `ImportanceConfig`; `weight_adjustment` takes the current weight and `relevance_drafts` the `ImportanceConfig`. `ExtractionRepository::{record_replay_spend, day_start}` are added."
