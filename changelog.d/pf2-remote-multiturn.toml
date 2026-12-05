@@ -9,6 +9,11 @@ section = "Changed"
 text = "`SessionStream` no longer ends at a `RUN_FINISHED` or `RUN_ERROR` event: it yields the event and reads on into the session's next turn, and ends at the server's `end` frame, when dropped, or with one error."
 
 [[crate]]
+name = "systemprompt-client"
+section = "Changed"
+text = "`PhoneClient::new` sets a 45-second read timeout, three of the server's SSE keep-alive intervals, so a session stream whose connection went silent fails as a transport error and is resumed within the reconnect budget."
+
+[[crate]]
 name = "systemprompt-agent-runs-entry"
 section = "Changed"
 text = "The session stream sends its `end` frame for a released session as well as a finished one, after draining the log once more so an event committed just before that state is still sent; a session whose state can no longer be read for its owner ends the stream at once."

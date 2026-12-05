@@ -8,6 +8,10 @@
 //! with each `{name}` segment filled and percent-encoded, and every response
 //! is decoded into its contract type or mapped to one [`PhoneError`].
 //!
+//! A read that waits longer than three of the server's 15-second SSE
+//! keep-alive intervals fails as a transport error, so a session stream
+//! whose connection went silent is resumed rather than held open.
+//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
@@ -18,6 +22,7 @@ pub use error::{
 };
 
 use std::fmt;
+use std::time::Duration;
 
 use reqwest::{Client, Method, RequestBuilder, Response};
 use serde::de::DeserializeOwned;
@@ -26,6 +31,8 @@ use systemprompt_identifiers::headers::DEVICE_FINGERPRINT;
 use systemprompt_models::bridge::envelope::ErrorEnvelope;
 use systemprompt_models::net::HTTP_DEFAULT_TIMEOUT;
 use url::Url;
+
+const READ_TIMEOUT: Duration = Duration::from_secs(45);
 
 #[derive(Clone)]
 pub struct PhoneClient {
@@ -50,6 +57,7 @@ impl PhoneClient {
         let http = Client::builder()
             .https_only(base_url.trim_start().starts_with("https:"))
             .connect_timeout(HTTP_DEFAULT_TIMEOUT)
+            .read_timeout(READ_TIMEOUT)
             .build()
             .map_err(PhoneError::transport)?;
         Self::with_http(base_url, token, http)
