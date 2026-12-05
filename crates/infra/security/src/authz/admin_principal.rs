@@ -6,7 +6,10 @@
 //! reconciled from both is Admin, and attaches it to the request context as
 //! a credential stamp. A handler reads it with [`AdminPrincipal::of`], which
 //! answers only for a context that is still Admin and still names the stamped
-//! user. A context built by hand carries none, whatever its user type.
+//! user. A context built by hand carries none, whatever its user type. The
+//! stamp speaks for the request it was verified on: a copy of the context
+//! kept past that request is not re-checked against a later demotion or
+//! revocation, so `of` is read on the current request's context only.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.

@@ -1,7 +1,7 @@
 [root]
 section = "Breaking"
 area = "Security"
-text = "an admin handler builds its `AdminAuthority` from the `AdminPrincipal` the request authenticator stamps on a verified administrator's request context, and only the security crate can construct one. A request context whose user type is Admin but carries no stamp is refused: `GET /api/v1/admin/notifications/devices` answers it 403 `admin_required`. `AdminAuthority` and `AdminAuthorityKind` live in `systemprompt_security::authz`; `systemprompt_users` and `systemprompt_files` no longer re-export them."
+text = "an admin handler builds its `AdminAuthority` from the `AdminPrincipal` the request authenticator stamps on a verified administrator's request context, and only the security crate can construct one. A request context whose user type is Admin but carries no stamp is refused: `GET /api/v1/admin/notifications/devices` answers it 403 `admin_required`. `AdminAuthority` and `AdminAuthorityKind` live in `systemprompt_security::authz`; `systemprompt_users` and `systemprompt_files` no longer re-export them. A service account that holds the admin role is stamped like any administrator once its key is exchanged for a token."
 
 [[crate]]
 name = "systemprompt-models"
