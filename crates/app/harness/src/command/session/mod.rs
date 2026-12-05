@@ -1,9 +1,12 @@
 //! The session projection of a headless run: the event stream of the
 //! `remote` role, written as [`RemoteRoleLine`]s the instance records.
 //!
-//! The store writes a part each time it grows, so text is projected as a
-//! start the first time an assistant text part is seen, one content delta
-//! per growth, and an end when its step finishes or the session goes idle.
+//! The store writes an assistant text part whole when it is created and then
+//! streams each later piece as a delta carrying the length the text reached,
+//! so text is projected as a start the first time an assistant text part is
+//! seen, one content delta per piece of text not yet sent (a delta or a whole
+//! read of the part covering text already sent yields only the rest), and an
+//! end when its step finishes or the session goes idle.
 //! A tool part is projected once, when it has completed or failed: start,
 //! arguments, end and result together. A permission request becomes a held
 //! call the instance asks the owner about; the run's end becomes the
@@ -37,10 +40,10 @@ use crate::command::exit::ExitStatus;
 /// What the projection remembers between lines.
 ///
 /// Each message's role, each open text part and how many bytes of it were
-/// sent (always a character boundary, so a part read again from the store
-/// after a lag yields exactly its missing tail), the text parts already
-/// ended (a later write of one is not projected again, so a part read again
-/// after its end is never projected twice), and the tool parts already
+/// sent (always a character boundary, so a delta or a part read again from
+/// the store after a lag yields exactly the text not yet sent), the text
+/// parts already ended (a later write or delta of one is not projected
+/// again, so text is never projected twice), and the tool parts already
 /// projected.
 #[derive(Debug, Default)]
 pub struct SessionProjection {
@@ -163,6 +166,12 @@ impl SessionProjection {
                 Vec::new()
             },
             RunEvent::Part { part } => self.part(part),
+            RunEvent::PartDelta {
+                part_id,
+                delta,
+                len,
+                ..
+            } => self.delta(part_id, delta, *len),
             RunEvent::PermissionAsked { ask } => vec![RemoteRoleLine::ApprovalAsked {
                 call_id: CallId::new(ask.call_id.as_str()),
                 permission_id: ask.id.clone(),

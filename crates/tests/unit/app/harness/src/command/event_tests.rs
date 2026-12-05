@@ -11,8 +11,8 @@ use systemprompt_harness::command::{
 use systemprompt_identifiers::engine::{PermissionId, QuestionId};
 use systemprompt_models::session::run::{Question, QuestionAsk, QuestionOption};
 use systemprompt_models::session::{
-    AssistantMessage, DiffSummary, JsonMap, Message, Part, PartBody, Session, Todo, TodoPriority,
-    TodoStatus, ToolState, Usage, UserMessage,
+    DiffSummary, JsonMap, Message, Part, PartBody, Session, Todo, TodoPriority, TodoStatus,
+    ToolState, UserMessage,
 };
 
 const SESSION: &str = "ses_00000000000010000000000001";
@@ -354,6 +354,22 @@ fn finished_lines() {
 }
 
 #[test]
+fn part_delta_line() {
+    let event = RunEvent::of_change(Change::PartDelta {
+        session_id: session_id(),
+        message_id: message_id(),
+        part_id: part_id(),
+        delta: "lo".to_owned(),
+        len: 5,
+    })
+    .unwrap();
+    assert_eq!(
+        line(&event),
+        r#"{"type":"part_delta","session_id":"ses_00000000000010000000000001","message_id":"msg_00000000000010000000000003","part_id":"prt_00000000000010000000000004","delta":"lo","len":5}"#
+    );
+}
+
+#[test]
 fn changes_and_events_outside_the_stream_are_dropped() {
     let dropped_changes = [
         Change::ProjectDeleted {
@@ -363,12 +379,6 @@ fn changes_and_events_outside_the_stream_are_dropped() {
             id: session_id(),
             project_id: ProjectId::parse(PROJECT).unwrap(),
             parent_id: None,
-        },
-        Change::PartDelta {
-            session_id: session_id(),
-            message_id: message_id(),
-            part_id: part_id(),
-            delta: "Hel".to_owned(),
         },
     ];
     for change in dropped_changes {
@@ -415,82 +425,4 @@ fn the_writer_puts_one_event_on_each_line() {
             .lines()
             .all(|text| serde_json::from_str::<serde_json::Value>(text).is_ok())
     );
-}
-
-fn text_part(text: &str) -> RunEvent {
-    RunEvent::Part {
-        part: Box::new(part(PartBody::Text {
-            text: text.to_owned(),
-            synthetic: false,
-        })),
-    }
-}
-
-#[test]
-fn a_text_part_read_again_after_a_lag_is_projected_whole_exactly_once() {
-    let mut writer = EventWriter::session(Vec::new());
-    let reply = Message::Assistant(AssistantMessage {
-        id: message_id(),
-        session_id: session_id(),
-        parent_id: MessageId::parse("msg_00000000000010000000000007").unwrap(),
-        agent: "build".to_owned(),
-        model: "model-a".to_owned(),
-        system: false,
-        error: None,
-        usage: Usage::default(),
-        finish: None,
-        created_at: 1_700_000_000_000,
-        completed_at: None,
-    });
-    let whole = "Here's where your café stands: all three checks pass.";
-    writer
-        .emit(&RunEvent::Message {
-            message: Box::new(reply),
-        })
-        .unwrap();
-    writer.emit(&text_part("Here's where your")).unwrap();
-    writer
-        .emit(&RunEvent::Lagged {
-            feed: Feed::Store,
-            missed: 12,
-        })
-        .unwrap();
-    assert_eq!(writer.open_text(), vec![part_id()]);
-    writer.emit(&text_part(whole)).unwrap();
-    writer.emit(&text_part(whole)).unwrap();
-    writer
-        .emit(&RunEvent::Status {
-            session_id: session_id(),
-            status: RunStatus::Idle,
-        })
-        .unwrap();
-    assert!(writer.open_text().is_empty());
-    writer.emit(&text_part(whole)).unwrap();
-    assert!(
-        writer.open_text().is_empty(),
-        "an ended part is not reopened"
-    );
-    let written = String::from_utf8(writer.into_inner()).unwrap();
-    let events: Vec<serde_json::Value> = written
-        .lines()
-        .map(|text| serde_json::from_str::<serde_json::Value>(text).unwrap()["event"].clone())
-        .collect();
-    let kinds: Vec<&str> = events
-        .iter()
-        .map(|event| event["type"].as_str().unwrap())
-        .collect();
-    assert_eq!(
-        kinds,
-        vec![
-            "TEXT_MESSAGE_START",
-            "TEXT_MESSAGE_CONTENT",
-            "TEXT_MESSAGE_CONTENT",
-            "TEXT_MESSAGE_END"
-        ]
-    );
-    let text: String = events
-        .iter()
-        .filter_map(|event| event["delta"].as_str())
-        .collect();
-    assert_eq!(text, whole);
 }

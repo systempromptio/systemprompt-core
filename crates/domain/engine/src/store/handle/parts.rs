@@ -16,6 +16,8 @@ use systemprompt_models::session::{Part, PartBody, Todo};
 const APPEND_TEXT: &str = "UPDATE part SET payload = json_set(payload, '$.text', \
        COALESCE(json_extract(payload, '$.text'), '') || ?2), updated_at = ?3 \
      WHERE id = ?1";
+const TEXT_LEN: &str =
+    "SELECT length(CAST(json_extract(payload, '$.text') AS BLOB)) FROM part WHERE id = ?1";
 
 impl Store {
     pub fn upsert_part(&self, part: &Part) -> Result<Part> {
@@ -69,11 +71,14 @@ impl Store {
                 });
             }
             transaction.execute(APPEND_TEXT, params![param(part_id), delta, now_ms()])?;
+            let len: i64 =
+                transaction.query_row(TEXT_LEN, params![param(part_id)], |row| row.get(0))?;
             changes.push(Change::PartDelta {
                 session_id,
                 message_id,
                 part_id: part_id.clone(),
                 delta: delta.to_owned(),
+                len: usize::try_from(len).unwrap_or(usize::MAX),
             });
             Ok(())
         })

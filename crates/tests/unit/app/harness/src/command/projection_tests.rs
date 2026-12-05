@@ -1,0 +1,209 @@
+use systemprompt_engine::run::RunStatus;
+use systemprompt_engine::store::{MessageId, PartId, SessionId};
+use systemprompt_harness::command::{Feed, RunEvent, SessionProjection};
+use systemprompt_models::session::{AssistantMessage, Message, Part, PartBody, Usage};
+
+const SESSION: &str = "ses_00000000000010000000000001";
+const MESSAGE: &str = "msg_00000000000010000000000003";
+const PART: &str = "prt_00000000000010000000000004";
+const DELTAS: usize = 41;
+
+fn session_id() -> SessionId {
+    SessionId::parse(SESSION).unwrap()
+}
+
+fn message_id() -> MessageId {
+    MessageId::parse(MESSAGE).unwrap()
+}
+
+fn part_id() -> PartId {
+    PartId::parse(PART).unwrap()
+}
+
+fn reply() -> RunEvent {
+    RunEvent::Message {
+        message: Box::new(Message::Assistant(AssistantMessage {
+            id: message_id(),
+            session_id: session_id(),
+            parent_id: MessageId::parse("msg_00000000000010000000000007").unwrap(),
+            agent: "build".to_owned(),
+            model: "model-a".to_owned(),
+            system: false,
+            error: None,
+            usage: Usage::default(),
+            finish: None,
+            created_at: 1_700_000_000_000,
+            completed_at: None,
+        })),
+    }
+}
+
+fn text(text: &str) -> Part {
+    Part {
+        id: part_id(),
+        session_id: session_id(),
+        message_id: message_id(),
+        created_at: 1_700_000_000_001,
+        updated_at: 1_700_000_000_002,
+        body: PartBody::Text {
+            text: text.to_owned(),
+            synthetic: false,
+        },
+    }
+}
+
+fn whole(text_so_far: &str) -> RunEvent {
+    RunEvent::Part {
+        part: Box::new(text(text_so_far)),
+    }
+}
+
+fn piece(index: usize) -> String {
+    format!("Voilà {index} ")
+}
+
+fn written(through: usize) -> String {
+    (0..=through).map(piece).collect()
+}
+
+fn delta(index: usize) -> RunEvent {
+    RunEvent::PartDelta {
+        session_id: session_id(),
+        message_id: message_id(),
+        part_id: part_id(),
+        delta: piece(index),
+        len: written(index).len(),
+    }
+}
+
+fn idle() -> RunEvent {
+    RunEvent::Status {
+        session_id: session_id(),
+        status: RunStatus::Idle,
+    }
+}
+
+fn events(projection: &mut SessionProjection, run: &RunEvent) -> Vec<serde_json::Value> {
+    projection
+        .project(run)
+        .iter()
+        .map(|line| serde_json::to_value(line).unwrap()["event"].clone())
+        .collect()
+}
+
+fn kinds(events: &[serde_json::Value]) -> Vec<String> {
+    events
+        .iter()
+        .map(|event| event["type"].as_str().unwrap().to_owned())
+        .collect()
+}
+
+fn contents(events: &[serde_json::Value]) -> Vec<String> {
+    events
+        .iter()
+        .filter(|event| event["type"] == "TEXT_MESSAGE_CONTENT")
+        .map(|event| event["delta"].as_str().unwrap().to_owned())
+        .collect()
+}
+
+#[test]
+fn every_delta_of_a_streamed_text_part_is_projected_as_it_arrives_once() {
+    let mut projection = SessionProjection::new();
+    assert!(events(&mut projection, &reply()).is_empty());
+    let opened = events(&mut projection, &whole(&piece(0)));
+    assert_eq!(
+        kinds(&opened),
+        vec!["TEXT_MESSAGE_START", "TEXT_MESSAGE_CONTENT"]
+    );
+    let mut carried = contents(&opened);
+    for index in 1..DELTAS {
+        let streamed = events(&mut projection, &delta(index));
+        assert_eq!(contents(&streamed), vec![piece(index)], "delta {index}");
+        assert_eq!(kinds(&streamed), vec!["TEXT_MESSAGE_CONTENT"]);
+        carried.extend(contents(&streamed));
+    }
+    let ended = events(&mut projection, &idle());
+    assert_eq!(kinds(&ended), vec!["TEXT_MESSAGE_END"]);
+    assert_eq!(carried.len(), DELTAS);
+    assert_eq!(carried.concat(), written(DELTAS - 1));
+}
+
+#[test]
+fn a_whole_read_after_a_lag_and_the_deltas_queued_behind_it_project_each_byte_once() {
+    let mut projection = SessionProjection::new();
+    let mut carried = Vec::new();
+    events(&mut projection, &reply());
+    carried.extend(contents(&events(&mut projection, &whole(&piece(0)))));
+    for index in 1..=10 {
+        carried.extend(contents(&events(&mut projection, &delta(index))));
+    }
+    let lagged = RunEvent::Lagged {
+        feed: Feed::Store,
+        missed: 4,
+    };
+    assert!(events(&mut projection, &lagged).is_empty());
+    assert!(projection.unsettled_text(&text("")));
+    let read = events(&mut projection, &whole(&written(15)));
+    assert_eq!(
+        contents(&read),
+        vec![written(15)[written(10).len()..].to_owned()]
+    );
+    carried.extend(contents(&read));
+    for index in 13..=15 {
+        assert!(
+            events(&mut projection, &delta(index)).is_empty(),
+            "delta {index} is held by the read"
+        );
+    }
+    for index in 16..DELTAS {
+        carried.extend(contents(&events(&mut projection, &delta(index))));
+    }
+    assert_eq!(
+        kinds(&events(&mut projection, &idle())),
+        vec!["TEXT_MESSAGE_END"]
+    );
+    assert_eq!(carried.concat(), written(DELTAS - 1));
+}
+
+#[test]
+fn a_delta_straddling_the_text_already_read_yields_only_its_rest() {
+    let mut projection = SessionProjection::new();
+    events(&mut projection, &reply());
+    events(&mut projection, &whole(&piece(0)));
+    let partial = written(1);
+    let partial = &partial[..partial.len() - 2];
+    let read = events(&mut projection, &whole(partial));
+    assert_eq!(
+        contents(&read),
+        vec![piece(1)[..piece(1).len() - 2].to_owned()]
+    );
+    let rest = events(&mut projection, &delta(1));
+    assert_eq!(contents(&rest), vec!["1 ".to_owned()]);
+}
+
+#[test]
+fn a_part_closed_before_its_pending_deltas_never_reopens_or_repeats() {
+    let mut projection = SessionProjection::new();
+    events(&mut projection, &reply());
+    let mut carried = contents(&events(&mut projection, &whole(&piece(0))));
+    for index in 1..5 {
+        carried.extend(contents(&events(&mut projection, &delta(index))));
+    }
+    assert_eq!(
+        kinds(&events(&mut projection, &idle())),
+        vec!["TEXT_MESSAGE_END"]
+    );
+    assert!(!projection.unsettled_text(&text("")));
+    assert!(events(&mut projection, &delta(5)).is_empty());
+    assert!(events(&mut projection, &whole(&written(5))).is_empty());
+    assert!(events(&mut projection, &idle()).is_empty());
+    assert_eq!(carried.concat(), written(4));
+}
+
+#[test]
+fn a_delta_for_a_part_never_opened_as_assistant_text_is_not_projected() {
+    let mut projection = SessionProjection::new();
+    assert!(events(&mut projection, &delta(1)).is_empty());
+    assert!(!projection.unsettled_text(&text("")));
+    assert!(events(&mut projection, &idle()).is_empty());
+}

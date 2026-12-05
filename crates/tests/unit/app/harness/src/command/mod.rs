@@ -6,6 +6,7 @@ mod exit_tests;
 mod login_tests;
 mod opening_tests;
 mod permission_tests;
+mod projection_tests;
 mod remote_tests;
 mod role_rules_tests;
 mod run_tests;

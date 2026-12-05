@@ -1,6 +1,6 @@
-//! How the session projection writes one stored part: assistant text as a
-//! start, deltas and an end, a finished tool call whole with its output,
-//! reasoning as it grows, and each artifact version once.
+//! How the session projection writes one stored part or streamed delta:
+//! assistant text as a start, deltas and an end, a finished tool call whole
+//! with its output, reasoning as it grows, and each artifact version once.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -19,6 +19,16 @@ use systemprompt_models::sessions::{
 };
 
 use super::{SessionProjection, custom, event, message_id};
+
+fn content(part: &PartId, delta: &str) -> RemoteRoleLine {
+    event(AgUiEvent::TextMessageContent {
+        timestamp: Utc::now(),
+        payload: TextMessageContentPayload {
+            message_id: message_id(part),
+            delta: delta.to_owned(),
+        },
+    })
+}
 
 impl SessionProjection {
     pub(super) fn part(&mut self, part: &Part) -> Vec<RemoteRoleLine> {
@@ -74,13 +84,7 @@ impl SessionProjection {
             0
         });
         if let Some(delta) = text.get(sent..).filter(|delta| !delta.is_empty()) {
-            lines.push(event(AgUiEvent::TextMessageContent {
-                timestamp: Utc::now(),
-                payload: TextMessageContentPayload {
-                    message_id: message_id(part),
-                    delta: delta.to_owned(),
-                },
-            }));
+            lines.push(content(part, delta));
         }
         let reached = if text.is_char_boundary(sent) {
             text.len().max(sent)
@@ -91,10 +95,31 @@ impl SessionProjection {
         lines
     }
 
-    pub fn open_text(&self) -> Vec<PartId> {
-        let mut parts: Vec<PartId> = self.open.keys().cloned().collect();
-        parts.sort();
-        parts
+    pub(super) fn delta(&mut self, part: &PartId, delta: &str, len: usize) -> Vec<RemoteRoleLine> {
+        let Some(sent) = self.open.get(part).copied() else {
+            return Vec::new();
+        };
+        if len <= sent {
+            return Vec::new();
+        }
+        let start = len.saturating_sub(delta.len());
+        let Some(rest) = sent.checked_sub(start).and_then(|skip| delta.get(skip..)) else {
+            tracing::warn!(part = %part, sent, start, "a text delta starting past the text already sent was skipped");
+            return Vec::new();
+        };
+        self.open.insert(part.clone(), len);
+        vec![content(part, rest)]
+    }
+
+    pub fn unsettled_text(&self, part: &Part) -> bool {
+        matches!(
+            part.body,
+            PartBody::Text {
+                synthetic: false,
+                ..
+            }
+        ) && self.roles.get(&part.message_id) == Some(&Role::Assistant)
+            && !self.ended.contains(&part.id)
     }
 
     fn reasoning(&mut self, part: &PartId, text: &str) -> Vec<RemoteRoleLine> {

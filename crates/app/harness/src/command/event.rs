@@ -8,8 +8,8 @@
 //! `relaunched` when a sandboxed run's launcher started its runtime again
 //! with a wider policy, and `desk_requested` / `desk_withdrawn` when a chat
 //! tool put a request on the desk or took it back.
-//! Streaming text deltas are not written: a `part` line carries the part as
-//! committed.
+//! A `part` line carries a part as committed; a `part_delta` line carries
+//! one streamed text delta with the byte length its part's text reached.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -65,6 +65,13 @@ pub enum RunEvent {
     },
     Part {
         part: Box<Part>,
+    },
+    PartDelta {
+        session_id: SessionId,
+        message_id: MessageId,
+        part_id: PartId,
+        delta: String,
+        len: usize,
     },
     PartRemoved {
         session_id: SessionId,
@@ -149,11 +156,23 @@ impl RunEvent {
                 message_id,
                 part_id,
             }),
+            Change::PartDelta {
+                session_id,
+                message_id,
+                part_id,
+                delta,
+                len,
+            } => Some(Self::PartDelta {
+                session_id,
+                message_id,
+                part_id,
+                delta,
+                len,
+            }),
             Change::TodosUpdated { session_id, todos } => Some(Self::Todos { session_id, todos }),
             Change::ProjectUpdated(_)
             | Change::ProjectDeleted { .. }
             | Change::SessionDeleted { .. }
-            | Change::PartDelta { .. }
             | Change::ArtifactUpdated(_)
             | Change::ArtifactRemoved { .. } => None,
         }
@@ -222,10 +241,10 @@ impl<W: Write> EventWriter<W> {
         Ok(())
     }
 
-    pub fn open_text(&self) -> Vec<PartId> {
+    pub fn unsettled_text(&self, part: &Part) -> bool {
         self.projection
             .as_ref()
-            .map_or_else(Vec::new, SessionProjection::open_text)
+            .is_some_and(|projection| projection.unsettled_text(part))
     }
 
     // JSON: a line a confined runtime wrote, relayed by its launcher as it was.
