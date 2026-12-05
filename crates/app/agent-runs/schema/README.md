@@ -19,6 +19,8 @@ PostgreSQL schema for the `systemprompt-agent-runs` crate. Each table lives in i
 
 `session_records.device_seen_at` (migration 011) records when a device-reported session's device was last heard from. `session_records.title` and `session_records.archived_at` (migration 013) hold the title an owner gave a session and when they archived it. `session_records.node_id`, `session_records.released_at` and `session_records.schedule_id` (migration 016) name the node holding a released `Remote` session's state, when its last turn was released, and the schedule that started a session; the migration adds the `released` state and the `schedule` provenance.
 
+`session_transcript` holds an owner message's id once per session (migration 018), and `session_control_queue` a steer's message id once per session (migration 019), since a client retry sends a message again under its id.
+
 Each session table's file is its final state; migrations 005 to 009 created the same tables on databases installed before the files existed, so a fresh install and an upgraded one end identical.
 
 The claim index `(status, not_before, created_at)` serves `FOR UPDATE SKIP LOCKED`; the partial lease index serves stale-run reclaim. `updated_at` is maintained by `update_timestamp_trigger()` from the database extension.

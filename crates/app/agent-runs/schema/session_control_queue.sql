@@ -7,7 +7,8 @@
 -- 'permit' and 'desk';
 -- 'decided' is written by the instance after the approval store recorded the
 -- decision, and is the only kind with no sender when the decision was a
--- timeout.
+-- timeout. A steer's message id is unique within its session, since a client
+-- retry sends it again under the same id.
 CREATE TABLE IF NOT EXISTS session_control_queue (
     device_id TEXT NOT NULL,
     seq BIGINT NOT NULL CHECK (seq >= 0),
@@ -29,3 +30,7 @@ CREATE TABLE IF NOT EXISTS session_control_queue (
 CREATE INDEX IF NOT EXISTS idx_session_control_queue_session ON session_control_queue(context_id);
 CREATE INDEX IF NOT EXISTS idx_session_control_queue_pending
     ON session_control_queue(device_id, seq) WHERE acknowledged_at IS NULL;
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_session_control_queue_steer
+    ON session_control_queue(context_id, (command ->> 'message_id'))
+    WHERE command_kind = 'steer';
