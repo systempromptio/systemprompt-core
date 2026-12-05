@@ -7,8 +7,8 @@
 //! together, so they share one rate-limit bucket per client as a single
 //! declaration does, and the routes of every set at one base are placed there
 //! together, after the
-//! server's `decorate` hook has layered the request extensions every
-//! composition route reads (the governance watch, the services refresh). A
+//! server's `decorate` hook has layered, base by base, the request extensions
+//! composition routes read (the governance watch, the services refresh). A
 //! set whose
 //! state needs a handle its base was not conferred fails with
 //! [`MountError::Resolve`]. A route's own byte limit (`BodyLimit::Bytes`) of
@@ -72,7 +72,7 @@ pub fn mount_admitted(
     composed: Composed<'_>,
     layers: &MountLayers,
     serves: &dyn Fn(RouteGroup) -> bool,
-    decorate: &dyn Fn(Router) -> Router,
+    decorate: &dyn Fn(BasePath, Router) -> Router,
 ) -> Result<Router, MountError> {
     let Composed { admitted, kernel } = composed;
     recheck(admitted)?;
@@ -109,7 +109,7 @@ pub fn mount_admitted(
         }
     }
     for (base, router) in by_base {
-        tree = place(tree, base.path(), decorate(router));
+        tree = place(tree, base.path(), decorate(base, router));
     }
     Ok(tree)
 }

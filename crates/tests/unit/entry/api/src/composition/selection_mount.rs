@@ -113,7 +113,7 @@ async fn mount(set: RouteSet) -> Result<Router, MountError> {
         },
         &layers().await,
         &|_| true,
-        &|router| router,
+        &|_, router| router,
     )
 }
 

@@ -95,7 +95,7 @@ async fn mount(owner: &str, serves: &dyn Fn(RouteGroup) -> bool) -> Result<Route
         },
         &layers().await,
         serves,
-        &|router| router,
+        &|_, router| router,
     )
 }
 
@@ -175,7 +175,7 @@ async fn an_install_service_is_nested_behind_its_def_protection() {
         },
         &layers().await,
         &|_| true,
-        &|router| router,
+        &|_, router| router,
     )
     .expect("an install service mounts");
     let nested = status_at(router.clone(), "/dash").await;
