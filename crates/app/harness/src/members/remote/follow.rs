@@ -66,6 +66,7 @@ pub fn of_change<S: BuildHasher>(
             message_id,
             part_id,
             delta,
+            ..
         } if open(session_id) => Some(DeskEvent::PartDelta {
             session_id: session_id.clone(),
             message_id: message_id.clone(),

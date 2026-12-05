@@ -1,5 +1,9 @@
 //! The change feed's events, one per committed write.
 //!
+//! A streamed text delta carries the byte length of its part's text once the
+//! delta is appended, so a reader that also reads the part whole can tell
+//! which deltas it already holds.
+//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
@@ -41,6 +45,7 @@ pub enum Change {
         message_id: MessageId,
         part_id: PartId,
         delta: String,
+        len: usize,
     },
     TodosUpdated {
         session_id: SessionId,

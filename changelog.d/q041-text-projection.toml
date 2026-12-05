@@ -1,0 +1,14 @@
+[root]
+section = "Fixed"
+area = "Remote sessions"
+text = "A Remote or device session's assistant text is projected delta by delta as the store streams it, once and in order, instead of stopping at the text the part was created with; a store-feed lag re-reads every assistant text part not yet ended, and the deltas queued behind the read add only text it did not hold."
+
+[[crate]]
+name = "systemprompt-engine"
+section = "Breaking"
+text = "`Change::PartDelta` gains `len`, the byte length of the part's text once the delta is appended. Migrate by adding `..` or binding `len` in patterns and constructors."
+
+[[crate]]
+name = "systemprompt-harness"
+section = "Breaking"
+text = "`RunEvent` gains `PartDelta` (written as a `part_delta` line), and `EventWriter::open_text` is replaced by `EventWriter::unsettled_text(&Part)`. Migrate by updating exhaustive matches over `RunEvent`."

@@ -106,6 +106,7 @@ fn text_deltas_append_and_are_published() -> TestResult {
         part_id,
         delta,
         message_id: delta_message,
+        len,
         ..
     } = feed.try_recv()?
     else {
@@ -114,6 +115,13 @@ fn text_deltas_append_and_are_published() -> TestResult {
     assert_eq!(part_id, part.id);
     assert_eq!(delta, "Hel");
     assert_eq!(delta_message, message_id);
+    assert_eq!(len, 3);
+    for reached in ["Hello \"quoted\" ".len(), "Hello \"quoted\" wörld".len()] {
+        let Change::PartDelta { len, .. } = feed.try_recv()? else {
+            return Err("expected a delta".into());
+        };
+        assert_eq!(len, reached, "the byte length of the text once appended");
+    }
 
     let step = store.upsert_part(&Part::new(
         store.ids(),

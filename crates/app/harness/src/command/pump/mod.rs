@@ -2,17 +2,19 @@
 //! what the engine asks.
 //!
 //! The store's change feed and the engine's event feed are read together until
-//! the session is idle again; the store feed is then drained, so every write
-//! of the turn is on the stream before its outcome is read. A feed that lagged
-//! is reported; after a lag on the store's feed, and before the session goes
-//! idle (seen as an event or read after a lag on the engine's feed), each
-//! text part still open is read again from the store so its missed tail is
-//! written before its end; after a lag on the engine's feed the requests
-//! still waiting are answered and the run status is read directly, so a
-//! dropped event cannot leave the run waiting. Under a control feed a
-//! permission request or a question is written and held until the feed
-//! answers it, and a request a chat tool puts on the desk is written as it
-//! arrives.
+//! the session is idle again. Before the session's idle status or its error is
+//! written, the store feed is drained, so every text delta committed before
+//! it is written before the text's end; the store feed is drained again after
+//! idle, so every write of the turn is on the stream before its outcome is
+//! read. A feed that lagged is reported; after a lag on the store's feed,
+//! every assistant text part not yet ended is read again from the store, so
+//! the text its dropped writes carried is written once, and a delta still
+//! queued behind the lag yields only text the read did not hold; after a lag
+//! on the engine's feed the requests still waiting are answered and the run
+//! status is read directly, so a dropped event cannot leave the run waiting.
+//! Under a control feed a permission request or a question is written and held
+//! until the feed answers it, and a request a chat tool puts on the desk is
+//! written as it arrives.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -168,10 +170,6 @@ impl<W: Write + Send> Pump<'_, W> {
     }
 
     fn resync_text(&mut self) -> Result<(), PumpError> {
-        let open = self.out.open_text();
-        if open.is_empty() {
-            return Ok(());
-        }
         let messages = match self
             .engine
             .store()
@@ -182,7 +180,7 @@ impl<W: Write + Send> Pump<'_, W> {
                 tracing::warn!(
                     session = %self.root,
                     %error,
-                    "the open text could not be read again from the store"
+                    "the unsettled text could not be read again from the store"
                 );
                 return Ok(());
             },
@@ -190,7 +188,7 @@ impl<W: Write + Send> Pump<'_, W> {
         let parts: Vec<_> = messages
             .into_iter()
             .flat_map(|entry| entry.parts)
-            .filter(|part| open.contains(&part.id))
+            .filter(|part| self.out.unsettled_text(part))
             .collect();
         for part in parts {
             self.emit(&RunEvent::Part {
@@ -264,7 +262,7 @@ impl<W: Write + Send> Pump<'_, W> {
                 }
                 let idle = self.engine.status(&self.root) == RunStatus::Idle;
                 if idle {
-                    self.resync_text()?;
+                    self.drain()?;
                 }
                 Ok(idle)
             },
@@ -277,13 +275,15 @@ impl<W: Write + Send> Pump<'_, W> {
             &event,
             EngineEvent::Status { session, status: RunStatus::Idle } if session == &self.root
         );
-        if let EngineEvent::SessionError { session, error } = &event
-            && session == &self.root
-        {
+        let failed = matches!(
+            &event,
+            EngineEvent::SessionError { session, .. } if session == &self.root
+        );
+        if failed && let EngineEvent::SessionError { error, .. } = &event {
             self.failure = Some(error.clone());
         }
-        if idle {
-            self.resync_text()?;
+        if idle || failed {
+            self.drain()?;
         }
         if let Some(event) = RunEvent::of_engine(event) {
             self.emit(&event)?;
