@@ -147,9 +147,10 @@ impl GatewaySurface for GatewayHttpSurface {
 }
 
 pub fn consumer_catalog(r: &Resolved<'_>) -> Result<DynConsumerCatalog, ProvideError> {
-    let (Some(own), Some(host)) = (
+    let (Some(own), Some(host), Some(_engines)) = (
         r.optional::<Arc<GatewayHttpRepositories>>(),
         r.optional::<Arc<GatewayHostHandles>>(),
+        r.optional::<Arc<GatewayEngines>>(),
     ) else {
         return Err(ProvideError::Withheld);
     };

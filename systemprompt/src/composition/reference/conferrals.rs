@@ -23,6 +23,8 @@ use super::core_id::CoreId;
 
 const LIVE_PAGES_ROW: &str = "live-pages";
 
+const CONSUMER_CATALOG_ROW: &str = "consumer-catalog";
+
 const fn row(name: &'static str, provider: &'static str, holder: CoreId) -> SealedConferral {
     SealedConferral::new(ConferralName::new(name), provider, holder.id())
 }
@@ -52,17 +54,20 @@ pub(super) const CONFERRALS: &[SealedConferral] = &[
     SealedConferral::new(HELD_CALL_LEDGER_ROW, "agent_runs", KERNEL_OWNER),
     row("drive-held-writes", "agent_runs", CoreId::FilesHttp),
     row(
-        "consumer-catalog",
+        CONSUMER_CATALOG_ROW,
         CoreId::GatewayHttp.id(),
         CoreId::MarketplaceHttp,
     ),
     row(LIVE_PAGES_ROW, CoreId::Documents.id(), CoreId::FilesHttp),
 ];
 
-pub(super) const CONDITION_ROWS: &[ConditionRow] = &[ConditionRow::new(
-    ProvidedValue::LivePages,
-    ConferralName::new(LIVE_PAGES_ROW),
-)];
+pub(super) const CONDITION_ROWS: &[ConditionRow] = &[
+    ConditionRow::new(ProvidedValue::LivePages, ConferralName::new(LIVE_PAGES_ROW)),
+    ConditionRow::new(
+        ProvidedValue::ConsumerCatalog,
+        ConferralName::new(CONSUMER_CATALOG_ROW),
+    ),
+];
 
 pub(super) const INSTALL_PROVIDERS: &[InstallProvider] = &[
     InstallProvider {

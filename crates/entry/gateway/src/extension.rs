@@ -16,8 +16,8 @@
 //! resolve before install members). Once the host seeds are sealed it provides
 //! the consumer catalogue (the marketplace candidate a consumer's bridge
 //! manifest resolves to) conferred on `marketplace-http` under the
-//! `consumer-catalog` row; without the bridge views it is withheld and the
-//! managed consumer routes are not mounted. The
+//! `consumer-catalog` row; without the bridge views or the gateway engines it
+//! is withheld and the managed consumer routes are not mounted. The
 //! API mount resolves the surface's state scoped to this member, so the
 //! engines, at-rest material and session mint reach it only through their
 //! conferral rows.

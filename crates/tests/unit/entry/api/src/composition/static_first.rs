@@ -118,6 +118,7 @@ fn site_auth() -> ProtectionGuards {
             cookie: SessionCookie::for_external_url("http://localhost:8080"),
         }),
         client_writes: None,
+        consumer_origin: None,
     }
 }
 

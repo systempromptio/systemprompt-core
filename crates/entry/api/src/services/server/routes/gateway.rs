@@ -15,18 +15,14 @@
 //! inside the part's rate limit. The parts are merged under the `gateway`
 //! member's access log, which sits outside every limiter so a refused request
 //! is still recorded. The public session routes are a declaration like every
-//! other group. The managed consumer routes are mounted after the gateway with
-//! the consumer catalogue `gateway-http` provides conferred on
-//! `marketplace-http`, read through that member's route scope; without it they
-//! are not mounted.
+//! other group.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 use axum::Router;
-use systemprompt_extension::router::{DynConsumerCatalog, DynGatewayOperations};
+use systemprompt_extension::router::DynGatewayOperations;
 use systemprompt_extension::{AuthzPolicy, ContextKind, RateBudget, RateLimit, RouteGroup};
-use systemprompt_identifiers::ExtensionId;
 use systemprompt_models::modules::ApiPaths;
 
 use super::RouteMountError;
@@ -38,8 +34,6 @@ use crate::services::middleware::{gateway_protection, place};
 // app once, so the rate per caller is fixed and small rather than a profile
 // budget.
 const BRIDGE_RELEASE_PER_SECOND: u64 = 5;
-
-const MARKETPLACE_HTTP: &str = "marketplace-http";
 
 fn mount_gateway(
     mut router: Router,
@@ -102,17 +96,7 @@ fn mount_gateway(
     Ok(router)
 }
 
-fn conferred_consumer_catalog(mount: &MountCtx<'_>) -> Option<DynConsumerCatalog> {
-    let owner = ExtensionId::new(MARKETPLACE_HTTP);
-    let standing = mount.composed.admitted.built().standing_of(&owner)?;
-    mount
-        .composed
-        .kernel
-        .route_scoped(&owner, standing, &[])
-        .optional::<DynConsumerCatalog>()
-}
-
-pub(super) fn mount_with_features(
+pub(super) fn mount_gateway_routes(
     router: Router,
     mount: &MountCtx<'_>,
     gateway: Option<&DynGatewayOperations>,
@@ -121,6 +105,5 @@ pub(super) fn mount_with_features(
     let Some(gateway) = gateway else {
         return Ok(router);
     };
-    let router = mount_gateway(router, mount, gateway, identity_bridge_auth)?;
-    super::feature_mount::mount_feature_routes(router, mount, conferred_consumer_catalog(mount))
+    mount_gateway(router, mount, gateway, identity_bridge_auth)
 }

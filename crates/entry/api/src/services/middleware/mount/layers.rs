@@ -1,7 +1,7 @@
 //! The protection layers [`super::protect`] applies, innermost first: the
-//! body limit and inner protection layers, the rate limit and bearer window,
-//! the context middleware and authorization gate, and the outer protection
-//! layers with the frame-options stamp.
+//! managed consumer's origin guard, the body limit and inner protection layers,
+//! the rate limit and bearer window, the context middleware and authorization
+//! gate, and the outer protection layers with the frame-options stamp.
 //!
 //! A rate limit naming a shared scope draws on the scope's one throttle,
 //! which every mount naming the scope shares; any other rate limit builds a
@@ -43,6 +43,21 @@ pub(super) fn inner_layers(
     base_path: &'static str,
     reach: LayerReach,
 ) -> Result<Router, MountError> {
+    if protection.layers.contains(&ProtectionLayer::ConsumerOrigin) {
+        let guard = layers
+            .guards
+            .consumer_origin
+            .clone()
+            .ok_or(MountError::GuardUnavailable {
+                base_path,
+                layer: ProtectionLayer::ConsumerOrigin,
+            })?;
+        router = layer_with(
+            router,
+            reach,
+            axum::middleware::from_fn(move |request, next| guard.clone().protect(request, next)),
+        );
+    }
     if let Some(bytes) = protection.body_limit {
         router = layer_with(router, reach, DefaultBodyLimit::max(bytes));
         router = layer_with(

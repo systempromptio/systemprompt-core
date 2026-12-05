@@ -74,6 +74,7 @@ pub fn unheld_condition(
 pub const fn shared_scope_base(scope: SharedRateScope) -> BasePath {
     match scope {
         SharedRateScope::Documents => BasePath::Api(ApiBase::Documents),
+        SharedRateScope::ConsumerEvidence => BasePath::Api(ApiBase::Consumer),
     }
 }
 

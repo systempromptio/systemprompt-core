@@ -895,14 +895,7 @@ fn private_consumer_router(f: &PrivateConsumer) -> axum::Router {
 }
 
 fn consumer_router(ctx: &systemprompt_runtime::AppContext) -> axum::Router {
-    systemprompt_marketplace_entry::http::managed::consumer::router().with_state(
-        systemprompt_marketplace_entry::http::managed::ManagedConsumerState::new(
-            std::sync::Arc::clone(systemprompt_test_fixtures::fixture_managed_repository(ctx)),
-            ctx.services_state().view(),
-            std::sync::Arc::from(ctx.config().api_external_url.as_str()),
-            super::bridge_support::consumer_catalog(ctx),
-        ),
-    )
+    super::consumer_served::served_consumer(ctx)
 }
 async fn post_json(
     app: axum::Router,

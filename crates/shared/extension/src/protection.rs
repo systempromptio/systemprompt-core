@@ -98,6 +98,7 @@ impl RateBudget {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum SharedRateScope {
     Documents,
+    ConsumerEvidence,
 }
 
 impl SharedRateScope {
@@ -105,6 +106,7 @@ impl SharedRateScope {
     pub const fn scope(self) -> &'static str {
         match self {
             Self::Documents => "documents",
+            Self::ConsumerEvidence => "consumer_evidence",
         }
     }
 
@@ -112,6 +114,7 @@ impl SharedRateScope {
     pub const fn budget(self) -> RateBudget {
         match self {
             Self::Documents => RateBudget::Content,
+            Self::ConsumerEvidence => RateBudget::PerSecond(10),
         }
     }
 
@@ -119,6 +122,7 @@ impl SharedRateScope {
     pub const fn label(self) -> &'static str {
         match self {
             Self::Documents => "shared:documents",
+            Self::ConsumerEvidence => "shared:consumer_evidence",
         }
     }
 }
@@ -178,13 +182,18 @@ impl RateLimit {
 ///
 /// `SameOriginActorScope` and `RoleHold` read the authenticated request
 /// context, so the mount places them inside the user protection that builds
-/// it and outside every route's step-up.
+/// it and outside every route's step-up. `ConsumerOrigin` sits innermost,
+/// inside the body limit: it refuses a cookie-bearing unsafe request whose
+/// `Origin` is not the API's, and marks every response `no-store`. Like
+/// every layer, any core member may select it at a base it holds; it is not
+/// sealed to `marketplace-http`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ProtectionLayer {
     RefuseFileManagedClientWrites,
     SiteAuth,
     SameOriginActorScope,
     RoleHold,
+    ConsumerOrigin,
 }
 
 impl ProtectionLayer {

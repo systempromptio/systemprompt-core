@@ -2,7 +2,10 @@
 //! condition: an install's step-up or provided-value condition, a core
 //! member's step-up at a base another member holds, a set waiting on a value
 //! whose conferral row another member holds, and a core gateway route
-//! selecting a step-up or waiting on a provided value are refused. A route's
+//! selecting a step-up or waiting on a provided value are refused; a core
+//! member other than `marketplace-http` waiting on the consumer catalogue,
+//! and an install selecting the consumer origin layer, are refused alike. A
+//! route's
 //! plan carries its step-up, and two plans that differ only in it still share
 //! one protection, so one rate bucket.
 
@@ -12,7 +15,7 @@ use systemprompt_extension::router::{
     Allowance, BaseRef, GatewayPath, GatewayRouteDecl, ProvidedValue, RouteCondition, RouteSet,
     RouteSetBuilder, RouteSpec, StepUp, StepUpWindow, unheld_condition,
 };
-use systemprompt_extension::{RouteGroup, StandingTag};
+use systemprompt_extension::{ProtectionLayer, RouteGroup, StandingTag};
 use systemprompt_identifiers::ExtensionId;
 
 use super::forge::{ANALYTICS, ProbeState, entry, forged, ok, routed, spec_of};
@@ -186,5 +189,40 @@ fn a_plan_carries_its_step_up_and_shares_protection_with_its_plain_neighbour() {
     assert!(
         stepped.shares_protection(&plain),
         "the step-up sits on its route alone, so both routes share one protection"
+    );
+}
+
+#[test]
+fn a_core_member_waiting_on_the_consumer_catalogue_is_refused_by_the_kernel() {
+    let set = RouteSet::at::<ProbeState>(ANALYTICS, RouteGroup::ContentAndMisc)
+        .when(RouteCondition::Provided(ProvidedValue::ConsumerCatalog))
+        .route(http::Method::GET, "/stream", ok, analytics_spec())
+        .build();
+    let outcome = recheck(&forged(vec![routed("analytics-http", set, vec![])], vec![]));
+    assert!(
+        matches!(
+            &outcome,
+            Err(MountError::ConditionRowUnheld { owner, value: ProvidedValue::ConsumerCatalog, .. })
+                if owner.as_str() == "analytics-http"
+        ),
+        "{outcome:?}"
+    );
+}
+
+#[test]
+fn an_install_selecting_the_consumer_origin_layer_is_refused_by_the_kernel() {
+    let install = AdmittedRouteSet {
+        owner: ExtensionId::new("probe-install"),
+        standing: StandingTag::Install,
+        set: RouteSet::at::<ProbeState>(ANALYTICS, RouteGroup::ContentAndMisc)
+            .layer(ProtectionLayer::ConsumerOrigin)
+            .route(http::Method::GET, "/stream", ok, analytics_spec())
+            .build(),
+        handles: Vec::new(),
+    };
+    let outcome = recheck(&forged(vec![install], vec![]));
+    assert!(
+        matches!(&outcome, Err(MountError::SelectionByInstall { .. })),
+        "{outcome:?}"
     );
 }

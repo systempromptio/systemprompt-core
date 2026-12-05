@@ -12,6 +12,8 @@ mod admin_services_refresh;
 mod bridge_profile_models;
 #[cfg(test)]
 mod bridge_support;
+#[cfg(test)]
+mod consumer_served;
 mod gateway_access_log_polling;
 mod gateway_auth_provision_client;
 mod gateway_auth_provision_success;

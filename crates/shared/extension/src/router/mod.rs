@@ -24,6 +24,8 @@ mod base_ref;
 mod body;
 #[cfg(feature = "router")]
 mod capability;
+#[cfg(feature = "router")]
+mod consumer_catalog;
 mod decl;
 #[cfg(feature = "router")]
 mod fallback;
@@ -37,8 +39,6 @@ mod gateway_surface;
 mod held;
 #[cfg(feature = "router")]
 mod http_error;
-#[cfg(feature = "router")]
-mod managed_surface;
 #[cfg(feature = "router")]
 mod negotiation;
 mod overlap;
@@ -60,6 +60,8 @@ pub use base_ref::{BaseRef, GatewayPath};
 pub use body::{BodyReadError, read_body_bounded, read_request_bounded};
 #[cfg(feature = "router")]
 pub use capability::{IntoApiError, capability_response};
+#[cfg(feature = "router")]
+pub use consumer_catalog::{ConsumerCatalog, DynConsumerCatalog};
 pub use decl::{
     BuildFeature, NamedBodyLimit, ProvidedValue, ResponseContract, RouteCondition, StepUp,
     StepUpWindow, TokenGateDecl,
@@ -84,11 +86,6 @@ pub use gateway_surface::{
 pub use held::{foreign_rate_scope, holds_base, holds_routes, shared_scope_base, unheld_condition};
 #[cfg(feature = "router")]
 pub use http_error::{ApiHttpError, unreadable_body};
-#[cfg(feature = "router")]
-pub use managed_surface::{
-    ConsumerCatalog, ConsumerNormalizer, DynConsumerCatalog, DynManagedSurface, ManagedRouteState,
-    ManagedRoutes, ManagedSurface,
-};
 #[cfg(feature = "router")]
 pub use negotiation::{
     AcceptedFormat, AcceptedMediaType, content_negotiation_middleware, parse_accept_header,

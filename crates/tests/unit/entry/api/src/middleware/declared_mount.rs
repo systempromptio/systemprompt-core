@@ -248,6 +248,7 @@ async fn a_protection_layer_without_its_guard_is_refused_at_mount() {
     for layer in [
         ProtectionLayer::SiteAuth,
         ProtectionLayer::RefuseFileManagedClientWrites,
+        ProtectionLayer::ConsumerOrigin,
     ] {
         let protection =
             RouteProtection::new(AuthzPolicy::public(), ContextKind::Public).with_layer(layer);

@@ -1,27 +1,13 @@
-//! The consumer router enforces device identity and cookie origin.
-use std::convert::Infallible;
-use std::sync::Arc;
+//! The mounted consumer route sets enforce device identity and cookie origin.
 use systemprompt_test_fixtures::AppContextSeeds as _;
 
 use axum::Router;
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
-use systemprompt_extension::router::ConsumerCatalog;
-use systemprompt_identifiers::UserId;
-use systemprompt_marketplace_entry::http::managed::{ManagedConsumerState, routes};
-use systemprompt_models::bridge::manifest::SkillEntry;
 use systemprompt_test_fixtures::{ensure_test_bootstrap, test_app_context};
-use systemprompt_traits::BoxedSource;
 use tower::ServiceExt;
 
-struct NoCatalog;
-
-#[async_trait::async_trait]
-impl ConsumerCatalog for NoCatalog {
-    async fn granted_skills(&self, _consumer: &UserId) -> Result<Vec<SkillEntry>, BoxedSource> {
-        Err("no catalog in this suite".into())
-    }
-}
+use super::consumer_served::served_consumer;
 
 async fn routers() -> (Router, String) {
     let bootstrap = ensure_test_bootstrap();
@@ -30,16 +16,7 @@ async fn routers() -> (Router, String) {
         .unwrap()
         .origin()
         .ascii_serialization();
-    let state = ManagedConsumerState::new(
-        Arc::clone(systemprompt_test_fixtures::fixture_managed_repository(&ctx)),
-        ctx.services_state().view(),
-        Arc::from(ctx.config().api_external_url.as_str()),
-        Arc::new(NoCatalog),
-    );
-    let consumer = routes(state)
-        .protect(Ok::<_, Infallible>)
-        .unwrap_or_else(|never| match never {});
-    (consumer, origin)
+    (served_consumer(&ctx), origin)
 }
 #[tokio::test]
 async fn submitted_identity_user_secret_and_unenrolled_credentials_do_not_authenticate() {
