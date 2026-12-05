@@ -1,5 +1,7 @@
 //! The per-tool handler contract and the schema shaping every handler's
-//! `inputSchema` goes through.
+//! `inputSchema` goes through. A terse tool listing keeps only the declared
+//! artifact type of its output schema ([`declared_output_schema`]), so an
+//! agent still files its result under that type.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -94,4 +96,15 @@ pub fn object_input_schema(schema: &JsonValue) -> serde_json::Map<String, JsonVa
         obj.insert("type".to_owned(), JsonValue::String("object".to_owned()));
     }
     obj
+}
+
+// JSON: MCP tool `outputSchema` — arbitrary JSON Schema; rmcp takes it as a
+// map.
+#[must_use]
+pub fn declared_output_schema(tool: &Tool) -> Option<Arc<serde_json::Map<String, JsonValue>>> {
+    let artifact_type = tool.output_schema.as_ref()?.get("x-artifact-type")?.clone();
+    let mut obj = serde_json::Map::new();
+    obj.insert("type".to_owned(), JsonValue::String("object".to_owned()));
+    obj.insert("x-artifact-type".to_owned(), artifact_type);
+    Some(Arc::new(obj))
 }

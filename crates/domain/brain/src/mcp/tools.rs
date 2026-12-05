@@ -2,8 +2,9 @@
 //!
 //! Every input refuses an unknown key. Outputs are terse and reach the wire
 //! once, as structured content. A listed tool keeps its input schema with
-//! the schemars title and `$schema` stripped and advertises no output
-//! schema, so the list stays small; the working detail is in `brain_guide`.
+//! the schemars title and `$schema` stripped and an output schema holding
+//! only its declared artifact type, so the list stays small and an agent
+//! files each result under that type; the working detail is in `brain_guide`.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -15,7 +16,7 @@ use chrono::{DateTime, Utc};
 use rmcp::model::Tool;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
-use systemprompt_extension::mcp::McpOutputSchema;
+use systemprompt_extension::mcp::{McpOutputSchema, declared_output_schema};
 use systemprompt_identifiers::{BrainDisputeId, BrainFactId, EventOutboxId, FactKindId, TopicId};
 use systemprompt_models::brain::{BrainFact, FactScope, FactSource, FactStatus, ScopeLevel};
 
@@ -179,7 +180,7 @@ pub(super) fn compact(mut tool: Tool) -> Tool {
     schema.remove("$schema");
     schema.remove("title");
     tool.input_schema = Arc::new(schema);
-    tool.output_schema = None;
+    tool.output_schema = declared_output_schema(&tool);
     tool.meta = None;
     tool
 }

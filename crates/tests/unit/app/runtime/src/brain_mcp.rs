@@ -86,7 +86,16 @@ async fn from_parts_builds_when_enabled_and_lists_six_terse_tools() {
     let names: Vec<String> = listed.iter().map(|tool| tool.name.to_string()).collect();
     assert_eq!(names, BrainMcpTools::tool_names());
     for tool in &listed {
-        assert!(tool.output_schema.is_none());
+        let output = tool.output_schema.as_ref().expect("declared output type");
+        assert_eq!(output.len(), 2, "{} output schema is terse", tool.name);
+        assert!(
+            output
+                .get("x-artifact-type")
+                .and_then(|t| t.as_str())
+                .is_some_and(|t| t.starts_with("brain_")),
+            "{} declares its artifact type",
+            tool.name
+        );
         assert!(!tool.input_schema.contains_key("$schema"));
         assert!(tool.description.as_deref().unwrap_or_default().len() < 80);
     }
