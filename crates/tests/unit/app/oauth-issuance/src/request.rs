@@ -86,3 +86,39 @@ fn test_token_response_serialize_skip_none() {
     assert!(json.get("refresh_token").is_none());
     assert!(json.get("scope").is_none());
 }
+
+#[test]
+fn the_token_request_debug_output_names_no_secret() {
+    let secrets = [
+        "code-secret-1",
+        "client-secret-2",
+        "refresh-secret-3",
+        "verifier-secret-4",
+        "subject-secret-5",
+        "actor-secret-6",
+        "assertion-secret-7",
+        "sp-device-pat-8",
+    ];
+    let json = serde_json::json!({
+        "grant_type": "refresh_token",
+        "client_id": "client-visible",
+        "code": secrets[0],
+        "client_secret": secrets[1],
+        "refresh_token": secrets[2],
+        "code_verifier": secrets[3],
+        "subject_token": secrets[4],
+        "actor_token": secrets[5],
+        "assertion": secrets[6],
+        "device_pat": secrets[7],
+    });
+    let request: TokenRequest = serde_json::from_value(json).unwrap();
+
+    let printed = format!("{request:?}");
+
+    for secret in secrets {
+        assert!(!printed.contains(secret), "{secret} leaked: {printed}");
+    }
+    assert!(printed.contains("client-visible"));
+    assert!(printed.contains("refresh_token"));
+    assert!(printed.contains("<redacted>"));
+}

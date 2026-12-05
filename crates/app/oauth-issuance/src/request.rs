@@ -4,13 +4,14 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+use std::fmt;
 use std::net::IpAddr;
 
 use http::HeaderMap;
 use serde::{Deserialize, Serialize};
 
 /// The RFC 6749 §4 / RFC 8693 / RFC 7523 token request, as form-decoded.
-#[derive(Debug, Deserialize)]
+#[derive(Deserialize)]
 pub struct TokenRequest {
     pub grant_type: String,
     pub code: Option<String>,
@@ -30,6 +31,38 @@ pub struct TokenRequest {
     pub requested_token_type: Option<String>,
     pub assertion: Option<String>,
     pub device_pat: Option<String>,
+}
+
+impl fmt::Debug for TokenRequest {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("TokenRequest")
+            .field("grant_type", &self.grant_type)
+            .field("code", &redacted(self.code.as_ref()))
+            .field("redirect_uri", &self.redirect_uri)
+            .field("client_id", &self.client_id)
+            .field("client_secret", &redacted(self.client_secret.as_ref()))
+            .field("refresh_token", &redacted(self.refresh_token.as_ref()))
+            .field("scope", &self.scope)
+            .field("code_verifier", &redacted(self.code_verifier.as_ref()))
+            .field("resource", &self.resource)
+            .field("plugin_id", &self.plugin_id)
+            .field("audience", &self.audience)
+            .field("subject_token", &redacted(self.subject_token.as_ref()))
+            .field("subject_token_type", &self.subject_token_type)
+            .field("actor_token", &redacted(self.actor_token.as_ref()))
+            .field("actor_token_type", &self.actor_token_type)
+            .field("requested_token_type", &self.requested_token_type)
+            .field("assertion", &redacted(self.assertion.as_ref()))
+            .field("device_pat", &redacted(self.device_pat.as_ref()))
+            .finish_non_exhaustive()
+    }
+}
+
+const fn redacted(secret: Option<&String>) -> Option<&'static str> {
+    match secret {
+        Some(_) => Some("<redacted>"),
+        None => None,
+    }
 }
 
 /// The RFC 6749 §5.1 successful token response.
