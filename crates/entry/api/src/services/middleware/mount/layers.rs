@@ -18,6 +18,12 @@
 //! with `413` before the handler runs and bounds a streamed body so a read
 //! past the limit fails.
 //!
+//! [`user_checked`] applies the token gate's inner user protection to one
+//! route's service (the request-context layers inside the context middleware
+//! and authorization gate, in the order [`super::protect`] applies them) for a
+//! set whose gate lets a marked request past that protection;
+//! [`user_checkable`] admits only an inner protection it applies whole.
+//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
@@ -28,13 +34,17 @@ use axum::http::StatusCode;
 use axum::http::header::CONTENT_LENGTH;
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
+use axum::routing::MethodRouter;
 use systemprompt_extension::router::role_hold::refuse_unmapped;
-use systemprompt_extension::{ContextKind, ProtectionLayer, RouteProtection};
+use systemprompt_extension::{AuthzPolicy, ContextKind, ProtectionLayer, RouteProtection};
 use systemprompt_models::api::ApiError;
 
 use super::guards::same_origin_scope;
 use super::{MountError, MountLayers};
-use crate::services::middleware::rate_limit::{LayerReach, RateWindow, RouterExt, layer_with};
+use crate::services::middleware::authz::authz_gate;
+use crate::services::middleware::rate_limit::{
+    ContextLayer, LayerReach, RateWindow, RouterExt, layer_with,
+};
 
 pub(super) fn inner_layers(
     mut router: Router,
@@ -106,6 +116,54 @@ fn request_context_layers(mut router: Router, protection: &RouteProtection) -> R
         );
     }
     router
+}
+
+pub(super) fn user_checkable(protection: &RouteProtection) -> bool {
+    protection.rate_limit.is_none()
+        && protection.body_limit.is_none()
+        && protection.frame_options.is_none()
+        && protection
+            .layers
+            .iter()
+            .all(|layer| layer.reads_request_context())
+}
+
+pub(super) fn user_checked(
+    mut route: MethodRouter,
+    protection: &RouteProtection,
+    layers: &MountLayers,
+) -> MethodRouter {
+    if protection.layers.contains(&ProtectionLayer::RoleHold) {
+        route = route.layer(axum::middleware::from_fn(refuse_unmapped));
+    }
+    if protection
+        .layers
+        .contains(&ProtectionLayer::SameOriginActorScope)
+    {
+        route = route.layer(axum::middleware::from_fn(same_origin_scope));
+    }
+    let policy = protection.policy;
+    match protection.context {
+        ContextKind::Public => context_checked(route, layers.public, policy),
+        ContextKind::User => context_checked(route, layers.user.clone(), policy),
+        ContextKind::UserUi => context_checked(route, layers.user_ui.clone(), policy),
+        ContextKind::A2a => context_checked(route, layers.a2a.clone(), policy),
+        ContextKind::Mcp => context_checked(route, layers.mcp.clone(), policy),
+        ContextKind::HandlerResolved => route,
+    }
+}
+
+fn context_checked<L: ContextLayer>(
+    route: MethodRouter,
+    auth: L,
+    policy: AuthzPolicy,
+) -> MethodRouter {
+    let gated: MethodRouter = route.layer(axum::middleware::from_fn(move |request, next| {
+        authz_gate(policy, request, next)
+    }));
+    gated.layer(axum::middleware::from_fn(move |request, next| {
+        auth.clone().handle(request, next)
+    }))
 }
 
 pub(super) fn rate_limited(

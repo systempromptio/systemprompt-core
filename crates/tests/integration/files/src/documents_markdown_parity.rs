@@ -19,6 +19,7 @@ const FIXTURES: &[&str] = &[
     "#### deep heading\n\n###### deepest\n",
     "Text.\n\n[^1]: The note.\n",
     "naïve 東京 🙂 and **naïve 東京 🙂**\n",
+    "<div>raw</div>\n\n# After\n\nText.\n\n<p>end</p>\n",
 ];
 
 fn live_markdown(model: &RichText) -> String {

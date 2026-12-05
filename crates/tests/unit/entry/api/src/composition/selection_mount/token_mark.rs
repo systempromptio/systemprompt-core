@@ -3,10 +3,13 @@
 //! unmarked request meets the user protection, and a gate that names no mark
 //! leaves the marked request to it too. The mark is sealed to its gate's
 //! verifier: a request carrying any other extension gets no bypass, and a gate
-//! whose verifier is not the one its mark is sealed to does not mount.
+//! whose verifier is not the one its mark is sealed to does not mount. A
+//! marked request to a route with path parameters is routed once, so the
+//! handler extracts each parameter once, and a mark already on the request
+//! before the gate runs is removed.
 
 use axum::body::Body;
-use axum::extract::Request;
+use axum::extract::{Path, Request};
 use axum::http::StatusCode;
 use axum::middleware::Next;
 use axum::response::Response;
@@ -22,6 +25,7 @@ use super::{
 
 const MARK_HEADER: &str = "x-probe-token";
 const UPLOAD: &str = "/api/v1/uploads/up-1";
+const PART: &str = "/api/v1/uploads/up-1/parts/3";
 
 #[derive(Clone)]
 struct Verified;
@@ -54,6 +58,10 @@ const fn gate() -> TokenGateDecl {
     TokenGateDecl::user(HandlerVerifier::DocumentUploadToken, ContextKind::User)
 }
 
+async fn part(Path((upload, part)): Path<(String, u32)>) -> String {
+    format!("{upload}:{part}")
+}
+
 fn marked(uri: &str) -> Request {
     Request::get(uri)
         .header(MARK_HEADER, "verified")
@@ -77,6 +85,64 @@ async fn a_request_the_gate_marked_passes_the_inner_user_protection() {
         send(router, get(UPLOAD)).await.status(),
         StatusCode::UNAUTHORIZED,
         "an unmarked request meets the inner user protection"
+    );
+}
+
+#[tokio::test]
+async fn a_marked_request_to_a_route_with_path_parameters_extracts_them_once() {
+    let set = uploads()
+        .token_gated_marking::<Mark, _, _>(gate(), |_state, request, next| marking(request, next))
+        .route(
+            http::Method::PUT,
+            "/{upload_id}/parts/{part}",
+            part,
+            upload_spec(),
+        )
+        .build();
+    let router = mount(set).await.expect("the marking gated set mounts");
+    let put = |marked: bool| {
+        let request = Request::put(PART);
+        let request = if marked {
+            request.header(MARK_HEADER, "verified")
+        } else {
+            request
+        };
+        request.body(Body::empty()).expect("valid request")
+    };
+    let response = send(router.clone(), put(true)).await;
+    assert_eq!(
+        response.status(),
+        StatusCode::OK,
+        "the marked request reaches the handler with its two path parameters"
+    );
+    let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+        .await
+        .expect("the body reads");
+    assert_eq!(
+        &body[..],
+        b"up-1:3",
+        "the handler receives each parameter once"
+    );
+    assert_eq!(
+        send(router, put(false)).await.status(),
+        StatusCode::UNAUTHORIZED,
+        "negative control: the unmarked request meets the inner user protection"
+    );
+}
+
+#[tokio::test]
+async fn a_mark_present_before_the_gate_runs_is_removed() {
+    let set = uploads()
+        .token_gated_marking::<Mark, _, _>(gate(), |_state, request, next| marking(request, next))
+        .route(http::Method::GET, "/{id}", ok, upload_spec())
+        .build();
+    let router = mount(set).await.expect("the marking gated set mounts");
+    let mut forged = get(UPLOAD);
+    forged.extensions_mut().insert(UploadTokenMark(Verified));
+    assert_eq!(
+        send(router, forged).await.status(),
+        StatusCode::UNAUTHORIZED,
+        "only the gate's own verification sets the mark"
     );
 }
 

@@ -63,6 +63,7 @@ mod otel_build {
 mod otel_build {
     pub(super) const LINKED: bool = false;
 }
+mod marked;
 mod plan;
 
 pub use self::plan::{RoutePlan, route_plan};

@@ -2,7 +2,8 @@
 //! the member admitted its OAuth, discovery, session and API-key routes are
 //! served (an anonymous caller is refused where a session is required) and the
 //! API-key routes share the admin router's one per-caller throttle; with it
-//! disabled none of them is mounted (404). Admitted with no identity surface,
+//! disabled in the reference composition none of them is mounted (404) while a
+//! sibling member's route is served. Admitted with no identity surface,
 //! boot is refused at mount naming the cause; admitted with no member opening
 //! the SSO slot, the kernel refuses the composition because `identity-http`
 //! requires the slot's built providers.
@@ -17,7 +18,7 @@ use systemprompt_api::services::server::setup_api_server;
 use systemprompt_identifiers::{ExtensionId, JwtToken};
 use systemprompt_manifest::profile::RateLimitsConfig;
 use systemprompt_test_fixtures::{
-    Probe, ensure_test_bootstrap, fixture_admitted, fixture_admitted_of, fixture_admitted_without,
+    Probe, ensure_test_bootstrap, fixture_admitted_of, fixture_admitted_without,
     fixture_app_context_with_extensions, fixture_config, fixture_core_members,
     seed_admin_credential, test_db_pool,
 };
@@ -106,10 +107,16 @@ async fn the_admitted_member_serves_its_routes_behind_their_gates() {
 
 #[tokio::test]
 async fn a_disabled_identity_http_member_mounts_none_of_its_routes() {
-    let app = server(fixture_admitted_without(&[ExtensionId::new(
-        "identity-http",
-    )]))
+    let app = server(
+        crate::common::reference_admitted(&[ExtensionId::new("identity-http")])
+            .expect("the reference composition admits without identity-http"),
+    )
     .await;
+    assert_eq!(
+        status(&app, "GET", SIBLING).await,
+        200,
+        "a sibling member's route is served, so the server mounts member route sets"
+    );
     for (method, uri) in PUBLIC.into_iter().chain(GATED) {
         assert_eq!(status(&app, method, uri).await, 404, "{uri} is not mounted");
     }
@@ -124,12 +131,13 @@ async fn a_disabled_identity_http_member_mounts_none_of_its_routes() {
 }
 
 const API_KEYS: &str = "/api/v1/admin/api-keys";
+const SIBLING: &str = "/.well-known/agent-cards";
 const ADMIN_STATUS: &str = "/api/v1/admin/services/status";
 
 #[tokio::test]
 async fn the_api_key_routes_share_the_admin_routers_throttle() {
     let app = built(
-        fixture_admitted(),
+        crate::common::reference_admitted(&[]).expect("the reference composition admits"),
         Some(RateLimitsConfig {
             burst_multiplier: 1,
             disabled: false,
@@ -141,6 +149,11 @@ async fn the_api_key_routes_share_the_admin_routers_throttle() {
     let admin = seed_admin_credential(&test_db_pool().await, "identity-admin-throttle")
         .await
         .expect("admin credential");
+    assert_eq!(
+        status(&app, "GET", SIBLING).await,
+        200,
+        "a sibling member's route is served, so the server mounts member route sets"
+    );
     let mut drained = Vec::new();
     for _ in 0..30 {
         drained.push(authed(&app, "GET", ADMIN_STATUS, Some(&admin.jwt)).await);

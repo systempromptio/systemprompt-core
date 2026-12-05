@@ -13,8 +13,10 @@ use crate::documents_collab_live_fixture::{live, live_collab, seeded};
 use crate::documents_service_fixture::{api_author, person, trace, unique};
 
 const MARKDOWN: &str = "# Plan\n\nFirst paragraph.\n\n- item one\n- item two\n";
+const WITH_HTML: &str =
+    "<div>top</div>\n\n# Plan\n\nFirst paragraph.\n\n<div>a</div>\n\n<div>b</div>\n\nLast.\n";
 
-async fn markdown_document(c: &Collab, owner: &AuthenticatedUser) -> DocumentId {
+async fn markdown_document(c: &Collab, owner: &AuthenticatedUser, source: &str) -> DocumentId {
     let (document, _) = c
         .documents
         .import(
@@ -24,7 +26,7 @@ async fn markdown_document(c: &Collab, owner: &AuthenticatedUser) -> DocumentId 
                 name: unique("anchors"),
                 format: Some(DocumentFormat::Markdown),
                 mime_type: None,
-                bytes: MARKDOWN.as_bytes().to_vec(),
+                bytes: source.as_bytes().to_vec(),
                 author: api_author(),
                 message: None,
             },
@@ -95,7 +97,7 @@ fn assert_named_alike(doc: &LiveDocument, projection: &Projection, view: &str) {
 async fn a_markdown_block_keeps_one_id_across_the_join_the_reads_and_a_checkpoint() {
     let c = live_collab().await;
     let owner = person("anchor-views-md");
-    let document = markdown_document(&c, &owner).await;
+    let document = markdown_document(&c, &owner, MARKDOWN).await;
     let (joined, mut replica) = join(&c, &owner, &document).await;
     let seeded_doc = replica.read_document();
     let ids = block_ids(&seeded_doc);
@@ -187,6 +189,27 @@ async fn a_markdown_block_keeps_one_id_across_the_join_the_reads_and_a_checkpoin
         .expect("the comment is listed");
     assert_eq!(held.anchor.node, paragraph);
     assert_eq!(held.anchor.find.as_deref(), Some("First"));
+}
+
+#[tokio::test]
+async fn the_blocks_around_html_blocks_keep_their_own_text_and_ids_across_the_views() {
+    let c = live_collab().await;
+    let owner = person("anchor-views-html");
+    let document = markdown_document(&c, &owner, WITH_HTML).await;
+    let (_, replica) = join(&c, &owner, &document).await;
+    let seeded_doc = replica.read_document();
+    let ids = block_ids(&seeded_doc);
+    assert_eq!(ids.len(), 6, "three HTML blocks and three text blocks");
+    let texts: Vec<String> = seeded_doc.blocks.iter().map(|block| block.text()).collect();
+    assert_eq!(texts[1], "Plan");
+    assert_eq!(texts[2], "First paragraph.");
+    assert_eq!(texts[5], "Last.");
+    let base = head(&c, &owner, &document).await;
+    assert_named_alike(&seeded_doc, &base, "the head revision");
+    assert_eq!(outline_ids(&base), ids);
+    let open = live(&c, &owner, &document).await;
+    assert_named_alike(&seeded_doc, &open, "the live read");
+    assert_eq!(outline_ids(&open), ids);
 }
 
 #[tokio::test]

@@ -8,8 +8,10 @@
 //! projects exactly the blocks a live session seeds. A fenced code block keeps
 //! its language, an image its title as the caption, an alert (`> [!NOTE]`)
 //! becomes a callout, and the inline HTML tags `u`, `sup` and `sub` become
-//! marks. [`materialise`] (in `markdown_write`) writes the model back and
-//! refuses what Markdown cannot hold rather than dropping it.
+//! marks. A top-level HTML block becomes a `Raw` block of its source, as the
+//! HTML importer keeps markup it does not model; a nested one, a text block.
+//! [`materialise`] (in `markdown_write`) writes the model back and refuses what
+//! Markdown cannot hold rather than dropping it.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -22,7 +24,7 @@ use super::document::DocumentSettings;
 use super::ids::IdSeq;
 use super::inline::InlineBuf;
 use super::layout::CalloutTone;
-use super::markdown_tags::{INLINE_TAGS, heading, link_mark, tone};
+use super::markdown_tags::{heading, inline_html, link_mark, opens_block, tone};
 use super::rich_text::{Block, BlockKind, MarkKind, RichText};
 
 pub use super::markdown_degrade::degrade;
@@ -72,6 +74,7 @@ struct Builder {
     caption: Option<String>,
     metadata: bool,
     front_matter: Option<String>,
+    raw: Option<String>,
     spans: Vec<Range<usize>>,
     open: Option<usize>,
     at: (usize, usize),
@@ -80,21 +83,7 @@ struct Builder {
 impl Builder {
     const fn locate(&mut self, event: &Event<'_>, range: &Range<usize>) {
         let starts = matches!(event, Event::Start(_));
-        let opens = matches!(
-            event,
-            Event::Rule
-                | Event::Start(
-                    Tag::Heading { .. }
-                        | Tag::Paragraph
-                        | Tag::CodeBlock(_)
-                        | Tag::BlockQuote(_)
-                        | Tag::Item
-                        | Tag::List(_)
-                        | Tag::Table(_)
-                        | Tag::Image { .. }
-                        | Tag::FootnoteDefinition(_)
-                )
-        );
+        let opens = opens_block(event);
         if self.open.is_none() && opens {
             self.open = Some(range.start);
         }
@@ -116,8 +105,9 @@ impl Builder {
                     .get_or_insert_with(String::new)
                     .push_str(&text);
             },
-            Event::InlineHtml(html) => self.inline_html(&html),
-            Event::Text(text) | Event::Html(text) => self.inline.push(&text),
+            Event::InlineHtml(html) => inline_html(&mut self.inline, &html),
+            Event::Html(html) => self.html(&html),
+            Event::Text(text) => self.inline.push(&text),
             Event::Code(text) => {
                 self.inline.open(MarkKind::Code);
                 self.inline.push(&text);
@@ -142,19 +132,25 @@ impl Builder {
         }
     }
 
-    fn inline_html(&mut self, html: &str) {
-        let tag = html.trim().trim_start_matches('<').trim_end_matches('>');
-        let (closing, name) = tag
-            .strip_prefix('/')
-            .map_or((false, tag), |name| (true, name));
-        match INLINE_TAGS.iter().find(|(html, _)| *html == name) {
-            Some((_, key)) if closing => self.inline.close_key(key),
-            Some((_, key)) => {
-                if let Some(kind) = MarkKind::from_key(key, "") {
-                    self.inline.open(kind);
-                }
-            },
+    fn html(&mut self, html: &str) {
+        match self.raw.as_mut() {
+            Some(raw) => raw.push_str(html),
             None => self.inline.push(html),
+        }
+    }
+
+    fn end_html(&mut self) {
+        let Some(raw) = self.raw.take() else {
+            return;
+        };
+        let source = raw.trim_end_matches(['\r', '\n']).to_owned();
+        if self.quote == 0 && self.footnote.is_none() && self.lists.is_empty() {
+            self.emit(BlockKind::Raw { source });
+        } else {
+            let kind = self.text_kind();
+            self.blocks
+                .push(Block::new(self.ids.next_id(), kind, source));
+            self.span();
         }
     }
 
@@ -192,6 +188,7 @@ impl Builder {
             },
             Tag::FootnoteDefinition(label) => self.footnote = Some(label.to_string()),
             Tag::MetadataBlock(_) => self.metadata = true,
+            Tag::HtmlBlock if self.kind.is_none() => self.raw = Some(String::new()),
             Tag::List(first) => {
                 if matches!(self.kind, Some(BlockKind::ListItem { .. })) {
                     self.flush();
@@ -226,6 +223,7 @@ impl Builder {
                 self.flush();
             },
             TagEnd::Image => self.end_image(),
+            TagEnd::HtmlBlock => self.end_html(),
             TagEnd::BlockQuote(_) => {
                 self.quote = self.quote.saturating_sub(1);
                 if self.quote == 0 {
