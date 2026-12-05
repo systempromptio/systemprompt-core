@@ -56,6 +56,10 @@ pub(super) fn access_routes(documents: Documents) -> Documents {
             acting(access::subjects),
             DOCUMENTS,
         )
+}
+
+pub(super) fn grant_routes(documents: Documents) -> Documents {
+    documents
         .route(
             Method::POST,
             "/{id}/access-requests",

@@ -9,7 +9,7 @@ use axum::http::Method;
 use super::{DOCUMENTS, Documents, acting};
 use crate::http::documents::{comments, history, proposals, rendered};
 
-pub(super) fn review_routes(documents: Documents) -> Documents {
+pub(super) fn view_routes(documents: Documents) -> Documents {
     documents
         .route(
             Method::GET,
@@ -35,6 +35,10 @@ pub(super) fn review_routes(documents: Documents) -> Documents {
             acting(rendered::rendered),
             DOCUMENTS,
         )
+}
+
+pub(super) fn comment_routes(documents: Documents) -> Documents {
+    documents
         .route(
             Method::GET,
             "/{id}/comments",
@@ -71,6 +75,10 @@ pub(super) fn review_routes(documents: Documents) -> Documents {
             acting(comments::delete),
             DOCUMENTS,
         )
+}
+
+pub(super) fn proposal_routes(documents: Documents) -> Documents {
+    documents
         .route(
             Method::GET,
             "/{id}/revisions",

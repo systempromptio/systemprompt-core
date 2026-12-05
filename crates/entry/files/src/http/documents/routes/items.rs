@@ -29,6 +29,10 @@ pub(super) fn item_routes(documents: Documents) -> Documents {
         .route(Method::PATCH, "/{id}", acting(items::update), DOCUMENTS)
         .route(Method::DELETE, "/{id}", acting(items::delete), DOCUMENTS)
         .step_up(RECENT_SIGN_IN)
+}
+
+pub(super) fn item_content_routes(documents: Documents) -> Documents {
+    documents
         .route(
             Method::GET,
             "/{id}/content",
@@ -73,6 +77,10 @@ pub(super) fn item_routes(documents: Documents) -> Documents {
             acting(live::awareness),
             DOCUMENTS,
         )
+}
+
+pub(super) fn item_export_routes(documents: Documents) -> Documents {
+    documents
         .route(
             Method::GET,
             "/{id}/export/docx",

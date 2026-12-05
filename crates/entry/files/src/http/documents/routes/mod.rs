@@ -74,8 +74,11 @@ pub fn documents_routes() -> RouteSet {
         NamedBodyLimit::DocumentContent,
         DocumentsState::max_body_bytes,
     );
-    let documents = review::review_routes(external_routes(with_collab(documents)));
-    access::access_routes(items::item_routes(documents)).build()
+    let documents = external_routes(with_collab(documents));
+    let documents = review::proposal_routes(review::comment_routes(review::view_routes(documents)));
+    let documents = items::item_content_routes(items::item_routes(documents));
+    let documents = items::item_export_routes(documents);
+    access::grant_routes(access::access_routes(documents)).build()
 }
 
 #[cfg(feature = "collab")]
