@@ -25,6 +25,7 @@
 //! See <https://systemprompt.io> for licensing details.
 
 mod admit;
+mod approval;
 mod call;
 mod declare;
 mod host;

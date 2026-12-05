@@ -11,11 +11,10 @@
 //! the policy's `reads_per_minute` for this viewer, document and server; past
 //! it, and for every other tool, the call runs only on an approval of exactly
 //! this call, which the call spends (`approval_required` without one).
-//! Every admitted or refused call writes one audit row holding the outcome
-//! (`ok`, `cached` or the refusal key), the duration, the input's hash and
-//! the path that admitted it (`read` or `approved`), never the input or the
-//! result. A denial drops the viewer's cached reads from that server, so
-//! revoked access never keeps answering from the cache.
+//! Every call writes one audit row: outcome (`ok`, `cached` or the refusal
+//! key), duration, input hash and admitting path (`read`, `approved`; null
+//! when refused before it ran); a read whose row fails is refused. A denial
+//! drops the viewer's cached reads from that server.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -33,6 +32,7 @@ use systemprompt_models::documents::live_pages::{
     input_hash,
 };
 
+use super::approval::spend_approval;
 use super::{
     ApprovalKey, CallKey, CallPath, LivePageActor, LivePageRefusal, LivePageStore, LivePageTools,
     LivePages, ToolCallAudit, admit,
@@ -143,12 +143,12 @@ pub async fn run_call(
     let outcome = match &answer {
         Ok((_, Served::Cached)) => CACHED,
         Ok((result, Served::Ran(_))) => result_outcome(result),
-        Err(error) => error.code.as_str(),
+        Err(refused) => refused.refusal.code.as_str(),
     };
     let path = match &answer {
         Ok((_, Served::Cached)) => Some(CallPath::Read),
         Ok((_, Served::Ran(path))) => Some(*path),
-        Err(_) => None,
+        Err(refused) => refused.path,
     };
     let audit = ToolCallAudit {
         user: call.viewer.id.clone(),
@@ -163,9 +163,19 @@ pub async fn run_call(
         path,
     };
     if let Err(error) = call.store.insert_tool_call(&audit).await {
-        tracing::error!(%error, outcome, "a live-page call ran but its audit row was not written");
+        tracing::error!(
+            %error,
+            outcome,
+            path = path.map_or("none", CallPath::as_str),
+            "a live-page call ran but its audit row was not written"
+        );
+        if path == Some(CallPath::Read) {
+            return Err(LivePageRefusal::internal(&error));
+        }
     }
-    answer.map(|(result, _)| result)
+    answer
+        .map(|(result, _)| result)
+        .map_err(|refused| refused.refusal)
 }
 
 // JSON: MCP-protocol boundary, `isError` on the tool's result.
@@ -183,12 +193,26 @@ enum Served {
     Ran(CallPath),
 }
 
+struct Refused {
+    refusal: LivePageRefusal,
+    path: Option<CallPath>,
+}
+
+impl From<LivePageRefusal> for Refused {
+    fn from(refusal: LivePageRefusal) -> Self {
+        Self {
+            refusal,
+            path: None,
+        }
+    }
+}
+
 // JSON: MCP-protocol boundary, the result and how it was served.
 async fn run(
     call: LivePageCall<'_>,
     request: &CallRequest,
     now: DateTime<Utc>,
-) -> Result<(Value, Served), LivePageRefusal> {
+) -> Result<(Value, Served), Refused> {
     let arguments = arguments(request.input.as_ref())?;
     consents_admit(call, &request.server, &request.tool).await?;
     let key = CallKey {
@@ -213,7 +237,7 @@ async fn run(
     let (result, path) = match ran {
         Ok(ran) => ran,
         Err(error) => {
-            if error.code.is_denial()
+            if error.refusal.code.is_denial()
                 && let Err(dropped) = call
                     .store
                     .delete_cached_calls(&key.user, &key.document, Some(&key.server))
@@ -242,7 +266,7 @@ async fn in_session(
     key: &CallKey,
     arguments: Value,
     now: DateTime<Utc>,
-) -> Result<(Value, CallPath), LivePageRefusal> {
+) -> Result<(Value, CallPath), Refused> {
     let tools = call
         .tools
         .list_tools_as(call.actor(), &request.server)
@@ -251,7 +275,8 @@ async fn in_session(
         return Err(LivePageRefusal::new(
             LivePageCode::BlockedByPolicy,
             "the server lists no such tool for this viewer",
-        ));
+        )
+        .into());
     };
     let read = call.live.reads(&request.server, listed);
     let budgeted = read
@@ -268,24 +293,8 @@ async fn in_session(
         .call_tool_as(call.actor(), &request.server, &request.tool, arguments)
         .await
         .map(|result| (result, path))
-}
-
-async fn spend_approval(
-    call: LivePageCall<'_>,
-    request: &CallRequest,
-    key: &CallKey,
-    why: &'static str,
-) -> Result<(), LivePageRefusal> {
-    let needed = || LivePageRefusal::new(LivePageCode::ApprovalRequired, why);
-    let id = request.approval.clone().ok_or_else(needed)?;
-    let approval = ApprovalKey {
-        id,
-        call: key.clone(),
-    };
-    let spent = call
-        .store
-        .delete_approval(&approval)
-        .await
-        .map_err(|error| LivePageRefusal::internal(&error))?;
-    if spent { Ok(()) } else { Err(needed()) }
+        .map_err(|refusal| Refused {
+            refusal,
+            path: Some(path),
+        })
 }

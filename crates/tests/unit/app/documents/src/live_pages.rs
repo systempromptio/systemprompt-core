@@ -301,6 +301,7 @@ struct Memory {
     cached: Mutex<Vec<(CallKey, Value)>>,
     audits: Mutex<Vec<&'static str>>,
     paths: Mutex<Vec<(Option<CallPath>, Option<String>)>>,
+    fail_audit: bool,
 }
 
 #[async_trait::async_trait]
@@ -385,6 +386,11 @@ impl LivePageStore for Memory {
         Ok(())
     }
     async fn insert_tool_call(&self, audit: &ToolCallAudit) -> Result<(), LivePageStoreError> {
+        if self.fail_audit {
+            return Err(LivePageStoreError::Backend(Box::new(
+                std::io::Error::other("audit down"),
+            )));
+        }
         self.audits.lock().expect("lock").push(audit.outcome);
         self.paths
             .lock()
@@ -804,4 +810,48 @@ async fn reads_past_the_minute_budget_need_an_approval() {
             .code,
         LivePageCode::ApprovalRequired
     );
+}
+
+#[tokio::test]
+async fn a_read_whose_audit_row_fails_is_refused_and_an_approved_call_still_answers() {
+    let live = live();
+    let manifest = pinned_manifest();
+    let store = Memory {
+        consents: vec![granted("crm", true)],
+        fail_audit: true,
+        ..Memory::default()
+    };
+    let user = viewer();
+    let document = DocumentId::generate();
+    let call = LivePageCall {
+        live: &live,
+        store: &store,
+        tools: &Tools,
+        viewer: &user,
+        session: None,
+        document: &document,
+        manifest: Some(&manifest),
+    };
+    let now = Utc::now();
+    assert_eq!(
+        run_call(call, &request("lookup", None, None), now)
+            .await
+            .expect_err("an unaudited read is withheld")
+            .code,
+        LivePageCode::Internal
+    );
+    let grant = approve(
+        call,
+        &ApproveRequest {
+            server: server("crm"),
+            tool: tool("peek"),
+            input: Some(json!({"q": 1})),
+        },
+        now,
+    )
+    .await
+    .expect("approved");
+    run_call(call, &request("peek", Some(grant.approval), None), now)
+        .await
+        .expect("an approved call that ran keeps its result");
 }
