@@ -7,7 +7,9 @@
 //! router, so a wrap cannot add, remove or replace a route. A token gate may
 //! also name the request extension its middleware inserts once it has
 //! verified the token ([`RouteSetBuilder::token_gated_marking`]): the mount
-//! lets a request carrying it past the gate's inner user protection. The mark
+//! lets a request carrying it past the gate's inner user protection. The gate
+//! removes any such mark the request already carries before its middleware
+//! runs, so only its own verification can set it. The mark
 //! is a [`VerifiedMark`] sealed to the gate's verifier, and one sealed to
 //! another verifier is refused when the set is read. A step-up names
 //! the route declared just before it; selected with no route declared, it is
@@ -219,7 +221,11 @@ impl<S: FromState + Clone + Send + Sync + 'static> RouteSetBuilder<S> {
         F: Fn(S, Request, Next) -> Fut + Send + Sync + 'static,
         Fut: Future<Output = Response> + Send + 'static,
     {
-        let mut gated = self.token_gated(gate, wrap);
+        let stripped = move |state: S, mut request: Request, next: Next| {
+            request.extensions_mut().remove::<M>();
+            wrap(state, request, next)
+        };
+        let mut gated = self.token_gated(gate, stripped);
         if M::VERIFIER != gate.verifier {
             gated.error = gated.error.or(Some(ContributionError::TokenMarkVerifier {
                 mark: M::VERIFIER,

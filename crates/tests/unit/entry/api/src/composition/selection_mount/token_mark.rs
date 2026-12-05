@@ -5,7 +5,8 @@
 //! verifier: a request carrying any other extension gets no bypass, and a gate
 //! whose verifier is not the one its mark is sealed to does not mount. A
 //! marked request to a route with path parameters is routed once, so the
-//! handler extracts each parameter once.
+//! handler extracts each parameter once, and a mark already on the request
+//! before the gate runs is removed.
 
 use axum::body::Body;
 use axum::extract::{Path, Request};
@@ -126,6 +127,22 @@ async fn a_marked_request_to_a_route_with_path_parameters_extracts_them_once() {
         send(router, put(false)).await.status(),
         StatusCode::UNAUTHORIZED,
         "negative control: the unmarked request meets the inner user protection"
+    );
+}
+
+#[tokio::test]
+async fn a_mark_present_before_the_gate_runs_is_removed() {
+    let set = uploads()
+        .token_gated_marking::<Mark, _, _>(gate(), |_state, request, next| marking(request, next))
+        .route(http::Method::GET, "/{id}", ok, upload_spec())
+        .build();
+    let router = mount(set).await.expect("the marking gated set mounts");
+    let mut forged = get(UPLOAD);
+    forged.extensions_mut().insert(UploadTokenMark(Verified));
+    assert_eq!(
+        send(router, forged).await.status(),
+        StatusCode::UNAUTHORIZED,
+        "only the gate's own verification sets the mark"
     );
 }
 
