@@ -7,6 +7,10 @@
 //! ([`AudienceResolvers`]) that handles it returns; a dimension no resolver
 //! handles names nobody.
 //!
+//! A person is shown by display name, full name or username and detailed by
+//! username; a label holding `@` is never shown, so a name search lists no
+//! address. Only an address lookup echoes the address the caller typed.
+//!
 //! The role catalogue is the built-in `admin` and `user` roles, the roles
 //! extensions declare, and every role an active user holds.
 //!
@@ -81,11 +85,22 @@ const fn is_listed_person(user: &User) -> bool {
     user.is_active() && !user.is_service_account()
 }
 
-fn person(user: User) -> SubjectMatch {
+fn public_label(label: String) -> Option<String> {
+    (!label.contains('@')).then_some(label)
+}
+
+fn person(user: User, typed_address: Option<&str>) -> SubjectMatch {
+    let handle = public_label(user.name);
+    let display = user
+        .display_name
+        .or(user.full_name)
+        .and_then(public_label)
+        .or_else(|| handle.clone())
+        .unwrap_or_else(|| user.id.as_str().to_owned());
     SubjectMatch {
         value: user.id.as_str().to_owned(),
-        detail: Some(user.email),
-        display: user.display_name.or(user.full_name).unwrap_or(user.name),
+        detail: typed_address.map(str::to_owned).or(handle),
+        display,
     }
 }
 
@@ -142,6 +157,7 @@ impl SubjectDirectory for UserSubjectDirectory {
         query: &str,
         limit: usize,
     ) -> Result<Vec<SubjectMatch>, SubjectDirectoryError> {
+        let typed_address = query.contains('@').then(|| query.trim());
         let users = self
             .users
             .search_active_people(query, i64::try_from(limit).unwrap_or(i64::MAX))
@@ -150,7 +166,7 @@ impl SubjectDirectory for UserSubjectDirectory {
         Ok(users
             .into_iter()
             .filter(|user| !user.is_service_account())
-            .map(person)
+            .map(|user| person(user, typed_address))
             .collect())
     }
 
@@ -170,7 +186,7 @@ impl SubjectDirectory for UserSubjectDirectory {
         Ok(users
             .iter()
             .filter_map(|user| found.remove(user))
-            .map(person)
+            .map(|user| person(user, None))
             .collect())
     }
 

@@ -1,0 +1,9 @@
+[root]
+section = "Breaking"
+area = "Documents sharing"
+text = "A people match in the share subject search carries the person's username as its detail instead of their email, and a display name or username holding `@` is never shown, so a name search lists no address. Only an address lookup echoes the address the caller typed. Share UIs that read `detail` as an email must stop doing so."
+
+[[crate]]
+name = "systemprompt-documents"
+section = "Breaking"
+text = "`UserSubjectDirectory` fills `SubjectMatch::detail` with the username (none when it holds `@`), or with the typed address on an exact address lookup."
