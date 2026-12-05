@@ -182,13 +182,16 @@ impl RateLimit {
 ///
 /// `SameOriginActorScope` and `RoleHold` read the authenticated request
 /// context, so the mount places them inside the user protection that builds
-/// it and outside every route's step-up.
+/// it and outside every route's step-up. `ConsumerOrigin` sits innermost,
+/// inside the body limit: it refuses a cookie-bearing unsafe request whose
+/// `Origin` is not the API's, and marks every response `no-store`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ProtectionLayer {
     RefuseFileManagedClientWrites,
     SiteAuth,
     SameOriginActorScope,
     RoleHold,
+    ConsumerOrigin,
 }
 
 impl ProtectionLayer {

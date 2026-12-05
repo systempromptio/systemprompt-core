@@ -77,7 +77,7 @@ pub use admitted::{
     MountedGatewayRoute, RoutePlan, gateway_routes, mount_admitted, protection_of, route_plan,
 };
 pub use error::MountError;
-pub use guards::{ClientWritesGuard, ProtectionGuards, SiteAuthGuard};
+pub use guards::{ClientWritesGuard, ConsumerOriginGuard, ProtectionGuards, SiteAuthGuard};
 pub use kernel_routes::{KernelRoutes, gateway_protection, path_under};
 pub use recheck::recheck;
 pub use site_fallback::{

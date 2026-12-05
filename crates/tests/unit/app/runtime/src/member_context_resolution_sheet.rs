@@ -13,7 +13,7 @@ use systemprompt_config::paths::AppPaths;
 use systemprompt_database::DbPool;
 use systemprompt_documents::tokens::DocumentLinkTokens;
 use systemprompt_extension::reserved::{SIGNING_KEYS_ROW, TOKEN_AUTHORITY_ROW};
-use systemprompt_extension::router::DynManagedSurface;
+use systemprompt_extension::router::DynConsumerCatalog;
 use systemprompt_extension::{DynBrainSink, FromState, Resolved, StandingTag};
 use systemprompt_files::FilesConfig;
 use systemprompt_files::documents::DocumentsHandlesSlot;
@@ -517,10 +517,9 @@ async fn mcp_http_alone_reads_its_tool_execution_ledger() {
 }
 
 #[tokio::test]
-async fn the_member_surfaces_are_open_and_their_route_state_resolves() {
+async fn the_member_route_states_resolve() {
     let ctx = context().await;
-    let state = ctx.kernel().state();
-    assert!(state.find::<DynManagedSurface>().is_some());
+    assert!(route_reads::<DynConsumerCatalog>(&ctx, "marketplace-http"));
     assert!(route_reads::<Arc<AppPaths>>(&ctx, "cloud"));
     assert!(route_reads::<Arc<ManagedRepository>>(
         &ctx,

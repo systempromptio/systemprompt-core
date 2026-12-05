@@ -1,10 +1,8 @@
 use axum::body::Body;
 use axum::http::{HeaderMap, Request};
 use axum::response::Response;
-use systemprompt_extension::router::{
-    DynConsumerCatalog, GatewayRouteState, GatewaySurface, GatewaySurfaceRoutes,
-};
-use systemprompt_gateway_entry::http::{GatewayHttpSurface, consumer_catalog as provide_catalog};
+use systemprompt_extension::router::{GatewayRouteState, GatewaySurface, GatewaySurfaceRoutes};
+use systemprompt_gateway_entry::http::GatewayHttpSurface;
 use systemprompt_identifiers::ExtensionId;
 use systemprompt_models::ApiPaths;
 use systemprompt_models::api::ApiError;
@@ -23,10 +21,6 @@ pub fn surface_routes(ctx: &AppContext) -> GatewaySurfaceRoutes {
             resolved: ctx.kernel().route_scoped(&owner, standing, &[]),
         })
         .expect("the gateway surface builds")
-}
-
-pub fn consumer_catalog(ctx: &AppContext) -> DynConsumerCatalog {
-    provide_catalog(&ctx.kernel().resolved()).expect("gateway-http builds the consumer catalog")
 }
 
 pub async fn manifest(ctx: &AppContext, headers: HeaderMap) -> Result<Response, ApiError> {

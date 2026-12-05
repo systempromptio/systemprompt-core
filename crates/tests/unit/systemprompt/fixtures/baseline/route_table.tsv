@@ -68,7 +68,7 @@ GET	/api/v1/brain/recalls/{id}	brain-http	ContentAndMisc	Admin,User	-	-	User	bra
 GET	/api/v1/brain/search	brain-http	ContentAndMisc	Admin,User	-	-	User	brain	Brain	-	Default	-	admitted
 GET	/api/v1/brain/subjects/{kind}/{id}	brain-http	ContentAndMisc	Admin,User	-	-	User	brain	Brain	-	Default	-	admitted
 GET	/api/v1/brain/topics	brain-http	ContentAndMisc	Admin,User	-	-	User	brain	Brain	-	Default	-	admitted
-GET	/api/v1/consumer/resources/{resource}/publications/{publication}/bundle	kernel	Managed	-	ManagedDeviceCredential	-	HandlerResolved	shared:consumer_evidence	PerSecond(10)	-	Bytes(1048576)	layer:ConsumerOrigin;feature:bridge&provided:consumer-catalog	hand:crates/entry/api/src/services/server/routes/managed.rs:38
+GET	/api/v1/consumer/resources/{resource}/publications/{publication}/bundle	kernel	Managed	-	ManagedDeviceCredential	-	HandlerResolved	shared:consumer_evidence	PerSecond(10)	-	Bytes(1048576)	layer:ConsumerOrigin;feature:bridge&provided:consumer-catalog	hand:crates/entry/marketplace/src/http/managed/consumer/mod.rs:51
 GET	/api/v1/content/links	content-http	ContentAndMisc	Admin	-	-	User	content	Content	-	Default	-	admitted
 GET	/api/v1/content/links/campaigns/{campaign_id}/performance	content-http	ContentAndMisc	Admin	-	-	User	content	Content	-	Default	-	admitted
 GET	/api/v1/content/links/journey	content-http	ContentAndMisc	Admin	-	-	User	content	Content	-	Default	-	admitted
@@ -243,9 +243,9 @@ POST	/api/v1/brain/facts/{id}/unpin	brain-http	ContentAndMisc	Admin,User	-	-	Use
 POST	/api/v1/brain/proposals/{id}/approve	brain-http	ContentAndMisc	Admin,User	-	-	User	brain	Brain	-	Default	-	admitted
 POST	/api/v1/brain/proposals/{id}/reject	brain-http	ContentAndMisc	Admin,User	-	-	User	brain	Brain	-	Default	-	admitted
 POST	/api/v1/brain/proposals/{id}/replay	brain-http	ContentAndMisc	Admin,User	-	-	User	brain	Brain	-	Default	-	admitted
-POST	/api/v1/consumer-devices/enrollment	kernel	Managed	-	ManagedDeviceCredential	-	HandlerResolved	shared:consumer_evidence	PerSecond(10)	-	Bytes(1048576)	layer:ConsumerOrigin;feature:bridge&provided:consumer-catalog	hand:crates/entry/api/src/services/server/routes/managed.rs:38
-POST	/api/v1/consumer/receipts	kernel	Managed	-	ManagedDeviceCredential	-	HandlerResolved	shared:consumer_evidence	PerSecond(10)	-	Bytes(1048576)	layer:ConsumerOrigin;feature:bridge&provided:consumer-catalog	hand:crates/entry/api/src/services/server/routes/managed.rs:38
-POST	/api/v1/consumer/session-bindings	kernel	Managed	-	ManagedDeviceCredential	-	HandlerResolved	shared:consumer_evidence	PerSecond(10)	-	Bytes(1048576)	layer:ConsumerOrigin;feature:bridge&provided:consumer-catalog	hand:crates/entry/api/src/services/server/routes/managed.rs:38
+POST	/api/v1/consumer-devices/enrollment	kernel	Managed	-	ManagedDeviceCredential	-	HandlerResolved	shared:consumer_evidence	PerSecond(10)	-	Bytes(1048576)	layer:ConsumerOrigin;feature:bridge&provided:consumer-catalog	hand:crates/entry/marketplace/src/http/managed/consumer/mod.rs:65
+POST	/api/v1/consumer/receipts	kernel	Managed	-	ManagedDeviceCredential	-	HandlerResolved	shared:consumer_evidence	PerSecond(10)	-	Bytes(1048576)	layer:ConsumerOrigin;feature:bridge&provided:consumer-catalog	hand:crates/entry/marketplace/src/http/managed/consumer/mod.rs:51
+POST	/api/v1/consumer/session-bindings	kernel	Managed	-	ManagedDeviceCredential	-	HandlerResolved	shared:consumer_evidence	PerSecond(10)	-	Bytes(1048576)	layer:ConsumerOrigin;feature:bridge&provided:consumer-catalog	hand:crates/entry/marketplace/src/http/managed/consumer/mod.rs:51
 POST	/api/v1/content/links/generate	content-http	ContentAndMisc	Admin,User	-	-	User	content	Content	-	Default	-	admitted
 POST	/api/v1/content/query	content-http	ContentAndMisc	A2a,Admin,Anon,Mcp,Service,User	-	public	Public	content	Content	-	Default	-	admitted
 POST	/api/v1/core/contexts	agent-http	Agent	Admin,User	-	-	User	contexts	Contexts	-	Default	-	admitted

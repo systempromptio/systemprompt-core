@@ -1,11 +1,14 @@
-//! The primitives each `ProtectionLayer` is applied with: the site-auth gate
-//! over the static pages, the refusal of file-managed client writes and the
-//! session cookie's same-origin scope.
+//! The primitives each `ProtectionLayer` is applied with.
+//!
+//! They are the site-auth gate over the static pages, the refusal of
+//! file-managed client writes, the session cookie's same-origin scope and the
+//! managed consumer's origin guard.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 use axum::extract::Request;
+use axum::http::{HeaderValue, StatusCode, header};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 use std::sync::Arc;
@@ -139,11 +142,51 @@ pub(super) async fn same_origin_scope(request: Request, next: Next) -> Response 
     next.run(request).await
 }
 
+/// The origin a cookie-bearing unsafe request to a managed consumer route
+/// must come from: the origin of the API's external URL.
+#[derive(Debug, Clone)]
+pub struct ConsumerOriginGuard {
+    expected: Option<Arc<str>>,
+}
+
+impl ConsumerOriginGuard {
+    #[must_use]
+    pub fn for_external_url(api_external_url: &str) -> Self {
+        Self {
+            expected: url::Url::parse(api_external_url)
+                .ok()
+                .map(|url| Arc::from(url.origin().ascii_serialization())),
+        }
+    }
+
+    pub(super) async fn protect(self, request: Request, next: Next) -> Response {
+        if !request.method().is_safe() && request.headers().contains_key(header::COOKIE) {
+            let actual = request
+                .headers()
+                .get(header::ORIGIN)
+                .and_then(|value| value.to_str().ok());
+            if self.expected.is_none() || actual != self.expected.as_deref() {
+                return (
+                    StatusCode::FORBIDDEN,
+                    "Same-origin browser request required",
+                )
+                    .into_response();
+            }
+        }
+        let mut response = next.run(request).await;
+        response
+            .headers_mut()
+            .insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+        response
+    }
+}
+
 /// The primitives each `ProtectionLayer` is applied with.
 #[derive(Clone, Default)]
 pub struct ProtectionGuards {
     pub site_auth: Option<SiteAuthGuard>,
     pub client_writes: Option<ClientWritesGuard>,
+    pub consumer_origin: Option<ConsumerOriginGuard>,
 }
 
 impl std::fmt::Debug for ProtectionGuards {
@@ -151,15 +194,27 @@ impl std::fmt::Debug for ProtectionGuards {
         f.debug_struct("ProtectionGuards")
             .field("site_auth", &self.site_auth)
             .field("client_writes", &self.client_writes)
+            .field("consumer_origin", &self.consumer_origin)
             .finish()
     }
 }
 
 impl ProtectionGuards {
     pub fn from_context(ctx: &AppContext) -> Result<Self, SlotError> {
+        let config = ctx
+            .kernel()
+            .state()
+            .get::<Arc<Config>>()
+            .map_err(|missing| SlotError::Refused {
+                slot: "consumer_origin",
+                source: Box::new(missing),
+            })?;
         Ok(Self {
             site_auth: SiteAuthGuard::from_context(ctx)?,
             client_writes: Some(ClientWritesGuard::new(ctx.clone())),
+            consumer_origin: Some(ConsumerOriginGuard::for_external_url(
+                &config.api_external_url,
+            )),
         })
     }
 }

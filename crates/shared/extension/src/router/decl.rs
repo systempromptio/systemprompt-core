@@ -75,6 +75,7 @@ pub enum BuildFeature {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ProvidedValue {
     LivePages,
+    ConsumerCatalog,
 }
 
 impl ProvidedValue {
@@ -82,6 +83,7 @@ impl ProvidedValue {
     pub const fn label(self) -> &'static str {
         match self {
             Self::LivePages => "live-pages",
+            Self::ConsumerCatalog => "consumer-catalog",
         }
     }
 }
@@ -104,6 +106,7 @@ impl RouteCondition {
             Self::Feature(BuildFeature::Bridge) => "feature:bridge",
             Self::Feature(BuildFeature::Otel) => "feature:otel",
             Self::Provided(ProvidedValue::LivePages) => "provided:live-pages",
+            Self::Provided(ProvidedValue::ConsumerCatalog) => "provided:consumer-catalog",
         }
     }
 }

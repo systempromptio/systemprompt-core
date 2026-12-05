@@ -45,8 +45,8 @@ pub use cors::{CorsError, CorsMiddleware};
 pub use ip_ban::ip_ban_middleware;
 pub use jwt::{JwtContextExtractor, JwtUserContext};
 pub use mount::{
-    ClientWritesGuard, DEFAULT_BODY_LIMIT_BYTES, KernelRoutes, MountError, MountLayers,
-    MountedGatewayRoute, ProtectionGuards, RootFallback, RootFallbackOwner, RoutePlan,
+    ClientWritesGuard, ConsumerOriginGuard, DEFAULT_BODY_LIMIT_BYTES, KernelRoutes, MountError,
+    MountLayers, MountedGatewayRoute, ProtectionGuards, RootFallback, RootFallbackOwner, RoutePlan,
     SITE_FALLBACK_RATE, SiteAuthGuard, StaticMiss, gateway_protection, gateway_routes, mount,
     mount_admitted, path_under, place, protect, protect_root_fallback, protect_site_fallback,
     protection_of, recheck, route_plan, site_fallback_protection,

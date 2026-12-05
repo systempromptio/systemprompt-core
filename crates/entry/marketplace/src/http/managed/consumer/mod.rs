@@ -1,5 +1,5 @@
 //! Device credential consumer routes: enrollment, installation plans,
-//! receipts and session bindings.
+//! receipts and session bindings, declared as the two consumer route sets.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -9,34 +9,63 @@ mod error;
 
 pub use authorization::instance_serves;
 
+use axum::Json;
 use axum::extract::{Path, State};
-use axum::http::HeaderMap;
-use axum::routing::{get, post};
-use axum::{Json, Router};
-use systemprompt_models::ApiPaths;
+use axum::http::{HeaderMap, Method};
+use systemprompt_extension::router::{
+    ApiBase, BasePath, BodyLimit, BuildFeature, ProvidedValue, ResponseContract, RouteCondition,
+    RouteLimits, RouteSet, RouteSetBuilder, RouteSpec,
+};
+use systemprompt_extension::{
+    AuthzPolicy, ContextKind, HandlerVerifier, ProtectionLayer, RateLimit, RouteGroup,
+    SharedRateScope,
+};
 use systemprompt_models::feedback::receipts::{ConsumerReceiptRequest, SessionBindingRequest};
 
-use super::ManagedConsumerState;
+use super::{ManagedConsumerState, contract};
 use error::ConsumerHttpError;
 
-pub fn router() -> Router<ManagedConsumerState> {
-    Router::new()
-        .route(
-            ApiPaths::api_v1_relative(ApiPaths::CONSUMER_BUNDLE_ROUTE),
-            get(bundle),
+const CONSUMER_BODY_LIMIT_BYTES: usize = 1024 * 1024;
+
+const CONSUMER: RouteSpec = RouteSpec::new(
+    AuthzPolicy::handler_verified(HandlerVerifier::ManagedDeviceCredential),
+    ContextKind::HandlerResolved,
+    RouteLimits {
+        rate: RateLimit::shared(SharedRateScope::ConsumerEvidence),
+        body: BodyLimit::Bytes(CONSUMER_BODY_LIMIT_BYTES),
+    },
+);
+
+fn consumer_set(base: ApiBase) -> RouteSetBuilder<ManagedConsumerState> {
+    RouteSet::at::<ManagedConsumerState>(BasePath::Api(base), RouteGroup::Managed)
+        .layer(ProtectionLayer::ConsumerOrigin)
+        .normalised(
+            ResponseContract::ManagedConsumer,
+            |_state, request, next| contract::normalize(request, next),
         )
+        .when(RouteCondition::Feature(BuildFeature::Bridge))
+        .when(RouteCondition::Provided(ProvidedValue::ConsumerCatalog))
+}
+
+#[must_use]
+pub fn consumer_routes() -> RouteSet {
+    consumer_set(ApiBase::Consumer)
         .route(
-            ApiPaths::api_v1_relative(ApiPaths::CONSUMER_DEVICE_ENROLLMENT),
-            post(enroll),
+            Method::GET,
+            "/resources/{resource}/publications/{publication}/bundle",
+            bundle,
+            CONSUMER,
         )
-        .route(
-            ApiPaths::api_v1_relative(ApiPaths::CONSUMER_RECEIPTS),
-            post(receipt),
-        )
-        .route(
-            ApiPaths::api_v1_relative(ApiPaths::CONSUMER_SESSION_BINDINGS),
-            post(bind_session),
-        )
+        .route(Method::POST, "/receipts", receipt, CONSUMER)
+        .route(Method::POST, "/session-bindings", bind_session, CONSUMER)
+        .build()
+}
+
+#[must_use]
+pub fn consumer_device_routes() -> RouteSet {
+    consumer_set(ApiBase::ConsumerDevices)
+        .route(Method::POST, "/enrollment", enroll, CONSUMER)
+        .build()
 }
 
 async fn receipt(

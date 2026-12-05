@@ -25,25 +25,7 @@
 mod documents;
 mod error;
 mod extension_mount;
-#[cfg(feature = "bridge")]
-mod feature_mount;
-#[cfg(not(feature = "bridge"))]
-mod feature_mount {
-    #[expect(
-        clippy::unnecessary_wraps,
-        reason = "every route group mounted here is behind a cargo feature"
-    )]
-    pub(super) fn mount_feature_routes(
-        router: axum::Router,
-        _mount: &super::protocol::MountCtx<'_>,
-        _consumer_catalog: Option<systemprompt_extension::router::DynConsumerCatalog>,
-    ) -> Result<axum::Router, super::RouteMountError> {
-        Ok(router)
-    }
-}
 mod gateway;
-#[cfg(feature = "bridge")]
-mod managed;
 mod oauth_mount;
 mod protocol;
 pub mod role;
@@ -158,7 +140,7 @@ fn build_routes(
         router = documents::mount_internal_links(router, &mount)?;
     }
     let gateway = gateway.filter(|_| serves(RouteGroup::Gateway));
-    router = gateway::mount_with_features(router, &mount, gateway, identity_bridge_auth)?;
+    router = gateway::mount_gateway_routes(router, &mount, gateway, identity_bridge_auth)?;
     crate::services::agent_dispatch::bind_dispatchers(ctx)
         .map_err(|source| RouteMountError::initialization("messaging_dispatcher", source))?;
     router = extension_mount::mount_extension_routes(router, &mount, &refresh_lock, events)?;

@@ -28,6 +28,7 @@ cli	marketplace-http	core plugins	[ServicesTree]	[]
 cli	marketplace-http	core services validate	[]	[]
 cli	marketplace-http	core skills	[ServicesTree]	[LocalDatabase, PreservesData]
 cli	mcp-http	plugins mcp	[ServicesTree, CallerSession]	[PreservesData]
+condition-row	consumer-catalog	consumer-catalog
 condition-row	live-pages	live-pages
 conferral	agent-secret-presence	agent	agent-http	Arc<dyn SecretPresence>
 conferral	bridge-event-stream	gateway	gateway-http	Option<Arc<BridgeEventStream>>
@@ -210,6 +211,8 @@ shape	identity-http	/api/v1/core/oauth	Path(Api(Oauth))	Oauth	UiSession	Admin,Us
 shape	identity-http	/api/v1/core/sso	Path(Api(Sso))	Oauth	ReservedPrefix	A2a,Admin,Anon,Mcp,Service,User	-	public	Public	sso	OauthPublic	-	Default	-
 shape	identity-http	/api/v1/core/users	Path(Api(CoreUsers))	ContentAndMisc	ReservedPrefix	Admin,User	-	-	User	oauth_auth	OauthAuth	-	Default	-
 shape	kernel	/api/v1/agents	Path(Api(Agents))	Agent	BodyLimit	A2a,Admin,Mcp,Service,User	-	-	A2a	agents	Agents	-	Agent	-
+shape	marketplace-http	/api/v1/consumer	Path(Api(Consumer))	Managed	HandlerVerified(ManagedDeviceCredential)	-	ManagedDeviceCredential	-	HandlerResolved	shared:consumer_evidence	PerSecond(10)	-	Bytes(1048576)	-
+shape	marketplace-http	/api/v1/consumer-devices	Path(Api(ConsumerDevices))	Managed	HandlerVerified(ManagedDeviceCredential)	-	ManagedDeviceCredential	-	HandlerResolved	shared:consumer_evidence	PerSecond(10)	-	Bytes(1048576)	-
 shape	marketplace-http	/api/v1/marketplace	Path(Api(Marketplace))	ContentAndMisc	ReservedPrefix	A2a,Admin,Anon,Mcp,Service,User	-	public	Public	marketplace	Content	-	Default	-
 shape	mcp-http	/api/v1/mcp/executions	Path(Api(McpExecutions))	McpAndStream	ReservedPrefix	A2a,Admin,Mcp,Service,User	-	-	User	mcp	Mcp	-	Default	-
 shape	mcp-http	/api/v1/mcp/registry	Path(Api(McpRegistry))	McpAndStream	ReservedPrefix	A2a,Admin,Anon,Mcp,Service,User	-	public	Public	mcp_registry	McpRegistry	-	Default	GET /

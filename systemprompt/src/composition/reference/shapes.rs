@@ -2,6 +2,11 @@
 //! reference composition; the Slack and Teams shapes exist only with their
 //! features.
 //!
+//! The managed consumer routes of `marketplace-http`, at `/api/v1/consumer`
+//! and `/api/v1/consumer-devices`, are handler-verified by the managed device
+//! credential under the shared consumer evidence rate scope and a 1 MiB body
+//! limit, in the managed role group.
+//!
 //! The kernel's own shape (the agent proxy's body limit) is the extension
 //! crate's.
 //!
@@ -10,10 +15,11 @@
 
 use systemprompt_extension::reserved::{Method, PrivilegedShape, RoutePin};
 use systemprompt_extension::router::{
-    Allowance, ApiBase, BasePath, BaseRef, GatewayPath, RouteLimits, RouteShape, WebBase,
+    Allowance, ApiBase, BasePath, BaseRef, BodyLimit, GatewayPath, RouteLimits, RouteShape, WebBase,
 };
 use systemprompt_extension::{
     AuthzPolicy, ContextKind, HandleId, HandlerVerifier, RateBudget, RateLimit, RouteGroup,
+    SharedRateScope,
 };
 use systemprompt_models::auth::UserType;
 
@@ -23,6 +29,26 @@ use super::parts::{limits, shape};
 const CONTENT_LIMITS: RouteLimits = limits(RateLimit::new("content", RateBudget::Content));
 const NOTIFICATIONS_LIMITS: RouteLimits =
     limits(RateLimit::new("notifications", RateBudget::Notifications));
+
+const CONSUMER_SHAPE: RouteShape = shape(
+    AuthzPolicy::handler_verified(HandlerVerifier::ManagedDeviceCredential),
+    ContextKind::HandlerResolved,
+    RouteLimits {
+        rate: RateLimit::shared(SharedRateScope::ConsumerEvidence),
+        body: BodyLimit::Bytes(1024 * 1024),
+    },
+);
+
+const fn consumer_shape(base: ApiBase) -> PrivilegedShape {
+    PrivilegedShape {
+        owner: CoreId::MarketplaceHttp.id(),
+        base: BaseRef::Path(BasePath::Api(base)),
+        group: RouteGroup::Managed,
+        allowance: Allowance::HandlerVerified(HandlerVerifier::ManagedDeviceCredential),
+        shape: CONSUMER_SHAPE,
+        routes: None,
+    }
+}
 
 const CONTENT_PUBLIC: RouteShape =
     shape(AuthzPolicy::public(), ContextKind::Public, CONTENT_LIMITS);
@@ -42,7 +68,7 @@ pub(crate) const MCP_REGISTRY_ROUTES: &[RoutePin] = &[(Method::GET, "/")];
 
 const BRAIN_LIMITS: RouteLimits = limits(RateLimit::new("brain", RateBudget::Brain));
 
-pub(super) const ALWAYS: [PrivilegedShape; 20] = [
+pub(super) const ALWAYS: [PrivilegedShape; 22] = [
     PrivilegedShape {
         owner: CoreId::ContentHttp.id(),
         base: BaseRef::Path(BasePath::Api(ApiBase::Content)),
@@ -230,6 +256,8 @@ pub(super) const ALWAYS: [PrivilegedShape; 20] = [
         ),
         routes: None,
     },
+    consumer_shape(ApiBase::Consumer),
+    consumer_shape(ApiBase::ConsumerDevices),
     PrivilegedShape {
         owner: CoreId::BrainHttp.id(),
         base: BaseRef::Path(BasePath::Api(ApiBase::Brain)),

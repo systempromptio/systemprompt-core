@@ -48,3 +48,13 @@ fn the_identity_issue_public_link_and_folder_sets_and_the_passkey_page_are_undec
     }
     assert!(!carries_composition_extensions(ROOT, RouteGroup::Oauth));
 }
+
+#[test]
+fn the_managed_consumer_sets_are_undecorated() {
+    for base in [ApiBase::Consumer, ApiBase::ConsumerDevices] {
+        assert!(!carries_composition_extensions(
+            BaseRef::Path(BasePath::Api(base)),
+            RouteGroup::Managed
+        ));
+    }
+}
