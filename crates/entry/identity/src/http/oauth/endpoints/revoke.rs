@@ -9,11 +9,12 @@
 //!
 //! A person's UI session is admitted both as the token to revoke (the `ui`
 //! audience is verified alongside the configured ones) and as the caller. A UI
-//! caller reaches only its own grant: the token must belong to the same user
-//! and have been issued to the caller's own `client_id`, and being an admin
-//! widens nothing. A refresh token is not linked to the sessions minted from
-//! it, so when a UI caller revokes its refresh token the bearer it presented
-//! is ended in the same call (RFC 7009 §2.1).
+//! caller reaches only its own token family: the token must belong to the same
+//! user and have been issued to the caller's own `client_id`; a refresh token
+//! must also belong to the family that minted the caller's bearer, and an
+//! access token must be the bearer itself. Being an admin widens nothing. When
+//! a UI caller revokes its refresh token the bearer it presented is ended in
+//! the same call (RFC 7009 §2.1).
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -148,7 +149,11 @@ async fn revoke_refresh_token(
     };
     caller.check_client(Some(&holder.client_id))?;
 
-    if !caller.may_revoke(&holder.user_id, Some(&holder.client_id)) {
+    let in_family = !caller.bearer.is_ui_session()
+        || repo
+            .refresh_family_holds_session(&token_id, caller.bearer.session_id())
+            .await?;
+    if !in_family || !caller.may_revoke(&holder.user_id, Some(&holder.client_id)) {
         tracing::warn!(
             caller = %caller.bearer.user_id(),
             "Refused to revoke a refresh token outside the caller's reach"
@@ -208,7 +213,12 @@ async fn revoke_access_token(
             return Ok(());
         },
     };
-    if !caller.may_revoke(&owner, issued_to) {
+    let own_bearer = !caller.bearer.is_ui_session()
+        || caller
+            .bearer
+            .jti()
+            .is_some_and(|jti| jti.as_str() == claims.registered.jti);
+    if !own_bearer || !caller.may_revoke(&owner, issued_to) {
         tracing::warn!(
             caller = %caller.bearer.user_id(),
             "Refused to revoke an access token outside the caller's reach"

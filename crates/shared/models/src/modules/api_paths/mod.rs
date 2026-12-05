@@ -45,6 +45,7 @@ impl ApiPaths {
     pub const OAUTH_BASE: &'static str = "/api/v1/core/oauth";
     pub const OAUTH_AUTHORIZE: &'static str = "/api/v1/core/oauth/authorize";
     pub const OAUTH_TOKEN: &'static str = "/api/v1/core/oauth/token";
+    pub const OAUTH_REVOKE: &'static str = "/api/v1/core/oauth/revoke";
     pub const OAUTH_CLIENTS: &'static str = "/api/v1/core/oauth/clients";
     pub const SSO_BASE: &'static str = "/api/v1/core/sso";
     pub const SSO_OIDC_START: &'static str = "/api/v1/core/sso/oidc/start";

@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT EXISTS(\n                 SELECT 1 FROM oauth_refresh_tokens token\n                   JOIN oauth_refresh_tokens kin ON kin.family_id = token.family_id\n                  WHERE token.token_id = $1 AND kin.session_id = $2\n               ) AS \"held!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "held!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "3b5c2d6137e97365367d4f550a7ff33d9175c4564775f302ee3af875b6853f35"
+}

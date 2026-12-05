@@ -1,0 +1,34 @@
+[root]
+section = "Breaking"
+area = "OAuth"
+text = "A person's UI session that descends from a device link renews only with the device key beside it: the refresh grant must carry the device's PAT in the `device_pat` form field (`bridge::gateway::UI_REFRESH_DEVICE_PAT`), and a refresh token presented alone, with another device's key or with anything that is not a live key of that device is refused with `invalid_grant`, consuming nothing. A UI session revoking at `/api/v1/core/oauth/revoke` reaches only its own token family: a refresh token of the family that minted its bearer, or that bearer itself. Each refresh token records the session of the access token minted beside it (oauth migration `033_refresh_token_session`); a family stored before that migration is reachable by its UI session again after its next renewal."
+
+[[crate]]
+name = "systemprompt-oauth"
+section = "Breaking"
+text = "`repository::RefreshTokenParams` gains `session_id: &SessionId`, the session of the access token minted beside the refresh token; set it in a struct literal. Added `OAuthRepository::refresh_family_holds_session`."
+
+[[crate]]
+name = "systemprompt-oauth-issuance"
+section = "Breaking"
+text = "`TokenRequest` gains `device_pat: Option<String>`; a refresh of a device-bound UI session is refused unless it names a live key of that device. Set the field to `None` in a struct literal."
+
+[[crate]]
+name = "systemprompt-traits"
+section = "Added"
+text = "`UserProvider::device_key_presented(key, presented)`: whether a presented secret is the live device key `key`; it answers `false` unless a provider implements it."
+
+[[crate]]
+name = "systemprompt-users"
+section = "Added"
+text = "`UserService` implements `UserProvider::device_key_presented`: the presented secret must hash to the stored key of that id, which must be a live device key."
+
+[[crate]]
+name = "systemprompt-identity-entry"
+section = "Changed"
+text = "`/revoke` from a person's UI session reaches only its own token family: a refresh token whose family minted the caller's bearer, or the caller's own bearer."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Added"
+text = "`bridge::gateway::UI_REFRESH_DEVICE_PAT` names the token-endpoint form field that carries the device key a device-bound UI-session refresh presents, and `ApiPaths::OAUTH_REVOKE` the revocation endpoint."

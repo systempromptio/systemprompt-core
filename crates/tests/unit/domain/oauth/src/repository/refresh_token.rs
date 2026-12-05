@@ -2,7 +2,7 @@
 // reuse-detection and family revocation through the consume path).
 
 use chrono::{Duration, Utc};
-use systemprompt_identifiers::{ClientId, RefreshTokenFamilyId, RefreshTokenId, UserId};
+use systemprompt_identifiers::{ClientId, RefreshTokenFamilyId, RefreshTokenId, SessionId, UserId};
 use systemprompt_oauth::repository::{OAuthRepository, RefreshTokenLineage, RefreshTokenParams};
 use systemprompt_test_fixtures::{
     OAuthClientFixture, ensure_test_bootstrap, seed_oauth_client, seed_user_row, test_db_pool,
@@ -53,6 +53,7 @@ async fn store_in_family(ctx: &Ctx, token: &RefreshTokenId, exp: i64, family: Op
             authenticated_at: chrono::Utc::now(),
             session_started_at: chrono::Utc::now(),
             lineage: RefreshTokenLineage::Family(&family),
+            session_id: &SessionId::generate(),
         })
         .await
         .expect("store refresh token");

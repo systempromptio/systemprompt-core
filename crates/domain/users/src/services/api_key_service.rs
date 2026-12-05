@@ -250,7 +250,22 @@ fn hash_secret(secret: &str) -> String {
     hex::encode(hasher.finalize())
 }
 
-fn extract_prefix(presented: &str) -> Option<String> {
+pub(crate) fn presents_device_key(
+    record: &UserApiKey,
+    key: &ApiKeyId,
+    presented: &str,
+    now: DateTime<Utc>,
+) -> bool {
+    record.id == *key
+        && matches!(record.kind, ApiKeyKind::Device)
+        && record.is_active(now)
+        && hash_secret(presented)
+            .as_bytes()
+            .ct_eq(record.key_hash.as_bytes())
+            .into()
+}
+
+pub(crate) fn extract_prefix(presented: &str) -> Option<String> {
     if !presented.starts_with(API_KEY_PREFIX) {
         return None;
     }

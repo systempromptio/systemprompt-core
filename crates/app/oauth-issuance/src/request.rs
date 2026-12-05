@@ -29,6 +29,7 @@ pub struct TokenRequest {
     pub actor_token_type: Option<String>,
     pub requested_token_type: Option<String>,
     pub assertion: Option<String>,
+    pub device_pat: Option<String>,
 }
 
 /// The RFC 6749 §5.1 successful token response.

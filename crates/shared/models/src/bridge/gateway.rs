@@ -14,7 +14,9 @@
 //! A device that also wants the person's UI session opens the device-link page
 //! with the `person_ui` client's request in the query parameters named by the
 //! `DEVICE_LINK_UI_*` constants; the approving page hands them to
-//! `issue_device_link_code`, and the redemption then carries `ui_code`.
+//! `issue_device_link_code`, and the redemption then carries `ui_code`. A
+//! refresh of that UI session presents the device's PAT in the token-endpoint
+//! form field named by [`UI_REFRESH_DEVICE_PAT`].
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -29,6 +31,7 @@ pub const DEVICE_LINK_UI_REDIRECT_URI: &str = "ui_redirect_uri";
 pub const DEVICE_LINK_UI_SCOPE: &str = "ui_scope";
 pub const DEVICE_LINK_UI_CODE_CHALLENGE: &str = "ui_code_challenge";
 pub const DEVICE_LINK_UI_CODE_CHALLENGE_METHOD: &str = "ui_code_challenge_method";
+pub const UI_REFRESH_DEVICE_PAT: &str = "device_pat";
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};

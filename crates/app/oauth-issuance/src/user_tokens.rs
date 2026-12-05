@@ -259,6 +259,7 @@ async fn create_jwt_and_refresh_token(
         authenticated_at: params.authenticated_at,
         session_started_at: params.session_started_at,
         lineage: params.lineage,
+        session_id,
     })
     .await?;
 
