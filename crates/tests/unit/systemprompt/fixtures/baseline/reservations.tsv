@@ -1,10 +1,12 @@
-# reservations: the kernel reserved paths, privileged shapes, reserved CLI paths, built-in gateway prefixes, sealed and install conferral rows, and the conferrals the admitted members provide.
+# reservations: the kernel reserved paths, privileged shapes, reserved CLI paths, built-in gateway prefixes, sealed conferral rows, the provided-value condition bindings, the install conferral rows, the core-only types with their one provider, and the conferrals the admitted members provide.
 # path	owner	path	reach
 # shape	owner	base_path	base	group	allowance	allowed	verifier	public	context	rate_scope	rate_budget	bearer_window	body	routes
 # cli	owner	path	grants	claims
 # gateway-prefix	owner	prefix
 # sealed-row	row	provider	holder
 # conferral	row	provider	holder	value_type
+# condition-row	value	row
+# core-only	type	provider
 # install-conferral	row	provider	issuer_type
 cli	agent-http	admin agents	[ServicesTree, CallerSession]	[PreservesData]
 cli	agent-http	core artifacts	[CallerSession]	[PreservesData]
@@ -26,9 +28,11 @@ cli	marketplace-http	core plugins	[ServicesTree]	[]
 cli	marketplace-http	core services validate	[]	[]
 cli	marketplace-http	core skills	[ServicesTree]	[LocalDatabase, PreservesData]
 cli	mcp-http	plugins mcp	[ServicesTree, CallerSession]	[PreservesData]
+condition-row	live-pages	live-pages
 conferral	agent-secret-presence	agent	agent-http	Arc<dyn SecretPresence>
 conferral	bridge-event-stream	gateway	gateway-http	Option<Arc<BridgeEventStream>>
 conferral	bridge-release-source	gateway	gateway-http	Option<Arc<BridgeReleaseSource>>
+conferral	consumer-catalog	gateway-http	marketplace-http	Arc<dyn ConsumerCatalog>
 conferral	document-link-tokens	documents	files-http	Arc<DocumentLinkTokens>
 conferral	drive-held-writes	agent_runs	files-http	DriveHeldWrites
 conferral	drive-tokens	documents	files-http	Arc<dyn DriveTokens>
@@ -45,6 +49,10 @@ conferral	identity-plugin-tokens	oauth	identity-http	Arc<dyn PluginTokenMinter>
 conferral	identity-sign-in-sessions	users	identity-http	Arc<dyn SessionProvider>
 conferral	identity-signing-keys	kernel	identity-http	host-seed
 conferral	identity-token-authority	kernel	identity-http	host-seed
+conferral	live-pages	documents	files-http	Arc<LivePages>
+core-only	Arc<dyn DocumentsKernel>	documents
+core-only	Arc<dyn GatewayOperations>	gateway
+core-only	Arc<dyn TokenRevocations>	oauth
 gateway-prefix	files-http	/bridge/drive/blob
 gateway-prefix	files-http	/bridge/drive/changes
 gateway-prefix	files-http	/bridge/drive/commit
@@ -165,6 +173,7 @@ sealed-row	identity-plugin-tokens	oauth	identity-http
 sealed-row	identity-sign-in-sessions	users	identity-http
 sealed-row	identity-signing-keys	kernel	identity-http
 sealed-row	identity-token-authority	kernel	identity-http
+sealed-row	live-pages	documents	files-http
 shape	agent-http	/	Path(Web(Root))	WellKnown	Plain	A2a,Admin,Anon,Mcp,Service,User	-	public	Public	-	-	-	Default	GET /.well-known/agent-card.json,GET /.well-known/agent-cards,GET /.well-known/agent-cards/{agent_name}
 shape	agent-http	/api/v1/agents/registry	Path(Api(AgentsRegistry))	Agent	ReservedPrefix	A2a,Admin,Anon,Mcp,Service,User	-	public	Public	agent_registry	AgentRegistry	-	Default	GET /
 shape	agent-http	/api/v1/core/artifacts	Path(Api(CoreArtifacts))	Agent	ReservedPrefix	Admin,User	-	-	User	artifacts	Artifacts	-	Default	-
@@ -187,6 +196,7 @@ shape	content-http	/api/v1/content	Path(Api(Content))	ContentAndMisc	ReservedPre
 shape	content-http	/api/v1/content	Path(Api(Content))	ContentAndMisc	ReservedPrefix	Admin	-	-	User	content	Content	-	Default	GET /links,GET /links/{link_id}/performance,GET /links/{link_id}/clicks,GET /links/campaigns/{campaign_id}/performance,GET /links/journey
 shape	content-http	/api/v1/content	Path(Api(Content))	ContentAndMisc	ReservedPrefix	Admin,User	-	-	User	content	Content	-	Default	POST /links/generate
 shape	files-http	/api/v1/issues	Path(Api(Issues))	ContentAndMisc	ReservedPrefix	Admin,User	-	-	User	issues	Content	-	Default	-
+shape	files-http	/s	Path(Api(PublicDocumentLinks))	ContentAndMisc	ReservedPrefix	A2a,Admin,Anon,Mcp,Service,User	-	public	Public	documents	Content	-	Default	-
 shape	identity-http	/	Path(Web(Root))	Oauth	Plain	A2a,Admin,Anon,Mcp,Service,User	-	public	Public	oauth_public	OauthPublic	-	Default	GET /auth/link-passkey
 shape	identity-http	/api/v1/core/oauth	Path(Api(Oauth))	Oauth	ReservedPrefix	A2a,Admin,Anon,Mcp,Service,User	-	public	Public	oauth_public	OauthPublic	-	Default	-
 shape	identity-http	/api/v1/core/oauth	Path(Api(Oauth))	Oauth	ReservedPrefix	Admin,User	-	-	User	oauth_auth	OauthAuth	-	Default	-

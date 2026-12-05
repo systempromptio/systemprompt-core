@@ -61,8 +61,8 @@ use std::sync::Arc;
 
 use axum::Router;
 use systemprompt_extension::router::{
-    DynConsumerCatalog, DynDriveSurface, DynGatewayOperations, DynGatewaySurface,
-    FilesSurfaceError, GatewayRouteState, GatewaySurfaceError, GatewaySurfaceRoutes,
+    DynDriveSurface, DynGatewayOperations, DynGatewaySurface, FilesSurfaceError, GatewayRouteState,
+    GatewaySurfaceError, GatewaySurfaceRoutes,
 };
 use systemprompt_extension::{Admitted, StandingTag};
 use systemprompt_identifiers::ExtensionId;
@@ -163,7 +163,6 @@ pub(crate) fn gateway_mount_parts(
         bridge_auth: confined(gated(bridge_auth)),
         bridge_release: confined(gated(routes.bridge_release)),
         public_sessions: gated(routes.public_sessions),
-        consumer_catalog: routes.consumer_catalog,
         registered,
     })
 }
@@ -199,7 +198,6 @@ pub(crate) struct GatewayMountParts {
     pub(crate) bridge_auth: Router,
     pub(crate) bridge_release: Router,
     pub(crate) public_sessions: Router,
-    pub(crate) consumer_catalog: Option<DynConsumerCatalog>,
     pub(crate) registered: Vec<registered::RegisteredGatewayRoutes>,
 }
 

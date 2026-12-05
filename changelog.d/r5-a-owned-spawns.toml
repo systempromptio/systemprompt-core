@@ -17,3 +17,8 @@ text = "`ConfinedProcess` holds its relays as `OwnedTask`s, which stop when it i
 name = "systemprompt-traits"
 section = "Added"
 text = "`OwnedTask::wait(&mut self)` awaits the task in place, so an owner whose wait is cancelled still holds it running."
+
+[[crate]]
+name = "systemprompt-mobile"
+section = "Breaking"
+text = "A call the app drops is aborted and a released `RemoteControl` stops its follower; work that relied on a dropped call or a released control running to completion no longer does. Keep the handle until the call returns."

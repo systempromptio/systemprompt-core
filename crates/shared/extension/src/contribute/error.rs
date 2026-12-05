@@ -26,6 +26,8 @@ pub enum ContributionError {
     UnsupportedMethod(http::Method),
     #[error("a route declares the {0:?} body limit, which its set does not register")]
     UnregisteredBodyLimit(crate::router::NamedBodyLimit),
+    #[error("a step-up is selected before any route of its set is declared")]
+    StepUpWithoutRoute,
     #[error("schema {0} declared twice")]
     DuplicateSchema(&'static str),
     #[error("config section invalid")]
@@ -118,6 +120,21 @@ pub enum SlotError {
         first: &'static str,
         second_owner: ExtensionId,
         second: &'static str,
+    },
+    #[error(
+        "{owner} is not a core member; only a core member contributes a resource visibility seam"
+    )]
+    InstallVisibility { owner: ExtensionId },
+    #[error("subject kind {kind} is answered by {first} and {second}")]
+    SharedVisibilityKind {
+        kind: &'static str,
+        first: ExtensionId,
+        second: ExtensionId,
+    },
+    #[error("{owner}'s visibility seam answers kinds other than the {declared:?} it declared")]
+    UndeclaredVisibilityKinds {
+        owner: ExtensionId,
+        declared: &'static [&'static str],
     },
     #[error(transparent)]
     Missing(#[from] MissingDependency),

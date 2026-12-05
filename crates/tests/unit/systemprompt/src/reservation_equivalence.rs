@@ -4,22 +4,25 @@
 //!
 //! `fixtures/baseline/reservations.tsv` holds one row per reserved path of
 //! the admission handoff's reservation table, privileged shape, reserved CLI
-//! path, built-in gateway prefix, sealed conferral row, install conferral row,
-//! and conferral an admitted member provides (row, provider, holder, value type
-//! with module paths dropped); a host-seeded row's value type is `host-seed`.
+//! path, built-in gateway prefix, sealed conferral row, provided-value
+//! condition binding, core-only type (type with module paths dropped, and its
+//! one provider), install conferral row, and conferral an admitted member
+//! provides (row, provider, holder, value type with module paths dropped); a
+//! host-seeded row's value type is `host-seed`.
 //! `fixtures/baseline/route_table.tsv` holds one row per served (method,
 //! path): owner, group, allowed caller types, handler verifier, public or
 //! not, context, rate scope, budget and bearer window, body limit, extra
-//! (token gate, layers and mount conditions) and source. A row whose source
-//! is `admitted` is projected from the admitted route sets and gateway
-//! routes. A row whose source is `hand:<file:line>` is mounted by the API
-//! server outside admission and is carried as read from that mount; once a
-//! route with its (method, path) is admitted, the admitted row must equal it
-//! in every cell but the source, and the owner where `probe::OWNER_MOVES` gives
-//! the hand row's path to the member that serves it. The admitted extra cell
-//! is what the set selects: its token gate, its protection layers and its
-//! mount conditions; its body cell names a named body limit and its rate
-//! cells read `-` for an unthrottled route.
+//! (token gate, layers, mount conditions and the route's step-up) and source.
+//! A row whose source is `admitted` is projected from the admitted route sets
+//! and gateway routes. A row whose source is `hand:<file:line>` is mounted by
+//! the API server outside admission and is carried as read from that mount;
+//! once a route with its (method, path) is admitted, the admitted row must
+//! equal it in every cell but the source, and the owner where
+//! `probe::OWNER_MOVES` gives the hand row's path to the member that serves it.
+//! The admitted extra cell is what the set selects: its token gate, its
+//! protection layers, its mount conditions and the route's own step-up; its
+//! body cell names a named body limit and its rate cells read `-` for an
+//! unthrottled route.
 //!
 //! A fixture row changes only for a stated reason. A privileged-shape row may
 //! be added by the lane that converts its routes to a member route set: the
@@ -125,7 +128,7 @@ fn spec_cells(policy: AuthzPolicy, context: ContextKind, limits: RouteLimits) ->
     )
 }
 
-fn extra_cell(set: &RouteSet) -> String {
+fn extra_cell(set: &RouteSet, def: &RouteDef) -> String {
     let mut parts: Vec<String> = Vec::new();
     parts.extend(set.token_gate().map(TokenGateDecl::label));
     parts.extend(set.layers().iter().map(|layer| format!("layer:{layer:?}")));
@@ -133,6 +136,7 @@ fn extra_cell(set: &RouteSet) -> String {
     if !conditions.is_empty() {
         parts.push(conditions.join("&"));
     }
+    parts.extend(set.step_up(def).map(|step_up| step_up.label().to_owned()));
     dash(parts.join(";"))
 }
 
@@ -142,7 +146,7 @@ fn route_cells(set: &RouteSet, def: &RouteDef) -> String {
         return format!(
             "{}\t{}",
             spec_cells(spec.policy, spec.context, spec.limits),
-            extra_cell(set)
+            extra_cell(set, def)
         );
     };
     let mut allowed: Vec<String> = gate
@@ -162,7 +166,7 @@ fn route_cells(set: &RouteSet, def: &RouteDef) -> String {
         spec.context,
         gate.context,
         limit_cells(spec.limits),
-        extra_cell(set),
+        extra_cell(set, def),
     )
 }
 
@@ -222,6 +226,20 @@ fn static_reservations(admitted: &Admitted) -> BTreeSet<String> {
                 sealed.row, sealed.holder
             ));
         }
+    }
+    for binding in table.condition_rows() {
+        rows.insert(format!(
+            "condition-row\t{}\t{}",
+            binding.value.label(),
+            binding.row
+        ));
+    }
+    for row in table.core_only() {
+        rows.insert(format!(
+            "core-only\t{}\t{}",
+            short_type((row.type_name)()),
+            row.provider
+        ));
     }
     for install in INSTALL_CONFERRALS {
         rows.insert(format!(

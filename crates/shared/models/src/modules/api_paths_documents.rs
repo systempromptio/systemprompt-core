@@ -2,6 +2,8 @@
 //! comments: its bytes and pages, revisions, structured edits, life cycle,
 //! sharing, public links and invites, and one folder.
 //!
+//! `DOCUMENT_HELD_WRITE_CHECK` is the check of a remote role's held write.
+//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
@@ -9,6 +11,7 @@ use super::ApiPaths;
 
 impl ApiPaths {
     pub const DOCUMENT_IMPORT: &'static str = "/api/v1/documents/import";
+    pub const DOCUMENT_HELD_WRITE_CHECK: &'static str = "/api/v1/documents/held-writes/check";
     pub const DOCUMENT_CONTENT_ROUTE: &'static str = "/api/v1/documents/{document_id}/content";
     pub const DOCUMENT_EXPORT_MARKDOWN_ROUTE: &'static str =
         "/api/v1/documents/{document_id}/export/markdown";

@@ -16,13 +16,16 @@
 //! `Contributions::audience_resolver` (core user-role resolver last), the
 //! same set brain recall reads, and refuses to build without it. After the
 //! contributed seams the build appends the core defaults (the default
-//! router, the document, issue and held-call visibilities their owning
-//! members provide,
-//! the AG-UI channel and the default publish policy), so a contributed seam
-//! is consulted first, and
-//! binds the service and outbox consumer assembled over the finished seams. A
-//! factory that fails, or reads a value nothing provides, refuses the build: a
-//! seam is never silently left out.
+//! router, the core visibility seams of the built
+//! [`VisibilitySeams`](systemprompt_extension::VisibilitySeams), the AG-UI
+//! channel and the default publish policy), so a contributed router, channel
+//! or policy is consulted first, and binds the service and outbox consumer
+//! assembled over the finished seams. A contributed resource visibility
+//! answers, after the core visibility seams, for its member's own subject
+//! kinds as it reports them at the build: one that names a kind another
+//! visibility answers refuses the build. A factory that fails, or reads a
+//! value nothing provides, refuses the build: a seam is never silently left
+//! out.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -121,6 +124,7 @@ impl Slot for NotificationsSlot {
         r: &Resolved<'_>,
     ) -> Result<Self::Built, SlotError> {
         let mut seams = NotificationSeams::default();
+        let mut visibilities = Vec::new();
         for entry in entries {
             let scope = entry.scope();
             let builder = entry.builder;
@@ -136,11 +140,13 @@ impl Slot for NotificationsSlot {
                 &builder.publish_policies,
                 r,
             )?);
-            seams
-                .visibilities
-                .extend(build_factories(SLOT, &scope, &builder.visibilities, r)?);
+            visibilities.extend(
+                build_factories(SLOT, &scope, &builder.visibilities, r)?
+                    .into_iter()
+                    .map(|seam| (entry.owner.clone(), seam)),
+            );
         }
-        crate::assembly::append_core_defaults(&mut seams, r)?;
+        crate::assembly::append_core_defaults(&mut seams, visibilities, r)?;
         crate::assembly::bind_service(seams, r)
     }
 }

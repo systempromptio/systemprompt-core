@@ -12,7 +12,7 @@ use systemprompt_manifest::DisabledExtension;
 #[cfg(feature = "cli")]
 use systemprompt_extension::cli::{CommandClaim, KernelGrant};
 #[cfg(feature = "api")]
-use systemprompt_extension::router::{Allowance, BasePath, BaseRef};
+use systemprompt_extension::router::{Allowance, BasePath, BaseRef, ProvidedValue};
 
 #[derive(Debug, thiserror::Error)]
 pub enum CompositionError {
@@ -90,16 +90,27 @@ pub enum CompositionError {
     ServiceNotAdmitted { owner: ExtensionId, base: BasePath },
     #[cfg(feature = "api")]
     #[error(
-        "{owner} selects a protection layer, token gate, response contract, named body limit or \
-         the unthrottled rate at {base:?}, which only a core member may select"
+        "{owner} selects a protection layer, token gate, response contract, step-up, \
+         provided-value condition, named body limit or the unthrottled rate at {base:?}, which only \
+         a core member may select"
     )]
     SelectionByInstall { owner: ExtensionId, base: BasePath },
     #[cfg(feature = "api")]
     #[error(
-        "{owner} selects a protection layer, token gate, response contract, named body limit or \
-         the unthrottled rate at {base:?}, which it does not hold"
+        "{owner} selects a protection layer, token gate, response contract, step-up, \
+         provided-value condition, named body limit or the unthrottled rate at {base:?}, which it \
+         does not hold"
     )]
     SelectionOnUnownedBase { owner: ExtensionId, base: BasePath },
+    #[cfg(feature = "api")]
+    #[error(
+        "{owner} waits at {base:?} on the {value:?} value, whose conferral row it does not hold"
+    )]
+    ConditionRowUnheld {
+        owner: ExtensionId,
+        base: BasePath,
+        value: ProvidedValue,
+    },
     #[cfg(feature = "api")]
     #[error("{owner} declares a token gate at {base:?} that a route's verifier does not name")]
     TokenGateMismatch { owner: ExtensionId, base: BasePath },
@@ -109,8 +120,9 @@ pub enum CompositionError {
         prefix: &'static str,
     },
     #[error(
-        "{owner} gateway route selects a protection layer, token gate or response contract, or \
-         declares a named body limit or the unthrottled rate without core standing"
+        "{owner} gateway route selects a protection layer, token gate, response contract or \
+         step-up, waits on a provided value, or declares a named body limit or the unthrottled \
+         rate without core standing"
     )]
     GatewayRouteSelection { owner: ExtensionId },
     #[error("{owner} gateway route without conferral")]

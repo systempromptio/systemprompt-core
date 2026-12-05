@@ -4,9 +4,8 @@
 //! user holding one of `files.issues.triageRoles`; it is hidden from
 //! everyone else, and a report that no longer exists is hidden. Role
 //! membership is asked of the user-role audience resolver the `users`
-//! member provides, so files names no users type. The files member provides
-//! it as the `CoreSeam<dyn ResourceVisibility, IssueVisibility>` the
-//! notifications slot appends.
+//! member provides, so files names no users type. The files member
+//! contributes it to the visibility slot the notifications slot reads.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.

@@ -179,13 +179,13 @@ fn mount_layers(
     } else {
         RateLimitState::from_context(ctx)?
     };
-    let body_ceiling = ctx
+    let config = ctx
         .kernel()
         .state()
-        .get::<Arc<systemprompt_manifest::Config>>()?
-        .max_route_body_bytes;
+        .get::<Arc<systemprompt_manifest::Config>>()?;
     Ok(MountLayers {
-        body_ceiling,
+        body_ceiling: config.max_route_body_bytes,
+        ui_session: config.ui_session,
         reservations,
         limits,
         public: PublicContextMiddleware::new(),

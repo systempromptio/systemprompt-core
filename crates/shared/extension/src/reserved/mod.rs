@@ -1,9 +1,10 @@
 //! The reservation mechanism and the kernel's own rows.
 //!
 //! The rows are the reserved paths, the built-in gateway prefixes (the
-//! composition writes the member that holds each), the kernel's CLI paths and
-//! privileged shape, the conferral vocabulary and the host-sealed seeds an
-//! install may read.
+//! composition writes the member that holds each), the core-only types
+//! ([`KERNEL_CORE_ONLY_TYPES`]; the composition writes the one member that
+//! may provide each), the kernel's CLI paths and privileged shape, the
+//! conferral vocabulary and the host-sealed seeds an install may read.
 //!
 //! A reservation row names its holder by extension id. The kernel's own rows
 //! are held by [`KERNEL_OWNER`] and live here; every row a core member holds
@@ -29,8 +30,13 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+use std::any::TypeId;
+
 pub use http::Method;
+use systemprompt_models::auth::DynTokenRevocations;
 use systemprompt_models::modules::ApiPaths;
+
+use crate::router::{DynDocumentsKernel, DynGatewayOperations};
 
 mod cli;
 mod conferrals;
@@ -41,8 +47,9 @@ mod table;
 
 pub use cli::{KERNEL_CLI_PATHS, ReservedCliPath};
 pub use conferrals::{
-    ConferralName, HELD_CALL_LEDGER_ROW, INSTALL_CONFERRALS, InstallConferral, InstallProvider,
-    OWNER_REASSIGNMENTS_ROW, SIGNING_KEYS_ROW, SealedConferral, TOKEN_AUTHORITY_ROW,
+    ConditionRow, ConferralName, HELD_CALL_LEDGER_ROW, INSTALL_CONFERRALS, InstallConferral,
+    InstallProvider, OWNER_REASSIGNMENTS_ROW, SIGNING_KEYS_ROW, SealedConferral,
+    TOKEN_AUTHORITY_ROW,
 };
 pub use install_seeds::{INSTALL_SEEDS, InstallSeed, install_reads};
 pub use nesting::{nested_rows_are_bounded, nested_under_another_owner};
@@ -52,6 +59,12 @@ pub use table::{ReservationError, ReservationParts, Reservations};
 pub const WEB_ROOT_BASE_PATH: &str = "/";
 
 pub const KERNEL_OWNER: &str = "kernel";
+
+pub const KERNEL_CORE_ONLY_TYPES: [TypeId; 3] = [
+    TypeId::of::<DynTokenRevocations>(),
+    TypeId::of::<DynGatewayOperations>(),
+    TypeId::of::<DynDocumentsKernel>(),
+];
 
 /// A built-in gateway prefix and the core member that holds it; the
 /// composition writes one row per prefix of [`BUILTIN_GATEWAY_PREFIXES`].
@@ -65,6 +78,26 @@ impl GatewayPrefix {
     #[must_use]
     pub const fn new(owner: &'static str, prefix: &'static str) -> Self {
         Self { owner, prefix }
+    }
+}
+
+/// A type of [`KERNEL_CORE_ONLY_TYPES`] and the one core member that may
+/// provide or build it in a slot; the composition writes one row per type.
+#[derive(Debug, Clone, Copy)]
+pub struct CoreOnlyType {
+    pub type_id: TypeId,
+    pub type_name: fn() -> &'static str,
+    pub provider: &'static str,
+}
+
+impl CoreOnlyType {
+    #[must_use]
+    pub const fn of<T: ?Sized + 'static>(provider: &'static str) -> Self {
+        Self {
+            type_id: TypeId::of::<T>(),
+            type_name: std::any::type_name::<T>,
+            provider,
+        }
     }
 }
 

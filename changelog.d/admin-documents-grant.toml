@@ -17,3 +17,8 @@ text = "a share made inside a `DocumentActor::System` scope records `shared by <
 name = "systemprompt"
 section = "Added"
 text = "the reserved CLI path `admin documents`, held by `files-http` with the `CallerSession` grant and no claim."
+
+[[crate]]
+name = "systemprompt"
+section = "Breaking"
+text = "`admin documents` is a reserved CLI path held by `files-http`; an install command registered at `admin documents` or below it is refused at registry build. Move it to the install's own command group."

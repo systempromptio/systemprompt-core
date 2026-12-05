@@ -31,6 +31,7 @@ pub fn reservations_listing<'a>(core_ids: impl IntoIterator<Item = &'a str>) -> 
         cli: leaked(reference.cli().skip(KERNEL_CLI_PATHS.len()).copied()),
         gateway_prefixes: leaked(reference.gateway_prefixes().copied()),
         conferrals: leaked(reference.conferrals().copied()),
+        core_only: leaked(reference.core_only().copied()),
         install_providers: leaked(
             INSTALL_CONFERRALS
                 .iter()
@@ -42,6 +43,7 @@ pub fn reservations_listing<'a>(core_ids: impl IntoIterator<Item = &'a str>) -> 
                 }),
         ),
         core_ids: leaked(CORE_MEMBER_IDS.iter().copied().chain(unlisted)),
+        condition_rows: leaked(reference.condition_rows().copied()),
     })
 }
 

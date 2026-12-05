@@ -11,7 +11,8 @@
 //! documents live. `/{id}/live` is the document's live channel and
 //! `/{id}/collab/awareness` posts awareness; both work without an engine.
 //! Sharing, transfer, delete and agent-cap writes sit behind the RFC 9470
-//! step-up a person's UI session must meet (see `step_up.rs`).
+//! step-up a person's UI session must meet
+//! ([`require_recent_sign_in`](systemprompt_extension::router::require_recent_sign_in)).
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -51,7 +52,6 @@ mod requests;
 pub mod role_hold;
 mod schema;
 mod sharing;
-mod step_up;
 mod thumbnail;
 mod views;
 
@@ -74,6 +74,7 @@ use systemprompt_traits::BackgroundTasks;
 use systemprompt_traits::{DriveHeldWrites, DynContextDirectory, UserProvider};
 use systemprompt_users::UserRepository;
 
+use crate::http::host::FilesHttpHost;
 use crate::http::{FilesHttpRepositories, FilesHttpSettings, files_handles};
 
 pub use folders::folders_router;
@@ -92,7 +93,6 @@ pub struct DocumentsState {
     pub(crate) tokens: Arc<DocumentLinkTokens>,
     pub(crate) contexts: DynContextDirectory,
     pub(crate) ui_session: UiSessionConfig,
-    pub(crate) client_ip: systemprompt_extension::router::ClientIpResolver,
     pub(crate) thumbnails: Arc<ThumbnailCache>,
     pub(crate) held: Option<DriveHeldWrites>,
     #[cfg(feature = "collab")]
@@ -114,19 +114,15 @@ impl DocumentsState {
             return Ok(None);
         };
         let settings = state.resolved.get::<FilesHttpSettings>()?;
+        let host = state.resolved.get::<Arc<FilesHttpHost>>()?;
         Ok(Some(Self {
             service,
             uploads: Arc::clone(&handles.uploads),
-            users: state
-                .host
-                .users
-                .clone()
-                .ok_or(FilesSurfaceError::MissingUserProvider)?,
+            users: Arc::clone(&host.users),
             user_repository: Arc::clone(&state.resolved.get::<Arc<FilesHttpRepositories>>()?.users),
             tokens: state.resolved.get::<Arc<DocumentLinkTokens>>()?,
             contexts: Arc::clone(&handles.contexts),
             ui_session: settings.ui_session,
-            client_ip: Arc::clone(&state.host.client_ip),
             thumbnails: Arc::new(ThumbnailCache::new(THUMBNAIL_CACHE_BUDGET)),
             held: state.resolved.optional::<DriveHeldWrites>(),
             #[cfg(feature = "collab")]
@@ -168,7 +164,7 @@ fn step_up_of(
     move |route| {
         route.route_layer(axum::middleware::from_fn_with_state(
             ui_session,
-            step_up::require_recent_sign_in,
+            systemprompt_extension::router::require_recent_sign_in,
         ))
     }
 }
@@ -205,6 +201,7 @@ pub fn router(state: DocumentsState) -> Router {
     )
     .route("/", get(listing::list).post(items::create))
     .route("/import", post(import::import))
+    .route("/held-writes/check", post(role_hold::check))
     .route("/schema", get(schema::schema))
     .route(
         "/{id}",

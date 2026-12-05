@@ -12,7 +12,10 @@
 //! [`FilesHttpSettings`](crate::http::FilesHttpSettings) it copies out of the
 //! application configuration, and provides sealed the
 //! [`FilesHttpRepositories`](crate::http::FilesHttpRepositories) those routes
-//! read. The API keeps their layering: the two-stage token and user gates of
+//! read and, after governance, the
+//! [`FilesHttpHost`](crate::http::host::FilesHttpHost): the user provider and
+//! the client-address resolver, withheld when no user provider is provided. The
+//! API keeps their layering: the two-stage token and user gates of
 //! documents and uploads, the policies and the rate limits.
 //!
 //! With `cli` it contributes the `core files` group under the kernel's
@@ -78,7 +81,9 @@ mod surface {
 
     use systemprompt_manifest::Config;
 
+    use crate::http::documents::public_link::public_link_routes;
     use crate::http::drive::FilesDriveSurface;
+    use crate::http::host::files_http_host;
     use crate::http::issues::issues_routes;
     use crate::http::{FilesHttpRepositories, FilesHttpSettings, FilesHttpSurface};
 
@@ -100,7 +105,9 @@ mod surface {
             },
         )
         .provide_sealed(repositories)
-        .routes(issues_routes());
+        .provide_sealed_after_governance(files_http_host)
+        .routes(issues_routes())
+        .routes(public_link_routes());
     }
 
     fn repositories(r: &Resolved<'_>) -> Result<Arc<FilesHttpRepositories>, ProvideError> {

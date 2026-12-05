@@ -50,6 +50,8 @@ use systemprompt_traits::{
     MemberCipher, ShareTokenSigner,
 };
 
+use crate::router::ProvidedValue;
+
 /// The name of a sealed conferral row.
 ///
 /// A provider declares its provide under it and the composition's table
@@ -91,6 +93,24 @@ impl SealedConferral {
             row: row.as_str(),
             provider,
             holder,
+        }
+    }
+}
+
+/// The sealed conferral row the composition binds a provided-value mount
+/// condition to: the set is mounted only while that row's value is provided.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ConditionRow {
+    pub value: ProvidedValue,
+    pub row: &'static str,
+}
+
+impl ConditionRow {
+    #[must_use]
+    pub const fn new(value: ProvidedValue, row: ConferralName) -> Self {
+        Self {
+            value,
+            row: row.as_str(),
         }
     }
 }

@@ -12,10 +12,10 @@
 //! `ServicesRefresh` handle, so a console that authorises a caller by its own
 //! rule can run the services refresh in-process. The routes that moved here
 //! from the server's own mount (the webhook, the event streams, the
-//! tool-execution lookup, the services-tree sync, the OAuth, SSO, session and
-//! issue routes, and the web-root sets of the well-known agent cards and the
-//! passkey-link page) never carried either extension and are placed without
-//! them; the content routes at the web root keep both.
+//! tool-execution lookup, the services-tree sync, the OAuth, SSO, session,
+//! issue and public-link routes, and the web-root sets of the well-known agent
+//! cards and the passkey-link page) never carried either extension and are
+//! placed without them; the content routes at the web root keep both.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -41,6 +41,7 @@ const UNDECORATED_BASES: &[BaseRef] = &[
     BaseRef::Path(BasePath::Api(ApiBase::Sso)),
     BaseRef::Path(BasePath::Api(ApiBase::CoreUsers)),
     BaseRef::Path(BasePath::Api(ApiBase::Issues)),
+    BaseRef::Path(BasePath::Api(ApiBase::PublicDocumentLinks)),
 ];
 
 const UNDECORATED_AT: &[(BaseRef, RouteGroup)] = &[

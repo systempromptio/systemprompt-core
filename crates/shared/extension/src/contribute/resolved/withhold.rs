@@ -1,5 +1,6 @@
-//! Which provider a sealed value's reader is checked against, and whether an
-//! install-scoped resolution withholds it.
+//! Which provider a value was provided by, which provider a sealed value's
+//! reader is checked against, and whether an install-scoped resolution
+//! withholds it.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -10,6 +11,12 @@ use systemprompt_identifiers::ExtensionId;
 use systemprompt_provider_contracts::DependencyProvider;
 
 use crate::reserved::{KERNEL_OWNER, install_reads};
+
+impl super::Resolved<'_> {
+    pub(crate) fn provider_id_of<T: Send + Sync + 'static>(&self) -> Option<&str> {
+        provider_id(self.state.provider_of::<T>())
+    }
+}
 
 pub(super) fn provider_id(provider: Option<&DependencyProvider>) -> Option<&str> {
     match provider {

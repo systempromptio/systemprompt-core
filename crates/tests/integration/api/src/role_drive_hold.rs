@@ -457,6 +457,7 @@ async fn a_planted_write_route_refuses_a_role_and_serves_a_read() -> Result<()> 
 
 #[test]
 fn the_mapped_routes_are_the_held_writes_and_nothing_else() {
+    assert_eq!(MAPPED.len(), 5);
     for (verb, route) in MAPPED {
         let method = Method::from_bytes(verb.as_bytes()).expect("a method");
         assert!(is_mapped(&method, route), "{verb} {route}");

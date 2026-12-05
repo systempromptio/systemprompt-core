@@ -99,7 +99,7 @@ impl HeldTarget {
 /// Both sides serialise this one type, so the digest of the input the owner
 /// allowed and the digest of the write a route is asked to run are taken over
 /// the same JSON. Its held target is [`ENGINE_SERVER`] and the write's tool.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case")]
 pub enum DriveWrite {
     Trash {

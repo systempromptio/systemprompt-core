@@ -4,8 +4,10 @@
 //! contract, named body limit or the unthrottled rate; any of them only at a
 //! base it holds, or over routes that each lie in a row it holds
 //! (`holds_routes`: the most specific reserved row covering the base, or each
-//! route's full path, is its own); and a token gate only over routes whose
-//! handler-verified policy names the gate's verifier.
+//! route's full path, is its own); a token gate only over routes whose
+//! handler-verified policy names the gate's verifier; and a provided-value
+//! condition only when the conferral row the table binds it to names the set's
+//! owner as holder.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -13,7 +15,7 @@
 use systemprompt_extension::StandingTag;
 use systemprompt_extension::admitted::AdmittedRouteSet;
 use systemprompt_extension::reserved::Reservations;
-use systemprompt_extension::router::{BasePath, holds_routes};
+use systemprompt_extension::router::{BasePath, holds_routes, unheld_condition};
 
 use crate::services::middleware::MountError;
 
@@ -37,6 +39,13 @@ pub(super) fn recheck_selection(
         return Err(MountError::SelectionOnUnownedBase {
             base,
             owner: owner(),
+        });
+    }
+    if let Some(value) = unheld_condition(table, set.conditions(), admitted.owner.as_str()) {
+        return Err(MountError::ConditionRowUnheld {
+            base,
+            owner: owner(),
+            value,
         });
     }
     if let Some(gate) = set.token_gate()

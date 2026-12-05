@@ -43,24 +43,24 @@ use super::role_held_calls::{self, Ledger, mount, session};
 const ROLE_REFUSAL: &str = "a remote role's credential does not reach this route";
 const POLICY_REFUSAL: &str = "agent_forbidden";
 
-struct Mounted {
-    app: Router,
-    ledger: Ledger,
-    owner: AuthedFixture,
+pub(super) struct Mounted {
+    pub(super) app: Router,
+    pub(super) ledger: Ledger,
+    pub(super) owner: AuthedFixture,
 }
 
-struct Answer {
-    status: StatusCode,
-    headers: HeaderMap,
-    text: String,
+pub(super) struct Answer {
+    pub(super) status: StatusCode,
+    pub(super) headers: HeaderMap,
+    pub(super) text: String,
 }
 
 impl Answer {
-    fn json(&self) -> Value {
+    pub(super) fn json(&self) -> Value {
         serde_json::from_str(&self.text).unwrap_or(Value::Null)
     }
 
-    fn error_key(&self) -> String {
+    pub(super) fn error_key(&self) -> String {
         self.json()["error_key"]
             .as_str()
             .unwrap_or_default()
@@ -68,16 +68,16 @@ impl Answer {
     }
 }
 
-struct Sent<'a> {
-    method: Method,
-    path: String,
-    held: Option<&'a CallId>,
+pub(super) struct Sent<'a> {
+    pub(super) method: Method,
+    pub(super) path: String,
+    pub(super) held: Option<&'a CallId>,
     // JSON: the request body, when the route takes one.
-    body: Option<Value>,
+    pub(super) body: Option<Value>,
 }
 
 impl Sent<'_> {
-    fn bare(method: Method, path: String) -> Self {
+    pub(super) fn bare(method: Method, path: String) -> Self {
         Self {
             method,
             path,
@@ -87,7 +87,7 @@ impl Sent<'_> {
     }
 }
 
-async fn mounted(label: &str) -> Result<Mounted> {
+pub(super) async fn mounted(label: &str) -> Result<Mounted> {
     let bootstrap = ensure_test_bootstrap();
     let pool = test_db_pool().await;
     let mut config = fixture_config(&bootstrap.database_url);
@@ -111,11 +111,11 @@ async fn mounted(label: &str) -> Result<Mounted> {
     Ok(Mounted { app, ledger, owner })
 }
 
-async fn role_bearer(owner: &AuthedFixture, context_id: &ContextId) -> Result<JwtToken> {
+pub(super) async fn role_bearer(owner: &AuthedFixture, context_id: &ContextId) -> Result<JwtToken> {
     seed_purpose_bound_session(&test_db_pool().await, owner, role_purpose(context_id)).await
 }
 
-async fn call(app: &Router, bearer: &JwtToken, sent: Sent<'_>) -> Result<Answer> {
+pub(super) async fn call(app: &Router, bearer: &JwtToken, sent: Sent<'_>) -> Result<Answer> {
     let mut builder = Request::builder()
         .method(sent.method)
         .uri(sent.path)
@@ -144,12 +144,12 @@ async fn call(app: &Router, bearer: &JwtToken, sent: Sent<'_>) -> Result<Answer>
     })
 }
 
-fn document_path(uri: &str) -> String {
+pub(super) fn document_path(uri: &str) -> String {
     let rest = if uri == "/" { "" } else { uri };
     format!("{}{rest}", ApiPaths::DOCUMENTS)
 }
 
-async fn create(mounted: &Mounted) -> Result<Value> {
+pub(super) async fn create(mounted: &Mounted) -> Result<Value> {
     let body = json!({
         "template_id": "blank-markdown",
         "name": format!("mounted-{}.md", uuid::Uuid::new_v4().simple()),
@@ -163,7 +163,7 @@ async fn create(mounted: &Mounted) -> Result<Value> {
     Ok(created.json())
 }
 
-fn id_and_head(created: &Value) -> (String, String) {
+pub(super) fn id_and_head(created: &Value) -> (String, String) {
     (
         created["document"]["id"]
             .as_str()
@@ -176,7 +176,7 @@ fn id_and_head(created: &Value) -> (String, String) {
     )
 }
 
-async fn send_write(
+pub(super) async fn send_write(
     mounted: &Mounted,
     bearer: &JwtToken,
     write: &Write,
@@ -253,7 +253,7 @@ fn anchored(mut write: Write, node: &str) -> Write {
     write
 }
 
-async fn unchanged(mounted: &Mounted, created: &Value) -> Result<()> {
+pub(super) async fn unchanged(mounted: &Mounted, created: &Value) -> Result<()> {
     let (id, head) = id_and_head(created);
     let read = call(
         &mounted.app,

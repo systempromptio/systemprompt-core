@@ -3,11 +3,12 @@
 //!
 //! Each def's shape is a gateway-route shape its owner holds at the claim, a
 //! def at the own-prefixes claim lies under a built-in prefix its owner holds,
-//! and a gateway route selects no protection layer, token gate or response
-//! contract, and declares a named body limit or the unthrottled rate only
-//! when its owner is core. A declaration at the own-prefixes claim is refused
-//! outright, after its defs are checked against the built-in prefixes: the
-//! gateway has no word yet that confines and verifies such a route.
+//! and a gateway route selects no protection layer, token gate, response
+//! contract or step-up and waits on no provided value, and declares a named
+//! body limit or the unthrottled rate only when its owner is core. A
+//! declaration at the own-prefixes claim is refused outright, after its defs
+//! are checked against the built-in prefixes: the gateway has no word yet that
+//! confines and verifies such a route.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -38,6 +39,7 @@ pub(super) fn recheck_gateway_route(
     };
     let base = BaseRef::Gateway(path);
     if route.decl.router.selects_anything()
+        || route.decl.router.waits_on_provided()
         || (route.decl.router.selects_core_only() && standing != StandingTag::Core)
     {
         return Err(MountError::GatewayRouteSelection {

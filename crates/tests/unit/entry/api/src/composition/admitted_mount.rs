@@ -75,6 +75,7 @@ pub(super) async fn layers() -> MountLayers {
         bearer: None,
         guards: ProtectionGuards::default(),
         body_ceiling: systemprompt_manifest::profile::DEFAULT_MAX_ROUTE_BODY_BYTES,
+        ui_session: systemprompt_manifest::profile::UiSessionConfig::default(),
     }
 }
 
@@ -100,11 +101,11 @@ async fn mount(owner: &str, serves: &dyn Fn(RouteGroup) -> bool) -> Result<Route
 }
 
 pub(super) fn kernel() -> Kernel {
-    Kernel::new(
-        Arc::new(StubDb),
-        BackgroundTasks::new(),
-        Dependencies::default(),
-    )
+    kernel_with(Dependencies::default())
+}
+
+pub(super) fn kernel_with(state: Dependencies) -> Kernel {
+    Kernel::new(Arc::new(StubDb), BackgroundTasks::new(), state)
 }
 
 async fn status(router: Router) -> StatusCode {

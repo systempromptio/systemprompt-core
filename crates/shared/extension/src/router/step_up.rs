@@ -1,13 +1,13 @@
-//! RFC 9470 step-up for the high-impact document and folder routes: sharing
-//! (grant create and revoke, revoke-all, granting an access request),
-//! transfer, delete, and setting an agent cap.
+//! The RFC 9470 recent sign-in check the API mount applies innermost on a
+//! route that selects [`StepUp::RecentSignIn`](super::StepUp).
 //!
-//! A person's UI session whose sign-in is older than the profile's
+//! A person's UI session whose sign-in is older than the window's
 //! [`UiSessionConfig::step_up_max_age_secs`] is answered `401` with
 //! `WWW-Authenticate: Bearer error="insufficient_user_authentication"` and that
 //! `max_age`, so its client sends the person through the sign-in again. A
 //! browser session and an agent pass through: the browser session is bound to
-//! the site's own pages and an agent is governed by its document policy.
+//! the site's own pages and an agent is governed by its own policy. A request
+//! that carries no authenticated context is refused `401`.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -19,9 +19,9 @@ use axum::response::{IntoResponse, Response};
 use systemprompt_manifest::profile::UiSessionConfig;
 use systemprompt_models::RequestContext;
 
-use crate::http::error::ApiHttpError;
+use super::ApiHttpError;
 
-pub(super) async fn require_recent_sign_in(
+pub async fn require_recent_sign_in(
     State(ui_session): State<UiSessionConfig>,
     request: Request,
     next: Next,

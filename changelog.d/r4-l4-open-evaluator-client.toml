@@ -27,3 +27,13 @@ text = "`ManagedRepository::{consumer_installation_plan, record_consumer_receipt
 name = "systemprompt-marketplace-entry"
 section = "Breaking"
 text = "`http::managed::consumer::instance_serves` takes `&EvaluatorClient`."
+
+[[crate]]
+name = "systemprompt-manifest"
+section = "Breaking"
+text = "`HostOwnedDeclaration` gains the public field `skill_layout: SkillLayout`; a struct literal sets it (`SkillLayout::default()` is `claude`)."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Breaking"
+text = "`HostCatalog::is_reserved` also refuses an id equal to the wire name of a named evaluator client (such as `open-code`) that is not a bridge host id, so a host-owned declaration with that id is refused with `HostCatalogError::Reserved`. Rename the declared host."

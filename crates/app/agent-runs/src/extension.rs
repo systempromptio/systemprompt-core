@@ -13,13 +13,11 @@
 //! ([`HeldCalls`], sealed and conferred on the kernel under its reserved
 //! row, so no other member can provide it, and conferred on the files
 //! surface as the document routes' `DriveHeldWrites` under its own row) and
-//! their timeout job, the held-call and session visibility the notifications
-//! slot appends for the owner notice
-//! ([`HeldCallVisibility`](crate::approvals::HeldCallVisibility)),
+//! their timeout job, the held-call and session visibility it contributes to
+//! the [`VisibilitySlot`] for the owner notice ([`HeldCallVisibility`]),
 //! scheduled sessions ([`ScheduleService`](crate::schedules::ScheduleService)),
-//! their fire job and the schedule visibility the notifications slot appends
-//! for a failed fire's notice
-//! ([`ScheduleVisibility`](crate::schedules::ScheduleVisibility)), and the
+//! their fire job and the schedule visibility it contributes to the same slot
+//! for a failed fire's notice ([`ScheduleVisibility`]), and the
 //! `Remote` runtime ([`RemoteRunHandler`], [`RemoteSessions`] as the node's
 //! [`DynSessionRuntime`]). The `Remote` launcher is the composition's
 //! [`DynRoleLauncher`]; a node provided none refuses `Remote` starts.
@@ -50,6 +48,7 @@ use std::sync::Arc;
 
 use systemprompt_config::paths::AppPaths;
 use systemprompt_database::DbPool;
+use systemprompt_extension::VisibilitySlot;
 use systemprompt_extension::prelude::*;
 use systemprompt_extension::reserved::HELD_CALL_LEDGER_ROW;
 use systemprompt_extension::revision_bundles::DynRevisionBundleSource;
@@ -60,7 +59,7 @@ use systemprompt_oauth::repository::OAuthRepositories;
 use systemprompt_security::keys::SigningKeys;
 use systemprompt_traits::{DynAgentRunLauncher, RunnerService};
 
-use crate::approvals::{ApprovalService, ApprovalTimeoutJob, HeldCalls};
+use crate::approvals::{ApprovalService, ApprovalTimeoutJob, HeldCallVisibility, HeldCalls};
 use crate::contract::{RunOriginSlot, RunOrigins};
 use crate::launcher::RepositoryRunLauncher;
 use crate::remote::{
@@ -70,7 +69,7 @@ use crate::remote::{
 use crate::repository::AgentRunRepository;
 use crate::retention::{AgentRunDirsCleanupJob, AgentRunRetention};
 use crate::runner::{AgentRunnerService, AgentRunnerSources, a2a_origin};
-use crate::schedules::SessionScheduleJob;
+use crate::schedules::{ScheduleVisibility, SessionScheduleJob};
 use crate::sessions::{DynSessionRuntime, SessionRepository, SessionService};
 
 const DRIVE_HELD_WRITES_ROW: ConferralName = ConferralName::new("drive-held-writes");
@@ -91,6 +90,15 @@ impl Extension for AgentRunsExtension {
         schemas(c);
         remote(c);
         c.slot::<RunOriginSlot>().origin(a2a_origin());
+        c.slot::<VisibilitySlot>()
+            .seam(
+                HeldCallVisibility::KINDS,
+                crate::provides::held_call_visibility,
+            )
+            .seam(
+                ScheduleVisibility::KINDS,
+                crate::provides::schedule_visibility,
+            );
         c.migrations(extension_migrations!())
             .provide(
                 |r: &Resolved<'_>| -> Result<AgentRunRepository, ProvideError> {
@@ -108,8 +116,6 @@ impl Extension for AgentRunsExtension {
                 .admitting_device_sessions(admit))
             })
             .provide(crate::provides::approval_service)
-            .provide(crate::provides::held_call_visibility)
-            .provide(crate::provides::schedule_visibility)
             .provide_conferred(HELD_CALL_LEDGER_ROW, HeldCalls::provide)
             .provide_conferred(DRIVE_HELD_WRITES_ROW, HeldCalls::provide_drive_writes)
             .provide(

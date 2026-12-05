@@ -92,6 +92,7 @@ async fn layers() -> MountLayers {
         bearer: None,
         guards: ProtectionGuards::default(),
         body_ceiling: CEILING,
+        ui_session: systemprompt_manifest::profile::UiSessionConfig::default(),
     }
 }
 

@@ -51,6 +51,7 @@ const LIVE_TOOL: &str = r#"{"server":"crm","tool":"lookup"}"#;
 const FACT_NOTE: &str = r#"{"reason":"sweep"}"#;
 const CONTROL: &str = r#"{"command":{"kind":"cancel"}}"#;
 const DECISION: &str = r#"{"decision":{"kind":"allow"}}"#;
+const HELD_CHECK: &str = r#"{"op":"rename","document_id":"$ID","name":"sweep.md"}"#;
 
 fn context_event(_context: &str) -> String {
     serde_json::to_string(&systemprompt_models::ContextEvent::System(
@@ -64,6 +65,7 @@ pub(super) const OWNED: &[Row] = &[
     owned(DOC, "GET", r#""/""#, Documents, Listing, Empty),
     owned(DOC, "POST", r#""/""#, Documents, Create, Json("{}")),
     owned(DOC, "POST", r#""/import""#, Documents, Create, Json("{}")),
+    owned(DOC, "POST", r#""/held-writes/check""#, Documents, NotFound, Json(HELD_CHECK)),
     owned(DOC, "GET", r#""/{id}""#, Documents, NotFound, Empty),
     owned(DOC, "HEAD", r#""/{id}""#, Documents, NotFound, Empty),
     owned(DOC, "PATCH", r#""/{id}""#, Documents, NotFound, Json(r#"{"name":"renamed.md"}"#)),

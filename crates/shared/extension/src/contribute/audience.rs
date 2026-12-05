@@ -6,9 +6,10 @@
 //! nothing. Admission drops a disabled member's factories before any runs.
 //! The kernel then builds [`AudienceResolvers`] once, after every provide
 //! and before any slot: each admitted member's factories are called against
-//! the resolved state, in composition order, and the user-role resolver the
-//! `users` member provides (`CoreSeam<dyn NotificationAudienceResolver,
-//! RoleAudience>`) is appended last. The value is
+//! the resolved state, in composition order, and the user-role resolver a core
+//! member provides (`CoreSeam<dyn NotificationAudienceResolver,
+//! RoleAudience>`) is appended last, under the id of the member that provided
+//! it. The value is
 //! inserted as `Arc<AudienceResolvers>`; the notifications and brain slots
 //! both read that one set, so one registration serves both. A subject no
 //! resolver in the set handles is withheld by its reader. A factory that
@@ -38,13 +39,16 @@ use systemprompt_identifiers::{ExtensionId, UserId};
 use systemprompt_models::notifications::AudienceSubject;
 use systemprompt_traits::CoreSeam;
 use systemprompt_traits::authz::RESERVED_SUBJECT_DIMENSIONS;
-use systemprompt_traits::core_seam::{CoreSeamKind, RoleAudience};
+use systemprompt_traits::core_seam::RoleAudience;
 
 use super::{Contributions, Factory, Resolved, SlotError, StandingTag, build_factories};
 use crate::admitted::BuiltState;
 use crate::notifications::{Membership, NotificationAudienceError, NotificationAudienceResolver};
+use crate::reserved::KERNEL_OWNER;
 
 const POINT: &str = "audiences";
+
+type RoleSeam = CoreSeam<dyn NotificationAudienceResolver, RoleAudience>;
 
 /// One resolver offered to the set, with its member and that member's
 /// admitted standing.
@@ -75,11 +79,9 @@ impl AudienceResolvers {
                 resolver,
             }));
         }
-        if let Some(roles) =
-            r.optional::<CoreSeam<dyn NotificationAudienceResolver, RoleAudience>>()
-        {
+        if let Some(roles) = r.optional::<RoleSeam>() {
             contributed.push(AudienceEntry {
-                owner: ExtensionId::new(RoleAudience::OWNER),
+                owner: ExtensionId::new(r.provider_id_of::<RoleSeam>().unwrap_or(KERNEL_OWNER)),
                 standing: StandingTag::Core,
                 resolver: roles.seam(),
             });

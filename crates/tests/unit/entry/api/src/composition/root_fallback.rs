@@ -54,6 +54,7 @@ async fn layers() -> MountLayers {
         bearer: None,
         guards: ProtectionGuards::default(),
         body_ceiling: systemprompt_manifest::profile::DEFAULT_MAX_ROUTE_BODY_BYTES,
+        ui_session: systemprompt_manifest::profile::UiSessionConfig::default(),
     }
 }
 
