@@ -141,15 +141,8 @@ impl TokenIssuanceOrchestrator<'_> {
             self.config,
         )?;
 
-        if let Some(device_key) = repo
-            .refresh_token_device_key(&refresh_token, &client_id)
-            .await?
-        {
-            self.require_device_link(&device_key, &refresh_token)
-                .await?;
-            self.require_device_possession(&device_key, request.device_pat.as_deref())
-                .await?;
-        }
+        self.require_refresh_device(&refresh_token, &client_id, request.device_pat.as_deref())
+            .await?;
 
         let consumed = repo
             .consume_refresh_token(&refresh_token, &client_id)
@@ -195,6 +188,24 @@ impl TokenIssuanceOrchestrator<'_> {
         );
 
         Ok(token_response)
+    }
+
+    async fn require_refresh_device(
+        &self,
+        refresh_token: &RefreshTokenId,
+        client_id: &ClientId,
+        device_pat: Option<&str>,
+    ) -> IssuanceResult<()> {
+        if let Some(device_key) = self
+            .repo()
+            .refresh_token_device_key(refresh_token, client_id)
+            .await?
+        {
+            self.require_device_link(&device_key, refresh_token).await?;
+            self.require_device_possession(&device_key, device_pat)
+                .await?;
+        }
+        Ok(())
     }
 }
 

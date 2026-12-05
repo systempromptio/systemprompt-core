@@ -78,7 +78,7 @@ struct Builder {
 }
 
 impl Builder {
-    fn locate(&mut self, event: &Event<'_>, range: &Range<usize>) {
+    const fn locate(&mut self, event: &Event<'_>, range: &Range<usize>) {
         let starts = matches!(event, Event::Start(_));
         let opens = matches!(
             event,

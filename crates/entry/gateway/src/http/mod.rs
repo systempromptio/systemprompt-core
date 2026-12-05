@@ -164,7 +164,7 @@ pub fn consumer_catalog(r: &Resolved<'_>) -> Result<DynConsumerCatalog, ProvideE
 }
 
 fn bridge_state(
-    resolved: &systemprompt_extension::prelude::Resolved<'_>,
+    resolved: &Resolved<'_>,
     own: &GatewayHttpRepositories,
     host: &GatewayHostHandles,
 ) -> Result<Option<BridgeRouteState>, GatewaySurfaceError> {

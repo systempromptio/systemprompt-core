@@ -159,14 +159,16 @@ pub(super) fn refuse_unlisted_core_members(
     built: &BuiltState,
     reservations: Reservations,
 ) -> Result<(), KernelError> {
-    match built.members().find(|member| {
-        member.standing == StandingTag::Core && !reservations.is_core_id(member.owner.as_str())
-    }) {
-        Some(member) => Err(KernelError::UnlistedCoreMember {
-            owner: member.owner.clone(),
-        }),
-        None => Ok(()),
-    }
+    built
+        .members()
+        .find(|member| {
+            member.standing == StandingTag::Core && !reservations.is_core_id(member.owner.as_str())
+        })
+        .map_or(Ok(()), |member| {
+            Err(KernelError::UnlistedCoreMember {
+                owner: member.owner.clone(),
+            })
+        })
 }
 
 pub(super) fn gateway_guards(
