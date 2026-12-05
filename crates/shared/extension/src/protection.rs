@@ -98,6 +98,7 @@ impl RateBudget {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum SharedRateScope {
     Documents,
+    ConsumerEvidence,
 }
 
 impl SharedRateScope {
@@ -105,6 +106,7 @@ impl SharedRateScope {
     pub const fn scope(self) -> &'static str {
         match self {
             Self::Documents => "documents",
+            Self::ConsumerEvidence => "consumer_evidence",
         }
     }
 
@@ -112,6 +114,7 @@ impl SharedRateScope {
     pub const fn budget(self) -> RateBudget {
         match self {
             Self::Documents => RateBudget::Content,
+            Self::ConsumerEvidence => RateBudget::PerSecond(10),
         }
     }
 
@@ -119,6 +122,7 @@ impl SharedRateScope {
     pub const fn label(self) -> &'static str {
         match self {
             Self::Documents => "shared:documents",
+            Self::ConsumerEvidence => "shared:consumer_evidence",
         }
     }
 }
