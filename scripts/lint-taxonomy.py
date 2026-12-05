@@ -17,8 +17,8 @@ user's machine or phone and never into an instance. The gate refuses:
   4. A crate in the production closure of the `device:mobile` crate (every
      feature of that crate enabled, optional dependencies counted only when an
      enabled feature turns them on) outside `device:device`,
-     `device:harness`, `device:screens`, the shared-layer `device:remote`
-     crates and the non-device shared crates.
+     `device:harness`, `device:screens`, `device:remote` and the non-device
+     shared crates.
   5. A workspace package with no unit row (a row listed twice fails to parse).
   6. The product brands `dynwork` and `dynapps`, in any case, in a tracked
      source file of core: under a `src` or `schema` directory, a `build.rs`
@@ -66,8 +66,7 @@ FACADE = "facade"
 DEVICE_PREFIX = "device:"
 VIEW_UNITS = ("device:screens", "device:theme")
 PHONE_UNIT = "device:mobile"
-PHONE_UNITS = (PHONE_UNIT, "device:device", "device:harness", "device:screens")
-SHARED_PHONE_UNITS = ("device:remote",)
+PHONE_UNITS = (PHONE_UNIT, "device:device", "device:harness", "device:screens", "device:remote")
 SERVER_SHARED = ("systemprompt-extension", "systemprompt-manifest")
 BRANDS = re.compile(r"dynwork|dynapps", re.IGNORECASE)
 HOST_WORD = "harness"
@@ -143,7 +142,7 @@ def phone_rule(pkgs, units):
         unit = units.get(name, "")
         if unit in PHONE_UNITS:
             return True
-        return layer[name] == SHARED and (unit in SHARED_PHONE_UNITS or not unit.startswith(DEVICE_PREFIX))
+        return layer[name] == SHARED and not unit.startswith(DEVICE_PREFIX)
 
     refused = set()
     for phone in phones:

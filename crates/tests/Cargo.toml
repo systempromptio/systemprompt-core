@@ -50,7 +50,6 @@ members = [
     "unit/shared/theme",
     "unit/shared/screens",
     "unit/shared/remote-wire",
-    "unit/shared/remote",
     # Unit tests - infra layer
     "unit/infra/cloud",
     "unit/infra/config",
@@ -63,6 +62,7 @@ members = [
     "unit/infra/security/authz",
     "unit/infra/device",
     "unit/infra/update",
+    "unit/infra/remote",
     # Unit tests - domain layer
     "unit/domain/agent",
     "unit/domain/ai",
@@ -332,7 +332,7 @@ systemprompt-template-provider = { path = "../shared/template-provider", feature
 systemprompt-theme = { path = "../shared/theme" }
 systemprompt-screens = { path = "../shared/screens" }
 systemprompt-remote-wire = { path = "../shared/remote-wire" }
-systemprompt-remote = { path = "../shared/remote" }
+systemprompt-remote = { path = "../infra/remote" }
 systemprompt-database = { path = "../infra/database" }
 systemprompt-logging = { path = "../infra/logging" }
 opentelemetry-proto = { version = "0.33", default-features = false, features = ["gen-tonic-messages", "trace", "logs", "metrics"] }
