@@ -12,7 +12,7 @@ use systemprompt_identifiers::error::IdValidationError;
 use systemprompt_models::api::ApiError;
 use systemprompt_models::sessions::{
     APPROVAL_POLICY_DENIED, REMOTE_NODE_AT_LIMIT, REMOTE_NOT_RUNNING, REMOTE_OTHER_NODE,
-    REMOTE_STATE_LOST, REMOTE_USER_AT_LIMIT,
+    REMOTE_STATE_LOST, REMOTE_USER_AT_LIMIT, SESSION_ALLOW_UNAVAILABLE,
 };
 
 const APPROVAL_INPUT_CHANGED: &str = "approval_input_changed";
@@ -128,6 +128,10 @@ fn sessions_error(error: SessionsError) -> ApiError {
         },
         SessionsError::ApprovalInputChanged(_) => {
             ApiError::forbidden(error.to_string()).with_error_key(APPROVAL_INPUT_CHANGED)
+        },
+        SessionsError::SessionAllowUnavailable(_) => {
+            ApiError::validation_error(error.to_string(), Vec::new())
+                .with_error_key(SESSION_ALLOW_UNAVAILABLE)
         },
         SessionsError::ApprovalHeldElsewhere(_) => ApiError::conflict(error.to_string()),
         SessionsError::SessionLive(_) => {

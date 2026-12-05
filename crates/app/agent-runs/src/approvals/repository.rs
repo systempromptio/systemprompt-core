@@ -15,7 +15,8 @@
 //! only when the approval decider recorded it for its requester, and only
 //! until the session ends (completed, cancelled or failed; a released or idle
 //! session keeps its grants). It is read with its seal, which the ledger
-//! verifies before it honours the grant.
+//! verifies before it honours the grant. A remote role's Drive write is never
+//! answered by a standing grant: its owner decides each write.
 //!
 //! A held call belongs to the session recorded on its approval row
 //! (`approval_requests.context_id`), which only the instance sets: when it
@@ -36,6 +37,7 @@ use sqlx::PgPool;
 use systemprompt_database::DbPool;
 use systemprompt_governance::policy::ApprovalStatus;
 use systemprompt_identifiers::{CallId, ContextId, McpServerId, McpToolName, UserId};
+use systemprompt_models::sessions::DriveWrite;
 
 use crate::sessions::{SessionsError, SessionsResult};
 
@@ -201,6 +203,9 @@ impl ApprovalLinkRepository {
         &self,
         scope: &HeldCallScope<'_>,
     ) -> SessionsResult<Vec<StandingAllow>> {
+        if DriveWrite::is_engine_tool(scope.server, scope.tool) {
+            return Ok(Vec::new());
+        }
         let rows = sqlx::query!(
             r#"
             SELECT a.call_id AS "call_id!: CallId",

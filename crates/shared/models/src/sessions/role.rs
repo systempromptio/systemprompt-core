@@ -20,10 +20,9 @@
 //! with the write as its input, and the request it then sends to the document
 //! routes names the held call in the [`HELD_CALL_HEADER`] header. The route
 //! rebuilds the same `DriveWrite` from the request, and the held-call ledger
-//! admits it only when the two digests match. An owner's allow for the session
-//! of a Drive write reaches the role as an allow once
-//! ([`RemoteReply::of_outcome`]), so the role asks before every write and
-//! each names a held call the route can spend.
+//! admits it only when the two digests match. A Drive write is allowed once
+//! only: an allow for the session of one is refused, so the role asks before
+//! every write and each names a held call the route can spend.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -166,7 +165,12 @@ impl DriveWrite {
 
     #[must_use]
     pub fn is_engine_write(target: &HeldTarget) -> bool {
-        target.server.as_str() == ENGINE_SERVER && Self::TOOLS.contains(&target.tool.as_str())
+        Self::is_engine_tool(&target.server, &target.tool)
+    }
+
+    #[must_use]
+    pub fn is_engine_tool(server: &McpServerId, tool: &McpToolName) -> bool {
+        server.as_str() == ENGINE_SERVER && Self::TOOLS.contains(&tool.as_str())
     }
 }
 
@@ -245,14 +249,9 @@ pub enum RemoteReply {
 
 impl RemoteReply {
     #[must_use]
-    pub fn of_outcome(outcome: &ApprovalOutcome, target: Option<&HeldTarget>) -> Self {
+    pub fn of_outcome(outcome: &ApprovalOutcome) -> Self {
         match outcome {
             ApprovalOutcome::Allowed => Self::Once,
-            ApprovalOutcome::AllowedForSession
-                if target.is_some_and(DriveWrite::is_engine_write) =>
-            {
-                Self::Once
-            },
             ApprovalOutcome::AllowedForSession => Self::Always,
             ApprovalOutcome::Denied { feedback } => Self::Reject {
                 feedback: feedback.clone(),

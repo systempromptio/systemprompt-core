@@ -23,7 +23,7 @@ use systemprompt_governance::policy::{ApprovalRepository, ApprovalRequest, Appro
 use systemprompt_identifiers::{CallId, UserId};
 use systemprompt_models::sessions::{
     ApprovalDecisionResponse, ApprovalOutcome, ApprovalSession, ApprovalView, DecisionRecording,
-    HeldTarget, PendingApprovals, PolicyWidening,
+    PendingApprovals, PolicyWidening,
 };
 use systemprompt_users::UserRepository;
 
@@ -32,6 +32,7 @@ use crate::sessions::service::summary_of;
 use crate::sessions::{
     SessionRepository, SessionRow, SessionService, SessionsError, SessionsResult,
 };
+use granted::{SessionAllow, held_target, session_allow};
 
 mod decider;
 mod direct;
@@ -222,10 +223,9 @@ impl ApprovalService {
             .links
             .find_held(&request.call_id)
             .await?
-            .and_then(|held| match (held.mcp_server, held.mcp_tool) {
-                (Some(server), Some(tool)) => Some(HeldTarget { server, tool }),
-                _ => None,
-            });
+            .as_ref()
+            .and_then(held_target);
+        let offers = session_allow(session, request, target.as_ref())? == SessionAllow::Granted;
         Ok(ApprovalView {
             call_id: request.call_id.clone(),
             session: held_by,
@@ -233,6 +233,7 @@ impl ApprovalService {
             target,
             summary: self.sessions.redaction().summary(&request.arguments),
             input_hash: request.args_digest.clone(),
+            session_allow: offers,
             widening,
             rule: Some(request.rule.clone()).filter(|rule| !rule.is_empty()),
             requested_at: request.created_at,

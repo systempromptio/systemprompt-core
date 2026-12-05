@@ -111,6 +111,8 @@ mod role_drive_hold;
 #[cfg(test)]
 mod role_drive_mounted;
 #[cfg(test)]
+mod role_drive_session_allow;
+#[cfg(test)]
 mod role_drive_spend;
 #[cfg(test)]
 mod role_held_calls;

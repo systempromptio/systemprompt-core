@@ -112,6 +112,7 @@ pub(crate) fn approval(expires_in_minutes: i64) -> ApprovalView {
         target: None,
         summary: "Edit src/lib.rs".to_owned(),
         input_hash: String::new(),
+        session_allow: true,
         widening: None,
         rule: None,
         requested_at: now,

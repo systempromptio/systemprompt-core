@@ -1,0 +1,19 @@
+[root]
+section = "Breaking"
+area = "Approvals"
+text = "A remote role's Drive write is allowed once only. An allow for the session of one is refused `422` with the `session_allow_unavailable` error key and records nothing, the held call stays pending, and no session grant answers a later Drive write. `ApprovalView` gains `session_allow`, false when an allow for the session is not offered. Phone and web clients offer the session allow only when `session_allow` is true."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Breaking"
+text = "`ApprovalView` gains `session_allow: bool`; `RemoteReply::of_outcome` takes the outcome alone; `SESSION_ALLOW_UNAVAILABLE` and `DriveWrite::is_engine_tool` are added."
+
+[[crate]]
+name = "systemprompt-agent-runs"
+section = "Breaking"
+text = "`SessionsError` gains `SessionAllowUnavailable`; `ApprovalDecider::granted` never answers a Drive write, and `ApprovalLinkRepository::find_standing` finds no grant for one."
+
+[[crate]]
+name = "systemprompt-mobile"
+section = "Breaking"
+text = "The `ApprovalView` record gains `session_allow`."

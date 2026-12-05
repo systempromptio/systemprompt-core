@@ -289,6 +289,7 @@ fn an_approval_view_names_the_mode_and_provenance() {
         "tool": "bash",
         "summary": "rm -rf build",
         "input_hash": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+        "session_allow": true,
         "widening": {"kind": "path", "path": "/srv/cache", "access": "write"},
         "requested_at": "2026-11-28T10:00:00Z",
         "expires_at": "2026-11-28T10:15:00Z"
@@ -306,6 +307,7 @@ fn an_approval_names_its_rule_and_a_decision_its_decider() {
         "tool": "bash",
         "summary": "deploy",
         "input_hash": "",
+        "session_allow": false,
         "rule": "production deploys need a person",
         "requested_at": "2026-11-28T10:00:00Z",
         "expires_at": "2026-11-28T10:15:00Z"

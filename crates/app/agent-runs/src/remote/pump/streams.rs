@@ -8,7 +8,6 @@ use std::collections::HashMap;
 
 use systemprompt_identifiers::CallId;
 use systemprompt_identifiers::engine::PermissionId;
-use systemprompt_models::sessions::HeldTarget;
 use tokio::io::{AsyncBufRead, AsyncBufReadExt, AsyncWrite};
 
 const MAX_LINE: usize = 1024 * 1024;
@@ -24,7 +23,6 @@ pub(super) struct Streams {
 
 pub(super) struct HeldAsk {
     pub(super) permission: PermissionId,
-    pub(super) target: Option<HeldTarget>,
 }
 
 fn oversized(what: &str) -> std::io::Error {

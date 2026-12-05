@@ -4,13 +4,6 @@
 //! a recorded approval outcome as the role's reply, and one control line on
 //! its standard input.
 //!
-//! An allow for the session of one of the engine's Drive writes is answered
-//! to the role once ([`RemoteReply::of_outcome`]): the role keeps asking
-//! before each later write, so each names a held call the document routes
-//! can spend, and the instance answers those asks from the owner's standing
-//! grant for that tool. A role told to allow the tool for the session would
-//! stop asking, and its later writes would name no held call and be refused.
-//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
@@ -86,7 +79,7 @@ impl Pump {
                 };
                 RemoteRoleControl::Reply {
                     id: held.permission,
-                    reply: RemoteReply::of_outcome(decision.outcome(), held.target.as_ref()),
+                    reply: RemoteReply::of_outcome(decision.outcome()),
                     input_hash: decision.input_hash().map(str::to_owned),
                 }
             },

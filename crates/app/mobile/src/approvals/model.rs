@@ -64,6 +64,7 @@ pub struct ApprovalView {
     pub target: Option<HeldTarget>,
     pub summary: String,
     pub input_hash: String,
+    pub session_allow: bool,
     pub widening: Option<PolicyWidening>,
     pub rule: Option<String>,
     pub requested_at: DateTime<Utc>,
