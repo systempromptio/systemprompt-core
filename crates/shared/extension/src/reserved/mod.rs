@@ -1,10 +1,10 @@
 //! The reservation mechanism and the kernel's own rows.
 //!
 //! The rows are the reserved paths, the built-in gateway prefixes (the
-//! composition writes the member that holds each), the core-only types (the
-//! composition writes the one member that may provide each), the kernel's CLI paths and
-//! privileged shape, the conferral vocabulary and the host-sealed seeds an
-//! install may read.
+//! composition writes the member that holds each), the core-only types
+//! ([`KERNEL_CORE_ONLY_TYPES`]; the composition writes the one member that
+//! may provide each), the kernel's CLI paths and privileged shape, the
+//! conferral vocabulary and the host-sealed seeds an install may read.
 //!
 //! A reservation row names its holder by extension id. The kernel's own rows
 //! are held by [`KERNEL_OWNER`] and live here; every row a core member holds
@@ -33,7 +33,10 @@
 use std::any::TypeId;
 
 pub use http::Method;
+use systemprompt_models::auth::DynTokenRevocations;
 use systemprompt_models::modules::ApiPaths;
+
+use crate::router::{DynDocumentsKernel, DynGatewayOperations};
 
 mod cli;
 mod conferrals;
@@ -56,6 +59,12 @@ pub const WEB_ROOT_BASE_PATH: &str = "/";
 
 pub const KERNEL_OWNER: &str = "kernel";
 
+pub const KERNEL_CORE_ONLY_TYPES: [TypeId; 3] = [
+    TypeId::of::<DynTokenRevocations>(),
+    TypeId::of::<DynGatewayOperations>(),
+    TypeId::of::<DynDocumentsKernel>(),
+];
+
 /// A built-in gateway prefix and the core member that holds it; the
 /// composition writes one row per prefix of [`BUILTIN_GATEWAY_PREFIXES`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -71,8 +80,8 @@ impl GatewayPrefix {
     }
 }
 
-/// A type only one core member may provide or build in a slot, and that
-/// member's id; the composition writes one row per type.
+/// A type of [`KERNEL_CORE_ONLY_TYPES`] and the one core member that may
+/// provide or build it in a slot; the composition writes one row per type.
 #[derive(Debug, Clone, Copy)]
 pub struct CoreOnlyType {
     pub type_id: TypeId,

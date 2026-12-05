@@ -2,10 +2,10 @@
 //! a core member holds, beside the kernel's own rows.
 //!
 //! The composition writes the member rows ([`ReservationParts`]), the
-//! core-only types among them, and builds
-//! the table through a hidden constructor; the admission handoff carries it,
-//! and the kernel checks it ([`Reservations::checked`]) and inserts it sealed
-//! into the extension state before any member's code runs, so a conferral read
+//! provider of each core-only type among them, and builds the table through
+//! a hidden constructor; the admission handoff carries it, and the kernel
+//! checks it ([`Reservations::checked`]) and inserts it sealed into the
+//! extension state before any member's code runs, so a conferral read
 //! re-checks its row against it. Every path, shape and CLI read yields the
 //! kernel's rows first; conferral rows, the kernel's own sealed-seed rows
 //! included, are the composition's. [`Reservations::default`] is the kernel's
@@ -23,8 +23,8 @@ use systemprompt_provider_contracts::{Dependencies, DependencyProvider};
 
 use super::{
     ConferralName, CoreOnlyType, GatewayPrefix, InstallConferral, InstallProvider,
-    KERNEL_CLI_PATHS, KERNEL_OWNER, KERNEL_PATHS, KERNEL_SHAPES, PrivilegedShape, ReservedCliPath,
-    ReservedPath, SealedConferral,
+    KERNEL_CLI_PATHS, KERNEL_CORE_ONLY_TYPES, KERNEL_OWNER, KERNEL_PATHS, KERNEL_SHAPES,
+    PrivilegedShape, ReservedCliPath, ReservedPath, SealedConferral,
 };
 use crate::cli::KernelGrant;
 
@@ -44,6 +44,8 @@ pub enum ReservationError {
     },
     #[error("core-only type {0} is listed twice")]
     DuplicateCoreOnlyType(&'static str),
+    #[error("core-only row {0} names a type the kernel does not list as core-only")]
+    UnlistedCoreOnlyType(&'static str),
     #[error("core-only type {ty} names {id}, which is not a core member id")]
     CoreOnlyProviderNotCore { ty: &'static str, id: &'static str },
 }
@@ -110,6 +112,9 @@ impl Reservations {
     fn checked_core_only(self) -> Result<(), ReservationError> {
         let rows = self.parts.core_only;
         for (index, row) in rows.iter().enumerate() {
+            if !KERNEL_CORE_ONLY_TYPES.contains(&row.type_id) {
+                return Err(ReservationError::UnlistedCoreOnlyType((row.type_name)()));
+            }
             if rows[..index]
                 .iter()
                 .any(|earlier| earlier.type_id == row.type_id)

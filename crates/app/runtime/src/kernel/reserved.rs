@@ -1,9 +1,10 @@
 //! The kernel's own resolution steps over the admitted members.
 //!
 //! They are the reservation of the types only the kernel inserts, the refusal
-//! of a core-only type (each core-only row of the handoff's reservation table,
-//! and the issuer of each install conferral the kernel does not issue itself:
-//! the provider the table names alone) provided by any other member, the
+//! of a core-only type (each type the kernel lists, whose provider the
+//! handoff's reservation table names, and the issuer of each install
+//! conferral the kernel does not issue itself; a type the table gives no
+//! provider is provided by no member) provided by any other member, the
 //! refusal of a provided conferral issuer the kernel seeds, the refusal of a
 //! conferred provide whose row the handoff's reservation table does not give
 //! its provider, and the gateway guard set it builds.
@@ -15,7 +16,9 @@ use std::any::TypeId;
 use std::sync::Arc;
 
 use systemprompt_extension::contribute::ProvideEntry;
-use systemprompt_extension::reserved::{INSTALL_CONFERRALS, InstallConferral, Reservations};
+use systemprompt_extension::reserved::{
+    INSTALL_CONFERRALS, InstallConferral, KERNEL_CORE_ONLY_TYPES, Reservations,
+};
 use systemprompt_extension::{
     AdmittedOwnerReassignments, AudienceResolvers, BuiltState, ConferralDeclarations,
     GatewayGuards, MemberResolved, Resolved, SecretDeclarations, StandingTag,
@@ -81,9 +84,15 @@ fn core_only_provides(reservations: Reservations) -> Vec<(TypeId, &'static str)>
                     .unwrap_or(UNISSUED_PROVIDER),
             )
         });
-    reservations
-        .core_only()
-        .map(|row| (row.type_id, row.provider))
+    KERNEL_CORE_ONLY_TYPES
+        .into_iter()
+        .map(|type_id| {
+            let provider = reservations
+                .core_only()
+                .find(|row| row.type_id == type_id)
+                .map_or(UNISSUED_PROVIDER, |row| row.provider);
+            (type_id, provider)
+        })
         .chain(issuers)
         .collect()
 }

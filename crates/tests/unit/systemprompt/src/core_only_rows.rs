@@ -1,7 +1,8 @@
 //! The core-only types are rows of the reservation table the composition
 //! hands the kernel: the handoff check refuses a row whose provider is not a
-//! core id and a type listed twice, and the kernel refuses a core-only type
-//! from every member but the provider the table names.
+//! core id, a type listed twice and a type the kernel does not list, and the
+//! kernel refuses a core-only type from every member but the provider the
+//! table names; a type the table gives no provider is refused from everyone.
 
 use systemprompt::composition::reservations;
 use systemprompt_extension::reserved::{
@@ -22,6 +23,8 @@ const LISTED_TWICE: &[CoreOnlyType] = &[
     CoreOnlyType::of::<DynGatewayOperations>("gateway"),
     CoreOnlyType::of::<DynGatewayOperations>("agent-http"),
 ];
+
+const UNLISTED_TYPE: &[CoreOnlyType] = &[CoreOnlyType::of::<String>("gateway")];
 
 const HELD_BY_AGENT_HTTP: &[CoreOnlyType] =
     &[CoreOnlyType::of::<DynGatewayOperations>("agent-http")];
@@ -84,6 +87,53 @@ fn a_core_member_the_table_does_not_name_cannot_provide_a_core_only_type() {
                 if owner.as_str() == "agent-http" && *provider == "gateway"
         ),
         "{error:?}"
+    );
+}
+
+#[test]
+fn a_core_only_row_naming_a_type_the_kernel_does_not_list_is_refused() {
+    assert_eq!(
+        table(UNLISTED_TYPE).checked().err(),
+        Some(ReservationError::UnlistedCoreOnlyType(
+            std::any::type_name::<String>()
+        ))
+    );
+}
+
+fn refused_with_no_provider(id: &'static str, standing: StandingTag) {
+    let candidate = member(id, standing, |c| {
+        c.provide_sealed(gateway_operations);
+    });
+    let error = kernel_refusal(&handoff(vec![candidate], table(&[])));
+    assert!(
+        matches!(
+            &error,
+            KernelError::CoreOnlyProvide { owner, provider, .. }
+                if owner.as_str() == id && provider.is_empty()
+        ),
+        "{error:?}"
+    );
+}
+
+#[test]
+fn a_core_member_cannot_provide_a_core_only_type_the_table_gives_no_provider() {
+    refused_with_no_provider("gateway", StandingTag::Core);
+}
+
+#[test]
+fn an_install_cannot_provide_a_core_only_type_the_table_gives_no_provider() {
+    refused_with_no_provider("probe-install", StandingTag::Install);
+}
+
+#[test]
+fn the_reference_table_admits_its_named_gateway_provider() {
+    let listed = member("gateway", StandingTag::Core, |c| {
+        c.provide_sealed(gateway_operations);
+    });
+    let result = crate::probe::kernel().resolve(&handoff(vec![listed], reservations()));
+    assert!(
+        !matches!(result, Err(KernelError::CoreOnlyProvide { .. })),
+        "the reference table names gateway as the provider"
     );
 }
 
