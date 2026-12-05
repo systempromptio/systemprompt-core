@@ -2,8 +2,9 @@
 //! and the mount of a set's routes grouped by equal protection.
 //!
 //! A route's step-up is applied innermost on that route alone, where the hand
-//! mount placed it on the method router, so routes whose plans differ only in
-//! the step-up stay in one group and share one rate-limit bucket. The layers
+//! mount placed it on the method router, and so is a named body limit, so
+//! routes whose plans differ only in the step-up or in a named body limit stay
+//! in one group and share one rate-limit bucket. The layers
 //! that read the request context (`ProtectionLayer::reads_request_context`)
 //! ride the token gate's inner user protection when the set selects a gate,
 //! and the route's own protection otherwise: either way inside the user
@@ -66,8 +67,13 @@ impl RoutePlan {
             && self.inner == other.inner
             && self.contract == other.contract
             && self.conditions == other.conditions
-            && self.body == other.body
+            && (self.body == other.body
+                || (bound_per_route(self.body) && bound_per_route(other.body)))
     }
+}
+
+const fn bound_per_route(body: BodyLimit) -> bool {
+    matches!(body, BodyLimit::Default | BodyLimit::Named(_))
 }
 
 #[must_use]

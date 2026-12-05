@@ -2,12 +2,15 @@
 //! on one is refused, a core member's route drawing on a scope whose anchor
 //! base another member holds is refused, and a core gateway route drawing on
 //! one is refused. A route set's plan carries the shared scope on the route's
-//! own protection, so the mount draws on the scope's one throttle.
+//! own protection, so the mount draws on the scope's one throttle, and routes
+//! whose plans differ only in a named body limit share one protection, so a
+//! set's routes keep one bucket when one of them names its own body ceiling.
 
 use systemprompt_api::services::middleware::{MountError, recheck, route_plan};
 use systemprompt_extension::admitted::{AdmittedGatewayRoute, AdmittedRouteSet};
 use systemprompt_extension::router::{
-    Allowance, BaseRef, GatewayPath, GatewayRouteDecl, RouteLimits, RouteSet, RouteSpec,
+    Allowance, BaseRef, BodyLimit, GatewayPath, GatewayRouteDecl, NamedBodyLimit, RouteLimits,
+    RouteSet, RouteSpec,
 };
 use systemprompt_extension::{RateLimit, RouteGroup, SharedRateScope, StandingTag};
 use systemprompt_identifiers::ExtensionId;
@@ -134,5 +137,51 @@ fn the_plan_carries_the_shared_scope_on_the_routes_own_protection() {
         route_plan(&own, &own.defs()[0]).outer.rate_limit,
         Some(DOCUMENTS_SCOPE),
         "a route under its own rate limit is planned with its own throttle"
+    );
+}
+
+const fn with_body(spec: RouteSpec, body: BodyLimit) -> RouteSpec {
+    RouteSpec::new(
+        spec.policy,
+        spec.context,
+        RouteLimits {
+            rate: spec.limits.rate,
+            body,
+        },
+    )
+}
+
+#[test]
+fn a_named_body_limit_does_not_split_the_sets_protection() {
+    let named = with_body(
+        analytics_spec(),
+        BodyLimit::Named(NamedBodyLimit::UploadPart),
+    );
+    let set = RouteSet::at::<ProbeState>(ANALYTICS, RouteGroup::ContentAndMisc)
+        .named_limit(NamedBodyLimit::UploadPart, |_state| 8)
+        .route(http::Method::PUT, "/part", ok, named)
+        .route(http::Method::GET, "/plain", ok, analytics_spec())
+        .build();
+    let [part, plain] = set.defs() else {
+        panic!("the set declares two routes");
+    };
+    let part = route_plan(&set, part);
+    let plain = route_plan(&set, plain);
+    assert_ne!(part, plain, "plan equality includes the body limit");
+    assert!(
+        part.shares_protection(&plain),
+        "the named limit sits on its route alone, so both routes share one protection"
+    );
+    let bytes = RouteSet::at::<ProbeState>(ANALYTICS, RouteGroup::ContentAndMisc)
+        .route(
+            http::Method::PUT,
+            "/part",
+            ok,
+            with_body(analytics_spec(), BodyLimit::Bytes(8)),
+        )
+        .build();
+    assert!(
+        !route_plan(&bytes, &bytes.defs()[0]).shares_protection(&plain),
+        "negative control: a byte limit is part of the route's protection"
     );
 }
