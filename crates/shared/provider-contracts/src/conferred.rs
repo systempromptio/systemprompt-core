@@ -56,4 +56,11 @@ impl Dependencies {
     pub fn conferral_of<T: Any + Send + Sync>(&self) -> Option<&Conferred> {
         self.conferred.get(&TypeId::of::<T>())
     }
+
+    #[must_use]
+    pub fn confers_row(&self, row: &str) -> bool {
+        self.conferred
+            .values()
+            .any(|conferred| conferred.row == row)
+    }
 }

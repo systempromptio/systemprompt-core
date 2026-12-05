@@ -20,7 +20,8 @@
 //! (`router::decl`), the protection layers, the token gate, the response
 //! contract, the mount conditions and the named body limits the API mount
 //! applies around every route of the set ([`RouteSetBuilder::layer`] and the
-//! builder methods beside it).
+//! builder methods beside it), and per route the step-up the mount applies
+//! innermost on that route alone.
 //!
 //! [`GatewayRouteDecl`]: super::GatewayRouteDecl
 //!

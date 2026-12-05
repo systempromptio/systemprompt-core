@@ -11,7 +11,8 @@
 //! documents live. `/{id}/live` is the document's live channel and
 //! `/{id}/collab/awareness` posts awareness; both work without an engine.
 //! Sharing, transfer, delete and agent-cap writes sit behind the RFC 9470
-//! step-up a person's UI session must meet (see `step_up.rs`).
+//! step-up a person's UI session must meet
+//! ([`require_recent_sign_in`](systemprompt_extension::router::require_recent_sign_in)).
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -51,7 +52,6 @@ mod requests;
 pub mod role_hold;
 mod schema;
 mod sharing;
-mod step_up;
 mod thumbnail;
 mod views;
 
@@ -168,7 +168,7 @@ fn step_up_of(
     move |route| {
         route.route_layer(axum::middleware::from_fn_with_state(
             ui_session,
-            step_up::require_recent_sign_in,
+            systemprompt_extension::router::require_recent_sign_in,
         ))
     }
 }

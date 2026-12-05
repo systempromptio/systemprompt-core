@@ -50,13 +50,18 @@ mod set;
 mod shape;
 #[cfg(feature = "router")]
 mod sse;
+#[cfg(feature = "router")]
+mod step_up;
 
 pub use base_ref::{BaseRef, GatewayPath};
 #[cfg(feature = "router")]
 pub use body::{BodyReadError, read_body_bounded, read_request_bounded};
 #[cfg(feature = "router")]
 pub use capability::{IntoApiError, capability_response};
-pub use decl::{BuildFeature, NamedBodyLimit, ResponseContract, RouteCondition, TokenGateDecl};
+pub use decl::{
+    BuildFeature, NamedBodyLimit, ProvidedValue, ResponseContract, RouteCondition, StepUp,
+    StepUpWindow, TokenGateDecl,
+};
 #[cfg(feature = "router")]
 pub use fallback::SiteFallback;
 #[cfg(feature = "router")]
@@ -75,7 +80,7 @@ pub use gateway_surface::{
     GatewayOperations, GatewayOperationsError, GatewayRouteState, GatewaySurface,
     GatewaySurfaceError, GatewaySurfaceRoutes,
 };
-pub use held::{holds_base, holds_routes};
+pub use held::{holds_base, holds_routes, unheld_condition};
 #[cfg(feature = "router")]
 pub use http_error::{ApiHttpError, unreadable_body};
 #[cfg(feature = "router")]
@@ -111,6 +116,9 @@ pub use sse::{
     HEARTBEAT_INTERVAL, HEARTBEAT_JSON, frame_event, sse_response, standard_keep_alive,
     subscription_refused,
 };
+
+#[cfg(feature = "router")]
+pub use step_up::require_recent_sign_in;
 
 #[cfg(feature = "router")]
 #[doc(hidden)]

@@ -23,8 +23,11 @@
 //! body limit innermost, then the token gate's inner user protection and the
 //! member's gate, then the route's own spec with the set's protection layers,
 //! then the response contract outermost. The gate and the contract are request
-//! middleware the mount layers itself; neither receives the router. A set whose
-//! mount condition is unmet is not mounted and logged at `info`.
+//! middleware the mount layers itself; neither receives the router. A route's
+//! step-up sits innermost on that route, inside the named body limit. A set
+//! whose mount condition is unmet is not mounted and logged at `info`; a
+//! provided-value condition is met while the conferral row the reservation
+//! table binds it to carries a provided value.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -33,6 +36,7 @@ use std::sync::Arc;
 
 use axum::Router;
 use systemprompt_extension::admitted::AdmittedRouteSet;
+use systemprompt_extension::reserved::Reservations;
 use systemprompt_extension::router::{
     BasePath, BaseRef, BodyLimit, BuildFeature, DynProxyBackendResolver, RouteCondition, RouteDef,
     RouteSet, RouteSpec, full_path,
@@ -103,7 +107,7 @@ pub fn mount_admitted(
             );
             continue;
         }
-        if let Some(condition) = unmet_condition(&set.set, kernel) {
+        if let Some(condition) = unmet_condition(&set.set, kernel, admitted.reservations()) {
             tracing::info!(
                 owner = %set.owner,
                 base_path = base.path(),
@@ -131,7 +135,11 @@ pub fn mount_admitted(
     Ok(tree)
 }
 
-fn unmet_condition(set: &RouteSet, kernel: &Kernel) -> Option<RouteCondition> {
+fn unmet_condition(
+    set: &RouteSet,
+    kernel: &Kernel,
+    reservations: Reservations,
+) -> Option<RouteCondition> {
     set.conditions()
         .iter()
         .copied()
@@ -145,6 +153,9 @@ fn unmet_condition(set: &RouteSet, kernel: &Kernel) -> Option<RouteCondition> {
             },
             RouteCondition::Feature(BuildFeature::Bridge) => !bridge_build::LINKED,
             RouteCondition::Feature(BuildFeature::Otel) => !otel_build::LINKED,
+            RouteCondition::Provided(value) => !reservations
+                .provided_row(value)
+                .is_some_and(|row| kernel.state().confers_row(row.row)),
         })
 }
 
@@ -182,7 +193,7 @@ pub fn gateway_routes(
     let mut mounted = Vec::new();
     for route in admitted.gateway_routes() {
         let set = &route.decl.router;
-        if let Some(condition) = unmet_condition(set, kernel) {
+        if let Some(condition) = unmet_condition(set, kernel, admitted.reservations()) {
             tracing::info!(
                 owner = %route.owner,
                 condition = condition.label(),

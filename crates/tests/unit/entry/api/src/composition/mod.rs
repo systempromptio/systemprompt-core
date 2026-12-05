@@ -11,6 +11,7 @@ mod forged_mcp_registry;
 mod forged_reserved;
 mod forged_selection;
 mod forged_services;
+mod forged_step_up;
 mod full_path;
 mod reserved_literal;
 mod root_fallback;

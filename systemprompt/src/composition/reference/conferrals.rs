@@ -1,6 +1,9 @@
-//! The sealed conferral rows of the reference composition (each row's name,
-//! its provider and its one holder) and the core provider of each install
-//! conferral the kernel does not issue itself.
+//! The sealed conferral rows of the reference composition and the rows that
+//! answer its provided-value mount conditions.
+//!
+//! Each sealed row names the row, its provider and its one holder; beside them
+//! stand the core provider of each install conferral the kernel does not issue
+//! itself, and the row each provided-value mount condition is answered from.
 //!
 //! A provider declares its provide under the row name; admission refuses a
 //! conferred provide whose row this table does not give that provider, and
@@ -11,11 +14,14 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use systemprompt_extension::reserved::{
-    ConferralName, HELD_CALL_LEDGER_ROW, InstallConferral, InstallProvider, KERNEL_OWNER,
-    OWNER_REASSIGNMENTS_ROW, SIGNING_KEYS_ROW, SealedConferral, TOKEN_AUTHORITY_ROW,
+    ConditionRow, ConferralName, HELD_CALL_LEDGER_ROW, InstallConferral, InstallProvider,
+    KERNEL_OWNER, OWNER_REASSIGNMENTS_ROW, SIGNING_KEYS_ROW, SealedConferral, TOKEN_AUTHORITY_ROW,
 };
+use systemprompt_extension::router::ProvidedValue;
 
 use super::core_id::CoreId;
+
+const LIVE_PAGES_ROW: &str = "live-pages";
 
 const fn row(name: &'static str, provider: &'static str, holder: CoreId) -> SealedConferral {
     SealedConferral::new(ConferralName::new(name), provider, holder.id())
@@ -50,7 +56,13 @@ pub(super) const CONFERRALS: &[SealedConferral] = &[
         CoreId::GatewayHttp.id(),
         CoreId::MarketplaceHttp,
     ),
+    row(LIVE_PAGES_ROW, CoreId::Documents.id(), CoreId::FilesHttp),
 ];
+
+pub(super) const CONDITION_ROWS: &[ConditionRow] = &[ConditionRow::new(
+    ProvidedValue::LivePages,
+    ConferralName::new(LIVE_PAGES_ROW),
+)];
 
 pub(super) const INSTALL_PROVIDERS: &[InstallProvider] = &[
     InstallProvider {

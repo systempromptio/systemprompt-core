@@ -1,7 +1,8 @@
 //! Each word a route set selects is applied by the enumerating mount: a
 //! request through a real mount of a forged core set fails when the mount
 //! drops the set's protection layer, token gate, response contract or named
-//! body limit.
+//! body limit; the per-route step-up and the provided-value condition are
+//! proved the same way (`step_up_and_provided`).
 
 use std::net::SocketAddr;
 
@@ -28,6 +29,8 @@ use tower::ServiceExt;
 
 use super::admitted_mount::{kernel, layers};
 use super::forge::{PLAIN_LIMITS, ProbeState, ok, routed};
+
+mod step_up_and_provided;
 
 const DOCUMENTS: BasePath = BasePath::Api(ApiBase::Documents);
 const OWNER: &str = "files-http";

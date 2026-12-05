@@ -5,8 +5,9 @@
 //! at the own-prefixes claim lands only under built-in gateway prefixes its
 //! member holds; any number of them may stand at that claim, and their defs
 //! join the route-conflict check. A declaration selects no protection layer,
-//! token gate or response contract, and only a core member's declares a named
-//! body limit or the unthrottled rate.
+//! token gate, response contract or step-up and waits on no provided value,
+//! and only a core member's declares a named body limit or the unthrottled
+//! rate.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -36,6 +37,7 @@ pub(in crate::composition) fn admit_gateway_route(
     let base = BaseRef::Gateway(path);
     let owner = || member.id.clone();
     if decl.router.selects_anything()
+        || decl.router.waits_on_provided()
         || (decl.router.selects_core_only() && member.standing.tag() != StandingTag::Core)
     {
         return Err(CompositionError::GatewayRouteSelection { owner: owner() });

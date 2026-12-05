@@ -14,10 +14,12 @@
 //!
 //! It declares the live-page tables (`live_page_*`, see
 //! [`crate::live_pages::LivePageRepository`]) and purges a person's consents,
-//! approvals and cached reads with them; the call audit stays. It provides,
-//! open, the host's live-page surface (`Arc<LivePages>`: the operator's
-//! `documents/live-pages.yaml` policy over the declared MCP servers), which
-//! the `files-http` member's live-page routes read.
+//! approvals and cached reads with them; the call audit stays. It provides
+//! the host's live-page surface (`Arc<LivePages>`: the operator's
+//! `documents/live-pages.yaml` policy over the declared MCP servers)
+//! conferred on `files-http` under the `live-pages` row, which the live-page
+//! routes read and whose presence the API mount answers their mount condition
+//! from.
 //!
 //! It contributes the `documents` toolset to the MCP host's `ToolsetSlot`,
 //! so a hosted server lists it only in a composition that admits this member.
@@ -49,6 +51,7 @@ use crate::provides::{documents_handles, drive_tokens, link_tokens};
 
 const DOCUMENT_LINK_TOKENS_ROW: ConferralName = ConferralName::new("document-link-tokens");
 const DRIVE_TOKENS_ROW: ConferralName = ConferralName::new("drive-tokens");
+const LIVE_PAGES_ROW: ConferralName = ConferralName::new("live-pages");
 
 const LIVE_PAGE_SCHEMAS: &[(&str, &str, &[&str])] = &[
     (
@@ -128,7 +131,7 @@ impl Extension for DocumentsExtension {
         crate::mcp::contribute_toolset(c.slot::<ToolsetSlot>());
         contribute_live_pages(c);
         c.migrations(extension_migrations!())
-            .provide(crate::provides::live_pages);
+            .provide_conferred(LIVE_PAGES_ROW, crate::provides::live_pages);
         c.provide_sealed_after_governance(documents_handles)
             .provide_sealed(crate::provides::mcp_users)
             .provide_sealed(crate::provides::document_grants)

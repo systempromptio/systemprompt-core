@@ -1,5 +1,9 @@
 //! The plan the enumerating mount applies to the routes of one admitted set,
-//! and the mount of a set's routes grouped by equal plan.
+//! and the mount of a set's routes grouped by equal protection.
+//!
+//! A route's step-up is applied innermost on that route alone, where the hand
+//! mount placed it on the method router, so routes whose plans differ only in
+//! the step-up stay in one group and share one rate-limit bucket.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -13,7 +17,8 @@ use systemprompt_extension::admitted::AdmittedRouteSet;
 use systemprompt_extension::reserved::Reservations;
 use systemprompt_extension::router::{
     BasePath, BodyLimit, RequestWrap, ResponseContract, RouteCondition, RouteDef, RouteSet,
-    SetWraps, TokenGateDecl, full_path, shadows_reserved_literal,
+    SetWraps, StepUp, StepUpWindow, TokenGateDecl, full_path, require_recent_sign_in,
+    shadows_reserved_literal,
 };
 use systemprompt_extension::{RouteProtection, StandingTag};
 
@@ -28,8 +33,9 @@ use crate::services::middleware::rate_limit::LayerReach;
 ///
 /// It holds the outer protection (the route's spec with the set's layers),
 /// the token gate with its inner user protection, the response contract, the
-/// mount conditions and the body limit the route declares. The mount applies
-/// the plan alone, and refuses a set whose bound wraps disagree with it.
+/// mount conditions, the body limit and the step-up the route declares. The
+/// mount applies the plan alone, and refuses a set whose bound wraps disagree
+/// with it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RoutePlan {
     pub outer: RouteProtection,
@@ -38,6 +44,19 @@ pub struct RoutePlan {
     pub contract: Option<ResponseContract>,
     pub conditions: Vec<RouteCondition>,
     pub body: BodyLimit,
+    pub step_up: Option<StepUp>,
+}
+
+impl RoutePlan {
+    #[must_use]
+    pub fn shares_protection(&self, other: &Self) -> bool {
+        self.outer == other.outer
+            && self.token_gate == other.token_gate
+            && self.inner == other.inner
+            && self.contract == other.contract
+            && self.conditions == other.conditions
+            && self.body == other.body
+    }
 }
 
 #[must_use]
@@ -56,6 +75,7 @@ pub fn route_plan(set: &RouteSet, def: &RouteDef) -> RoutePlan {
         contract: set.contract(),
         conditions: set.conditions().to_vec(),
         body: def.spec.limits.body,
+        step_up: set.step_up(def),
     }
 }
 
@@ -79,12 +99,17 @@ pub(super) fn mount_set(
         check_route_body_limit(set.set.base(), def, layers)?;
         let plan = route_plan(&set.set, def);
         let path = full_path(set.set.base(), def.path.as_str());
-        let router = bound_body(router, plan.body, wraps, &path)?;
+        let router = bound_body(
+            stepped_up(router, plan.step_up, layers),
+            plan.body,
+            wraps,
+            &path,
+        )?;
         let guarded = set.standing == StandingTag::Install
             && shadows_reserved_literal(reservations, set.set.base(), def);
         match planned
             .iter_mut()
-            .find(|group| group.plan == plan && group.guarded == guarded)
+            .find(|group| group.plan.shares_protection(&plan) && group.guarded == guarded)
         {
             Some(group) => group.router = std::mem::take(&mut group.router).merge(router),
             None => planned.push(PlannedGroup {
@@ -105,6 +130,15 @@ pub(super) fn mount_set(
         });
     }
     Ok(mounted)
+}
+
+fn stepped_up(router: Router, step_up: Option<StepUp>, layers: &MountLayers) -> Router {
+    match step_up {
+        Some(StepUp::RecentSignIn(StepUpWindow::UiSession)) => router.route_layer(
+            axum::middleware::from_fn_with_state(layers.ui_session, require_recent_sign_in),
+        ),
+        None => router,
+    }
 }
 
 pub(super) fn bound_body(
