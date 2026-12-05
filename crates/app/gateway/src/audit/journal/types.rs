@@ -5,8 +5,9 @@
 //! usage delta is settled with that usage instead of at zero.
 //!
 //! A receipt carries the session whose AI counters settling a completion
-//! bumps. That field is defaulted so a journal written before 0.59.0 still
-//! replays on recovery.
+//! bumps, and a failure receipt the latency measured up to the failure, with
+//! or without partial usage. Those fields are defaulted so an older journal
+//! still replays on recovery.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -46,8 +47,6 @@ pub(crate) struct Completion {
 pub(crate) struct PartialUsage {
     pub usage: [u32; 6],
     pub cost: i64,
-    pub latency: i32,
-    pub upstream_latency: Option<i32>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -63,6 +62,10 @@ pub(crate) struct Receipt {
     pub partial: Option<PartialUsage>,
     #[serde(default)]
     pub accounting_failure: Option<String>,
+    #[serde(default)]
+    pub latency_ms: Option<i32>,
+    #[serde(default)]
+    pub upstream_latency_ms: Option<i32>,
 }
 
 impl Receipt {
@@ -88,6 +91,8 @@ impl Receipt {
             failure: None,
             partial: None,
             accounting_failure: None,
+            latency_ms: None,
+            upstream_latency_ms: None,
         }
     }
 }

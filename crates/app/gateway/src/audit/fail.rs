@@ -24,11 +24,7 @@ impl GatewayAudit {
         journal::record_accounting_failure(&self.settlement, receipt).await
     }
 
-    fn partial_usage(
-        &self,
-        mut usage: CanonicalUsage,
-        latency_ms: i32,
-    ) -> Option<journal::PartialUsage> {
+    fn partial_usage(&self, mut usage: CanonicalUsage) -> Option<journal::PartialUsage> {
         if usage.billable_total() == 0 {
             return None;
         }
@@ -39,8 +35,6 @@ impl GatewayAudit {
         Some(journal::PartialUsage {
             usage: super::span::usage_columns(&usage, usage.billable_total()),
             cost,
-            latency: latency_ms,
-            upstream_latency: self.upstream_elapsed_ms(),
         })
     }
 
@@ -62,13 +56,13 @@ impl GatewayAudit {
             self.ctx.user_id.clone(),
             self.ctx.session_id.clone(),
         );
+        let upstream_latency_ms = self.upstream_elapsed_ms();
         receipt.failure = Some(error.to_owned());
-        receipt.partial = usage.and_then(|usage| self.partial_usage(usage, latency_ms));
+        receipt.latency_ms = Some(latency_ms);
+        receipt.upstream_latency_ms = upstream_latency_ms;
+        receipt.partial = usage.and_then(|usage| self.partial_usage(usage));
         let tokens_recorded = receipt.partial.is_some();
-        let spanned = receipt
-            .partial
-            .as_ref()
-            .map(|p| (p.usage, p.cost, p.upstream_latency));
+        let spanned = receipt.partial.as_ref().map(|p| (p.usage, p.cost));
         let settled = receipt
             .partial
             .as_ref()
@@ -86,12 +80,10 @@ impl GatewayAudit {
             self.emit_request_span(&super::span::SettledOutcome {
                 status: RequestStatus::Failed,
                 error: Some(error),
-                usage: spanned.map(|(usage, _, _)| usage),
-                cost_microdollars: spanned.map_or(0, |(_, cost, _)| cost),
+                usage: spanned.map(|(usage, _)| usage),
+                cost_microdollars: spanned.map_or(0, |(_, cost)| cost),
                 latency_ms,
-                upstream_latency_ms: spanned
-                    .and_then(|(_, _, upstream)| upstream)
-                    .or_else(|| self.upstream_elapsed_ms()),
+                upstream_latency_ms,
                 finish_reason: None,
             });
         }
