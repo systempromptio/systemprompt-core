@@ -6,7 +6,7 @@
 
 #[cfg(any(feature = "runs", feature = "approvals"))]
 mod sessions {
-    use systemprompt_identifiers::DeviceId;
+    use systemprompt_identifiers::{DeviceId, ScheduledJobId};
     use systemprompt_models::sessions::{ExecutionMode, SessionProvenance};
 
     #[uniffi::remote(Enum)]
@@ -20,6 +20,7 @@ mod sessions {
     pub enum SessionProvenance {
         Instance,
         Device { device_id: DeviceId },
+        Schedule { schedule_id: ScheduledJobId },
     }
 }
 

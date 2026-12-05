@@ -32,6 +32,7 @@ pub enum SessionState {
     Completed,
     Failed,
     Cancelled,
+    Released,
 }
 
 #[uniffi::remote(Record)]
