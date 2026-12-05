@@ -89,7 +89,7 @@ pub(super) async fn discover(
     })
 }
 
-#[cfg(feature = "client-screens")]
+#[cfg(feature = "client-instances")]
 pub(crate) async fn discover_facts(
     address: &str,
     app: &AppIdentity,

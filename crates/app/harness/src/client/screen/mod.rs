@@ -9,26 +9,26 @@
 //! toolkit handle, spawns or awaits. The brain, governance and destination
 //! models read device and contract types only and are present with `client`
 //! alone, so a phone links them. The sidebar, the session header, the
-//! composer and the transcript edits work on engine types and need
-//! `client-screens`; the Drive and the permission settings need
-//! `composition` as well. Nothing here names a later module of the crate
-//! (`members`, `extension`), which reduce their own types to these.
+//! composer, the transcript edits, the Drive and the permission settings
+//! work on engine types and need `composition`. Nothing here names a later
+//! module of the crate (`members`, `extension`), which reduce their own types
+//! to these.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 pub mod brain;
-#[cfg(feature = "client-screens")]
+#[cfg(feature = "composition")]
 pub mod composer;
 pub mod destinations;
-#[cfg(all(feature = "client-screens", feature = "composition"))]
+#[cfg(feature = "composition")]
 pub mod drive;
 pub mod governance;
-#[cfg(feature = "client-screens")]
+#[cfg(feature = "composition")]
 pub mod session_header;
-#[cfg(all(feature = "client-screens", feature = "composition"))]
+#[cfg(feature = "composition")]
 pub mod settings;
-#[cfg(feature = "client-screens")]
+#[cfg(feature = "composition")]
 pub mod sidebar;
 pub mod transcript;
 

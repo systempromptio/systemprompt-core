@@ -195,16 +195,13 @@ class ImportRewrite(unittest.TestCase):
         self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
         self.assertIn("do not settle", result.stdout)
 
-    def test_the_committed_table_parses_and_refuses_only_on_unresolved_rows(self):
+    def test_the_committed_table_resolves_against_this_core(self):
         self.write(self.target, {"tests/a.rs": "fn main() {}\n"})
         result = subprocess.run(
             ["python3", str(SCRIPT), "--target", str(self.target), "--core", str(ROOT), "--check"],
             cwd=ROOT, capture_output=True, text=True,
         )
-        if result.returncode != 0:
-            self.assertIn("unresolved row(s)", result.stdout)
-            for line in result.stdout.splitlines()[:-1]:
-                self.assertIn("UNRESOLVED", line)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
 
 if __name__ == "__main__":

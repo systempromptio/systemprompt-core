@@ -97,12 +97,10 @@ client-preferences = ["client"]
 # No phone member policy feature names either; the instance decides each call.
 client-brain = ["client"]
 client-governance = ["client"]
-# The desktop screen models built from the engine store's state (the sidebar,
-# the session header, the composer, the transcript edits; with `composition`
-# the Drive and the permission settings). Not in `client-all`: a phone does
-# not link the engine. The engine-free models of `src/client/screen` (brain,
-# governance, destinations) are present with `client` alone.
-client-screens = ["client", "dep:systemprompt-engine"]
+# The instance ledger (`client::instances`): the instances a desktop has
+# signed in to and the facts each one advertised. Not in `client-all`: a
+# phone does not take it.
+client-instances = ["client"]
 client-all = [
     "client-chat",
     "client-runs",

@@ -94,16 +94,17 @@ harness-client-approvals = ["harness-client", "systemprompt-harness?/client-appr
 harness-client-inbox = ["harness-client", "systemprompt-harness?/client-inbox"]
 harness-client-documents = ["harness-client", "systemprompt-harness?/client-documents"]
 harness-client-preferences = ["harness-client", "systemprompt-harness?/client-preferences"]
+harness-client-instances = ["harness-client", "systemprompt-harness?/client-instances"]
 # The device crates, re-exported at the facade root: a desktop or phone shell names
 # this one dependency with the slices it composes. None enters `full`,
 # `runtime` or `reference`; device crates are never part of an instance.
 device = ["dep:systemprompt-device"]
-device-engine = ["device", "dep:systemprompt-engine"]
+device-engine = ["device", "dep:systemprompt-engine", "systemprompt-models?/session"]
 device-drive = ["device", "dep:systemprompt-drive"]
 device-harness = ["device", "dep:systemprompt-harness", "systemprompt-harness?/composition"]
 device-routines = ["device", "dep:systemprompt-routines"]
 device-remote = ["remote-wire", "dep:systemprompt-remote"]
-device-screens = ["dep:systemprompt-screens"]
+device-screens = ["dep:systemprompt-screens", "systemprompt-models?/session"]
 device-mobile = ["device", "dep:systemprompt-mobile"]
 security = ["dep:systemprompt-security", "dep:systemprompt-governance"]
 

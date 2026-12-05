@@ -33,7 +33,7 @@ pub mod error;
 pub mod extension;
 mod http;
 mod memory;
-#[cfg(feature = "client-screens")]
+#[cfg(feature = "client")]
 mod screen;
 /// The shared brain of the applied instance.
 pub mod service;
@@ -44,7 +44,7 @@ pub use client::{BrainClient, DisputeQuery, FactQuery, GraphQuery, RecallsQuery,
 pub use engine::BrainEngine;
 pub use error::BrainError;
 pub use extension::{BRAIN_EXTENSION, BrainExtension};
-#[cfg(feature = "client-screens")]
+#[cfg(feature = "client")]
 pub use screen::availability;
 pub use service::{BrainFeed, BrainProbe, BrainService, BrainStatus};
 pub use settings::BrainSettings;

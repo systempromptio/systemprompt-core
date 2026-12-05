@@ -1,0 +1,4 @@
+[root]
+section = "Breaking"
+area = "harness"
+text = "The `systemprompt-harness` feature `client-screens` is renamed `client-instances = [\"client\"]` and gates only `client::instances` and the sign-in fact discovery it uses; it no longer enables `systemprompt-engine`. The engine-built screen models (`client::screen::{composer, sidebar, session_header, drive, settings}` and the transcript edits) are compiled with `composition`, and `members::brain::availability` with `client`. A manifest naming `client-screens` names `client-instances` (and `composition` for the engine-built models)."

@@ -4,15 +4,15 @@
 //! effect each edit had. What a tool call shows in its row is
 //! `systemprompt_models::session::transcript`, re-exported here at its old
 //! path. The edits work on the engine store's messages and need
-//! `client-screens`.
+//! `composition`.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-#[cfg(feature = "client-screens")]
+#[cfg(feature = "composition")]
 mod edit;
 
-#[cfg(feature = "client-screens")]
+#[cfg(feature = "composition")]
 pub use edit::{
     ModelEffect, append_delta, message_mut, remove_by, remove_message, remove_part, upsert_message,
     upsert_part,

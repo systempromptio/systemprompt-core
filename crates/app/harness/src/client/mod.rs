@@ -15,7 +15,8 @@
 //! [`core`] are present with `client` alone, so a build that names one slice
 //! links no other. The screen models
 //! in [`screen`] that read no engine type are present with `client` too;
-//! those built from the engine store's state sit behind `client-screens`.
+//! those built from the engine store's state need `composition`. The
+//! instance ledger ([`instances`]) sits behind `client-instances`.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -45,7 +46,7 @@ pub mod documents;
 pub mod governance;
 #[cfg(feature = "client-inbox")]
 pub mod inbox;
-#[cfg(feature = "client-screens")]
+#[cfg(feature = "client-instances")]
 pub mod instances;
 #[cfg(feature = "client-preferences")]
 pub mod preferences;
