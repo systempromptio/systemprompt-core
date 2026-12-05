@@ -14,8 +14,9 @@
 //! (never the health detail, which reports the node), and an MCP server's
 //! endpoint by the three methods its transport uses, and the Drive routes its
 //! engine's Drive tools call: the document list, a document's detail and its
-//! read view, and the five writes the document routes hold for its owner
-//! (create, update for a rename or a move, trash, propose an edit, comment).
+//! read view, the five writes the document routes hold for its owner
+//! (create, update for a rename or a move, trash, propose an edit, comment),
+//! and the check of a held write its engine makes before its owner is asked.
 //! A document's place in those templates admits only a document id, so a
 //! literal sibling route (`/people`, `/schema`, `/import`, the live-page
 //! broker) is not reached through it; nothing else under the document,
@@ -114,7 +115,7 @@ const fn patch(path: &'static str) -> RoleGatewayRoute {
 
 const DOCUMENT_PARAM: &str = "{document_id}";
 
-pub const ROLE_ROUTES: [RoleGatewayRoute; 17] = [
+pub const ROLE_ROUTES: [RoleGatewayRoute; 18] = [
     get(ApiPaths::WELLKNOWN_BRIDGE),
     post(ApiPaths::PUBLIC_HOOKS_GOVERN),
     get(ApiPaths::PUBLIC_HOOKS_DECISIONS),
@@ -132,6 +133,7 @@ pub const ROLE_ROUTES: [RoleGatewayRoute; 17] = [
     delete(ApiPaths::DOCUMENT_ROUTE),
     post(ApiPaths::DOCUMENT_EDITS_ROUTE),
     post(ApiPaths::DOCUMENT_COMMENTS_ROUTE),
+    post(ApiPaths::DOCUMENT_HELD_WRITE_CHECK),
 ];
 
 pub const ROLE_GATEWAY_ROUTES: [RoleGatewayRoute; 11] = [

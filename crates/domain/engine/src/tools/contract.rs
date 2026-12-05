@@ -32,7 +32,9 @@ use crate::tools::error::ToolError;
 /// against its own schema. `held_target` names the managed MCP server and
 /// tool a call stands for (by default, none), and `held_input` the input a
 /// call held for a person is held with when it is not the input the model
-/// wrote (by default, that input).
+/// wrote (by default, that input). `check_held` judges that held input
+/// before the person is asked: a refusal ends the call with no ask (by
+/// default, every input passes).
 #[async_trait]
 pub trait Tool: Send + Sync {
     fn name(&self) -> &str;
@@ -45,6 +47,10 @@ pub trait Tool: Send + Sync {
     // JSON: the input a held call is held with, from the validated model input.
     fn held_input(&self, _input: &Value, _session: &SessionId) -> Option<Value> {
         None
+    }
+    // JSON: the input a held call is held with, judged before its person is asked.
+    async fn check_held(&self, _held: &Value) -> Result<(), ToolError> {
+        Ok(())
     }
     // JSON: tool input is the object the model wrote, checked against the tool's
     // schema.

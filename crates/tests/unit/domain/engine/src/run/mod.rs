@@ -12,6 +12,7 @@ mod error_tests;
 mod extension_tests;
 mod form_tests;
 mod governed_tests;
+mod held_check_tests;
 mod output_limit_tests;
 mod permission_ask_tests;
 mod publish_tests;

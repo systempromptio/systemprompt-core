@@ -136,6 +136,7 @@ POST	/api/v1/document-folders/{id}/grants	user	UserUi	documents/Content	Default	
 DELETE	/api/v1/document-folders/{id}/grants	user	UserUi	documents/Content	Default	ContentAndMisc	kernel	files.documents.enabled
 GET	/api/v1/documents	handler_verified(DocumentDownloadToken)>user	HandlerResolved>UserUi	documents/Content	DocumentsState::max_body_bytes	ContentAndMisc	kernel	files.documents.enabled
 POST	/api/v1/documents	handler_verified(DocumentDownloadToken)>user	HandlerResolved>UserUi	documents/Content	DocumentsState::max_body_bytes	ContentAndMisc	kernel	files.documents.enabled
+POST	/api/v1/documents/held-writes/check	handler_verified(DocumentDownloadToken)>user	HandlerResolved>UserUi	documents/Content	DocumentsState::max_body_bytes	ContentAndMisc	kernel	files.documents.enabled
 POST	/api/v1/documents/import	handler_verified(DocumentDownloadToken)>user	HandlerResolved>UserUi	documents/Content	DocumentsState::max_body_bytes	ContentAndMisc	kernel	files.documents.enabled
 GET	/api/v1/documents/schema	handler_verified(DocumentDownloadToken)>user	HandlerResolved>UserUi	documents/Content	DocumentsState::max_body_bytes	ContentAndMisc	kernel	files.documents.enabled
 GET	/api/v1/documents/subject-kinds	handler_verified(DocumentDownloadToken)>user	HandlerResolved>UserUi	documents/Content	DocumentsState::max_body_bytes	ContentAndMisc	kernel	files.documents.enabled
