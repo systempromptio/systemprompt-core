@@ -1,0 +1,9 @@
+[root]
+section = "Fixed"
+area = "Brain"
+text = "Every brain fact action loads its fact under a row lock, so a confirm that waited on a dispute in flight is refused instead of overwriting it."
+
+[[crate]]
+name = "systemprompt-brain"
+section = "Fixed"
+text = "`FactRepository::lock_on` loads a fact `FOR UPDATE`; every lifecycle and dispute action reads its fact through it."
