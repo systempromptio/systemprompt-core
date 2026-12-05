@@ -1,7 +1,8 @@
 //! The sealed reservation table the composition hands the kernel: every row
 //! a core member holds, beside the kernel's own rows.
 //!
-//! The composition writes the member rows ([`ReservationParts`]) and builds
+//! The composition writes the member rows ([`ReservationParts`]), the
+//! core-only types among them, and builds
 //! the table through a hidden constructor; the admission handoff carries it,
 //! and the kernel checks it ([`Reservations::checked`]) and inserts it sealed
 //! into the extension state before any member's code runs, so a conferral read
@@ -21,9 +22,9 @@
 use systemprompt_provider_contracts::{Dependencies, DependencyProvider};
 
 use super::{
-    ConferralName, GatewayPrefix, InstallConferral, InstallProvider, KERNEL_CLI_PATHS,
-    KERNEL_OWNER, KERNEL_PATHS, KERNEL_SHAPES, PrivilegedShape, ReservedCliPath, ReservedPath,
-    SealedConferral,
+    ConferralName, CoreOnlyType, GatewayPrefix, InstallConferral, InstallProvider,
+    KERNEL_CLI_PATHS, KERNEL_OWNER, KERNEL_PATHS, KERNEL_SHAPES, PrivilegedShape, ReservedCliPath,
+    ReservedPath, SealedConferral,
 };
 use crate::cli::KernelGrant;
 
@@ -41,6 +42,10 @@ pub enum ReservationError {
         prefix: &'static str,
         id: &'static str,
     },
+    #[error("core-only type {0} is listed twice")]
+    DuplicateCoreOnlyType(&'static str),
+    #[error("core-only type {ty} names {id}, which is not a core member id")]
+    CoreOnlyProviderNotCore { ty: &'static str, id: &'static str },
 }
 
 /// The member rows the composition hands the kernel.
@@ -52,6 +57,7 @@ pub struct ReservationParts {
     pub cli: &'static [ReservedCliPath],
     pub gateway_prefixes: &'static [GatewayPrefix],
     pub conferrals: &'static [SealedConferral],
+    pub core_only: &'static [CoreOnlyType],
     pub install_providers: &'static [InstallProvider],
     pub core_ids: &'static [&'static str],
 }
@@ -97,7 +103,31 @@ impl Reservations {
                 id: row.owner,
             });
         }
+        self.checked_core_only()?;
         Ok(self)
+    }
+
+    fn checked_core_only(self) -> Result<(), ReservationError> {
+        let rows = self.parts.core_only;
+        for (index, row) in rows.iter().enumerate() {
+            if rows[..index]
+                .iter()
+                .any(|earlier| earlier.type_id == row.type_id)
+            {
+                return Err(ReservationError::DuplicateCoreOnlyType((row.type_name)()));
+            }
+            if !self.is_core_id(row.provider) {
+                return Err(ReservationError::CoreOnlyProviderNotCore {
+                    ty: (row.type_name)(),
+                    id: row.provider,
+                });
+            }
+        }
+        Ok(())
+    }
+
+    pub fn core_only(self) -> impl Iterator<Item = &'static CoreOnlyType> {
+        self.parts.core_only.iter()
     }
 
     pub fn paths(self) -> impl Iterator<Item = &'static ReservedPath> {

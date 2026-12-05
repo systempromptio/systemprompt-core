@@ -1,0 +1,14 @@
+[root]
+section = "Breaking"
+area = "Extensions"
+text = "The core-only provider list is a row kind of the reservation table the composition hands the kernel: `ReservationParts` gains `core_only: &'static [CoreOnlyType]` (`CoreOnlyType::of::<T>(provider)`), `Reservations::core_only` reads it, and `Reservations::checked` refuses a row whose provider is not a core id and a type listed twice (`ReservationError::{CoreOnlyProviderNotCore, DuplicateCoreOnlyType}`). Migrate a hand-built `ReservationParts` by adding the field (`..ReservationParts::default()` lists none)."
+
+[[crate]]
+name = "systemprompt-extension"
+section = "Breaking"
+text = "`ReservationParts` gains `core_only`; `reserved::CoreOnlyType`, `Reservations::core_only` and `ReservationError::{CoreOnlyProviderNotCore, DuplicateCoreOnlyType}` are added."
+
+[[crate]]
+name = "systemprompt-runtime"
+section = "Changed"
+text = "The kernel refuses a core-only type from any member but the provider the handoff's reservation table names, and names no member itself."

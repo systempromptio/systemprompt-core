@@ -39,6 +39,8 @@ mod content_http;
 #[cfg(test)]
 mod core_ids;
 #[cfg(test)]
+mod core_only_rows;
+#[cfg(test)]
 mod disable_probe;
 #[cfg(test)]
 mod disabled_provenance;

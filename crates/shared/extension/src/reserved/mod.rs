@@ -1,7 +1,8 @@
 //! The reservation mechanism and the kernel's own rows.
 //!
 //! The rows are the reserved paths, the built-in gateway prefixes (the
-//! composition writes the member that holds each), the kernel's CLI paths and
+//! composition writes the member that holds each), the core-only types (the
+//! composition writes the one member that may provide each), the kernel's CLI paths and
 //! privileged shape, the conferral vocabulary and the host-sealed seeds an
 //! install may read.
 //!
@@ -28,6 +29,8 @@
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
+
+use std::any::TypeId;
 
 pub use http::Method;
 use systemprompt_models::modules::ApiPaths;
@@ -65,6 +68,26 @@ impl GatewayPrefix {
     #[must_use]
     pub const fn new(owner: &'static str, prefix: &'static str) -> Self {
         Self { owner, prefix }
+    }
+}
+
+/// A type only one core member may provide or build in a slot, and that
+/// member's id; the composition writes one row per type.
+#[derive(Debug, Clone, Copy)]
+pub struct CoreOnlyType {
+    pub type_id: TypeId,
+    pub type_name: fn() -> &'static str,
+    pub provider: &'static str,
+}
+
+impl CoreOnlyType {
+    #[must_use]
+    pub const fn of<T: ?Sized + 'static>(provider: &'static str) -> Self {
+        Self {
+            type_id: TypeId::of::<T>(),
+            type_name: std::any::type_name::<T>,
+            provider,
+        }
     }
 }
 

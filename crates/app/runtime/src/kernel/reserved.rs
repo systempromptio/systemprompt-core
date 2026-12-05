@@ -1,11 +1,9 @@
 //! The kernel's own resolution steps over the admitted members.
 //!
 //! They are the reservation of the types only the kernel inserts, the refusal
-//! of a core-only type (the token revocation store, `oauth` alone; the gateway
-//! operations, `gateway` alone; the documents kernel work, `documents` alone:
-//! the API calls both with the kernel's own resolution; and the issuer of each
-//! install conferral the kernel does not issue itself, the provider the
-//! handoff's reservation table names alone) provided by any other member, the
+//! of a core-only type (each core-only row of the handoff's reservation table,
+//! and the issuer of each install conferral the kernel does not issue itself:
+//! the provider the table names alone) provided by any other member, the
 //! refusal of a provided conferral issuer the kernel seeds, the refusal of a
 //! conferred provide whose row the handoff's reservation table does not give
 //! its provider, and the gateway guard set it builds.
@@ -24,9 +22,6 @@ use systemprompt_extension::{
 };
 use systemprompt_governance::authz::SubjectProviderSet;
 use systemprompt_governance::policy::PolicyCatalog;
-
-use systemprompt_extension::router::{DynDocumentsKernel, DynGatewayOperations};
-use systemprompt_models::auth::DynTokenRevocations;
 
 use super::KernelError;
 
@@ -72,12 +67,6 @@ pub(super) fn refuse_kernel_types(built: &BuiltState) -> Result<(), KernelError>
     Ok(())
 }
 
-const KERNEL_CORE_ONLY: [(TypeId, &str); 3] = [
-    (TypeId::of::<DynTokenRevocations>(), "oauth"),
-    (TypeId::of::<DynGatewayOperations>(), "gateway"),
-    (TypeId::of::<DynDocumentsKernel>(), "documents"),
-];
-
 const UNISSUED_PROVIDER: &str = "";
 
 fn core_only_provides(reservations: Reservations) -> Vec<(TypeId, &'static str)> {
@@ -92,7 +81,11 @@ fn core_only_provides(reservations: Reservations) -> Vec<(TypeId, &'static str)>
                     .unwrap_or(UNISSUED_PROVIDER),
             )
         });
-    KERNEL_CORE_ONLY.into_iter().chain(issuers).collect()
+    reservations
+        .core_only()
+        .map(|row| (row.type_id, row.provider))
+        .chain(issuers)
+        .collect()
 }
 
 pub(super) fn refuse_core_only_provides(
