@@ -7245,6 +7245,7 @@ dependencies = [
  "systemprompt-database",
  "systemprompt-events",
  "systemprompt-extension",
+ "systemprompt-governance",
  "systemprompt-identifiers",
  "systemprompt-manifest",
  "systemprompt-models",
