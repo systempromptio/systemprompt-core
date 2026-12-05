@@ -5,6 +5,7 @@
 
 use systemprompt_models::modules::ApiPaths;
 
+use super::decl::NamedBodyLimit;
 use crate::authz::{AuthzPolicy, HandlerVerifier};
 use crate::contribute::{ContributionError, HandleId};
 use crate::protection::{ContextKind, RateLimit};
@@ -128,12 +129,14 @@ pub enum Allowance {
 /// privileged limit. `Bytes(n)` is a route's own limit, smaller or larger
 /// than the default; the API mount refuses the boot when `n` is zero or above
 /// the profile's `server.max_route_body_bytes` ceiling, and enforces it on the
-/// declared `Content-Length` and on a streamed body alike.
+/// declared `Content-Length` and on a streamed body alike. `Named` is read
+/// from configuration when the set is mounted and enforced on the extractors.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum BodyLimit {
     Default,
     Agent,
     Bytes(usize),
+    Named(NamedBodyLimit),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
