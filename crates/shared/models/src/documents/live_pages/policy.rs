@@ -15,6 +15,8 @@
 //! operator to list it again; `reads` vouches for a contract, not a name.
 //! `reads_per_minute` bounds the calls one viewer makes without an approval
 //! on one document and server; absent, it is 0 and every call is a write.
+//! Each node counts the budget on its own, so N nodes allow up to N ×
+//! `reads_per_minute`.
 //! Every other tool, an unknown or renamed one included, is a write. A
 //! `reads` entry the server's `tools` does not allow, or a tool named twice
 //! in `tools` or `reads`, refuses the file.
