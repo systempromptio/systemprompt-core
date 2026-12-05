@@ -192,7 +192,8 @@ async fn a_stored_address_is_always_folded_so_the_exact_lookup_needs_no_case_fol
     let db = test_db_pool().await;
     let tag = uuid::Uuid::new_v4().simple().to_string();
     let refused = sqlx::query!(
-        "INSERT INTO users (id, name, email) VALUES ($1, $1, $2)",
+        "INSERT INTO users (id, name, email) VALUES ($1, $2, $3)",
+        format!("fold-{tag}"),
         format!("fold-{tag}"),
         format!("Mixed.Case@Fold-{tag}.Example.com"),
     )
