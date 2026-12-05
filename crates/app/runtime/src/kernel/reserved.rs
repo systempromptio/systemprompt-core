@@ -1,6 +1,7 @@
-//! The kernel's own resolution steps over the admitted members: the
-//! reservation of the types only the kernel inserts, the refusal of a
-//! core-only type (the token revocation store, `oauth` alone; the gateway
+//! The kernel's own resolution steps over the admitted members.
+//!
+//! They are the reservation of the types only the kernel inserts, the refusal
+//! of a core-only type (the token revocation store, `oauth` alone; the gateway
 //! operations, `gateway` alone; the documents kernel work, `documents` alone:
 //! the API calls both with the kernel's own resolution; and the issuer of each
 //! install conferral the kernel does not issue itself, the provider the

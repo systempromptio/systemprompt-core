@@ -1,7 +1,9 @@
-//! The admission checks: removals and the members withheld with a removed,
-//! disabled or withheld dependency, secrets kinds, member dependencies, job
-//! names (one owner per name), disabled members, providers, conferred
-//! provides, CLI commands, route sets and gateway routes.
+//! The admission checks.
+//!
+//! They cover removals and the members withheld with a removed, disabled or
+//! withheld dependency, secrets kinds, member dependencies, job names (one
+//! owner per name), disabled members, providers, conferred provides, CLI
+//! commands, route sets and gateway routes.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.

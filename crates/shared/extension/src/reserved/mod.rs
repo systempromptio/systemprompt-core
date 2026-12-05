@@ -1,6 +1,8 @@
-//! The reservation mechanism and the kernel's own rows: reserved paths,
-//! built-in gateway prefixes, the kernel's CLI paths and privileged shape,
-//! the conferral vocabulary and the host-sealed seeds an install may read.
+//! The reservation mechanism and the kernel's own rows.
+//!
+//! The rows are the reserved paths, built-in gateway prefixes, the kernel's
+//! CLI paths and privileged shape, the conferral vocabulary and the
+//! host-sealed seeds an install may read.
 //!
 //! A reservation row names its holder by extension id. The kernel's own rows
 //! are held by [`KERNEL_OWNER`] and live here; every row a core member holds

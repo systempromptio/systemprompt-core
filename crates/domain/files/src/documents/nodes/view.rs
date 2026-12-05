@@ -1,9 +1,11 @@
 //! The id-addressed view of a projection and the translation of ops back to
-//! codec paths. An op names a node by its id; a target that is no node's id
-//! but is a Markdown outline path (`block[N]`, `row[N]`, `cell[N]`) of a
-//! node holding another id (a stale `block[3]` after a block was inserted
-//! above it) is refused as an unknown node, never resolved by position onto
-//! whichever node sits at that path now.
+//! codec paths.
+//!
+//! An op names a node by its id; a target that is no node's id but is a
+//! Markdown outline path (`block[N]`, `row[N]`, `cell[N]`) of a node holding
+//! another id (a stale `block[3]` after a block was inserted above it) is
+//! refused as an unknown node, never resolved by position onto whichever node
+//! sits at that path now.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.

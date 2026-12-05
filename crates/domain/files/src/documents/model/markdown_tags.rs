@@ -1,6 +1,8 @@
-//! The Markdown constructs that map one to one onto the model: heading
-//! levels, GitHub alert kinds as callout tones, the inline HTML tags read
-//! and written as marks, and a link's destination as a link or mention mark.
+//! The Markdown constructs that map one to one onto the model.
+//!
+//! They are heading levels, GitHub alert kinds as callout tones, the inline
+//! HTML tags read and written as marks, and a link's destination as a link or
+//! mention mark.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.

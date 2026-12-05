@@ -1,7 +1,8 @@
-//! The reference composition: every core member of this build, in a
-//! topological order of the members' declared dependency edges, with the terms
-//! the conferral table grants it, and the reservation table it hands the
-//! kernel.
+//! The reference composition: every core member of this build.
+//!
+//! Members come in a topological order of their declared dependency edges,
+//! each with the terms the conferral table grants it, and the composition
+//! hands the kernel the reservation table.
 //!
 //! [`CORE_MEMBER_IDS`] is the one list of every core member id the kernel
 //! knows, whatever features this build links: the reference members' ids, the

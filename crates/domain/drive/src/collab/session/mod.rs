@@ -1,8 +1,9 @@
 //! One live editing session over core's collab routes, as a pure state
-//! machine: join (falling back from edit to comment to view), post local
-//! updates one at a time in the order they were made, follow the live
-//! channel, and join again whenever the server says the replica is out of
-//! step.
+//! machine.
+//!
+//! It joins (falling back from edit to comment to view), posts local updates
+//! one at a time in the order they were made, follows the live channel, and
+//! joins again whenever the server says the replica is out of step.
 //!
 //! The cadence is the web workspace's and core's live client's: a run of
 //! keystrokes is coalesced for 60 ms; a failed post is retried after 3 s; a

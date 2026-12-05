@@ -1,6 +1,8 @@
 //! The checks a route path and an extension's base path pass: the path
 //! grammar, the reserved prefixes and the `/api/` space an extension mounts
-//! under. A base is checked here against the kernel's reserved paths; the
+//! under.
+//!
+//! A base is checked here against the kernel's reserved paths; the
 //! composition and the API mount check it against the whole table.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
