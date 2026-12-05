@@ -54,6 +54,7 @@ struct Derived<'a> {
     system_prompt_override: Option<Cow<'a, str>>,
     memory_recall: Option<Cow<'a, str>>,
     served_provider: Option<&'a str>,
+    has_offered_tools: bool,
 }
 
 impl<'a> Derived<'a> {
@@ -79,6 +80,7 @@ impl<'a> Derived<'a> {
             system_prompt_override: clean(columns.system_prompt_override),
             memory_recall: clean(columns.memory_recall),
             served_provider: served.map(|hop| hop.provider),
+            has_offered_tools: columns.has_offered_tools,
         })
     }
 }
@@ -159,7 +161,7 @@ async fn insert_derived(
             record.origin.wire.as_str(),
             record.origin.attestation.as_str(),
             record.attribution.api_key_id as _,
-            columns.has_offered_tools,
+            derived.has_offered_tools,
             derived.credential,
             derived.endpoint,
             derived.traffic.as_str(),
