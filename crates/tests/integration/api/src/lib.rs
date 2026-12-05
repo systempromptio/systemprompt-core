@@ -99,6 +99,8 @@ mod approval_seal_scope;
 #[cfg(test)]
 mod held_call_notice;
 #[cfg(test)]
+mod held_call_notice_atomic;
+#[cfg(test)]
 mod held_everywhere;
 #[cfg(test)]
 mod role_call_forged;

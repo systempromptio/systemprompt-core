@@ -72,6 +72,14 @@ impl ApprovalRepository {
         &self,
         req: &NewApprovalRequest<'_>,
     ) -> Result<ApprovalRequest, RepositoryError> {
+        let mut conn = self.pool.acquire().await?;
+        Self::open_unique_in(&mut conn, req).await
+    }
+
+    pub async fn open_unique_in(
+        conn: &mut PgConnection,
+        req: &NewApprovalRequest<'_>,
+    ) -> Result<ApprovalRequest, RepositoryError> {
         let digest = args_digest(req.arguments);
         let expires_at = Utc::now()
             + Duration::try_seconds(i64::try_from(req.expires_in_seconds).unwrap_or(i64::MAX))
@@ -97,7 +105,7 @@ impl ApprovalRepository {
             req.target.map(|target| &target.server) as _,
             req.target.map(|target| &target.tool) as _,
         )
-        .fetch_optional(&self.pool)
+        .fetch_optional(&mut *conn)
         .await?;
         if opened.is_none() {
             return Err(RepositoryError::conflict(
@@ -106,7 +114,7 @@ impl ApprovalRepository {
                 "the call id is already held",
             ));
         }
-        self.find(req.call_id)
+        Self::find_in(conn, req.call_id)
             .await?
             .ok_or_else(|| RepositoryError::not_found("approval request", req.call_id))
     }
@@ -146,6 +154,14 @@ impl ApprovalRepository {
     }
 
     pub async fn find(&self, call_id: &CallId) -> Result<Option<ApprovalRequest>, RepositoryError> {
+        let mut conn = self.pool.acquire().await?;
+        Self::find_in(&mut conn, call_id).await
+    }
+
+    pub async fn find_in(
+        conn: &mut PgConnection,
+        call_id: &CallId,
+    ) -> Result<Option<ApprovalRequest>, RepositoryError> {
         let row = sqlx::query!(
             "SELECT call_id, tool_name, server_name, arguments, args_digest, requested_by,
                     session_id, trace_id, rule, status, approver_id, approver_username,
@@ -153,7 +169,7 @@ impl ApprovalRepository {
              FROM approval_requests WHERE call_id = $1",
             call_id as _
         )
-        .fetch_optional(&self.pool)
+        .fetch_optional(&mut *conn)
         .await?;
 
         Ok(row.map(|r| ApprovalRequest {

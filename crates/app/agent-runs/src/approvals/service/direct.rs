@@ -6,16 +6,18 @@
 //! same input rejoins the newest such held call still pending or allowed and
 //! unspent; otherwise a new one is opened and its requester is notified with
 //! the same owner notice a session's held call raises, naming the held call
-//! alone. The hold then waits up to the request's `wait` for the requester's
-//! decision: one still pending answers its call id, and a decided one is
-//! settled through the ledger's admission, which spends an allow once or names
-//! why it is refused.
+//! alone. The held call and its notice are written in one transaction: a
+//! notice that cannot be recorded leaves no held call behind. The hold then
+//! waits up to the request's `wait` for the requester's decision: one still
+//! pending answers its call id, and a decided one is settled through the
+//! ledger's admission, which spends an allow once or names why it is refused.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 use systemprompt_governance::policy::{
-    ApprovalOutcome, NewApprovalRequest, OpenHold, args_digest, wait_for_decision,
+    ApprovalOutcome, ApprovalRepository, NewApprovalRequest, OpenHold, args_digest,
+    wait_for_decision,
 };
 use systemprompt_identifiers::CallId;
 use systemprompt_models::sessions::HeldTarget;
@@ -73,8 +75,10 @@ impl ApprovalService {
             server: request.server.clone(),
             tool: request.tool.clone(),
         };
-        self.store
-            .open_unique(&NewApprovalRequest {
+        let mut tx = self.repo().pool().begin().await?;
+        ApprovalRepository::open_unique_in(
+            &mut tx,
+            &NewApprovalRequest {
                 call_id: &call_id,
                 tool_name: &target.governed_name(),
                 server_name: request.server,
@@ -85,15 +89,16 @@ impl ApprovalService {
                 trace_id: None,
                 rule: request.rule,
                 expires_in_seconds: request.expiry.as_secs(),
-            })
-            .await?;
+            },
+        )
+        .await?;
         let notice = HeldNotice {
             owner: request.owner,
             call_id: &call_id,
             session: None,
         };
-        let mut conn = self.repo().pool().acquire().await?;
-        self.notify_requested(&mut *conn, &notice).await?;
+        self.notify_requested(&mut tx, &notice).await?;
+        tx.commit().await?;
         Ok(call_id)
     }
 }

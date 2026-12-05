@@ -1,0 +1,9 @@
+[root]
+section = "Fixed"
+area = "Approvals"
+text = "A held call no session holds and its owner notice are written in one transaction: a notice that cannot be recorded fails the hold and leaves no held call without a notice behind."
+
+[[crate]]
+name = "systemprompt-governance"
+section = "Added"
+text = "`ApprovalRepository::open_unique_in` and `ApprovalRepository::find_in`, the connection-scoped forms of `open_unique` and `find`."
