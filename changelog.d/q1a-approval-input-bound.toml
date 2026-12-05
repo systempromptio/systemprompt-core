@@ -1,0 +1,4 @@
+[root]
+section = "Fixed"
+area = "Approvals"
+text = "An allow that names no `input_hash` is recorded against the held input instead of being refused; the held input is never rewritten and a spend compares its digest exactly, so the allow admits only that input."

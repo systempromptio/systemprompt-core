@@ -1,0 +1,19 @@
+[root]
+section = "Breaking"
+area = "Approvals"
+text = "An allow on a held call is recorded only by the approval decider, carries the end of the window it can be spent in (the row's hold length, counted from the decision) and a keyed seal over the call id, the held input's digest, the approver, the decision time and that window, under a key derived from `encryption_master_key`. A spend verifies the seal and requires the approver to be the call's requester and the window to be open; it refuses with `approval_expired`, `approval_unsealed` or `approval_other_decider` otherwise. Migration 034 adds `allow_admits_until`, `decision_marker` and `decision_seal` with a CHECK that an allow carries all three, and marks every earlier allow unspendable; a row set to approved by a raw UPDATE now fails at the database. Migrate an external approve path to the agent-runs approval routes."
+
+[[crate]]
+name = "systemprompt-governance"
+section = "Breaking"
+text = "`ApprovalRepository::resolve` and `resolve_in` are replaced by `record_decision_in`; `ApprovalVerdict` gains `decided_at` and `admits: Option<SealedAllow>`; `HeldSpend` takes `context_id: Option<&ContextId>` and `allow: VerifiedAllow`; `wait_for_decision` takes the waiting caller and reads another user's row as `Missing`. Adds `find_decision`, `find_open_hold`, `DecisionRecord`, `OpenHold` and `DECISION_MARKER`."
+
+[[crate]]
+name = "systemprompt-traits"
+section = "Breaking"
+text = "`HeldCallClaim::context_id` is replaced by `holder: HeldHolder` (`Session` or `Caller`); `HeldCallLedger` gains `hold(HoldRequest) -> HoldOutcome`; `HeldCallRefusal` gains `Expired`, `Unsealed` and `OtherDecider`."
+
+[[crate]]
+name = "systemprompt-agent-runs"
+section = "Breaking"
+text = "`ApprovalService` holds a `DecisionSealer` (`sealing_with`); a service without one records no allow. A held call no session holds is decided by its requester alone, and `ApprovalService::hold_for_caller` holds a governed call of a caller with no session."
