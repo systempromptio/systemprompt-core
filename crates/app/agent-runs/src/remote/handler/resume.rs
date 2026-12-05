@@ -146,23 +146,20 @@ impl RemoteRunHandler {
             .map(|message| message.text.as_str())
             .collect();
         let prompt = ResourceRef::fold_into(&texts.join("\n\n"), resumed.context);
-        let process = self
-            .launch(
-                launcher,
-                RoleLaunch {
-                    context_id,
-                    owner: resumed.owner,
-                    agent: resumed.agent,
-                    prompt: &prompt,
-                    root: &resumed.dirs.root,
-                    workspace: &resumed.dirs.workspace,
-                    data_root: &resumed.dirs.data,
-                    isolation: parts.config.isolation,
-                    process: parts.config.process,
-                    wall_clock: parts.config.wall_clock,
-                    resume: Some(resumed.engine_session),
-                },
-            )
+        let process = launcher
+            .start(RoleLaunch {
+                context_id,
+                owner: resumed.owner,
+                agent: resumed.agent,
+                prompt: &prompt,
+                root: &resumed.dirs.root,
+                workspace: &resumed.dirs.workspace,
+                data_root: &resumed.dirs.data,
+                isolation: parts.config.isolation,
+                process: parts.config.process,
+                wall_clock: parts.config.wall_clock,
+                resume: Some(resumed.engine_session),
+            })
             .await
             .map_err(|error| Unlaunched {
                 error,
