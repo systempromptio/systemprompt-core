@@ -1,7 +1,8 @@
 //! Failure settlement: a request that never produced a completion is
 //! recorded as failed with whatever usage the provider streamed first, priced
 //! like a completion, and a failure whose quota release cannot be written
-//! still settles the request row.
+//! still settles the request row, carrying the latency measured up to the
+//! failure.
 
 use bytes::Bytes;
 use systemprompt_gateway::GatewayAudit;
@@ -130,4 +131,30 @@ async fn a_failure_before_admission_never_leaves_a_completed_row() {
     .await
     .expect("count");
     assert_eq!(completed, 0);
+}
+
+#[tokio::test]
+async fn a_failure_without_usage_records_its_measured_latency() {
+    let db = setup_db().await;
+    let user_id = seed_user(&db).await;
+    let id = AiRequestId::generate();
+    let repos = gateway_repos_in(&db, &private_journal_dir());
+    let audit = opened(&repos, user_id, &id).await;
+    tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+
+    audit
+        .fail("provider unavailable")
+        .await
+        .expect("failure settles");
+
+    let latency: Option<i32> =
+        sqlx::query_scalar("SELECT latency_ms FROM ai_requests WHERE id = $1")
+            .bind(id.as_str())
+            .fetch_one(db.pool().as_ref())
+            .await
+            .expect("latency");
+    assert!(
+        latency.is_some_and(|ms| ms >= 20),
+        "a failed request records the latency measured up to the failure, got {latency:?}"
+    );
 }

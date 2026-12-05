@@ -125,6 +125,14 @@ pub enum RepositoryError {
 
     #[error("transaction already committed or rolled back")]
     TransactionConsumed,
+
+    #[error("{operation} was aborted by a transaction conflict on each of {attempts} attempts")]
+    ConflictRetriesExhausted {
+        operation: &'static str,
+        attempts: u32,
+        #[source]
+        source: Box<Self>,
+    },
 }
 
 impl RepositoryError {

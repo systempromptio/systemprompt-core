@@ -1,0 +1,19 @@
+[root]
+section = "Fixed"
+area = "AI gateway"
+text = "Concurrent gateway turns on one session no longer fail with a Postgres deadlock (`40P01`) in the hourly rollup triggers. The admission insert carries the route, served hop, system-prompt override and memory recall, settlement writes the request row before the assistant turn, and the context and gateway-session rollup triggers lock their rows in primary-key order (migration `064_ai_rollup_trigger_lock_order`). Admission and settlement re-run a transaction aborted by a deadlock or serialization conflict up to three times."
+
+[[crate]]
+name = "systemprompt-traits"
+section = "Added"
+text = "`RepositoryError::ConflictRetriesExhausted`, the error of a transaction aborted by a conflict on every bounded retry, carrying the last conflict as its source."
+
+[[crate]]
+name = "systemprompt-database"
+section = "Added"
+text = "`retry_transaction_conflicts` and `CONFLICT_RETRY_ATTEMPTS`: re-run a transaction aborted with SQLSTATE `40P01` or `40001`, a bounded number of times with jittered backoff."
+
+[[crate]]
+name = "systemprompt-ai"
+section = "Fixed"
+text = "`AiRequestRepository::admit` and `settle` lock the rollup rows in one order and retry a deadlocked transaction; the context and gateway-session rollup trigger functions lock their rows in primary-key order."
