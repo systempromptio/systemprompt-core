@@ -32,7 +32,7 @@
 use std::sync::Arc;
 
 use axum::Router;
-use systemprompt_extension::reserved::{CoreId, WEB_ROOT_BASE_PATH};
+use systemprompt_extension::reserved::WEB_ROOT_BASE_PATH;
 use systemprompt_extension::{
     AuthzPolicy, ContextKind, MissingDependency, ProtectionLayer, RateBudget, RateLimit,
     RouteGroup, RouteProtection,
@@ -50,6 +50,8 @@ use super::RouteMountError;
 use super::protocol::{MountCtx, declare};
 use crate::routes::gateway::provided_by;
 use crate::services::middleware::place;
+
+const IDENTITY_HTTP: &str = "identity-http";
 
 const OAUTH_PUBLIC: RateLimit = RateLimit::new("oauth_public", RateBudget::OauthPublic);
 const OAUTH_AUTH: RateLimit = RateLimit::new("oauth_auth", RateBudget::OauthAuth);
@@ -87,7 +89,7 @@ fn build_identity_routes(
     admitted: &systemprompt_extension::Admitted,
     kernel: &systemprompt_runtime::Kernel,
 ) -> Result<Option<IdentityRoutes>, RouteMountError> {
-    let owner = ExtensionId::new(CoreId::IdentityHttp.id());
+    let owner = ExtensionId::new(IDENTITY_HTTP);
     let Some(standing) = admitted.built().standing_of(&owner) else {
         return Ok(None);
     };
@@ -96,7 +98,7 @@ fn build_identity_routes(
         .state()
         .find::<DynIdentitySurface>()
         .ok_or_else(|| refused(IdentityMountError::MissingSurface))?;
-    provided_by::<DynIdentitySurface>(kernel, CoreId::IdentityHttp.id())
+    provided_by::<DynIdentitySurface>(kernel, IDENTITY_HTTP)
         .map_err(|provider| refused(IdentityMountError::ForeignSurface { provider }))?;
     let sso: Arc<SsoProviders> = kernel
         .resolved()

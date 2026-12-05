@@ -63,11 +63,11 @@ Public traits in `crates/shared/extension/`:
 - `ExtensionMetadata`, `SchemaDefinition`, `Migration`, `RouteSet` (with its `RouteSpec`, `AuthzPolicy`, `ContextKind` and `RouteLimits`), `UserPurgeTable`, `PurgePredicate` and `OrphanSweep` shapes
 - the `extension_migrations!` macro and `build::emit_migrations` contract
 - the CLI contract a member's commands implement (`CliCommandGroup`, `CommandDecl`, `CommandHost`, `CommandOutput`, `CommandError`)
-- the kernel's reservations (`reserved::RESERVED_PATHS`, `RESERVED_CLI_PATHS`, `PRIVILEGED_SHAPES`) as a closed set an install member cannot extend
+- the reservations (the kernel's own rows in `reserved`, and every core member's rows in the reference composition's `reservations()` table, handed to the kernel sealed) as a closed set an install member cannot extend
 - the kernel seed types a job, runner service or config plane resolves by type (`DbPool`, `Arc<AppPaths>`, `InstanceId`, `ServicesView`, `Arc<dyn FileStorage>`, `BackgroundTasks`, `DynInstanceRegistry`, `DynLeaseRepository`, `DynAdvisoryLocks`) and the sealed set withheld from them (`Arc<Config>`, `Arc<dyn SecretStore>`, `SigningKeys`, `SystemAdmin`, `ActiveServicesRoot`, `Arc<EventRouter>`); no job, runner service or config plane context carries the secrets document or the profile; a value a member provides sealed (`Contributions::provide_sealed`, `provide_sealed_after_governance`) joins the sealed set and is also withheld from a member command and from the route state of every member but its provider
 - one owner per job name across an admitted composition (`DuplicateJobOwner`)
 
-In the `systemprompt` facade: `Composition`, `reference()`, `with`, `without`, `secrets_source`, `run` and `CORE_MEMBER_IDS`.
+In the `systemprompt` facade: `Composition`, `reference()`, `with`, `without`, `secrets_source`, `run`, `CORE_MEMBER_IDS` and `reservations()`.
 
 
 ### 1.6 Typed Identifiers

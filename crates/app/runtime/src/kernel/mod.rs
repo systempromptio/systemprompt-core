@@ -11,12 +11,13 @@
 //! in place of the composition: declared migrations ([`AdmittedMigrations`]),
 //! configuration sections ([`AdmittedConfigs`]) and asset declarations
 //! ([`AdmittedAssets`]), each open. It then builds the state from
-//! the [`Admitted`] handoff: every admitted member's early provide fns in
+//! the [`Admitted`] handoff, after inserting its reservation table sealed:
+//! every admitted member's early provide fns in
 //! composition order, each reading what was provided before it; the admitted
 //! owner reassignments ([`AdmittedOwnerReassignments`], sealed: kernel code
-//! and provide fns read them, and of member code only `identity-http`'s
-//! commands, under the `identity-owner-reassignments` conferral row), each
-//! built by
+//! and provide fns read them, and of member code only the commands of the
+//! holder the handoff's reservation table names for the
+//! `identity-owner-reassignments` conferral row), each built by
 //! its owner's factory and refused unless it names only the owner's own
 //! tables;
 //! every slot,
@@ -74,7 +75,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use systemprompt_extension::contribute::PendingBind;
-use systemprompt_extension::reserved::ConferralRow;
+use systemprompt_extension::reserved::OWNER_REASSIGNMENTS_ROW;
 use systemprompt_extension::{
     Admitted, AdmittedAssets, AdmittedConfigs, AdmittedMigrations, AdmittedOwnerReassignments,
     AdmittedProjections, AdmittedPurge, AdmittedSchedule, AudienceResolvers, HandleId,
@@ -148,29 +149,35 @@ impl Kernel {
         self.state.insert(AdmittedMigrations::of(admitted.built()));
         self.state.insert(AdmittedConfigs::of(admitted.built()));
         self.state.insert(AdmittedAssets::of(admitted.built()));
+        let reservations = admitted.reservations();
+        self.state.insert_sealed(reservations);
         refuse_kernel_types(admitted.built())?;
-        refuse_core_only_provides(admitted.built())?;
-        refuse_unlisted_conferrals(admitted.built())?;
+        refuse_core_only_provides(admitted.built(), reservations)?;
+        refuse_unlisted_conferrals(admitted.built(), reservations)?;
         let pending = self.seed_late_cells(admitted)?;
         let declarations =
             secrets::declarations(admitted.built(), &Resolved::__new(&*self, &self.state))?;
         self.state.insert_sealed(Arc::new(declarations));
-        let conferrals =
-            conferrals::declarations(admitted.built(), &Resolved::__new(&*self, &self.state))?;
+        let conferrals = conferrals::declarations(
+            admitted.built(),
+            reservations,
+            &Resolved::__new(&*self, &self.state),
+        )?;
         self.state.insert_sealed(Arc::new(conferrals));
         self.provide_all(admitted, ProvidePhase::Early)?;
         let audiences = AudienceResolvers::from_admitted(admitted.built(), &self.resolved())?;
         self.state.insert(Arc::new(audiences));
-        let reassignments = AdmittedOwnerReassignments::of(admitted.built())?;
-        self.state.insert_sealed_conferred(
-            Arc::new(reassignments),
-            Conferred {
-                holder: ExtensionId::new(
-                    ConferralRow::IdentityOwnerReassignments.entry().holder.id(),
-                ),
-                row: ConferralRow::IdentityOwnerReassignments.name(),
-            },
-        );
+        let reassignments = Arc::new(AdmittedOwnerReassignments::of(admitted.built())?);
+        match reservations.holder_of(OWNER_REASSIGNMENTS_ROW) {
+            Some(holder) => self.state.insert_sealed_conferred(
+                reassignments,
+                Conferred {
+                    holder: ExtensionId::new(holder),
+                    row: OWNER_REASSIGNMENTS_ROW.as_str(),
+                },
+            ),
+            None => self.state.insert_sealed(reassignments),
+        }
         self.build_slots(admitted, false)?;
         self.build_governance(admitted.built())?;
         self.provide_all(admitted, ProvidePhase::AfterGovernance)?;

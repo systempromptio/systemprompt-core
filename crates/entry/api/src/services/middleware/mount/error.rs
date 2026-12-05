@@ -5,7 +5,6 @@
 
 use systemprompt_extension::{LoaderError, ProtectionLayer, RouteGroup};
 
-use systemprompt_extension::reserved::CoreId;
 use systemprompt_extension::router::{Allowance, BasePath, BaseRef, RouteMethod};
 use systemprompt_identifiers::ExtensionId;
 use systemprompt_provider_contracts::MissingDependency;
@@ -58,14 +57,14 @@ pub enum MountError {
         source: Box<LoaderError>,
     },
 
-    #[error("privileged shape at {base:?} not listed in PRIVILEGED_SHAPES")]
+    #[error("privileged shape at {base:?} not listed in the reservation table")]
     UnlistedPrivilege { base: BaseRef, allowance: Allowance },
 
-    #[error("privilege at {base:?} held by {owner}, listed for {expected:?}")]
+    #[error("privilege at {base:?} held by {owner}, listed for {expected}")]
     PrivilegeOwnerMismatch {
         base: BaseRef,
         owner: ExtensionId,
-        expected: CoreId,
+        expected: &'static str,
     },
 
     #[error("route set at {0:?} is not a path route set")]

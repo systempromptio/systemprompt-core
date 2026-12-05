@@ -29,7 +29,6 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use axum::Router;
-use systemprompt_extension::reserved::CoreId;
 use systemprompt_extension::router::{
     DynFilesSurface, DynSubjectCharge, FilesRouteState, FilesRoutes,
 };
@@ -43,11 +42,13 @@ use super::RouteMountError;
 use super::protocol::{MountCtx, declare};
 use crate::routes::documents::files_host_handles;
 
+const FILES_HTTP: &str = "files-http";
+
 const DOCUMENTS_RATE: RateLimit = RateLimit::new("documents", RateBudget::Content);
 const ISSUES_RATE: RateLimit = RateLimit::new("issues", RateBudget::Content);
 
 fn files_routes(mount: &MountCtx<'_>) -> Result<Option<FilesRoutes>, RouteMountError> {
-    let owner = ExtensionId::new(CoreId::FilesHttp.id());
+    let owner = ExtensionId::new(FILES_HTTP);
     let kernel = mount.composed.kernel;
     let (Some(standing), Some(surface)) = (
         mount.composed.admitted.built().standing_of(&owner),

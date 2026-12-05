@@ -42,11 +42,13 @@
 use std::sync::Arc;
 
 use systemprompt_extension::prelude::*;
-use systemprompt_extension::reserved::ConferralRow;
 use systemprompt_mcp_host::contract::ToolsetSlot;
 use systemprompt_traits::DynDriveTokens;
 
 use crate::provides::{documents_handles, drive_tokens, link_tokens};
+
+const DOCUMENT_LINK_TOKENS_ROW: ConferralName = ConferralName::new("document-link-tokens");
+const DRIVE_TOKENS_ROW: ConferralName = ConferralName::new("drive-tokens");
 
 const LIVE_PAGE_SCHEMAS: &[(&str, &str, &[&str])] = &[
     (
@@ -131,13 +133,13 @@ impl Extension for DocumentsExtension {
             .provide_sealed(crate::provides::mcp_users)
             .provide_sealed(crate::provides::document_grants)
             .provide_conferred(
-                ConferralRow::DocumentLinkTokens,
+                DOCUMENT_LINK_TOKENS_ROW,
                 |r: &Resolved<'_>| -> Result<Arc<DocumentLinkTokens>, ProvideError> {
                     Ok(link_tokens(r))
                 },
             )
             .provide_conferred(
-                ConferralRow::DriveTokens,
+                DRIVE_TOKENS_ROW,
                 |r: &Resolved<'_>| -> Result<DynDriveTokens, ProvideError> { Ok(drive_tokens(r)) },
             );
         #[cfg(feature = "http")]

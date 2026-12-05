@@ -18,7 +18,6 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use axum::Router;
-use systemprompt_extension::reserved::CoreId;
 use systemprompt_extension::router::{DynConsumerCatalog, DynManagedSurface, ManagedRouteState};
 use systemprompt_extension::{
     AuthzPolicy, ContextKind, HandlerVerifier, RateBudget, RateLimit, RouteProtection,
@@ -30,12 +29,14 @@ use super::RouteMountError;
 use super::protocol::MountCtx;
 use crate::services::middleware::place;
 
+const MARKETPLACE_HTTP: &str = "marketplace-http";
+
 pub(super) fn mount(
     router: Router,
     mount: &MountCtx<'_>,
     catalog: DynConsumerCatalog,
 ) -> Result<Router, RouteMountError> {
-    let owner = ExtensionId::new(CoreId::MarketplaceHttp.id());
+    let owner = ExtensionId::new(MARKETPLACE_HTTP);
     let kernel = mount.composed.kernel;
     let Some(standing) = mount.composed.admitted.built().standing_of(&owner) else {
         return Ok(router);

@@ -13,10 +13,11 @@
 //! composition, or itself withheld), with that dependency; the host reports
 //! each one at boot and serves none of its contributions.
 //!
-//! Both are constructed only through a hidden `__from_facade` constructor. The
-//! kernel re-checks every privileged entry against the constants in
-//! [`reserved`](crate::reserved), so a handoff built any other way gains
-//! nothing beyond a shape those constants list.
+//! Both carry the composition's sealed [`Reservations`] table (the kernel's
+//! own rows and every row its core members hold), and both are constructed
+//! only through a hidden `__from_facade` constructor. The kernel re-checks
+//! every privileged entry against that table, so a handoff gains nothing
+//! beyond a row the composition wrote.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -24,6 +25,7 @@
 use systemprompt_identifiers::ExtensionId;
 
 use crate::contribute::{ContributedJob, ContributionSink, MemberScope, StandingTag};
+use crate::reserved::Reservations;
 
 /// One admitted member's contributions, minus the routes and commands the
 /// handoff carries separately.
@@ -112,6 +114,7 @@ impl BuiltState {
 pub struct AdmittedParts {
     pub members: Vec<AdmittedMember>,
     pub withheld: Vec<MemberWithheld>,
+    pub reservations: Reservations,
     #[cfg(feature = "router")]
     pub routes: Vec<AdmittedRouteSet>,
     #[cfg(feature = "router")]
@@ -124,6 +127,7 @@ pub struct AdmittedParts {
 pub struct Admitted {
     built: BuiltState,
     withheld: Vec<MemberWithheld>,
+    reservations: Reservations,
     #[cfg(feature = "router")]
     routes: Vec<AdmittedRouteSet>,
     #[cfg(feature = "router")]
@@ -141,6 +145,7 @@ impl Admitted {
                 members: parts.members,
             },
             withheld: parts.withheld,
+            reservations: parts.reservations,
             #[cfg(feature = "router")]
             routes: parts.routes,
             #[cfg(feature = "router")]
@@ -177,6 +182,11 @@ impl Admitted {
     pub fn withheld(&self) -> &[MemberWithheld] {
         &self.withheld
     }
+
+    #[must_use]
+    pub const fn reservations(&self) -> Reservations {
+        self.reservations
+    }
 }
 
 /// One admitted route set, with the owner the composition stamped and the
@@ -209,14 +219,15 @@ pub struct AdmittedSiteFallback {
 
 /// One admitted CLI command, with the owner the composition stamped.
 ///
-/// The stamp is the member id and the core id its core terms carry (`None`
-/// for an install or a core member with no conferral). The CLI registry
-/// admits a reserved path only for the entry whose stamped core id owns it.
+/// The stamp is the member id and the reservation owner id its core terms
+/// carry (`None` for an install or a core member that holds no row). The CLI
+/// registry admits a reserved path only for the entry whose stamped owner id
+/// owns it.
 #[cfg(feature = "cli")]
 #[derive(Debug, Clone)]
 pub struct AdmittedCommand {
     pub owner: ExtensionId,
-    pub core: Option<crate::reserved::CoreId>,
+    pub core: Option<&'static str>,
     pub decl: crate::cli::CommandDecl,
 }
 
@@ -227,6 +238,8 @@ pub struct AdmittedCommand {
 pub struct DeclaredCommandParts {
     #[cfg(feature = "cli")]
     pub commands: Vec<AdmittedCommand>,
+    #[cfg(feature = "cli")]
+    pub reservations: Reservations,
 }
 
 /// Every member's declared CLI commands, already admitted against the
@@ -237,6 +250,8 @@ pub struct DeclaredCommandParts {
 pub struct DeclaredCommands {
     #[cfg(feature = "cli")]
     commands: Vec<AdmittedCommand>,
+    #[cfg(feature = "cli")]
+    reservations: Reservations,
 }
 
 impl DeclaredCommands {
@@ -255,6 +270,8 @@ impl DeclaredCommands {
         Self {
             #[cfg(feature = "cli")]
             commands: parts.commands,
+            #[cfg(feature = "cli")]
+            reservations: parts.reservations,
         }
     }
 
@@ -262,5 +279,11 @@ impl DeclaredCommands {
     #[must_use]
     pub fn commands(&self) -> &[AdmittedCommand] {
         &self.commands
+    }
+
+    #[cfg(feature = "cli")]
+    #[must_use]
+    pub const fn reservations(&self) -> Reservations {
+        self.reservations
     }
 }

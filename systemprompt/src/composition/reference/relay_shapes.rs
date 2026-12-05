@@ -6,20 +6,21 @@
 //! (`sprm1_`), the phone's `relay-mobile` token and the one-time pairing
 //! token. Only the phone's sign-in steps (discovery, the browser consent page
 //! and its decision, the PKCE code exchange) are public, and only at the
-//! routes [`RELAY_AUTH_ROUTES`] pins.
+//! routes `RELAY_AUTH_ROUTES` pins.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use http::Method;
+use systemprompt_extension::reserved::{Method, PrivilegedShape, RoutePin};
+use systemprompt_extension::router::{Allowance, ApiBase, BasePath, BaseRef};
+use systemprompt_extension::{
+    AuthzPolicy, ContextKind, HandlerVerifier, RateBudget, RateLimit, RouteGroup,
+};
 
-use super::shapes::{limits, shape};
-use super::{CoreId, PrivilegedShape};
-use crate::authz::{AuthzPolicy, HandlerVerifier};
-use crate::protection::{ContextKind, RateBudget, RateLimit, RouteGroup};
-use crate::router::{Allowance, ApiBase, BasePath, BaseRef};
+use super::core_id::CoreId;
+use super::parts::{limits, shape};
 
-pub const RELAY_AUTH_ROUTES: &[(Method, &str)] = &[
+const RELAY_AUTH_ROUTES: &[RoutePin] = &[
     (Method::GET, "/mobile/discovery"),
     (Method::GET, "/mobile/authorize"),
     (Method::POST, "/mobile/authorize/decision"),
@@ -31,7 +32,7 @@ const RELAY_RATE: RateLimit = RateLimit::new("relay", RateBudget::PerSecond(50))
 
 const fn verified(verifier: HandlerVerifier) -> PrivilegedShape {
     PrivilegedShape {
-        owner: CoreId::RelayHttp,
+        owner: CoreId::RelayHttp.id(),
         base: RELAY_BASE,
         group: RouteGroup::ContentAndMisc,
         allowance: Allowance::HandlerVerified(verifier),
@@ -46,7 +47,7 @@ const fn verified(verifier: HandlerVerifier) -> PrivilegedShape {
 
 pub(super) const SHAPES: &[PrivilegedShape] = &[
     PrivilegedShape {
-        owner: CoreId::RelayHttp,
+        owner: CoreId::RelayHttp.id(),
         base: RELAY_BASE,
         group: RouteGroup::ContentAndMisc,
         allowance: Allowance::ReservedPrefix,

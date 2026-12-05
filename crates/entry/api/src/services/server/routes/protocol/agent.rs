@@ -20,7 +20,7 @@
 use axum::Router;
 use axum::http::StatusCode;
 use axum::routing::any;
-use systemprompt_extension::reserved::{CoreId, WEB_ROOT_BASE_PATH};
+use systemprompt_extension::reserved::WEB_ROOT_BASE_PATH;
 use systemprompt_extension::router::{AgentRouteState, AgentSurfaceRoutes, DynAgentSurface};
 use systemprompt_extension::{AuthzPolicy, ContextKind, RateBudget, RateLimit, RouteGroup};
 use systemprompt_identifiers::ExtensionId;
@@ -29,6 +29,8 @@ use systemprompt_models::modules::ApiPaths;
 use super::super::RouteMountError;
 use super::{MountCtx, declare};
 use crate::services::middleware::MountError;
+
+const AGENT_HTTP: &str = "agent-http";
 
 pub const WEBHOOK_RATE: RateLimit = RateLimit::new("webhook", RateBudget::PerSecond(200));
 
@@ -52,7 +54,7 @@ impl From<AgentSurfaceRoutes> for AgentMounts {
 pub(in crate::services::server::routes) fn agent_routes(
     mount: &MountCtx<'_>,
 ) -> Result<AgentMounts, RouteMountError> {
-    let owner = ExtensionId::new(CoreId::AgentHttp.id());
+    let owner = ExtensionId::new(AGENT_HTTP);
     let kernel = mount.composed.kernel;
     let (Some(standing), Some(surface)) = (
         mount.composed.admitted.built().standing_of(&owner),
@@ -142,6 +144,6 @@ fn agent_http_absent(mount: &MountCtx<'_>) -> bool {
         .composed
         .admitted
         .built()
-        .standing_of(&ExtensionId::new(CoreId::AgentHttp.id()))
+        .standing_of(&ExtensionId::new(AGENT_HTTP))
         .is_none()
 }

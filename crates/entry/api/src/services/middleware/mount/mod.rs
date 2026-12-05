@@ -88,7 +88,7 @@ pub use site_fallback::{
 use std::sync::Arc;
 
 use axum::Router;
-use systemprompt_extension::reserved::{PRIVILEGED_SHAPES, WEB_ROOT_BASE_PATH};
+use systemprompt_extension::reserved::{KERNEL_SHAPES, Reservations, WEB_ROOT_BASE_PATH};
 use systemprompt_extension::router::{Allowance, BaseRef, BodyLimit};
 use systemprompt_extension::{ContextKind, RouteGroup, RouteProtection};
 
@@ -113,6 +113,7 @@ pub struct MountLayers {
     pub bearer: Option<Arc<JwtContextExtractor>>,
     pub guards: ProtectionGuards,
     pub body_ceiling: usize,
+    pub reservations: Reservations,
 }
 
 impl std::fmt::Debug for MountLayers {
@@ -246,7 +247,7 @@ fn check_body_limit(
 }
 
 fn admits_body_limit(base_path: &str, declared: usize) -> bool {
-    PRIVILEGED_SHAPES.iter().any(|entry| {
+    KERNEL_SHAPES.iter().any(|entry| {
         entry.allowance == Allowance::BodyLimit
             && entry.shape.limits.body == BodyLimit::Agent
             && matches!(entry.base, BaseRef::Path(base) if base.path() == base_path)

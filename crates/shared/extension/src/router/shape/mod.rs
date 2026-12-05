@@ -90,8 +90,11 @@ impl BasePath {
     }
 
     #[must_use]
-    pub fn reserved_prefix(self) -> Option<&'static str> {
-        reserved_prefix_of(self.path())
+    pub fn reserved_prefix(
+        self,
+        reservations: crate::reserved::Reservations,
+    ) -> Option<&'static str> {
+        reserved_prefix_of(reservations, self.path())
     }
 
     pub fn validate(self) -> Result<(), ContributionError> {

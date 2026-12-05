@@ -6,7 +6,7 @@
 
 use systemprompt_extension::DeclaredCommands;
 use systemprompt_extension::cli::CommandDecl;
-use systemprompt_extension::reserved::RESERVED_CLI_PATHS;
+use systemprompt_extension::reserved::Reservations;
 
 use super::RegistryEntry;
 use crate::kernel::registry_error::RegistryError;
@@ -35,11 +35,14 @@ pub(super) fn refuse_duplicates(entries: &[RegistryEntry]) -> Result<(), Registr
     Ok(())
 }
 
-pub(super) fn recheck_reserved(entries: &[RegistryEntry]) -> Result<(), RegistryError> {
+pub(super) fn recheck_reserved(
+    reservations: Reservations,
+    entries: &[RegistryEntry],
+) -> Result<(), RegistryError> {
     for entry in entries {
         let path = entry.decl.path();
-        let reserved = RESERVED_CLI_PATHS
-            .iter()
+        let reserved = reservations
+            .cli()
             .find(|reserved| reserved.path == path.as_slice());
         if let Some(reserved) = reserved
             && !entry.holds(reserved.owner)

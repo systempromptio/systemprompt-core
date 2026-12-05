@@ -5,7 +5,6 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use systemprompt_extension::cli::{CommandClaim, KernelGrant};
-use systemprompt_extension::reserved::CoreId;
 
 use super::registry::CommandOwner;
 
@@ -36,13 +35,11 @@ pub enum RegistryError {
         claimant: CommandOwner,
         parent: CommandOwner,
     },
-    #[error(
-        "CLI command `{path}` is reserved for `{owner:?}` and cannot be claimed by `{claimant}`"
-    )]
+    #[error("CLI command `{path}` is reserved for `{owner}` and cannot be claimed by `{claimant}`")]
     ReservedPath {
         path: String,
         claimant: CommandOwner,
-        owner: CoreId,
+        owner: &'static str,
     },
     #[error(
         "CLI command `{path}` contributed by `{claimant}` requests `{grant}`, which the kernel \

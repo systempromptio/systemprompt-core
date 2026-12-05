@@ -47,9 +47,8 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use systemprompt_extension::prelude::*;
-use systemprompt_extension::reserved::CoreId;
 
-pub const AGENT_HTTP_EXTENSION: &str = CoreId::AgentHttp.id();
+pub const AGENT_HTTP_EXTENSION: &str = "agent-http";
 
 /// The member that contributes the agent route sets and commands.
 #[derive(Debug, Clone, Copy, Default)]

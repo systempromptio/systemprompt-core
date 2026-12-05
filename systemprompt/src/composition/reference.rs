@@ -1,19 +1,39 @@
 //! The reference composition: every core member of this build, in a
 //! topological order of the members' declared dependency edges, with the terms
-//! the conferral table grants it.
+//! the conferral table grants it, and the reservation table it hands the
+//! kernel.
 //!
 //! [`CORE_MEMBER_IDS`] is the one list of every core member id the kernel
-//! knows, whatever features this build links: the reference members' ids and
-//! every [`CoreId`]. [`Composition::declare`] refuses an install member that
-//! takes one of them, linked or not, enabled or not, and a core member whose
-//! id the list lacks, so the list cannot fall behind the reference.
+//! knows, whatever features this build links: the reference members' ids, the
+//! id of every core member that holds reservation rows and the kernel's.
+//! [`Composition::declare`] refuses an install member that takes one of them,
+//! linked or not, enabled or not, and a core member whose id the list lacks,
+//! so the list cannot fall behind the reference.
+//!
+//! [`reservations`] is the table of every row a core member holds — reserved
+//! paths, privileged shapes, reserved CLI paths, sealed conferrals and the
+//! providers of the install conferrals — beside the kernel's own rows. It is
+//! the same in every build: a member that is not linked, not composed or
+//! disabled keeps its paths, so no install claims them.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use systemprompt_extension::reserved::CoreId;
+use systemprompt_extension::reserved::{KERNEL_OWNER, ReservationParts, Reservations};
 
 use super::{Composition, CoreTerms, Member};
+
+pub(crate) use self::core_id::CoreId;
+
+mod cli;
+mod conferrals;
+mod core_id;
+mod joined;
+mod messaging_shapes;
+mod parts;
+mod paths;
+mod relay_shapes;
+mod shapes;
 
 pub const CORE_MEMBER_IDS: &[&str] = &[
     "database",
@@ -33,7 +53,6 @@ pub const CORE_MEMBER_IDS: &[&str] = &[
     "files",
     "brain",
     "relay",
-    "relay-http",
     "notifications",
     "managed_resources",
     "gateway",
@@ -55,10 +74,23 @@ pub const CORE_MEMBER_IDS: &[&str] = &[
     CoreId::GatewayHttp.id(),
     CoreId::IdentityHttp.id(),
     CoreId::Issues.id(),
+    CoreId::RelayHttp.id(),
     CoreId::Slack.id(),
     CoreId::Teams.id(),
-    CoreId::Kernel.id(),
+    KERNEL_OWNER,
 ];
+
+#[must_use]
+pub const fn reservations() -> Reservations {
+    Reservations::__from_facade(ReservationParts {
+        paths: paths::MEMBER_PATHS,
+        shapes: joined::MEMBER_SHAPES,
+        cli: cli::MEMBER_CLI_PATHS,
+        conferrals: conferrals::CONFERRALS,
+        install_providers: conferrals::INSTALL_PROVIDERS,
+        core_ids: CORE_MEMBER_IDS,
+    })
+}
 
 #[must_use]
 pub(super) fn is_core_member_id(id: &str) -> bool {

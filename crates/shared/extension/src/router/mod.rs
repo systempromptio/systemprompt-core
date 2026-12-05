@@ -12,7 +12,9 @@
 //! A base is a closed enum of `ApiPaths` constants. The one open variant,
 //! [`ApiBase::Extension`], is validated when the set is built: it starts with
 //! `/api/`, is a well-formed route path, and neither lies under nor covers
-//! any [`RESERVED_PATHS`](crate::reserved::RESERVED_PATHS) entry.
+//! any of the kernel's reserved paths
+//! ([`KERNEL_PATHS`](crate::reserved::KERNEL_PATHS)); the composition and the
+//! API mount refuse one under or covering any row of the composition's table.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.

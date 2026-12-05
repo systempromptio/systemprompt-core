@@ -13,7 +13,6 @@ use systemprompt_extension::cli::{
     CommandError, CommandHost, CommandOutput, DeploymentSigningKeys, DescribedCommand,
     GrantedPlane, IdentityCliSettings, KernelGrant, Prompter, ServicesTree,
 };
-use systemprompt_extension::reserved::CoreId;
 use systemprompt_extension::{Resolved, StandingTag};
 use systemprompt_loader::load_boot::load_boot_from_path;
 use systemprompt_manifest::{Config, Profile};
@@ -54,8 +53,9 @@ use crate::kernel::{KernelHost, KernelSigningKeys, TargetAdmissionError, admit_t
 /// [`KernelGrant::TargetAdmission`]. Resolved for the command's owner
 /// ([`MemberHost::owned_by`]), its resolver also serves a value recorded under
 /// a conferral row whose core holder is that owner, and it serves
-/// [`CommandHost::identity_settings`] only to a command `identity-http` owns
-/// with core standing.
+/// [`CommandHost::identity_settings`] only to a command whose owner has core
+/// standing and holds the identity configuration plane on a reserved CLI path
+/// of the registry's reservation table.
 pub struct MemberHost<'a> {
     ctx: &'a CommandContext,
     descriptor: CommandDescriptor,
@@ -91,7 +91,12 @@ impl<'a> MemberHost<'a> {
 
     fn owned_by_identity(&self) -> bool {
         self.owner.as_ref().is_some_and(|(owner, standing)| {
-            *standing == StandingTag::Core && owner.as_str() == CoreId::IdentityHttp.id()
+            *standing == StandingTag::Core
+                && self
+                    .ctx
+                    .registry
+                    .as_ref()
+                    .is_some_and(|registry| registry.holds_plane(owner, GrantedPlane::Identity))
         })
     }
 

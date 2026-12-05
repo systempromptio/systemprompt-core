@@ -9,6 +9,9 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
 from fixture_tree import GateFixture  # noqa: E402
 
+CORE_IDS = "systemprompt/src/composition/reference/core_id.rs"
+RESERVED_PATH = "crates/shared/extension/src/reserved/mod.rs"
+KERNEL = "pub const KERNEL_OWNER: &str = \"kernel\";\n"
 RESERVED = (
     "impl CoreId {\n    pub const fn id(self) -> &'static str {\n        match self {\n"
     "            Self::AnalyticsHttp => \"analytics-http\",\n            Self::Cloud => \"cloud\",\n"
@@ -23,7 +26,8 @@ class KernelIdentity(GateFixture):
 
     def setUp(self):
         super().setUp()
-        self.write("crates/shared/extension/src/reserved/mod.rs", RESERVED)
+        self.write(CORE_IDS, RESERVED)
+        self.write(RESERVED_PATH, KERNEL)
 
     def test_typed_comparison_passes(self):
         self.write(MOUNT, "fn ok(o: &ExtensionId, e: CoreId) -> bool { o.as_str() == e.id() }\n")
@@ -46,10 +50,19 @@ class KernelIdentity(GateFixture):
         self.write(MOUNT, "// type_name \"analytics-http\"\n")
         self.check([])
 
+    def test_kernel_owner_literal_fails(self):
+        self.write(REGISTRY, "const OWNER: &str = \"kernel\";\n")
+        self.check([f"{REGISTRY}:1"])
+
     def test_missing_core_ids_fails_closed(self):
-        self.write("crates/shared/extension/src/reserved/mod.rs", "pub enum CoreId {}\n")
+        self.write(CORE_IDS, "pub enum CoreId {}\n")
         self.write(MOUNT, "fn f() {}\n")
-        self.check(["crates/shared/extension/src/reserved/mod.rs"])
+        self.check([CORE_IDS])
+
+    def test_missing_kernel_owner_fails_closed(self):
+        self.write(RESERVED_PATH, "pub const WEB_ROOT_BASE_PATH: &str = \"/\";\n")
+        self.write(MOUNT, "fn f() {}\n")
+        self.check([RESERVED_PATH])
 
 
 if __name__ == "__main__":

@@ -59,7 +59,7 @@ use std::future::Future;
 use std::sync::Arc;
 use std::time::Duration;
 use systemprompt_extension::LoaderError;
-use systemprompt_extension::reserved::CoreId;
+use systemprompt_extension::reserved::KERNEL_OWNER;
 use systemprompt_identifiers::ExtensionId;
 use systemprompt_manifest::Config;
 use systemprompt_manifest::profile::RateLimitsConfig;
@@ -99,7 +99,7 @@ impl RateLimitState {
         let config = state
             .get::<Arc<Config>>()
             .map_err(|source| LoaderError::MissingProvider {
-                extension: ExtensionId::new(CoreId::Kernel.id()),
+                extension: ExtensionId::new(KERNEL_OWNER),
                 source,
             })?;
         Ok(Self::from_kernel(config, state))

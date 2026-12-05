@@ -15,12 +15,13 @@ use systemprompt_manifest::ExtensionsConfig;
 #[cfg(feature = "cli")]
 use systemprompt_extension::admitted::AdmittedCommand;
 
-use super::admit::{disabled_members, granted_members, withhold_dependants};
+use super::admit::{check_conferrals, disabled_members, granted_members, withhold_dependants};
 #[cfg(feature = "api")]
 use super::http_admission::{
     OAUTH_MEMBER_ID, admit_site_fallback, refuse_bearer_routes_without_oauth,
 };
 use super::providers::check_providers;
+use super::reference::reservations;
 #[cfg(feature = "api")]
 use super::routes::{
     admit_gateway_route, admit_route_set, check_gateway_overlaps, check_route_conflicts,
@@ -68,6 +69,8 @@ impl Declared {
         DeclaredCommands::__from_facade(DeclaredCommandParts {
             #[cfg(feature = "cli")]
             commands: self.commands.clone(),
+            #[cfg(feature = "cli")]
+            reservations: reservations(),
         })
     }
 
@@ -99,6 +102,7 @@ impl Declared {
             .map(|(member, record)| (member, &record.dependency))
             .collect();
         check_providers(&enabled, &dropped, &carried)?;
+        check_conferrals(&enabled)?;
         drop(carried);
         drop(dropped);
         drop(held_back);
@@ -147,6 +151,7 @@ impl Declared {
         Ok(Admitted::__from_facade(AdmittedParts {
             members,
             withheld,
+            reservations: reservations(),
             #[cfg(feature = "api")]
             routes,
             #[cfg(feature = "api")]

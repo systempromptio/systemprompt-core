@@ -1,33 +1,29 @@
-//! The privileged route shapes, in the order of the reference composition's
-//! conferral table; the Slack and Teams shapes exist only with their
-//! features.
+//! The privileged route shapes core members hold, in the order of the
+//! reference composition; the Slack and Teams shapes exist only with their
+//! features. The kernel's own shape (the agent proxy's body limit) is the
+//! extension crate's.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use http::Method;
-
-use super::{CoreId, PrivilegedShape};
-use crate::authz::{AuthzPolicy, HandlerVerifier};
-use crate::contribute::HandleId;
-use crate::protection::{ContextKind, RateBudget, RateLimit, RouteGroup};
-use crate::router::{
-    Allowance, ApiBase, BasePath, BaseRef, BodyLimit, GatewayPath, RouteLimits, RouteShape, WebBase,
+use systemprompt_extension::reserved::{Method, PrivilegedShape, RoutePin};
+use systemprompt_extension::router::{
+    Allowance, ApiBase, BasePath, BaseRef, GatewayPath, RouteLimits, RouteShape, WebBase,
+};
+use systemprompt_extension::{
+    AuthzPolicy, ContextKind, HandleId, HandlerVerifier, RateBudget, RateLimit, RouteGroup,
 };
 
-mod joined;
-mod parts;
-pub use joined::PRIVILEGED_SHAPES;
-pub(super) use parts::{limits, shape};
+use super::core_id::CoreId;
+use super::parts::{limits, shape};
 
 const CONTENT_LIMITS: RouteLimits = limits(RateLimit::new("content", RateBudget::Content));
 const NOTIFICATIONS_LIMITS: RouteLimits =
     limits(RateLimit::new("notifications", RateBudget::Notifications));
-pub(super) const AGENTS_RATE: RateLimit = RateLimit::new("agents", RateBudget::Agents);
 
 const fn agent_user(base: ApiBase, rate: RateLimit) -> PrivilegedShape {
     PrivilegedShape {
-        owner: CoreId::AgentHttp,
+        owner: CoreId::AgentHttp.id(),
         base: BaseRef::Path(BasePath::Api(base)),
         group: RouteGroup::Agent,
         allowance: Allowance::ReservedPrefix,
@@ -41,23 +37,23 @@ const CONTENT_PUBLIC: RouteShape =
 const CONTENT_USER: RouteShape = shape(AuthzPolicy::user(), ContextKind::User, CONTENT_LIMITS);
 const CONTENT_ADMIN: RouteShape = shape(AuthzPolicy::admin(), ContextKind::User, CONTENT_LIMITS);
 
-pub const CONTENT_GENERATE_ROUTES: &[(Method, &str)] = &[(Method::POST, "/links/generate")];
-pub const CONTENT_LINK_ANALYTICS_ROUTES: &[(Method, &str)] = &[
+pub(crate) const CONTENT_GENERATE_ROUTES: &[RoutePin] = &[(Method::POST, "/links/generate")];
+pub(crate) const CONTENT_LINK_ANALYTICS_ROUTES: &[RoutePin] = &[
     (Method::GET, "/links"),
     (Method::GET, "/links/{link_id}/performance"),
     (Method::GET, "/links/{link_id}/clicks"),
     (Method::GET, "/links/campaigns/{campaign_id}/performance"),
     (Method::GET, "/links/journey"),
 ];
-pub const CONTENT_REDIRECT_ROUTES: &[(Method, &str)] = &[(Method::GET, "/r/{short_code}")];
-pub const MCP_REGISTRY_ROUTES: &[(Method, &str)] = &[(Method::GET, "/")];
-pub const AGENT_REGISTRY_ROUTES: &[(Method, &str)] = &[(Method::GET, "/")];
+pub(crate) const CONTENT_REDIRECT_ROUTES: &[RoutePin] = &[(Method::GET, "/r/{short_code}")];
+pub(crate) const MCP_REGISTRY_ROUTES: &[RoutePin] = &[(Method::GET, "/")];
+pub(crate) const AGENT_REGISTRY_ROUTES: &[RoutePin] = &[(Method::GET, "/")];
 
 const BRAIN_LIMITS: RouteLimits = limits(RateLimit::new("brain", RateBudget::Brain));
 
-const ALWAYS: [PrivilegedShape; 23] = [
+pub(super) const ALWAYS: [PrivilegedShape; 22] = [
     PrivilegedShape {
-        owner: CoreId::ContentHttp,
+        owner: CoreId::ContentHttp.id(),
         base: BaseRef::Path(BasePath::Api(ApiBase::Content)),
         group: RouteGroup::ContentAndMisc,
         allowance: Allowance::ReservedPrefix,
@@ -65,7 +61,7 @@ const ALWAYS: [PrivilegedShape; 23] = [
         routes: None,
     },
     PrivilegedShape {
-        owner: CoreId::ContentHttp,
+        owner: CoreId::ContentHttp.id(),
         base: BaseRef::Path(BasePath::Api(ApiBase::Content)),
         group: RouteGroup::ContentAndMisc,
         allowance: Allowance::ReservedPrefix,
@@ -73,7 +69,7 @@ const ALWAYS: [PrivilegedShape; 23] = [
         routes: Some(CONTENT_GENERATE_ROUTES),
     },
     PrivilegedShape {
-        owner: CoreId::ContentHttp,
+        owner: CoreId::ContentHttp.id(),
         base: BaseRef::Path(BasePath::Api(ApiBase::Content)),
         group: RouteGroup::ContentAndMisc,
         allowance: Allowance::ReservedPrefix,
@@ -81,7 +77,7 @@ const ALWAYS: [PrivilegedShape; 23] = [
         routes: Some(CONTENT_LINK_ANALYTICS_ROUTES),
     },
     PrivilegedShape {
-        owner: CoreId::ContentHttp,
+        owner: CoreId::ContentHttp.id(),
         base: BaseRef::Path(BasePath::Web(WebBase::Root)),
         group: RouteGroup::ContentAndMisc,
         allowance: Allowance::Plain,
@@ -89,7 +85,7 @@ const ALWAYS: [PrivilegedShape; 23] = [
         routes: Some(CONTENT_REDIRECT_ROUTES),
     },
     PrivilegedShape {
-        owner: CoreId::AnalyticsHttp,
+        owner: CoreId::AnalyticsHttp.id(),
         base: BaseRef::Path(BasePath::Api(ApiBase::Analytics)),
         group: RouteGroup::ContentAndMisc,
         allowance: Allowance::ReservedPrefix,
@@ -97,7 +93,7 @@ const ALWAYS: [PrivilegedShape; 23] = [
         routes: None,
     },
     PrivilegedShape {
-        owner: CoreId::AnalyticsHttp,
+        owner: CoreId::AnalyticsHttp.id(),
         base: BaseRef::Path(BasePath::Api(ApiBase::Analytics)),
         group: RouteGroup::ContentAndMisc,
         allowance: Allowance::KernelHandle(HandleId::AnalyticsBroadcaster),
@@ -105,7 +101,7 @@ const ALWAYS: [PrivilegedShape; 23] = [
         routes: None,
     },
     PrivilegedShape {
-        owner: CoreId::AnalyticsHttp,
+        owner: CoreId::AnalyticsHttp.id(),
         base: BaseRef::Path(BasePath::Web(WebBase::TrackEngagement)),
         group: RouteGroup::ContentAndMisc,
         allowance: Allowance::WebPath,
@@ -113,7 +109,7 @@ const ALWAYS: [PrivilegedShape; 23] = [
         routes: None,
     },
     PrivilegedShape {
-        owner: CoreId::NotificationsHttp,
+        owner: CoreId::NotificationsHttp.id(),
         base: BaseRef::Path(BasePath::Api(ApiBase::Notifications)),
         group: RouteGroup::ContentAndMisc,
         allowance: Allowance::Plain,
@@ -121,7 +117,7 @@ const ALWAYS: [PrivilegedShape; 23] = [
         routes: None,
     },
     PrivilegedShape {
-        owner: CoreId::NotificationsHttp,
+        owner: CoreId::NotificationsHttp.id(),
         base: BaseRef::Path(BasePath::Api(ApiBase::AdminNotifications)),
         group: RouteGroup::ContentAndMisc,
         allowance: Allowance::ReservedPrefix,
@@ -133,7 +129,7 @@ const ALWAYS: [PrivilegedShape; 23] = [
         routes: None,
     },
     PrivilegedShape {
-        owner: CoreId::NotificationsHttp,
+        owner: CoreId::NotificationsHttp.id(),
         base: BaseRef::Gateway(GatewayPath::BridgeNotifications),
         group: RouteGroup::Gateway,
         allowance: Allowance::GatewayRoute,
@@ -148,7 +144,7 @@ const ALWAYS: [PrivilegedShape; 23] = [
         routes: None,
     },
     PrivilegedShape {
-        owner: CoreId::AgentRunsApi,
+        owner: CoreId::AgentRunsApi.id(),
         base: BaseRef::Path(BasePath::Api(ApiBase::AgentRuns)),
         group: RouteGroup::Agent,
         allowance: Allowance::Plain,
@@ -160,7 +156,7 @@ const ALWAYS: [PrivilegedShape; 23] = [
         routes: None,
     },
     PrivilegedShape {
-        owner: CoreId::AgentRunsApi,
+        owner: CoreId::AgentRunsApi.id(),
         base: BaseRef::Path(BasePath::Api(ApiBase::Sessions)),
         group: RouteGroup::Agent,
         allowance: Allowance::Plain,
@@ -172,7 +168,7 @@ const ALWAYS: [PrivilegedShape; 23] = [
         routes: None,
     },
     PrivilegedShape {
-        owner: CoreId::AgentRunsApi,
+        owner: CoreId::AgentRunsApi.id(),
         base: BaseRef::Path(BasePath::Api(ApiBase::Approvals)),
         group: RouteGroup::Agent,
         allowance: Allowance::Plain,
@@ -184,7 +180,7 @@ const ALWAYS: [PrivilegedShape; 23] = [
         routes: None,
     },
     PrivilegedShape {
-        owner: CoreId::AgentRunsApi,
+        owner: CoreId::AgentRunsApi.id(),
         base: BaseRef::Gateway(GatewayPath::BridgeSessions),
         group: RouteGroup::Gateway,
         allowance: Allowance::GatewayRoute,
@@ -196,7 +192,7 @@ const ALWAYS: [PrivilegedShape; 23] = [
         routes: None,
     },
     PrivilegedShape {
-        owner: CoreId::McpHttp,
+        owner: CoreId::McpHttp.id(),
         base: BaseRef::Path(BasePath::Api(ApiBase::McpRegistry)),
         group: RouteGroup::McpAndStream,
         allowance: Allowance::ReservedPrefix,
@@ -220,7 +216,7 @@ const ALWAYS: [PrivilegedShape; 23] = [
         RateLimit::new("artifacts", RateBudget::Artifacts),
     ),
     PrivilegedShape {
-        owner: CoreId::AgentHttp,
+        owner: CoreId::AgentHttp.id(),
         base: BaseRef::Path(BasePath::Api(ApiBase::AgentsRegistry)),
         group: RouteGroup::Agent,
         allowance: Allowance::ReservedPrefix,
@@ -232,22 +228,7 @@ const ALWAYS: [PrivilegedShape; 23] = [
         routes: Some(AGENT_REGISTRY_ROUTES),
     },
     PrivilegedShape {
-        owner: CoreId::Kernel,
-        base: BaseRef::Path(BasePath::Api(ApiBase::Agents)),
-        group: RouteGroup::Agent,
-        allowance: Allowance::BodyLimit,
-        shape: shape(
-            AuthzPolicy::authenticated(),
-            ContextKind::A2a,
-            RouteLimits {
-                rate: AGENTS_RATE,
-                body: BodyLimit::Agent,
-            },
-        ),
-        routes: None,
-    },
-    PrivilegedShape {
-        owner: CoreId::MarketplaceHttp,
+        owner: CoreId::MarketplaceHttp.id(),
         base: BaseRef::Path(BasePath::Api(ApiBase::Marketplace)),
         group: RouteGroup::ContentAndMisc,
         allowance: Allowance::ReservedPrefix,
@@ -259,7 +240,7 @@ const ALWAYS: [PrivilegedShape; 23] = [
         routes: None,
     },
     PrivilegedShape {
-        owner: CoreId::BrainHttp,
+        owner: CoreId::BrainHttp.id(),
         base: BaseRef::Path(BasePath::Api(ApiBase::Brain)),
         group: RouteGroup::ContentAndMisc,
         allowance: Allowance::ReservedPrefix,
@@ -267,7 +248,7 @@ const ALWAYS: [PrivilegedShape; 23] = [
         routes: None,
     },
     PrivilegedShape {
-        owner: CoreId::BrainHttp,
+        owner: CoreId::BrainHttp.id(),
         base: BaseRef::Path(BasePath::Api(ApiBase::AdminBrain)),
         group: RouteGroup::ContentAndMisc,
         allowance: Allowance::ReservedPrefix,

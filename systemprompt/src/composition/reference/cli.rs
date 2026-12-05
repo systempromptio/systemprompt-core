@@ -1,21 +1,14 @@
-//! The reserved CLI paths: each held by one core member, with the grants it
-//! may request and the claims its commands may make.
+//! The reserved CLI paths core members hold, with the grants each may
+//! request and the claims its commands may make; the kernel's own paths are
+//! the extension crate's.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use super::CoreId;
-use crate::cli::{CommandClaim, GrantedPlane, KernelGrant};
+use systemprompt_extension::cli::{CommandClaim, GrantedPlane, KernelGrant};
+use systemprompt_extension::reserved::ReservedCliPath;
 
-/// A CLI path only its core owner may claim, with the grants it may request
-/// and the claims its commands may make.
-#[derive(Debug, Clone, Copy)]
-pub struct ReservedCliPath {
-    pub owner: CoreId,
-    pub path: &'static [&'static str],
-    pub grants: &'static [KernelGrant],
-    pub claims: &'static [CommandClaim],
-}
+use super::core_id::CoreId;
 
 const fn cli(
     owner: CoreId,
@@ -24,7 +17,7 @@ const fn cli(
     claims: &'static [CommandClaim],
 ) -> ReservedCliPath {
     ReservedCliPath {
-        owner,
+        owner: owner.id(),
         path,
         grants,
         claims,
@@ -40,19 +33,7 @@ const DIRECT_PRESERVING: &[CommandClaim] =
     &[CommandClaim::PreservesData, CommandClaim::DirectDatabase];
 const PRESERVING: &[CommandClaim] = &[CommandClaim::PreservesData];
 
-pub const RESERVED_CLI_PATHS: &[ReservedCliPath] = &[
-    cli(
-        CoreId::Kernel,
-        &["admin", "mcp"],
-        &[KernelGrant::ChildHost],
-        &[],
-    ),
-    cli(
-        CoreId::Kernel,
-        &["admin", "agent-host"],
-        &[KernelGrant::ChildHost],
-        &[],
-    ),
+pub(super) const MEMBER_CLI_PATHS: &[ReservedCliPath] = &[
     cli(
         CoreId::AgentHttp,
         &["admin", "agents"],

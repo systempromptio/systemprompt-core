@@ -12,7 +12,9 @@
 //! [`Resolved::agent_invoker`] or [`Resolved::document_grants`]; the read is
 //! refused when the member did not declare the row, when the issuer is absent
 //! on this host, or when the issuer was provided by anyone but the row's core
-//! provider. A command's or a route set's resolution reads none.
+//! provider (the kernel for a row it issues, otherwise the provider the
+//! composition's sealed `reserved::Reservations` table names). A command's or a
+//! route set's resolution reads none.
 //!
 //! A host that confers nothing (a child host serving MCP or an agent) seeds
 //! [`ConferralsWithheld`] sealed. There a declared read is
@@ -40,7 +42,7 @@ use systemprompt_traits::{
 use super::Contributions;
 use super::error::{FactoryError, ProvideError};
 use super::resolved::Resolved;
-use crate::reserved::InstallConferral;
+use crate::reserved::{InstallConferral, KERNEL_OWNER, Reservations};
 
 /// The host marker that withholds every conferral on this host; seeded
 /// sealed by a child host only, and reserved on the API.
@@ -176,12 +178,18 @@ impl Resolved<'_> {
         if state.is_withheld::<DynConferralIssuer<C>>() {
             return Err(ConferralError::Withheld(row));
         }
-        let from_provider = match state.provider_of::<DynConferralIssuer<C>>() {
-            Some(DependencyProvider::Host) => {
-                row.provider() == crate::reserved::CoreId::Kernel.id()
+        let issuer_owner = if row.kernel_issued() {
+            Some(KERNEL_OWNER)
+        } else {
+            Reservations::sealed_in(state)
+                .and_then(|reservations| reservations.install_provider(row))
+        };
+        let from_provider = match (state.provider_of::<DynConferralIssuer<C>>(), issuer_owner) {
+            (Some(DependencyProvider::Host), Some(expected)) => expected == KERNEL_OWNER,
+            (Some(DependencyProvider::Extension(provider)), Some(expected)) => {
+                provider.as_str() == expected
             },
-            Some(DependencyProvider::Extension(provider)) => provider.as_str() == row.provider(),
-            None => false,
+            _ => false,
         };
         if !from_provider || !state.is_sealed::<DynConferralIssuer<C>>() {
             return Err(missing().into());

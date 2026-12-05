@@ -1,7 +1,7 @@
 //! The admission checks: removals and the members withheld with a removed,
 //! disabled or withheld dependency, secrets kinds, member dependencies, job
-//! names (one owner per name), disabled members, providers, CLI commands,
-//! route sets and gateway routes.
+//! names (one owner per name), disabled members, providers, conferred
+//! provides, CLI commands, route sets and gateway routes.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -10,13 +10,15 @@ use std::any::TypeId;
 
 #[cfg(feature = "cli")]
 use systemprompt_extension::admitted::AdmittedCommand;
-use systemprompt_extension::{AbsentDependency, DuplicateJobOwner, MemberWithheld};
+use systemprompt_extension::contribute::ProvideEntry;
+use systemprompt_extension::{AbsentDependency, DuplicateJobOwner, MemberWithheld, StandingTag};
 use systemprompt_identifiers::ExtensionId;
 use systemprompt_manifest::{DisabledExtension, ExtensionsConfig};
 
 #[cfg(feature = "config")]
 use super::SecretsSourceDecl;
 use super::error::CompositionError;
+use super::reference::reservations;
 use super::{DeclaredMember, Member, RESERVED_SECRETS_KINDS, SecretsKind};
 
 pub(super) type AbsentMember = (TypeId, ExtensionId);
@@ -177,6 +179,28 @@ pub(super) fn disabled_members(
     Ok(disabled.iter().map(|entry| entry.id().clone()).collect())
 }
 
+pub(super) fn check_conferrals(members: &[DeclaredMember]) -> Result<(), CompositionError> {
+    for member in members {
+        for row in member
+            .sink
+            .provides()
+            .iter()
+            .filter_map(ProvideEntry::conferral)
+        {
+            let listed = reservations()
+                .conferral(row.as_str())
+                .is_some_and(|entry| entry.provider == member.id.as_str());
+            if !listed || member.standing.tag() != StandingTag::Core {
+                return Err(CompositionError::UnlistedConferral {
+                    owner: member.id.clone(),
+                    row: row.as_str(),
+                });
+            }
+        }
+    }
+    Ok(())
+}
+
 pub(super) fn granted_members(
     members: &[DeclaredMember],
     extensions: &ExtensionsConfig,
@@ -209,8 +233,8 @@ pub(super) fn admit_commands(
     for member in members.iter_mut() {
         for decl in member.sink.take_commands() {
             let path = decl.path();
-            let reserved = systemprompt_extension::reserved::RESERVED_CLI_PATHS
-                .iter()
+            let reserved = reservations()
+                .cli()
                 .find(|reserved| reserved.path == path.as_slice());
             let conferred = member
                 .standing
@@ -245,7 +269,7 @@ pub(super) fn admit_commands(
             }
             admitted.push(AdmittedCommand {
                 owner: member.id.clone(),
-                core: member.standing.terms().and_then(|terms| terms.core),
+                core: member.standing.terms().and_then(|terms| terms.owner()),
                 decl,
             });
         }

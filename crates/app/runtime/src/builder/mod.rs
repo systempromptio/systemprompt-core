@@ -137,43 +137,48 @@ impl AppContextBuilder {
                 signing_keys.clone(),
                 config.jwt_issuer.clone(),
             ));
-        let (mut seed, binders) = kernel_state(ApiKernelSeed {
-            base: KernelSeed {
-                database: &database,
-                app_paths: &app_paths,
-                profile,
-                config: &config,
-                cache_epochs: &cache_epochs,
-                verification: signing_keys.keyring(),
-                services: services.view(),
-                services_root,
-                profile_path: ActiveProfilePath {
-                    path: self.boot.profile_path().to_path_buf(),
+        let (mut seed, binders) = kernel_state(
+            ApiKernelSeed {
+                base: KernelSeed {
+                    database: &database,
+                    app_paths: &app_paths,
+                    profile,
+                    config: &config,
+                    cache_epochs: &cache_epochs,
+                    verification: signing_keys.keyring(),
+                    services: services.view(),
+                    services_root,
+                    profile_path: ActiveProfilePath {
+                        path: self.boot.profile_path().to_path_buf(),
+                    },
+                    secrets,
+                    secret_lookup: Arc::<systemprompt_config::SecretsService>::clone(
+                        self.boot.secrets(),
+                    ),
+                    connector_tokens: Arc::default(),
+                    file_storage: Arc::clone(&file_storage),
+                    background_tasks: background_tasks.clone(),
+                    coordination: KernelCoordination::over(&seeded.services, &seeded.coordination),
+                    system_admin: &system_admin,
+                    event_router: &router,
+                    catalog_roles: composition::catalog_roles(&self.admitted),
+                    escalation: systemprompt_traits::EscalationDelivery::InProcess,
+                    role: systemprompt_extension::artifact_ui::HostRole::Api,
+                    audit_spans: Arc::new(log_sink.clone()),
                 },
-                secrets,
-                secret_lookup: Arc::<systemprompt_config::SecretsService>::clone(
+                signing_keys: &signing_keys,
+                token_authority: &token_authority,
+                spawner: &spawner,
+                child_secrets: Arc::<systemprompt_config::SecretsService>::clone(
                     self.boot.secrets(),
                 ),
-                connector_tokens: Arc::default(),
-                file_storage: Arc::clone(&file_storage),
-                background_tasks: background_tasks.clone(),
-                coordination: KernelCoordination::over(&seeded.services, &seeded.coordination),
-                system_admin: &system_admin,
-                event_router: &router,
-                catalog_roles: composition::catalog_roles(&self.admitted),
-                escalation: systemprompt_traits::EscalationDelivery::InProcess,
-                role: systemprompt_extension::artifact_ui::HostRole::Api,
-                audit_spans: Arc::new(log_sink.clone()),
+                at_rest_pepper: systemprompt_traits::AtRestPepper::new(
+                    &self.boot.secrets().get().oauth_at_rest_pepper,
+                ),
+                content_config: content.content_config.as_ref(),
             },
-            signing_keys: &signing_keys,
-            token_authority: &token_authority,
-            spawner: &spawner,
-            child_secrets: Arc::<systemprompt_config::SecretsService>::clone(self.boot.secrets()),
-            at_rest_pepper: systemprompt_traits::AtRestPepper::new(
-                &self.boot.secrets().get().oauth_at_rest_pepper,
-            ),
-            content_config: content.content_config.as_ref(),
-        });
+            self.admitted.reservations(),
+        );
         crate::context::reserve_context_seeds(&mut seed);
         let handle: Arc<dyn DatabaseHandle> =
             Arc::<systemprompt_database::Database>::clone(&database);

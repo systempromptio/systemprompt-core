@@ -62,6 +62,10 @@ use crate::repository::{
 use crate::schemas::schemas;
 use crate::services::{DevicePushService, UserRoleAudienceResolver, UsersPushTokenDirectory};
 
+const GATEWAY_SESSION_MINT_ROW: ConferralName = ConferralName::new("gateway-session-mint");
+const IDENTITY_SIGN_IN_SESSIONS_ROW: ConferralName =
+    ConferralName::new("identity-sign-in-sessions");
+
 type RoleAudienceSeam = CoreSeam<dyn NotificationAudienceResolver, RoleAudience>;
 
 #[derive(Debug, Clone, Copy, Default)]
@@ -108,11 +112,11 @@ impl Extension for UsersExtension {
                 Ok(sessions)
             })
             .provide_conferred(
-                ConferralRow::GatewaySessionMint,
+                GATEWAY_SESSION_MINT_ROW,
                 crate::provides::gateway_session_mint,
             )
             .provide_conferred(
-                ConferralRow::IdentitySignInSessions,
+                IDENTITY_SIGN_IN_SESSIONS_ROW,
                 crate::provides::sign_in_sessions,
             )
             .provide_sealed(push_token_directory)

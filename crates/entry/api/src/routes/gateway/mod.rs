@@ -55,7 +55,6 @@ use std::sync::Arc;
 
 use axum::Router;
 use systemprompt_extension::Admitted;
-use systemprompt_extension::reserved::CoreId;
 use systemprompt_extension::router::{
     DynConsumerCatalog, DynDriveSurface, DynGatewayOperations, DynGatewaySurface,
     FilesSurfaceError, GatewayRouteState, GatewaySurfaceError, GatewaySurfaceRoutes,
@@ -68,11 +67,14 @@ use systemprompt_runtime::{AppContext, Kernel};
 use self::builtin::confined;
 use crate::services::middleware::{RoleGatewayGate, role_gateway_gate};
 
+const GATEWAY_HTTP: &str = "gateway-http";
+const FILES_HTTP: &str = "files-http";
+
 fn surface_routes(
     admitted: &Admitted,
     kernel: &Kernel,
 ) -> Result<GatewaySurfaceRoutes, GatewaySurfaceError> {
-    let owner = ExtensionId::new(CoreId::GatewayHttp.id());
+    let owner = ExtensionId::new(GATEWAY_HTTP);
     let (Some(standing), Some(surface)) = (
         admitted.built().standing_of(&owner),
         kernel.state().find::<DynGatewaySurface>(),
@@ -85,7 +87,7 @@ fn surface_routes(
 }
 
 fn drive_routes(admitted: &Admitted, kernel: &Kernel) -> Result<Router, FilesSurfaceError> {
-    let owner = ExtensionId::new(CoreId::FilesHttp.id());
+    let owner = ExtensionId::new(FILES_HTTP);
     let (Some(standing), Some(surface)) = (
         admitted.built().standing_of(&owner),
         kernel.state().find::<DynDriveSurface>(),
