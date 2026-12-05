@@ -1,36 +1,15 @@
-//! Counts, statistics and filtered bulk operations over user accounts.
+//! Filtered bulk operations over user accounts.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
-
-use std::collections::HashMap;
 
 use systemprompt_identifiers::UserId;
 
 use super::UserService;
 use crate::error::Result;
-use crate::models::{User, UserCountBreakdown, UserStats, UserStatus};
+use crate::models::{User, UserStatus};
 
 impl UserService {
-    pub async fn count_with_breakdown(&self) -> Result<UserCountBreakdown> {
-        let total = self.repository.count().await?;
-        let by_status_vec = self.repository.count_by_status().await?;
-        let by_role_vec = self.repository.count_by_role().await?;
-
-        let by_status: HashMap<String, i64> = by_status_vec.into_iter().collect();
-        let by_role: HashMap<String, i64> = by_role_vec.into_iter().collect();
-
-        Ok(UserCountBreakdown {
-            total,
-            by_status,
-            by_role,
-        })
-    }
-
-    pub async fn get_stats(&self) -> Result<UserStats> {
-        self.repository.get_stats().await
-    }
-
     pub async fn list_by_filter(
         &self,
         status: Option<UserStatus>,

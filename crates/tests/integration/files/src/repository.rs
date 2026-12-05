@@ -4,8 +4,11 @@
 //! Set DATABASE_URL environment variable to run these tests.
 
 use chrono::Utc;
-use systemprompt_files::{File, FileMetadata, FileRepository, InsertFileRequest};
+use systemprompt_files::{
+    File, FileAdminReadsService, FileMetadata, FileRepository, InsertFileRequest,
+};
 use systemprompt_identifiers::{FileId, UserId};
+use systemprompt_security::authz::AdminAuthority;
 use systemprompt_test_fixtures::test_db_pool;
 
 fn create_test_file_request(suffix: &str) -> InsertFileRequest {
@@ -350,8 +353,8 @@ async fn test_file_repository_list_all() {
 
     let repo = FileRepository::new(&db);
 
-    let files = repo
-        .list_all(100, 0)
+    let files = FileAdminReadsService::new(repo.clone())
+        .list_all(&AdminAuthority::__from_operator(), 100, 0)
         .await
         .expect("List all should succeed");
     assert!(files.len() <= 100, "Should respect limit");
@@ -483,8 +486,8 @@ async fn test_file_repository_list_ai_images() {
 
     repo.insert(request).await.expect("Insert should succeed");
 
-    let files = repo
-        .list_ai_images(10, 0)
+    let files = FileAdminReadsService::new(repo.clone())
+        .list_ai_images(&AdminAuthority::__from_operator(), 10, 0)
         .await
         .expect("List AI images should succeed");
     assert!(

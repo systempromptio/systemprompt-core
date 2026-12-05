@@ -166,7 +166,7 @@ impl UserRepository {
             .collect()
     }
 
-    pub async fn list_admin_devices(
+    pub(crate) async fn list_admin_devices(
         &self,
         user_id: Option<&UserId>,
         limit: i64,

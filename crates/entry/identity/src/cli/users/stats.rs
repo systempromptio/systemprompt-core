@@ -7,7 +7,8 @@ use anyhow::Result;
 use std::sync::Arc;
 use systemprompt_database::DbPool;
 use systemprompt_extension::cli::CommandHost;
-use systemprompt_users::{UserRepository, UserService};
+use systemprompt_security::authz::AdminAuthority;
+use systemprompt_users::{UserAdminReadsService, UserRepository};
 
 use super::types::UserStatsOutput;
 use systemprompt_extension::cli::{CliConfig, CommandOutput};
@@ -21,9 +22,10 @@ pub(super) async fn execute(host: &dyn CommandHost) -> Result<CommandOutput> {
 }
 
 pub(super) async fn execute_with_pool(pool: &DbPool, _config: &CliConfig) -> Result<CommandOutput> {
-    let user_service = UserService::new(Arc::new(UserRepository::new(pool)));
+    let operator = AdminAuthority::__from_operator();
+    let reads = UserAdminReadsService::new(Arc::new(UserRepository::new(pool)));
 
-    let stats = user_service.get_stats().await?;
+    let stats = reads.get_stats(&operator).await?;
 
     let output = UserStatsOutput {
         total: stats.total,

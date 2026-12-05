@@ -1,5 +1,7 @@
 //! The reference composition admits `mcp-http` exactly as its conferral
-//! describes: one public set at `ApiBase::McpRegistry` holding only `GET /`,
+//! describes: one public set at `ApiBase::McpRegistry` holding only `GET /`
+//! and one authenticated set at `ApiBase::McpExecutions` holding only
+//! `GET /{id}`,
 //! the `plugins mcp` group holding only the `caller-session` grant, and
 //! requirements on the MCP server registry and the read-only
 //! `McpServiceObserver` the `mcp` member provides. A profile disabling
@@ -35,6 +37,7 @@ use crate::probe::{PLAIN, Probe, ProbeState, build, build_with, ok, plain_set, p
 
 const OWNER: &str = "mcp-http";
 const REGISTRY: BasePath = BasePath::Api(ApiBase::McpRegistry);
+const EXECUTIONS: BasePath = BasePath::Api(ApiBase::McpExecutions);
 const ROOT: BasePath = BasePath::Web(WebBase::Root);
 
 fn admitted() -> Admitted {
@@ -42,38 +45,52 @@ fn admitted() -> Admitted {
 }
 
 #[test]
-fn mcp_http_holds_the_one_pinned_registry_route() {
+fn mcp_http_holds_the_pinned_registry_route_and_the_execution_read() {
     let admitted = admitted();
     let sets: Vec<_> = admitted
         .routes()
         .iter()
         .filter(|set| set.owner.as_str() == OWNER)
         .collect();
-    assert_eq!(sets.len(), 1, "{sets:?}");
-    let set = sets[0];
-    assert_eq!(set.set.base(), BaseRef::Path(REGISTRY));
-    assert_eq!(set.set.group(), RouteGroup::McpAndStream);
-    assert!(set.handles.is_empty(), "mcp-http is handed nothing");
-    let defs: Vec<(String, &str, AuthzPolicy, ContextKind)> = set
-        .set
-        .defs()
-        .iter()
-        .map(|def| {
-            (
-                def.method.to_string(),
-                def.path.as_str(),
-                def.spec.policy,
-                def.spec.context,
-            )
-        })
-        .collect();
+    assert_eq!(sets.len(), 2, "{sets:?}");
+    let defs_at = |base: BasePath| -> Vec<(String, String, AuthzPolicy, ContextKind)> {
+        let held: Vec<_> = sets
+            .iter()
+            .filter(|set| set.set.base() == BaseRef::Path(base))
+            .collect();
+        assert_eq!(held.len(), 1, "one mcp-http set at {base:?}: {sets:?}");
+        let set = held[0];
+        assert_eq!(set.set.group(), RouteGroup::McpAndStream);
+        assert!(set.handles.is_empty(), "mcp-http is handed nothing");
+        set.set
+            .defs()
+            .iter()
+            .map(|def| {
+                (
+                    def.method.to_string(),
+                    def.path.as_str().to_owned(),
+                    def.spec.policy,
+                    def.spec.context,
+                )
+            })
+            .collect()
+    };
     assert_eq!(
-        defs,
+        defs_at(REGISTRY),
         [(
             "GET".to_owned(),
-            "/",
+            "/".to_owned(),
             AuthzPolicy::public(),
             ContextKind::Public
+        )]
+    );
+    assert_eq!(
+        defs_at(EXECUTIONS),
+        [(
+            "GET".to_owned(),
+            "/{id}".to_owned(),
+            AuthzPolicy::authenticated(),
+            ContextKind::User
         )]
     );
 }

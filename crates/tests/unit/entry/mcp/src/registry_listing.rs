@@ -1,6 +1,7 @@
 //! The MCP registry route set: one public `GET /` at `ApiBase::McpRegistry`
 //! in the MCP-and-stream group under the `mcp_registry` rate limit, equal in
-//! full to `mcp-http`'s privileged shape, which pins that one route.
+//! full to `mcp-http`'s privileged shape at that base, which pins that one
+//! route.
 
 use axum::http::Method;
 use systemprompt_extension::router::{ApiBase, BasePath, BaseRef, BodyLimit, RouteMethod};
@@ -34,7 +35,7 @@ fn the_set_equals_the_pinned_privileged_shape() {
     let set = registry_routes();
     let entries: Vec<_> = systemprompt_test_fixtures::reservations()
         .shapes()
-        .filter(|entry| entry.owner == "mcp-http")
+        .filter(|entry| entry.owner == "mcp-http" && entry.base == set.base())
         .collect();
     assert_eq!(entries.len(), 1, "{entries:?}");
     let entry = entries[0];

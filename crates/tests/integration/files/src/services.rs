@@ -3,8 +3,9 @@
 //! These tests require a running PostgreSQL database with the schema set up.
 //! Set DATABASE_URL environment variable to run these tests.
 
-use systemprompt_files::{FileRepository, InsertFileRequest};
+use systemprompt_files::{FileAdminReadsService, FileRepository, InsertFileRequest};
 use systemprompt_identifiers::{FileId, UserId};
+use systemprompt_security::authz::AdminAuthority;
 use systemprompt_test_fixtures::test_db_pool;
 
 fn create_test_file_request(suffix: &str) -> InsertFileRequest {
@@ -142,8 +143,8 @@ async fn test_repository_list_ai_images() {
         .await
         .expect("Insert should succeed");
 
-    let images = repo
-        .list_ai_images(10, 0)
+    let images = FileAdminReadsService::new(repo.clone())
+        .list_ai_images(&AdminAuthority::__from_operator(), 10, 0)
         .await
         .expect("List should succeed");
     assert!(

@@ -170,7 +170,7 @@ impl FileRepository {
         Ok(result.into_iter().map(File::from).collect())
     }
 
-    pub async fn list_all(&self, limit: i64, offset: i64) -> FilesResult<Vec<File>> {
+    pub(crate) async fn list_all(&self, limit: i64, offset: i64) -> FilesResult<Vec<File>> {
         let result = sqlx::query_as!(
             FileRow,
             r#"
@@ -225,7 +225,7 @@ impl FileRepository {
         Ok(())
     }
 
-    pub async fn search_by_path(&self, query: &str, limit: i64) -> FilesResult<Vec<File>> {
+    pub(crate) async fn search_by_path(&self, query: &str, limit: i64) -> FilesResult<Vec<File>> {
         let pattern = format!("%{query}%");
         let result = sqlx::query_as!(
             FileRow,

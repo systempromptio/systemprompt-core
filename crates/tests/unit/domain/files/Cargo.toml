@@ -12,6 +12,7 @@ workspace = true
 
 [dependencies]
 reqwest = { workspace = true }
+systemprompt-security = { workspace = true }
 systemprompt-test-fixtures = { workspace = true }
 systemprompt-files = { workspace = true, features = ["office", "pdf", "collab", "collab-loro"] }
 systemprompt-provider-contracts = { workspace = true }

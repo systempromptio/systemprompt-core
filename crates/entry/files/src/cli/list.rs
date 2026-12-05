@@ -6,8 +6,9 @@
 use anyhow::Result;
 use clap::Args;
 use systemprompt_database::DbPool;
-use systemprompt_files::FileRepository;
+use systemprompt_files::{FileAdminReadsService, FileRepository};
 use systemprompt_identifiers::UserId;
+use systemprompt_security::authz::AdminAuthority;
 
 use super::types::FileListOutput;
 use systemprompt_database::pool_from_handle;
@@ -42,7 +43,11 @@ pub(super) async fn execute_with_pool(args: ListArgs, pool: &DbPool) -> Result<C
                 .list_by_user(&user_id, args.limit, args.offset)
                 .await?
         },
-        None => service.list_all(args.limit, args.offset).await?,
+        None => {
+            FileAdminReadsService::new(service)
+                .list_all(&AdminAuthority::__from_operator(), args.limit, args.offset)
+                .await?
+        },
     };
 
     let files: Vec<FileSummary> = files

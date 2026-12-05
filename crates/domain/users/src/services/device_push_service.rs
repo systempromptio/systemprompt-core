@@ -27,7 +27,7 @@ use systemprompt_extension::notifications::{
     DevicePushToken, PushTokenDirectory, PushTokenDirectoryError,
 };
 use systemprompt_identifiers::{DeviceCertId, UserId};
-use systemprompt_models::devices::{AdminDeviceRow, DeviceClientInfo, DevicePlatform};
+use systemprompt_models::devices::{DeviceClientInfo, DevicePlatform};
 use systemprompt_models::notifications::{
     PushProvider, PushTokenRegistration, PushTokenRevocation, RegisterPushTokenRequest,
 };
@@ -117,16 +117,6 @@ impl DevicePushService {
             device_id: device_id_of(&device.id)?,
             revoked,
         })
-    }
-
-    pub async fn list_devices(
-        &self,
-        user: Option<&UserId>,
-    ) -> Result<Vec<AdminDeviceRow>, DevicePushError> {
-        Ok(self
-            .repository
-            .list_admin_devices(user, ADMIN_DEVICE_LIST_LIMIT)
-            .await?)
     }
 
     async fn own_or_new_device(

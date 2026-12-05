@@ -2,8 +2,11 @@
 //! propagation of every optional field, and the global AI-image counters.
 
 use chrono::Utc;
-use systemprompt_files::{File, FileMetadata, FileRepository, FilesError, InsertFileRequest};
+use systemprompt_files::{
+    File, FileAdminReadsService, FileMetadata, FileRepository, FilesError, InsertFileRequest,
+};
 use systemprompt_identifiers::{ContextId, FileId, SessionId, TraceId, UserId};
+use systemprompt_security::authz::AdminAuthority;
 use systemprompt_test_fixtures::test_db_pool;
 
 fn ai_file(id: uuid::Uuid, user: &UserId) -> File {
@@ -106,7 +109,10 @@ async fn count_ai_images_reflects_inserted_rows() {
 
     // Sibling test processes insert and delete AI rows concurrently, so the
     // global counter only supports a lower bound; the per-user count is exact.
-    let after_global = repo.count_ai_images().await.expect("count after");
+    let after_global = FileAdminReadsService::new(repo.clone())
+        .count_ai_images(&AdminAuthority::__from_operator())
+        .await
+        .expect("count after");
     assert!(after_global >= 2, "global count was {after_global}");
     assert_eq!(
         repo.count_ai_images_by_user(&user).await.expect("per-user"),

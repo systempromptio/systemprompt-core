@@ -6,7 +6,8 @@
 use anyhow::Result;
 use clap::Args;
 use systemprompt_database::DbPool;
-use systemprompt_files::{FileRepository, FileStats};
+use systemprompt_files::{FileAdminReadsService, FileRepository, FileStats};
+use systemprompt_security::authz::AdminAuthority;
 
 use super::types::{CategoryStat, FileCategoryStats, FileStatsOutput};
 use systemprompt_database::pool_from_handle;
@@ -20,9 +21,9 @@ pub(super) async fn execute(args: StatsArgs, host: &dyn CommandHost) -> Result<C
 }
 
 pub(super) async fn execute_with_pool(_args: StatsArgs, pool: &DbPool) -> Result<CommandOutput> {
-    let service = FileRepository::new(pool);
+    let reads = FileAdminReadsService::new(FileRepository::new(pool));
 
-    let stats: FileStats = service.get_stats().await?;
+    let stats: FileStats = reads.get_stats(&AdminAuthority::__from_operator()).await?;
 
     let output = FileStatsOutput {
         total_files: stats.total_files,

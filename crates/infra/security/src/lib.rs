@@ -18,6 +18,9 @@
 //!   [`systemprompt_models::auth::RequestAuthenticator`], the one verifier
 //!   every request-context extractor delegates to, with the session attestation
 //!   predicate it and the session middleware share.
+//! - Admin authority ([`authz`]): the admin principal the authenticator stamps
+//!   on a verified administrator's context, and the `AdminAuthority` proof the
+//!   estate-wide admin reads take.
 //! - Request validation ([`auth`]) that turns those tokens into a
 //!   [`systemprompt_models::execution::context::RequestContext`], resolving
 //!   non-self-issued tokens against `profile.security.trusted_issuers` and
@@ -48,6 +51,7 @@
 
 pub mod at_rest;
 pub mod auth;
+pub mod authz;
 pub mod conferred;
 pub mod connector_grant;
 pub mod credential;

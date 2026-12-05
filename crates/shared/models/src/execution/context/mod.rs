@@ -9,6 +9,7 @@ mod context_error;
 mod context_types;
 mod credential;
 mod propagation;
+mod stamps;
 
 pub use call_source::CallSource;
 pub use context_error::{
@@ -39,6 +40,9 @@ pub struct RequestContext {
 
     #[serde(skip, default = "Instant::now")]
     pub start_time: Instant,
+
+    #[serde(skip)]
+    stamps: http::Extensions,
 }
 
 impl RequestContext {
@@ -82,6 +86,7 @@ impl RequestContext {
             settings: ExecutionSettings::default(),
             user: None,
             start_time: Instant::now(),
+            stamps: http::Extensions::new(),
         }
     }
 

@@ -116,6 +116,7 @@ async fn a_subject_whose_every_fact_is_hidden_from_the_reader_names_nothing() {
     });
     crate::plane::apply(&h.pg, &declared).await;
     let intern = h.user("intern", &[]).await;
+    h.projects.grant(&docs.folder, &intern);
     h.access.set(
         docs.hidden.document.as_str(),
         &intern,
