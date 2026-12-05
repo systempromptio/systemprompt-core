@@ -136,10 +136,10 @@ pub use brain::{
     BrainModelError, BrainSinkError, BrainValidateError, EventFilter, FactExtractor,
     FactRecallSource, FactRetriever, FactValidator, FilterVerdict, ImportanceModel, InjectedFact,
     InjectionPolicy, MemoryRecall, OutcomeSignal, OutcomeSignalError, ProjectMembership,
-    ProjectMembershipError, RecallBlock,
-    RecallConversation, RecallError, RecallObservation, RecallOutcome, RecallPrincipal,
-    RecallReceipt, RecallRequest, ReuseHint, SkipReason, SourceAccess, SourceAccessError,
-    SourceContent, SourceContentError, SourceVerdict, ValidationVerdict, WithheldSummary,
+    ProjectMembershipError, RecallBlock, RecallConversation, RecallError, RecallObservation,
+    RecallOutcome, RecallPrincipal, RecallReceipt, RecallRequest, ReuseHint, SkipReason,
+    SourceAccess, SourceAccessError, SourceContent, SourceContentError, SourceVerdict,
+    ValidationVerdict, WithheldSummary,
 };
 #[cfg(feature = "sqlx")]
 pub use brain::{BrainSink, DynBrainSink};

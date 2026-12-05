@@ -25,11 +25,11 @@
 
 mod consolidate;
 mod errors;
+mod project_membership;
 mod recall;
 mod render;
 mod rerank;
 mod retrieval;
-mod project_membership;
 mod source_access;
 #[cfg(feature = "mcp")]
 mod toolset;
@@ -41,6 +41,7 @@ pub use errors::{
     BrainValidateError, OutcomeSignalError, ProjectMembershipError, RecallError, RerankError,
     SourceAccessError, SourceContentError,
 };
+pub use project_membership::ProjectMembership;
 pub use recall::{
     MAX_SUBJECT_HINTS, MemoryRecall, RecallConversation, RecallObservation, RecallOutcome,
     RecallPrincipal, RecallReceipt, RecallRequest, ReuseHint, SkipReason,
@@ -51,7 +52,6 @@ pub use retrieval::{
     AnalysisWindow, BrainAnalysis, FactRecallSource, FactRetriever, InjectionPolicy, OutcomeSignal,
     TierIds,
 };
-pub use project_membership::ProjectMembership;
 pub use source_access::{SourceAccess, SourceVerdict};
 pub use systemprompt_models::brain::WithheldReason;
 #[cfg(feature = "mcp")]
