@@ -14,10 +14,15 @@ pub(super) fn mount_feature_routes(
     mount: &protocol::MountCtx<'_>,
     consumer_catalog: Option<DynConsumerCatalog>,
 ) -> Result<Router, RouteMountError> {
-    match consumer_catalog {
-        Some(catalog) if (mount.serves)(systemprompt_extension::RouteGroup::Managed) => {
-            super::managed::mount(router, mount, catalog)
-        },
-        _ => Ok(router),
+    if !(mount.serves)(systemprompt_extension::RouteGroup::Managed) {
+        return Ok(router);
     }
+    let Some(catalog) = consumer_catalog else {
+        tracing::info!(
+            reason = "no_consumer_catalogue",
+            "managed consumer routes not mounted"
+        );
+        return Ok(router);
+    };
+    super::managed::mount(router, mount, catalog)
 }
