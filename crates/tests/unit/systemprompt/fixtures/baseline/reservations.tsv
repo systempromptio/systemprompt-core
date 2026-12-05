@@ -107,6 +107,7 @@ path	files-http	/api/v1/document-folders	Prefix
 path	files-http	/api/v1/documents	Prefix
 path	files-http	/api/v1/issues	Prefix
 path	files-http	/api/v1/uploads	Prefix
+path	files-http	/s	Subtree
 path	gateway-http	/api/public/gateway	Prefix
 path	identity-http	/api/v1/admin/api-keys	Subtree
 path	identity-http	/api/v1/core/oauth	Subtree

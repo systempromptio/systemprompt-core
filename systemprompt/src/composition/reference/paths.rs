@@ -59,6 +59,7 @@ pub(super) const MEMBER_PATHS: &[ReservedPath] = &[
     prefix(CoreId::Cloud, ApiPaths::SYNC_BASE),
     prefix(CoreId::MarketplaceHttp, ApiPaths::CONSUMER_BASE),
     prefix(CoreId::GatewayHttp, ApiPaths::GATEWAY_PUBLIC_BASE),
+    subtree(CoreId::FilesHttp, ApiPaths::PUBLIC_DOCUMENT_LINKS),
 ];
 
 const PATH_COUNT: usize = KERNEL_PATHS.len() + MEMBER_PATHS.len();
