@@ -76,7 +76,9 @@ mod recheck;
 mod reserved_guard;
 mod site_fallback;
 
-pub use admitted::{MountedGatewayRoute, gateway_routes, mount_admitted, protection_of};
+pub use admitted::{
+    MountedGatewayRoute, RoutePlan, gateway_routes, mount_admitted, protection_of, route_plan,
+};
 pub use error::MountError;
 pub use guards::{ClientWritesGuard, ProtectionGuards, SiteAuthGuard};
 pub use kernel_routes::{KernelRoutes, gateway_protection, path_under};

@@ -18,15 +18,26 @@
 //! admitted beside a reserved literal is wrapped so it answers `404` for any
 //! request that falls under a reserved entry.
 //!
+//! What a set selects is applied in a fixed order ([`route_plan`]): a named
+//! body limit innermost, then the token gate's inner user protection and the
+//! member's gate, then the route's own spec with the set's protection layers,
+//! then the response contract outermost. A set whose mount condition is unmet
+//! is not mounted and logged at `info`.
+//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+use std::sync::Arc;
+
 use axum::Router;
+use axum::extract::DefaultBodyLimit;
 use systemprompt_extension::router::{
-    BasePath, BaseRef, BodyLimit, RouteDef, RouteSpec, full_path, shadows_reserved_literal,
+    BasePath, BaseRef, BodyLimit, DynProxyBackendResolver, RouteCondition, RouteDef, RouteSet,
+    RouteSpec, SetWraps, full_path, shadows_reserved_literal,
 };
 use systemprompt_extension::{Admitted, RouteGroup, RouteProtection, StandingTag};
 use systemprompt_runtime::Kernel;
+use systemprompt_traits::FilesConfigView;
 
 use super::recheck::{path_base, recheck};
 use super::{MountError, MountLayers, place, protect, protect_layered, reserved_guard};
@@ -34,10 +45,14 @@ use crate::services::middleware::rate_limit::LayerReach;
 use crate::services::server::routes::Composed;
 
 pub const fn protection_of(spec: &RouteSpec) -> RouteProtection {
-    let protection =
-        RouteProtection::new(spec.policy, spec.context).with_rate_limit(spec.limits.rate);
+    let protection = RouteProtection::new(spec.policy, spec.context);
+    let protection = if spec.limits.rate.is_unthrottled() {
+        protection
+    } else {
+        protection.with_rate_limit(spec.limits.rate)
+    };
     match spec.limits.body {
-        BodyLimit::Default => protection,
+        BodyLimit::Default | BodyLimit::Named(_) => protection,
         BodyLimit::Agent => {
             protection.with_body_limit(systemprompt_models::net::AGENT_REQUEST_BODY_LIMIT_BYTES)
         },
@@ -67,18 +82,23 @@ pub fn mount_admitted(
             );
             continue;
         }
-        let routers =
-            set.set
-                .materialize(&kernel.route_scoped(&set.owner, set.standing, &set.handles))?;
+        if let Some(condition) = unmet_condition(&set.set, kernel) {
+            tracing::info!(
+                owner = %set.owner,
+                base_path = base.path(),
+                condition = condition.label(),
+                reason = "mount_condition_unmet",
+                "Route set not mounted"
+            );
+            continue;
+        }
+        let resolved = kernel.route_scoped(&set.owner, set.standing, &set.handles);
+        let routers = set.set.materialize(&resolved)?;
+        let wraps = set.set.materialize_wraps(&resolved)?;
         let mut group = Router::new();
         for (def, router) in set.set.defs().iter().zip(routers) {
             check_route_body_limit(set.set.base(), def, layers)?;
-            let protection = protection_of(&def.spec);
-            let protected = if matches!(def.spec.limits.body, BodyLimit::Bytes(_)) {
-                protect_layered(router, &protection, layers, base.path())?
-            } else {
-                protect(router, &protection, layers, base.path())?
-            };
+            let protected = mount_route(router, &set.set, def, &wraps, layers, base)?;
             group = group.merge(
                 if set.standing == StandingTag::Install
                     && shadows_reserved_literal(admitted.reservations(), set.set.base(), def)
@@ -100,6 +120,92 @@ pub fn mount_admitted(
     Ok(tree)
 }
 
+/// The protection the enumerating mount applies to one declared route of a
+/// set: the outer protection (the route's spec with the set's layers), the
+/// token gate's inner user protection, the mount conditions and the body limit
+/// the route declares.
+#[derive(Debug, Clone)]
+pub struct RoutePlan {
+    pub outer: RouteProtection,
+    pub inner: Option<RouteProtection>,
+    pub conditions: Vec<RouteCondition>,
+    pub body: BodyLimit,
+}
+
+#[must_use]
+pub fn route_plan(set: &RouteSet, def: &RouteDef) -> RoutePlan {
+    let outer = set
+        .layers()
+        .iter()
+        .fold(protection_of(&def.spec), |protection, layer| {
+            protection.with_layer(*layer)
+        });
+    RoutePlan {
+        outer,
+        inner: set
+            .token_gate()
+            .map(|gate| RouteProtection::new(gate.policy(), gate.context)),
+        conditions: set.conditions().to_vec(),
+        body: def.spec.limits.body,
+    }
+}
+
+fn mount_route(
+    router: Router,
+    set: &RouteSet,
+    def: &RouteDef,
+    wraps: &SetWraps,
+    layers: &MountLayers,
+    base: BasePath,
+) -> Result<Router, MountError> {
+    let plan = route_plan(set, def);
+    let path = || full_path(set.base(), def.path.as_str());
+    let router = match plan.body {
+        BodyLimit::Named(limit) => {
+            let bytes = wraps
+                .named(limit)
+                .ok_or_else(|| MountError::NamedBodyLimitUnresolved {
+                    limit,
+                    path: path(),
+                })?;
+            router.layer(DefaultBodyLimit::max(bytes))
+        },
+        BodyLimit::Default | BodyLimit::Agent | BodyLimit::Bytes(_) => router,
+    };
+    let router = match (plan.inner.as_ref(), wraps.token_gate.as_ref()) {
+        (Some(inner), Some(gate)) => gate(protect(router, inner, layers, base.path())?),
+        (None, None) => router,
+        (Some(_), None) | (None, Some(_)) => {
+            return Err(MountError::TokenGateUnbound { path: path() });
+        },
+    };
+    let protected = if matches!(plan.body, BodyLimit::Bytes(_)) {
+        protect_layered(router, &plan.outer, layers, base.path())?
+    } else {
+        protect(router, &plan.outer, layers, base.path())?
+    };
+    let Some(normalise) = wraps.contract.as_ref() else {
+        return Ok(protected);
+    };
+    Ok(normalise(protected))
+}
+
+fn unmet_condition(set: &RouteSet, kernel: &Kernel) -> Option<RouteCondition> {
+    set.conditions()
+        .iter()
+        .copied()
+        .find(|condition| match condition {
+            RouteCondition::DocumentsEnabled => !kernel
+                .state()
+                .find::<Arc<FilesConfigView>>()
+                .is_some_and(|view| view.documents_enabled),
+            RouteCondition::McpProxyBackends => {
+                kernel.state().find::<DynProxyBackendResolver>().is_none()
+            },
+            RouteCondition::Feature(_) => false,
+        })
+}
+
 fn check_route_body_limit(
     base: BaseRef,
     def: &RouteDef,
@@ -114,7 +220,7 @@ fn check_route_body_limit(
                 ceiling: layers.body_ceiling,
             })
         },
-        BodyLimit::Default | BodyLimit::Agent | BodyLimit::Bytes(_) => Ok(()),
+        BodyLimit::Default | BodyLimit::Agent | BodyLimit::Bytes(_) | BodyLimit::Named(_) => Ok(()),
     }
 }
 
