@@ -245,6 +245,70 @@ async fn delete_entity_if_unruled_respects_rules_and_source() {
     cleanup(&db, &id).await;
 }
 
+#[tokio::test]
+async fn delete_entity_if_unruled_leaves_an_administrator_written_row() {
+    let (repo, db, id) = fixture().await;
+    repo.upsert_entity(KIND, &id, true, "console:admin-user")
+        .await
+        .expect("console entity");
+
+    assert!(
+        !repo
+            .delete_entity_if_unruled(KIND, &id, SOURCE)
+            .await
+            .expect("console row")
+    );
+    let row = repo
+        .get_entity(KIND, &id)
+        .await
+        .expect("get")
+        .expect("the console row survives a sync retirement");
+    assert!(row.default_included);
+    assert_eq!(row.source, "console:admin-user");
+
+    cleanup(&db, &id).await;
+}
+
+#[tokio::test]
+async fn delete_entity_if_unruled_deletes_only_the_named_entity() {
+    let (repo, db, id) = fixture().await;
+    let sibling = format!("{id}-sibling");
+    repo.upsert_entity(KIND, &id, true, SOURCE)
+        .await
+        .expect("entity");
+    repo.upsert_entity(KIND, &sibling, true, SOURCE)
+        .await
+        .expect("sibling");
+    repo.upsert_entity(EntityKind::Agent, &id, true, SOURCE)
+        .await
+        .expect("same id, other kind");
+
+    assert!(
+        repo.delete_entity_if_unruled(KIND, &id, SOURCE)
+            .await
+            .expect("named entity")
+    );
+    assert!(repo.get_entity(KIND, &id).await.expect("get").is_none());
+    assert!(
+        repo.get_entity(KIND, &sibling)
+            .await
+            .expect("get")
+            .is_some()
+    );
+    assert!(
+        repo.get_entity(EntityKind::Agent, &id)
+            .await
+            .expect("get")
+            .is_some()
+    );
+
+    repo.delete_entity_if_unruled(EntityKind::Agent, &id, SOURCE)
+        .await
+        .expect("cleanup other kind");
+    cleanup(&db, &sibling).await;
+    cleanup(&db, &id).await;
+}
+
 async fn cleanup_rules_only(db: &DbPool, entity_id: &str) {
     sqlx::query("DELETE FROM access_control_rules WHERE entity_type = $1 AND entity_id = $2")
         .bind(KIND.as_str())
