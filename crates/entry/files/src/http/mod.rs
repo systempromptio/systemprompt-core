@@ -15,7 +15,9 @@
 //! [`DocumentLinkTokens`](systemprompt_documents::tokens::DocumentLinkTokens)
 //! view conferred on `files-http` and the member's own
 //! [`FilesHttpRepositories`]. The layering (gates, rate limits, policies)
-//! stays the API's.
+//! stays the API's. The member also provides, sealed, the
+//! [`host::FilesHttpHost`]: the user provider and client-address resolver a
+//! route state built as a route set reads.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -23,6 +25,7 @@
 pub mod documents;
 pub mod drive;
 mod error;
+pub mod host;
 pub mod issues;
 pub mod live_pages;
 pub mod uploads;
