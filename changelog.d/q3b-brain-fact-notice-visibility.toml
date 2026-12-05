@@ -1,0 +1,19 @@
+[root]
+section = "Fixed"
+area = "Notifications"
+text = "A notice about a brain fact (a dispute or a review request) reaches a reader only when that reader, acting as themselves, may see the fact through the brain's read visibility; an unknown fact, a disabled brain or a failed check hides the notice. Before, no visibility answered the `brain_fact` subject kind, so these notices were withheld from everyone."
+
+[[crate]]
+name = "systemprompt-traits"
+section = "Added"
+text = "`core_seam::BrainFactVisibility`, the core seam kind of the fact visibility the `brain` member provides."
+
+[[crate]]
+name = "systemprompt-brain"
+section = "Added"
+text = "`notice_visibility::{FactNoticeVisibility, BrainHandleCell}` and `BrainService::visible_to_readers`; the brain member declares the `BrainHandleCell` late cell and provides the fact notice visibility as a core seam."
+
+[[crate]]
+name = "systemprompt-notifications"
+section = "Changed"
+text = "The notifications slot appends the brain fact visibility after the schedule visibility when the `brain` member is admitted."

@@ -9,11 +9,12 @@ use systemprompt_identifiers::UserId;
 
 use super::operations::UpdateUserParams;
 use crate::error::{Result, UserError};
-use crate::models::{User, UserRole, UserRow, UserStatus};
+use crate::models::{User, UserRole, UserRow, UserStatus, normalise_email};
 use crate::repository::UserRepository;
 
 impl UserRepository {
     pub async fn update_email(&self, id: &UserId, email: &str) -> Result<User> {
+        let email = normalise_email(email);
         let row = sqlx::query_as!(
             UserRow,
             r#"
@@ -132,16 +133,18 @@ impl UserRepository {
         id: &UserId,
         params: UpdateUserParams<'_>,
     ) -> Result<User> {
+        let email = normalise_email(params.email);
         let row = sqlx::query_as!(
             UserRow,
             r#"
             UPDATE users
-            SET email = $1, full_name = $2, display_name = $3, status = $4, updated_at = $5
+            SET email = $1, email_verified = (email_verified AND email = $1),
+                full_name = $2, display_name = $3, status = $4, updated_at = $5
             WHERE id = $6
             RETURNING id, name, email, full_name, display_name, status AS "status: crate::models::UserStatus", email_verified,
                       roles, avatar_url, is_bot, is_scanner, created_at, updated_at, account_kind
             "#,
-            params.email,
+            email,
             params.full_name,
             params.display_name,
             params.status.as_str(),

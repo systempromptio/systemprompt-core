@@ -27,10 +27,10 @@ use systemprompt_traits::{Job, JobContext, JobResult, ProviderResult};
 use crate::error::{BrainError, BrainResult};
 use crate::models::FactChange;
 use crate::repository::{BrainRepositories, FactRepository};
+use crate::service::FACT_SUBJECT;
 
 pub const FACT_REVIEW_DUE: &str = "brain.fact.review_due";
 pub const BRAIN_REVIEW_STREAM: &str = "brain-review";
-const FACT_SUBJECT: &str = "brain_fact";
 const BATCH: i64 = 500;
 
 /// Requests review of facts past their review date.

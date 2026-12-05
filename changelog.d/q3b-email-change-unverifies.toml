@@ -1,0 +1,4 @@
+[root]
+section = "Fixed"
+area = "Users"
+text = "Changing a user's email through `UserRepository::update_all_fields` clears `email_verified` when the address differs, as `update_email` already did, so an edited address is not treated as verified until it is verified again."

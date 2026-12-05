@@ -130,10 +130,7 @@ async fn users_and_roles_resolve_only_active_people() {
     let values: Vec<&str> = found.iter().map(|m| m.value.as_str()).collect();
     assert_eq!(values, vec![active.as_str()]);
     assert_eq!(found[0].display, "Display active");
-    assert_eq!(
-        found[0].detail.as_deref(),
-        Some(format!("{active}@example.test").as_str())
-    );
+    assert_eq!(found[0].detail.as_deref(), Some(active.as_str()));
 
     let roles = dir.roles().await.unwrap();
     for expected in ["admin", "user", "catalog-role", role.as_str()] {
@@ -146,6 +143,52 @@ async fn users_and_roles_resolve_only_active_people() {
     sorted.sort();
     sorted.dedup();
     assert_eq!(roles, sorted);
+}
+
+#[tokio::test]
+async fn a_name_search_lists_no_address_and_only_an_address_lookup_echoes_the_typed_address() {
+    let pool = systemprompt_test_fixtures::test_db_pool().await;
+    let tag = Uuid::new_v4().simple().to_string();
+    let plain = insert(&pool, &tag, "plain", "active", "person", &["user"]).await;
+    let mailish = UserId::new(format!("dir-{tag}-mail"));
+    let address = format!("dir-{tag}-mail@example.test");
+    sqlx::query(
+        "INSERT INTO users (id, name, email, status, account_kind, roles, full_name, \
+         email_verified) VALUES ($1, $2, $2, 'active', 'person', ARRAY['user'], $2, true)",
+    )
+    .bind(mailish.as_str())
+    .bind(&address)
+    .execute(&*pool.write_pool())
+    .await
+    .expect("insert user labelled by address");
+    let dir = directory(&pool, AudienceResolvers::default()).await;
+
+    let found = dir.search_users(&format!("dir {tag}"), 10).await.unwrap();
+    let mut values: Vec<&str> = found.iter().map(|m| m.value.as_str()).collect();
+    values.sort_unstable();
+    let mut expected = vec![plain.as_str(), mailish.as_str()];
+    expected.sort_unstable();
+    assert_eq!(
+        values, expected,
+        "negative control: both people match by name"
+    );
+    let rendered = format!("{found:?}");
+    assert!(
+        !rendered.contains('@'),
+        "a name search lists no address: {rendered}"
+    );
+    let labelled = found
+        .iter()
+        .find(|m| m.value == mailish.as_str())
+        .expect("listed");
+    assert_eq!(labelled.display, mailish.as_str());
+    assert_eq!(labelled.detail, None);
+
+    let typed = address.to_uppercase();
+    let exact = dir.search_users(&typed, 10).await.unwrap();
+    assert_eq!(exact.len(), 1);
+    assert_eq!(exact[0].value, mailish.as_str());
+    assert_eq!(exact[0].detail.as_deref(), Some(typed.as_str()));
 }
 
 #[tokio::test]

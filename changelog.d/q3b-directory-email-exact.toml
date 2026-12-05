@@ -1,0 +1,9 @@
+[root]
+section = "Breaking"
+area = "Users"
+text = "People search no longer matches an email by prefix. A query holding `@` answers only the one active user whose verified email equals the whole query (case and surrounding space ignored), and nothing otherwise, so no prefix, domain or unverified address lists anyone. Email updates store the normalised address."
+
+[[crate]]
+name = "systemprompt-users"
+section = "Breaking"
+text = "`UserRepository::search_active_by_prefix` is renamed `search_active_people` and matches display name, name, full name and id words; `find_listed_by_verified_email` is added; `update_email` and `update_all_fields` store the normalised email."

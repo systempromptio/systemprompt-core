@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, name, email, full_name, display_name, status AS \"status: crate::models::UserStatus\", email_verified,\n                      roles, avatar_url, is_bot, is_scanner, created_at, updated_at, account_kind\n               FROM users\n               WHERE status = $1 AND NOT ($2 = ANY(roles)) AND NOT is_bot\n                 AND NOT EXISTS (\n                     SELECT 1 FROM UNNEST($3::text[]) AS w(word)\n                     WHERE (' ' || translate(lower(concat_ws(' ', display_name, name, email, full_name, id)), 'áàäâãåéèëêíìïîóòöôõúùüûñçÁÀÄÂÃÅÉÈËÊÍÌÏÎÓÒÖÔÕÚÙÜÛÑÇ.-_@', 'aaaaaaeeeeiiiiooooouuuuncaaaaaaeeeeiiiiooooouuuunc    '))\n                           NOT LIKE ('% ' || translate(lower(w.word), 'áàäâãåéèëêíìïîóòöôõúùüûñçÁÀÄÂÃÅÉÈËÊÍÌÏÎÓÒÖÔÕÚÙÜÛÑÇ.-_@', 'aaaaaaeeeeiiiiooooouuuuncaaaaaaeeeeiiiiooooouuuunc    ') || '%')\n                 )\n               ORDER BY COALESCE(display_name, full_name, name), id\n               LIMIT $4",
+  "query": "\n            UPDATE users\n            SET email = $1, email_verified = (email_verified AND email = $1),\n                full_name = $2, display_name = $3, status = $4, updated_at = $5\n            WHERE id = $6\n            RETURNING id, name, email, full_name, display_name, status AS \"status: crate::models::UserStatus\", email_verified,\n                      roles, avatar_url, is_bot, is_scanner, created_at, updated_at, account_kind\n            ",
   "describe": {
     "columns": [
       {
@@ -160,10 +160,12 @@
     ],
     "parameters": {
       "Left": [
+        "Varchar",
+        "Varchar",
+        "Varchar",
         "Text",
-        "Text",
-        "TextArray",
-        "Int8"
+        "Timestamptz",
+        "Text"
       ]
     },
     "nullable": [
@@ -183,5 +185,5 @@
       false
     ]
   },
-  "hash": "fac00ba36d19b097f289d480399b0ac5336d58bf2668185ff5ee0a46d12db49d"
+  "hash": "60e90cd6172a66544e46e679dc371fa8aa479df7cafbf265d70c335a92ec0390"
 }

@@ -4,6 +4,11 @@
 //! action refused on such a fact is reported the same way. A service built
 //! without a source access check reads no sourced fact.
 //!
+//! A notice about a fact reaches a reader only when that reader, acting as
+//! themselves (a person, no project), would see the fact through the same
+//! check; an unknown fact is seen by nobody, and an administrator's roles add
+//! nothing the read surface does not already show.
+//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
@@ -13,7 +18,7 @@ use std::time::Duration;
 use systemprompt_extension::brain::{
     RecallPrincipal, SourceAccess, SourceAccessError, SourceVerdict,
 };
-use systemprompt_identifiers::UserId;
+use systemprompt_identifiers::{BrainFactId, UserId};
 use systemprompt_models::auth::RequestActor;
 use systemprompt_models::brain::{BrainFact, WorkflowProfileDecl};
 use systemprompt_models::notifications::SubjectRef;
@@ -78,6 +83,25 @@ impl BrainService {
             Verdict::Visible => Ok(fact),
             Verdict::Withheld(_) => Err(BrainError::NotFound(fact.id)),
         }
+    }
+
+    pub async fn visible_to_readers(
+        &self,
+        id: &BrainFactId,
+        readers: &[UserId],
+    ) -> BrainResult<Vec<bool>> {
+        let Some(fact) = self.repos.facts.find(id).await? else {
+            return Ok(vec![false; readers.len()]);
+        };
+        let visibility = self.visibility().await?;
+        let mut verdicts = Vec::with_capacity(readers.len());
+        for reader in readers {
+            let caller =
+                BrainCaller::new(reader.clone(), Vec::new()).with_actor(RequestActor::Human);
+            let verdict = visibility.check(&fact, &principal(&caller)).await;
+            verdicts.push(matches!(verdict, Verdict::Visible));
+        }
+        Ok(verdicts)
     }
 
     pub(super) async fn may_govern_visible(

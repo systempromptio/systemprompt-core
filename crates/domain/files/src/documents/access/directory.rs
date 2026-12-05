@@ -16,7 +16,8 @@ use async_trait::async_trait;
 use systemprompt_identifiers::UserId;
 
 /// One subject a search found: the value a grant names, the name shown for
-/// it and, for a user, their email.
+/// it and, for a user, a public handle (never an address the caller did not
+/// type).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SubjectMatch {
     pub value: String,

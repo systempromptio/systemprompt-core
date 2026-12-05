@@ -46,6 +46,7 @@ pub mod jobs;
 pub mod mcp;
 pub mod model;
 pub mod models;
+pub mod notice_visibility;
 pub mod outcomes;
 pub mod pipeline;
 pub mod plane;
