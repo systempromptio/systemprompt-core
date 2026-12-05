@@ -122,6 +122,7 @@ impl SessionRepository {
         conn: &mut PgConnection,
         context_id: &ContextId,
         state: &str,
+        // JSON: the stored workspace column, returned for the caller to decode.
     ) -> SessionsResult<Option<serde_json::Value>> {
         let workspace = sqlx::query_scalar!(
             r#"

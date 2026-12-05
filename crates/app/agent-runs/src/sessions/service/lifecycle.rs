@@ -111,6 +111,7 @@ impl SessionService {
         &self,
         context_id: &ContextId,
         state: SessionState,
+        // JSON: the stored workspace column, returned for the caller to decode.
     ) -> SessionsResult<Option<serde_json::Value>> {
         let mut tx = self.repo.pool().begin().await?;
         let workspace =

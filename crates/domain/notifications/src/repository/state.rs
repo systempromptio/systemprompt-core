@@ -71,7 +71,7 @@ impl NotificationRepository {
                  AND subjects @> jsonb_build_array(jsonb_build_object('kind', $2::text, 'id', $3::text))"#,
             recipient as _,
             subject.kind.as_str(),
-            subject.id.as_str(),
+            &*subject.id,
         )
         .execute(&mut *conn)
         .await?;
