@@ -132,6 +132,7 @@ impl RemoteSessions {
         }
         let (sender, control) = mpsc::unbounded_channel();
         running.insert(context_id.clone(), sender);
+        drop(running);
         Some(control)
     }
 
@@ -168,7 +169,9 @@ impl SessionRuntime for RemoteSessions {
             .unwrap_or_else(PoisonError::into_inner);
         let sender = running
             .get(context_id)
-            .ok_or_else(|| SessionRuntimeError::NotRunning(context_id.clone()))?;
+            .ok_or_else(|| SessionRuntimeError::NotRunning(context_id.clone()))?
+            .clone();
+        drop(running);
         sender
             .send(command)
             .map_err(|closed| SessionRuntimeError::Failed(Box::new(closed)))

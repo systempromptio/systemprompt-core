@@ -26,7 +26,7 @@ const RELAUNCH_FAILED: &str =
 const ROLE_RELAUNCH_FAILED: &str = "role_relaunch_failed";
 
 pub(super) enum Resume {
-    Launched(RoleProcess, PumpSeed),
+    Launched(Box<(RoleProcess, PumpSeed)>),
     Live,
     Settled,
 }

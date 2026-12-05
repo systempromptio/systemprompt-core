@@ -274,7 +274,7 @@ impl ApprovalService {
             return Ok(());
         };
         let mut conn = self.repo().pool().acquire().await?;
-        self.settle_notice(&mut *conn, &held.requested_by, call_id)
+        self.settle_notice(&mut conn, &held.requested_by, call_id)
             .await
     }
 
