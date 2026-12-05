@@ -59,3 +59,6 @@ mod projection_queue;
 
 #[cfg(test)]
 mod config_change_context;
+
+#[cfg(test)]
+mod extension_readable_views;
