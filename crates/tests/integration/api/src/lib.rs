@@ -92,11 +92,15 @@ mod routes_sessions;
 #[cfg(test)]
 mod approval_integrity;
 #[cfg(test)]
+mod held_everywhere;
+#[cfg(test)]
 mod role_call_forged;
 #[cfg(test)]
 mod role_call_proxy;
 #[cfg(test)]
 mod role_call_proxy_gaps;
+#[cfg(test)]
+mod role_drive_hold;
 #[cfg(test)]
 mod role_held_calls;
 #[cfg(test)]
