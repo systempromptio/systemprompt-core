@@ -25,7 +25,7 @@ pub use contexts::{
     UserContextWithStats,
 };
 pub use cursor::{KeysetCursor, KeysetCursorError, KeysetPage};
-pub use errors::{ApiError, ErrorCode, ValidationError};
+pub use errors::{ApiError, ErrorCode, LimitCount, ValidationError};
 pub use ext::ApiErrorExt;
 pub use modules::ModuleInfo;
 pub use pagination::{

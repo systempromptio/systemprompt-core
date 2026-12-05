@@ -12,6 +12,7 @@
 
 use std::fmt;
 
+use systemprompt_models::api::LimitCount;
 use systemprompt_models::bridge::clients::AttachmentLimits;
 use systemprompt_models::sessions::APPROVAL_POLICY_DENIED;
 use thiserror::Error;
@@ -51,13 +52,14 @@ pub enum PhoneError {
     Protocol(ProtocolFailure),
 }
 
-/// What the instance said when it refused: its status and `error_key`.
-/// The free-text message is not kept, so nothing the server echoes back
-/// can reach a log through this error.
+/// What the instance said when it refused: its status, `error_key` and, at
+/// a counted limit, the count. The free-text message is not kept, so nothing
+/// the server echoes back can reach a log through this error.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Refusal {
     pub status: u16,
     pub error_key: Option<String>,
+    pub at_limit: Option<LimitCount>,
 }
 
 struct Keyed<'a>(&'a Refusal);
@@ -159,8 +161,16 @@ impl PhoneError {
     }
 
     #[must_use]
-    pub fn from_status(status: u16, error_key: Option<String>) -> Self {
-        let refusal = Refusal { status, error_key };
+    pub fn from_status(
+        status: u16,
+        error_key: Option<String>,
+        at_limit: Option<LimitCount>,
+    ) -> Self {
+        let refusal = Refusal {
+            status,
+            error_key,
+            at_limit,
+        };
         match status {
             401 => Self::Unauthorised,
             403 if refusal.error_key.as_deref() == Some(APPROVAL_POLICY_DENIED) => {
