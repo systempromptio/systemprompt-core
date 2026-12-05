@@ -35,6 +35,7 @@ mod request_context;
 mod step_up_and_provided;
 
 const DOCUMENTS: BasePath = BasePath::Api(ApiBase::Documents);
+const FOLDERS: BasePath = BasePath::Api(ApiBase::DocumentFolders);
 const OWNER: &str = "files-http";
 const GATE_HEADER: &str = "x-probe-gate";
 const CONTRACT_HEADER: &str = "x-probe-contract";
@@ -47,7 +48,10 @@ const NAMED_LIMITS: RouteLimits = RouteLimits {
 
 const VERIFIED: AuthzPolicy = AuthzPolicy::handler_verified(HandlerVerifier::DocumentDownloadToken);
 
-const PATHS: &[ReservedPath] = &[ReservedPath::prefix(OWNER, DOCUMENTS.path())];
+const PATHS: &[ReservedPath] = &[
+    ReservedPath::prefix(OWNER, DOCUMENTS.path()),
+    ReservedPath::prefix(OWNER, FOLDERS.path()),
+];
 
 const SHAPES: &[PrivilegedShape] = &[
     PrivilegedShape {
@@ -74,6 +78,18 @@ const SHAPES: &[PrivilegedShape] = &[
         },
         routes: None,
     },
+    PrivilegedShape {
+        owner: OWNER,
+        base: BaseRef::Path(FOLDERS),
+        group: RouteGroup::ContentAndMisc,
+        allowance: Allowance::HandlerVerified(HandlerVerifier::DocumentDownloadToken),
+        shape: RouteShape {
+            policy: VERIFIED,
+            context: ContextKind::HandlerResolved,
+            limits: PLAIN_LIMITS,
+        },
+        routes: None,
+    },
 ];
 
 fn table() -> Reservations {
@@ -90,6 +106,10 @@ fn spec(limits: RouteLimits) -> RouteSpec {
 
 fn documents() -> RouteSetBuilder<ProbeState> {
     RouteSet::at::<ProbeState>(DOCUMENTS, RouteGroup::ContentAndMisc)
+}
+
+fn folders() -> RouteSetBuilder<ProbeState> {
+    RouteSet::at::<ProbeState>(FOLDERS, RouteGroup::ContentAndMisc)
 }
 
 async fn echo(body: String) -> String {

@@ -2,7 +2,10 @@
 //! mount: a cross-site cookie request to a stepped-up route gets the
 //! same-origin `403`, not the step-up's `401`; a remote role's write to a
 //! route the role hold does not map gets the role gate's refusal while a
-//! mapped one passes; and a mount that drops either word answers otherwise.
+//! mapped one passes; a remote role's write to the folder base is refused
+//! though its relative template is a mapped one, since the role hold reads
+//! the full matched path; and a mount that drops either word answers
+//! otherwise.
 
 use std::sync::Arc;
 
@@ -18,7 +21,7 @@ use systemprompt_models::sessions::role_purpose;
 use systemprompt_security::http::EdgeConfigView;
 
 use super::super::forge::{PLAIN_LIMITS, ProbeState, ok};
-use super::{documents, mount, send, spec};
+use super::{documents, folders, mount, send, spec};
 
 const SITE: &str = "https://site.example";
 
@@ -149,6 +152,38 @@ async fn a_role_write_to_an_unmapped_route_gets_the_role_gate_refusal() {
         .expect("the unheld set mounts");
     assert_eq!(
         send(open, role_write("/api/v1/documents/doc-1/copy"))
+            .await
+            .status(),
+        StatusCode::OK,
+        "without the word the role's write reaches the route"
+    );
+}
+
+fn folder_create(builder: RouteSetBuilder<ProbeState>) -> RouteSet {
+    builder
+        .route(http::Method::POST, "/", ok, spec(PLAIN_LIMITS))
+        .build()
+}
+
+#[tokio::test]
+async fn a_role_write_to_the_folder_base_is_refused_though_its_relative_template_is_mapped() {
+    let held = mount(folder_create(folders().layer(ProtectionLayer::RoleHold)))
+        .await
+        .expect("the held folder set mounts");
+    let refused = send(held, role_write("/api/v1/document-folders")).await;
+    assert_eq!(refused.status(), StatusCode::FORBIDDEN);
+    let body = axum::body::to_bytes(refused.into_body(), 64 * 1024)
+        .await
+        .expect("the refusal body reads");
+    assert!(
+        String::from_utf8_lossy(&body).contains("write_not_holdable"),
+        "the role hold reads the full template, which no mapped write matches"
+    );
+    let open = mount(folder_create(folders()))
+        .await
+        .expect("the unheld folder set mounts");
+    assert_eq!(
+        send(open, role_write("/api/v1/document-folders"))
             .await
             .status(),
         StatusCode::OK,
