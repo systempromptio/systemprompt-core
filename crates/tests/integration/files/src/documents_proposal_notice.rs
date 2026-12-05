@@ -4,22 +4,30 @@
 //! a recipient who may read the proposal.
 
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
-use systemprompt_extension::{ResourceVisibility, Visibility};
+use async_trait::async_trait;
+use sqlx::PgConnection;
+
+use systemprompt_extension::{
+    DynBrainSink, DynNotificationSink, NotificationSink, NotificationSinkError, ResourceVisibility,
+    Visibility,
+};
 use systemprompt_files::DocumentsConfig;
 use systemprompt_files::documents::DocumentVisibility;
 use systemprompt_identifiers::{DocumentId, DocumentProposalId, UserId};
 use systemprompt_models::auth::AuthenticatedUser;
 use systemprompt_models::documents::{AccessLevel, ProposalStatus};
 use systemprompt_models::notifications::{
-    NOTIFICATIONS_CONSUMER, NotificationEvent, NotificationKind,
+    NOTIFICATIONS_CONSUMER, NotificationEvent, NotificationKind, SubjectRef,
 };
-use systemprompt_test_fixtures::test_db_pool;
+use systemprompt_test_fixtures::{fixture_notification_sink, test_db_pool};
 use tempfile::TempDir;
 
 use crate::documents_proposals::{grant, memo, outline, propose_as, rewrite};
 use crate::documents_service_fixture::{
-    GroupSource, Harness, RoleDirectory, allow, api_author, harness_configured, person, trace,
+    GroupSource, Harness, NoBrain, RoleDirectory, allow, api_author, harness_configured,
+    harness_wired, person, trace,
 };
 
 struct Cast {
@@ -257,5 +265,85 @@ async fn a_directory_failure_stores_no_revision_proposal_or_notice() {
         revision_count(&document).await,
         revisions_before,
         "the proposed revision is not written when the recipients cannot be resolved"
+    );
+}
+
+struct Switchable {
+    inner: DynNotificationSink,
+    failing: AtomicBool,
+}
+
+#[async_trait]
+impl NotificationSink for Switchable {
+    fn is_available(&self) -> bool {
+        true
+    }
+
+    async fn emit(
+        &self,
+        conn: &mut PgConnection,
+        event: &NotificationEvent,
+    ) -> Result<(), NotificationSinkError> {
+        if self.failing.load(Ordering::SeqCst) {
+            return Err(sqlx::Error::PoolClosed.into());
+        }
+        self.inner.emit(conn, event).await
+    }
+
+    async fn settle_subject(
+        &self,
+        conn: &mut PgConnection,
+        recipient: &UserId,
+        subject: &SubjectRef,
+    ) -> Result<u64, NotificationSinkError> {
+        self.inner.settle_subject(conn, recipient, subject).await
+    }
+}
+
+#[tokio::test]
+async fn a_failed_notice_leaves_the_proposers_previous_proposal_open() {
+    let cast = Cast::new();
+    let db = test_db_pool().await;
+    let sink = Arc::new(Switchable {
+        inner: fixture_notification_sink(&db),
+        failing: AtomicBool::new(false),
+    });
+    let brain: DynBrainSink = Arc::new(NoBrain);
+    let h = harness_wired(
+        db,
+        (allow(), GroupSource::new(&[]), cast.directory()),
+        Arc::new(TempDir::new().expect("tempdir")),
+        DocumentsConfig::default(),
+        (None, brain, Some(Arc::clone(&sink) as DynNotificationSink)),
+    );
+    let first = open_proposal(&h, &cast, &cast.proposer).await;
+    let document = h
+        .service
+        .proposal(&cast.owner, &first, &trace())
+        .await
+        .expect("first proposal")
+        .document_id;
+    let projection = outline(&h, &cast.owner, &document, None).await;
+
+    sink.failing.store(true, Ordering::SeqCst);
+    let refused = propose_as(
+        &h,
+        &cast.proposer,
+        &document,
+        vec![rewrite(&projection, "gamma", "GAMMA")],
+        api_author(),
+    )
+    .await;
+
+    assert!(refused.is_err(), "the notice could not be recorded");
+    let open = h
+        .service
+        .list_proposals(&cast.owner, &document, Some(ProposalStatus::Open), &trace())
+        .await
+        .expect("list");
+    assert_eq!(
+        open.iter().map(|p| p.id.clone()).collect::<Vec<_>>(),
+        vec![first],
+        "the earlier proposal is not superseded by one that never committed"
     );
 }

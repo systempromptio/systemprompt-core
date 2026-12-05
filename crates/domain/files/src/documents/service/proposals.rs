@@ -22,6 +22,7 @@ use systemprompt_models::auth::AuthenticatedUser;
 use systemprompt_models::documents::{
     AccessLevel, AgentEditPolicy, DocumentAction, EditMode, EditOp, ProposalStatus,
 };
+use systemprompt_traits::RepositoryError;
 
 use super::apply::{HeadEdit, apply_on_head};
 use super::landing::{LandResult, Placement};
@@ -35,6 +36,7 @@ use crate::documents::model::Media;
 use crate::documents::models::{
     Document, DocumentProposal, DocumentRevision, NewProposal, ProposalReview,
 };
+use crate::documents::repository::DocumentProposalRepository;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct ProposeRequest {
@@ -228,20 +230,20 @@ impl DocumentService {
         document: &Document,
         note: Option<String>,
     ) -> Result<Vec<DocumentProposal>, DocumentsError> {
-        let rejected = self
-            .repos
-            .proposals
-            .close_open(
-                &document.id,
-                None,
-                &ProposalReview {
-                    status: ProposalStatus::Rejected,
-                    reviewer_user_id: None,
-                    note,
-                    landed_revision_id: None,
-                },
-            )
-            .await?;
+        let mut tx = self.repos.documents.begin().await?;
+        let rejected = DocumentProposalRepository::close_open(
+            &mut tx,
+            &document.id,
+            None,
+            &ProposalReview {
+                status: ProposalStatus::Rejected,
+                reviewer_user_id: None,
+                note,
+                landed_revision_id: None,
+            },
+        )
+        .await?;
+        tx.commit().await.map_err(RepositoryError::from)?;
         for proposal in &rejected {
             self.announce_proposal(document, proposal).await;
         }

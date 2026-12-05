@@ -6,12 +6,12 @@ text = "An opened document proposal notifies the document's owner and the admini
 [[crate]]
 name = "systemprompt-files"
 section = "Fixed"
-text = "Storing a proposal (ops or body) records its `document.proposal.opened` notification in the same transaction; the recipients are resolved before any write, so a directory failure stores no proposal."
+text = "Storing a proposal (ops or body) supersedes the proposer's open proposal, inserts the new one and records its `document.proposal.opened` notification in one transaction, so a failed insert or notice leaves the earlier proposal open; the recipients are resolved before the proposed revision is written, so a directory failure writes nothing."
 
 [[crate]]
 name = "systemprompt-files"
 section = "Breaking"
-text = "`DocumentProposalRepository::insert` is an associated function over a `&mut PgConnection` (was a method on the write pool), so the proposal and its notification commit together."
+text = "`DocumentProposalRepository::insert` is an associated function over a `&mut PgConnection` (was a method on the write pool), and so is `DocumentProposalRepository::close_open`, so supersession, the proposal and its notification commit together."
 
 [[crate]]
 name = "systemprompt-models"

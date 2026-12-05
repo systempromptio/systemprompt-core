@@ -3,10 +3,10 @@
 //! Node ids carry forward from the base as they do for a byte commit, and a
 //! newer proposal from the same proposer supersedes the open one. Every
 //! proposal, whether from ops or a body, is stored by `record_proposal`,
-//! which commits the proposal row and its `document.proposal.opened`
-//! notification together. Both callers resolve the recipients before they
-//! prepare or land the proposed revision, so a directory failure writes
-//! nothing.
+//! which supersedes the proposer's open proposal, inserts the new one and
+//! records its `document.proposal.opened` notification in one transaction.
+//! Both callers resolve the recipients before they prepare or land the
+//! proposed revision, so a directory failure writes nothing.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -123,21 +123,19 @@ impl DocumentService {
         proposal: NewProposal,
         recipients: &[UserId],
     ) -> Result<(DocumentProposal, Vec<DocumentProposal>), DocumentsError> {
-        let superseded = self
-            .repos
-            .proposals
-            .close_open(
-                &document.id,
-                Some(&proposal.proposer_user_id),
-                &ProposalReview {
-                    status: ProposalStatus::Superseded,
-                    reviewer_user_id: None,
-                    note: None,
-                    landed_revision_id: None,
-                },
-            )
-            .await?;
         let mut tx = self.repos.documents.begin().await?;
+        let superseded = DocumentProposalRepository::close_open(
+            &mut tx,
+            &document.id,
+            Some(&proposal.proposer_user_id),
+            &ProposalReview {
+                status: ProposalStatus::Superseded,
+                reviewer_user_id: None,
+                note: None,
+                landed_revision_id: None,
+            },
+        )
+        .await?;
         let proposal = DocumentProposalRepository::insert(&mut tx, proposal).await?;
         self.record_proposal_opened(
             &mut tx,

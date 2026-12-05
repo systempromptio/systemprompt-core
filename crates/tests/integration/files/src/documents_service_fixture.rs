@@ -4,7 +4,7 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use systemprompt_database::DbPool;
 use systemprompt_events::{EventBroadcasters, EventRouter};
-use systemprompt_extension::{BrainSink, BrainSinkError, DynBrainSink};
+use systemprompt_extension::{BrainSink, BrainSinkError, DynBrainSink, DynNotificationSink};
 use systemprompt_files::DocumentsConfig;
 use systemprompt_files::documents::agents::{AgentAccessPolicy, DocumentActor};
 use systemprompt_files::documents::blob_store::BlobStore;
@@ -340,7 +340,7 @@ pub(crate) fn harness_with_policy(
         (hook, subjects, directory),
         storage,
         config,
-        (policy, brain),
+        (policy, brain, None),
     )
 }
 
@@ -353,7 +353,11 @@ pub(crate) fn harness_wired(
     (hook, subjects, directory): (SharedAuthzHook, GroupSource, RoleDirectory),
     storage: Arc<TempDir>,
     config: DocumentsConfig,
-    (policy, brain): (Option<Arc<dyn AgentAccessPolicy>>, DynBrainSink),
+    (policy, brain, notifications): (
+        Option<Arc<dyn AgentAccessPolicy>>,
+        DynBrainSink,
+        Option<DynNotificationSink>,
+    ),
 ) -> Harness {
     let repos = Arc::new(DocumentRepositories::new(&db, core_blob_holders()));
     let access_entities = Arc::new(AccessControlRepository::new(&db));
@@ -401,7 +405,7 @@ pub(crate) fn harness_wired(
         )),
         access: Arc::clone(&access),
         events,
-        notifications: fixture_notification_sink(&db),
+        notifications: notifications.unwrap_or_else(|| fixture_notification_sink(&db)),
         brain,
         config,
         tasks: BackgroundTasks::new(),

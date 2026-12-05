@@ -236,7 +236,7 @@ impl DocumentProposalRepository {
     }
 
     pub async fn close_open(
-        &self,
+        conn: &mut PgConnection,
         document: &DocumentId,
         proposer: Option<&UserId>,
         review: &ProposalReview,
@@ -264,7 +264,7 @@ impl DocumentProposalRepository {
             review.reviewer_user_id as _,
             review.note,
         )
-        .fetch_all(&*self.pools.write)
+        .fetch_all(conn)
         .await?;
         convert(rows)
     }
