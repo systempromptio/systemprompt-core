@@ -52,14 +52,16 @@ pub fn live_weight(
     workflow: Option<&WorkflowId>,
     kind: &FactKindId,
 ) -> f64 {
-    let declared = match workflow {
-        None => importance.base.kind_weight.get(kind),
-        Some(workflow) => importance
-            .in_context
-            .workflow_weight
-            .get(workflow)
-            .and_then(|weights| weights.get(kind)),
-    };
+    let declared = workflow.map_or_else(
+        || importance.base.kind_weight.get(kind),
+        |workflow| {
+            importance
+                .in_context
+                .workflow_weight
+                .get(workflow)
+                .and_then(|weights| weights.get(kind))
+        },
+    );
     declared.copied().unwrap_or(ABSENT_WEIGHT)
 }
 
@@ -68,11 +70,8 @@ fn raised_factor(current: f64, step: f64) -> Option<f64> {
         return None;
     }
     let target = (current * (1.0 + step)).min(MAX_WEIGHT);
-    let mut factor = target / current;
-    while current * factor > MAX_WEIGHT {
-        factor = factor.next_down();
-    }
-    Some(factor)
+    std::iter::successors(Some(target / current), |factor| Some(factor.next_down()))
+        .find(|factor| current * factor <= MAX_WEIGHT)
 }
 
 #[must_use]

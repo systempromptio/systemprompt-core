@@ -74,14 +74,14 @@ async fn a_personal_fact_notice_reaches_its_owner_and_no_stranger_or_admin() {
         verdicts(
             &visibility,
             BrainFactId::generate().as_str(),
-            &[owner.clone()]
+            std::slice::from_ref(&owner)
         )
         .await,
         vec![Visibility::Hidden],
         "an unknown fact is seen by nobody"
     );
     assert_eq!(
-        verdicts(&visibility, "not-a-fact-id", &[owner.clone()]).await,
+        verdicts(&visibility, "not-a-fact-id", std::slice::from_ref(&owner)).await,
         vec![Visibility::Hidden],
         "an id that does not parse is seen by nobody"
     );

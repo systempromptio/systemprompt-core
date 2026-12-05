@@ -84,9 +84,11 @@ impl fmt::Debug for SyncEngine {
     }
 }
 
-/// The collaborators [`SyncEngine::launch`] runs over: the accounts store, the
-/// apply target, the accounts snapshots it follows and the clock its statuses
-/// and backoffs read; the device renewal is the store's own gate.
+/// The collaborators [`SyncEngine::launch`] runs over.
+///
+/// The accounts store, the apply target, the accounts snapshots it follows and
+/// the clock its statuses and backoffs read; the device renewal is the store's
+/// own gate.
 pub struct Launch<S: Store, T: Target> {
     pub store: S,
     pub target: T,

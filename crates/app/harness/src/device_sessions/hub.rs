@@ -38,10 +38,11 @@ const CONTROL_CURSOR: &str = "control.cursor";
 
 pub(super) type Targets = Arc<Mutex<HashMap<ContextId, Target>>>;
 
-/// What the host already holds: its engine, its accounts (whose one device
-/// renewal gate the sync engine shares), the directory the device keeps its
-/// session journals and control cursor in, and the cancellation of its
-/// services.
+/// What the host already holds for its device sessions.
+///
+/// Its engine, its accounts (whose one device renewal gate the sync engine
+/// shares), the directory the device keeps its session journals and control
+/// cursor in, and the cancellation of its services.
 #[derive(Clone)]
 pub struct DeviceSessionsParts {
     pub engine: Engine,
