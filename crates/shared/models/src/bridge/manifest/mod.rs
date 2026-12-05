@@ -25,10 +25,10 @@
 //! turns on only those named; an absent host or an empty map enables none).
 //! An extension is additive capability only: nothing that restricts or
 //! enforces may be expressed as one, because a reader that does not see the
-//! id runs without it. Each id is an [`ExtensionId`], so a blank one
-//! fails the read. The field is skipped when empty, so a manifest that enables
-//! no extension serialises, and is signed, byte for byte as before the field
-//! existed.
+//! id runs without it. Each id is a kebab-case [`ExtensionId`] slug, so a
+//! malformed one fails the read. The field is skipped when empty, so a manifest
+//! that enables no extension serialises, and is signed, byte for byte as before
+//! the field existed.
 //!
 //! `members` is the phone member policy the instance signs for its apps.
 //! It is skipped when absent, so a manifest without one serialises, and is
@@ -177,7 +177,11 @@ pub struct SignedManifest {
     pub enabled_hosts: Vec<HostId>,
     #[serde(default)]
     pub host_model_protocols: BTreeMap<HostId, Vec<String>>,
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    #[serde(
+        default,
+        skip_serializing_if = "BTreeMap::is_empty",
+        deserialize_with = "systemprompt_identifiers::extension::slug::deserialize_map"
+    )]
     pub host_extensions: BTreeMap<HostId, Vec<ExtensionId>>,
     #[serde(default)]
     pub artifacts: Vec<ArtifactEntry>,

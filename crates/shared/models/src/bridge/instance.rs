@@ -74,7 +74,10 @@ impl BridgeDiscovery {
 #[serde(tag = "state", rename_all = "snake_case")]
 pub enum HostOffer {
     Served {
-        #[serde(default)]
+        #[serde(
+            default,
+            deserialize_with = "systemprompt_identifiers::extension::slug::deserialize_vec"
+        )]
         admitted_extensions: Vec<ExtensionId>,
     },
     Withheld,
