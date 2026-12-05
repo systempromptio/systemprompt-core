@@ -49,8 +49,6 @@
 //! - [`subprocess`] — identity contract for supervised child processes.
 //! - [`text`] — display formatting helpers.
 //! - [`users`] — public user / session summaries.
-//! - [`work`]: the subject a chat session is bound to in the working pane, and
-//!   the receipt a document edit leaves for it.
 //!
 //! No module here spawns processes or opens sockets: process spawning lives
 //! in `systemprompt-loader` and outbound HTTP in `systemprompt-client`.
@@ -121,7 +119,6 @@ pub mod sessions;
 pub mod subprocess;
 pub mod text;
 pub mod users;
-pub mod work;
 
 pub use a2a::{
     AgentCapabilities, AgentCard, AgentExtension, AgentProvider, Artifact as A2aArtifact,
