@@ -48,7 +48,6 @@ members = [
     "unit/shared/provider-contracts",
     "unit/shared/template-provider",
     "unit/shared/theme",
-    "unit/shared/screens",
     "unit/shared/remote-wire",
     # Unit tests - infra layer
     "unit/infra/cloud",
@@ -101,6 +100,7 @@ members = [
     "unit/app/routines",
     "unit/app/issues",
     "unit/app/harness",
+    "unit/app/screens",
     # Unit tests - entry layer
     "unit/entry/agent-runs",
     "unit/entry/analytics",
@@ -330,7 +330,7 @@ systemprompt-client = { path = "../shared/client" }
 systemprompt-mobile = { path = "../app/mobile" }
 systemprompt-template-provider = { path = "../shared/template-provider", features = ["tokio"] }
 systemprompt-theme = { path = "../shared/theme" }
-systemprompt-screens = { path = "../shared/screens" }
+systemprompt-screens = { path = "../app/screens" }
 systemprompt-remote-wire = { path = "../shared/remote-wire" }
 systemprompt-remote = { path = "../infra/remote" }
 systemprompt-database = { path = "../infra/database" }

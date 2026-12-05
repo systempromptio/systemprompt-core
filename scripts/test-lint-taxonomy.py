@@ -28,7 +28,7 @@ CRATES = {
     "systemprompt-api": ("entry", "kernel"),
     "systemprompt-relay": ("domain", "capability:relay"),
     "systemprompt-theme": ("shared", "device:theme"),
-    "systemprompt-screens": ("shared", "device:screens"),
+    "systemprompt-screens": ("app", "device:screens"),
     "systemprompt-remote-wire": ("shared", "kernel"),
     "systemprompt-remote": ("infra", "device:remote"),
     "systemprompt-device": ("infra", "device:device"),

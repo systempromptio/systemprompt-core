@@ -1,7 +1,7 @@
 [root]
 section = "Added"
 area = "Screens"
-text = "The screen models are the crate `systemprompt-screens` (`crates/shared/screens`), which depends only on `systemprompt-identifiers` and `systemprompt-models`, so the views that read them build for Android and iOS. `systemprompt-harness` builds them from engine and device state behind `client-screens` and re-exports them at `client::screen`."
+text = "The screen models are the crate `systemprompt-screens` (`crates/app/screens`), which depends only on `systemprompt-identifiers` and `systemprompt-models`, so the views that read them build for Android and iOS. `systemprompt-harness` builds them from engine and device state behind `client-screens` and re-exports them at `client::screen`."
 
 [[crate]]
 name = "systemprompt-screens"

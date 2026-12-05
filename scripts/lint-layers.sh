@@ -190,6 +190,7 @@ APP_PEER_EDGES = {
     ("systemprompt-mcp-host", "systemprompt-runtime"),
     ("systemprompt-scheduler", "systemprompt-runtime"),
     ("systemprompt-harness", "systemprompt-routines"),
+    ("systemprompt-harness", "systemprompt-screens"),
     ("systemprompt-mobile", "systemprompt-harness"),
 }
 ENTRY_PEER_EDGES = set()
