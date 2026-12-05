@@ -25,7 +25,8 @@ use systemprompt_governance::policy::NewApprovalRequest;
 use systemprompt_identifiers::engine::{PermissionId, SessionId as EngineSessionId};
 use systemprompt_identifiers::{CallId, McpServerId, McpToolName};
 use systemprompt_models::sessions::{
-    ApprovalDecision, HeldTarget, RemoteReply, RemoteRoleControl, RemoteRoleLine, RemoteRoleOutcome,
+    ApprovalDecision, ENGINE_SERVER, HeldTarget, RemoteReply, RemoteRoleControl, RemoteRoleLine,
+    RemoteRoleOutcome,
 };
 
 use super::Pump;
@@ -37,7 +38,6 @@ use crate::remote::error::RemoteRunError;
 use crate::remote::grants::SessionGrants;
 use crate::sessions::instance_only;
 
-const ENGINE_SERVER: &str = "engine";
 const ASK_RULE: &str = "remote_session_ask";
 const UNADMITTED_TARGET: &str = "the instance holds no call for that MCP server and tool";
 
