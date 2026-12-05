@@ -1,0 +1,187 @@
+# reservations: the kernel reserved paths, privileged shapes, reserved CLI paths, built-in gateway prefixes, sealed and install conferral rows, and the conferrals the admitted members provide.
+# path	owner	path	reach
+# shape	owner	base_path	base	group	allowance	allowed	verifier	public	context	rate_scope	rate_budget	bearer_window	body	routes
+# cli	owner	path	grants	claims
+# gateway-prefix	owner	prefix
+# sealed-row	row	provider	holder
+# conferral	row	provider	holder	value_type
+# install-conferral	row	provider	issuer_type
+cli	agent-http	admin agents	[ServicesTree, CallerSession]	[PreservesData]
+cli	agent-http	core artifacts	[CallerSession]	[PreservesData]
+cli	agent-http	core contexts	[CallerSession, SessionContext]	[PreservesData]
+cli	analytics-http	analytics	[LocalExport, SkipValidation]	[ReadOnlyRouting, PreservesData, DirectDatabase]
+cli	analytics-http	core content popular	[]	[PreservesData, DirectDatabase]
+cli	cloud	cloud	[CloudOperator, BootProfile, ConfigReconcile, TargetAdmission]	[ReadOnlyRouting, PreservesData]
+cli	content-http	core content	[]	[PreservesData, DirectDatabase]
+cli	files-http	core files	[]	[PreservesData, DirectDatabase]
+cli	identity-http	admin bridge	[SigningKeys]	[PreservesData, DirectDatabase]
+cli	identity-http	admin keys	[SigningKeys]	[PreservesData, DirectDatabase]
+cli	identity-http	admin users	[ConfigPlaneWriter(Identity)]	[PreservesData, DirectDatabase]
+cli	issues	admin issues	[CallerSession]	[PreservesData]
+cli	kernel	admin agent-host	[ChildHost]	[]
+cli	kernel	admin mcp	[ChildHost]	[]
+cli	marketplace-http	core marketplace	[ServicesTree]	[PreservesData]
+cli	marketplace-http	core plugins	[ServicesTree]	[]
+cli	marketplace-http	core services validate	[]	[]
+cli	marketplace-http	core skills	[ServicesTree]	[LocalDatabase, PreservesData]
+cli	mcp-http	plugins mcp	[ServicesTree, CallerSession]	[PreservesData]
+conferral	agent-secret-presence	agent	agent-http	Arc<dyn SecretPresence>
+conferral	bridge-event-stream	gateway	gateway-http	Option<Arc<BridgeEventStream>>
+conferral	bridge-release-source	gateway	gateway-http	Option<Arc<BridgeReleaseSource>>
+conferral	document-link-tokens	documents	files-http	Arc<DocumentLinkTokens>
+conferral	drive-held-writes	agent_runs	files-http	DriveHeldWrites
+conferral	drive-tokens	documents	files-http	Arc<dyn DriveTokens>
+conferral	gateway-at-rest	gateway	gateway-http	Arc<GatewayAtRest>
+conferral	gateway-engines	gateway	gateway-http	Arc<GatewayEngines>
+conferral	gateway-manifest-signer	gateway	gateway-http	Option<Arc<GatewayManifestSigner>>
+conferral	gateway-provider-credentials	ai	gateway-http	Arc<PersonalProviderCredentials>
+conferral	gateway-session-mint	users	gateway-http	Arc<dyn GatewaySessionMint>
+conferral	gateway-settings	gateway	gateway-http	Option<Arc<GatewaySettingsView>>
+conferral	held-call-ledger	agent_runs	kernel	Arc<dyn HeldCallLedger>
+conferral	identity-oauth-repositories	oauth	identity-http	Arc<OAuthRepositories>
+conferral	identity-owner-reassignments	kernel	identity-http	host-seed
+conferral	identity-plugin-tokens	oauth	identity-http	Arc<dyn PluginTokenMinter>
+conferral	identity-sign-in-sessions	users	identity-http	Arc<dyn SessionProvider>
+conferral	identity-signing-keys	kernel	identity-http	host-seed
+conferral	identity-token-authority	kernel	identity-http	host-seed
+gateway-prefix	kernel	/
+gateway-prefix	kernel	/auth/bridge/capabilities
+gateway-prefix	kernel	/auth/bridge/oauth-client
+gateway-prefix	kernel	/auth/bridge/pat
+gateway-prefix	kernel	/auth/bridge/session
+gateway-prefix	kernel	/auth/bridge/session-pat
+gateway-prefix	kernel	/bridge/device
+gateway-prefix	kernel	/bridge/download
+gateway-prefix	kernel	/bridge/drive/blob
+gateway-prefix	kernel	/bridge/drive/changes
+gateway-prefix	kernel	/bridge/drive/commit
+gateway-prefix	kernel	/bridge/drive/manifest
+gateway-prefix	kernel	/bridge/drive/move
+gateway-prefix	kernel	/bridge/drive/presence
+gateway-prefix	kernel	/bridge/drive/proposals
+gateway-prefix	kernel	/bridge/drive/token
+gateway-prefix	kernel	/bridge/drive/trash
+gateway-prefix	kernel	/bridge/heartbeat
+gateway-prefix	kernel	/bridge/latest
+gateway-prefix	kernel	/bridge/manifest
+gateway-prefix	kernel	/bridge/plugins
+gateway-prefix	kernel	/bridge/profile
+gateway-prefix	kernel	/bridge/pubkey
+gateway-prefix	kernel	/bridge/stream
+gateway-prefix	kernel	/bridge/whoami
+gateway-prefix	kernel	/chat/completions
+gateway-prefix	kernel	/harness/download
+gateway-prefix	kernel	/harness/latest
+gateway-prefix	kernel	/me/provider-credentials
+gateway-prefix	kernel	/messages
+gateway-prefix	kernel	/models
+gateway-prefix	kernel	/otel
+gateway-prefix	kernel	/responses
+install-conferral	admitted-models	gateway-http	Arc<dyn ConferralIssuer<dyn AdmittedModels>>
+install-conferral	agent-invocations	agent-http	Arc<dyn ConferralIssuer<dyn AgentInvoker>>
+install-conferral	broker-calls	kernel	Arc<dyn ConferralIssuer<dyn BrokerCallVerifier>>
+install-conferral	document-grants	documents	Arc<dyn ConferralIssuer<dyn DocumentGrants>>
+install-conferral	git-source-sync	managed_resources	Arc<dyn ConferralIssuer<dyn GitSourceSync>>
+install-conferral	member-cipher	kernel	Arc<dyn ConferralIssuer<dyn MemberCipher>>
+install-conferral	scoped-tokens	kernel	Arc<dyn ConferralIssuer<dyn ScopedTokenMinter>>
+install-conferral	share-tokens	kernel	Arc<dyn ConferralIssuer<dyn ShareTokenSigner>>
+path	agent-http	/api/v1/agents/registry	Exact
+path	agent-http	/api/v1/core/artifacts	Subtree
+path	agent-http	/api/v1/core/contexts	Subtree
+path	agent-http	/api/v1/core/tasks	Subtree
+path	agent_runs_api	/api/v1/agent-runs	Prefix
+path	agent_runs_api	/api/v1/approvals	Prefix
+path	agent_runs_api	/api/v1/sessions	Prefix
+path	analytics-http	/api/v1/analytics	Prefix
+path	analytics-http	/track	Subtree
+path	brain-http	/api/v1/admin/brain	Subtree
+path	brain-http	/api/v1/brain	Prefix
+path	cloud	/api/v1/tenants	Prefix
+path	content-http	/api/v1/content	Prefix
+path	content-http	/r	Subtree
+path	kernel	/	Exact
+path	kernel	/.well-known	Prefix
+path	kernel	/api/public/gateway	Prefix
+path	kernel	/api/v1	Exact
+path	kernel	/api/v1/admin	Prefix
+path	kernel	/api/v1/agents	Prefix
+path	kernel	/api/v1/auth/me	Exact
+path	kernel	/api/v1/consumer	Prefix
+path	kernel	/api/v1/core	Prefix
+path	kernel	/api/v1/document-folders	Prefix
+path	kernel	/api/v1/documents	Prefix
+path	kernel	/api/v1/files	Prefix
+path	kernel	/api/v1/health	Prefix
+path	kernel	/api/v1/internal	Prefix
+path	kernel	/api/v1/issues	Prefix
+path	kernel	/api/v1/mcp	Prefix
+path	kernel	/api/v1/meta	Prefix
+path	kernel	/api/v1/oauth	Prefix
+path	kernel	/api/v1/scheduler	Prefix
+path	kernel	/api/v1/stream	Prefix
+path	kernel	/api/v1/sync	Prefix
+path	kernel	/api/v1/uploads	Prefix
+path	kernel	/api/v1/users	Prefix
+path	kernel	/api/v1/webhook	Prefix
+path	kernel	/auth/link-passkey	Exact
+path	kernel	/health	Exact
+path	kernel	/livez	Exact
+path	kernel	/readyz	Exact
+path	kernel	/v1	Subtree
+path	marketplace-http	/api/v1/marketplace	Prefix
+path	mcp-http	/api/v1/mcp/registry	Exact
+path	notifications-http	/api/v1/admin/notifications	Subtree
+path	notifications-http	/api/v1/notifications	Prefix
+path	relay-http	/api/v1/relay	Prefix
+path	slack	/api/v1/slack	Prefix
+path	teams	/api/v1/teams	Prefix
+sealed-row	agent-secret-presence	agent	agent-http
+sealed-row	bridge-event-stream	gateway	gateway-http
+sealed-row	bridge-release-source	gateway	gateway-http
+sealed-row	document-link-tokens	documents	files-http
+sealed-row	drive-held-writes	agent_runs	files-http
+sealed-row	drive-tokens	documents	files-http
+sealed-row	gateway-at-rest	gateway	gateway-http
+sealed-row	gateway-engines	gateway	gateway-http
+sealed-row	gateway-manifest-signer	gateway	gateway-http
+sealed-row	gateway-provider-credentials	ai	gateway-http
+sealed-row	gateway-session-mint	users	gateway-http
+sealed-row	gateway-settings	gateway	gateway-http
+sealed-row	held-call-ledger	agent_runs	kernel
+sealed-row	identity-oauth-repositories	oauth	identity-http
+sealed-row	identity-owner-reassignments	kernel	identity-http
+sealed-row	identity-plugin-tokens	oauth	identity-http
+sealed-row	identity-sign-in-sessions	users	identity-http
+sealed-row	identity-signing-keys	kernel	identity-http
+sealed-row	identity-token-authority	kernel	identity-http
+shape	agent-http	/api/v1/agents/registry	Path(Api(AgentsRegistry))	Agent	ReservedPrefix	A2a,Admin,Anon,Mcp,Service,User	-	public	Public	agent_registry	AgentRegistry	-	Default	GET /
+shape	agent-http	/api/v1/core/artifacts	Path(Api(CoreArtifacts))	Agent	ReservedPrefix	Admin,User	-	-	User	artifacts	Artifacts	-	Default	-
+shape	agent-http	/api/v1/core/contexts	Path(Api(CoreContexts))	Agent	ReservedPrefix	Admin,User	-	-	User	contexts	Contexts	-	Default	-
+shape	agent-http	/api/v1/core/tasks	Path(Api(CoreTasks))	Agent	ReservedPrefix	Admin,User	-	-	User	tasks	Tasks	-	Default	-
+shape	agent_runs_api	/api/v1/agent-runs	Path(Api(AgentRuns))	Agent	Plain	Admin,User	-	-	User	agent_runs	Tasks	-	Default	-
+shape	agent_runs_api	/api/v1/approvals	Path(Api(Approvals))	Agent	Plain	Admin,User	-	-	User	agent_runs	Tasks	-	Default	-
+shape	agent_runs_api	/api/v1/sessions	Path(Api(Sessions))	Agent	Plain	Admin,User	-	-	User	agent_runs	Tasks	-	Default	-
+shape	agent_runs_api	/v1	Gateway(BridgeSessions)	Gateway	GatewayRoute	-	GatewayCredential	-	HandlerResolved	bridge_sessions	Tasks	bearer	Default	-
+shape	analytics-http	/api/v1/analytics	Path(Api(Analytics))	ContentAndMisc	KernelHandle(AnalyticsBroadcaster)	Admin	-	-	User	content	Content	-	Default	-
+shape	analytics-http	/api/v1/analytics	Path(Api(Analytics))	ContentAndMisc	ReservedPrefix	Admin	-	-	User	content	Content	-	Default	-
+shape	analytics-http	/track/engagement	Path(Web(TrackEngagement))	ContentAndMisc	WebPath	A2a,Admin,Anon,Mcp,Service,User	-	public	Public	content	Content	-	Default	-
+shape	brain-http	/api/v1/admin/brain	Path(Api(AdminBrain))	ContentAndMisc	ReservedPrefix	Admin	-	-	User	brain	Brain	-	Default	-
+shape	brain-http	/api/v1/brain	Path(Api(Brain))	ContentAndMisc	ReservedPrefix	Admin,User	-	-	User	brain	Brain	-	Default	-
+shape	content-http	/	Path(Web(Root))	ContentAndMisc	Plain	A2a,Admin,Anon,Mcp,Service,User	-	public	Public	content	Content	-	Default	GET /r/{short_code}
+shape	content-http	/api/v1/content	Path(Api(Content))	ContentAndMisc	ReservedPrefix	A2a,Admin,Anon,Mcp,Service,User	-	public	Public	content	Content	-	Default	-
+shape	content-http	/api/v1/content	Path(Api(Content))	ContentAndMisc	ReservedPrefix	Admin	-	-	User	content	Content	-	Default	GET /links,GET /links/{link_id}/performance,GET /links/{link_id}/clicks,GET /links/campaigns/{campaign_id}/performance,GET /links/journey
+shape	content-http	/api/v1/content	Path(Api(Content))	ContentAndMisc	ReservedPrefix	Admin,User	-	-	User	content	Content	-	Default	POST /links/generate
+shape	kernel	/api/v1/agents	Path(Api(Agents))	Agent	BodyLimit	A2a,Admin,Mcp,Service,User	-	-	A2a	agents	Agents	-	Agent	-
+shape	marketplace-http	/api/v1/marketplace	Path(Api(Marketplace))	ContentAndMisc	ReservedPrefix	A2a,Admin,Anon,Mcp,Service,User	-	public	Public	marketplace	Content	-	Default	-
+shape	mcp-http	/api/v1/mcp/registry	Path(Api(McpRegistry))	McpAndStream	ReservedPrefix	A2a,Admin,Anon,Mcp,Service,User	-	public	Public	mcp_registry	McpRegistry	-	Default	GET /
+shape	notifications-http	/api/v1/admin/notifications	Path(Api(AdminNotifications))	ContentAndMisc	ReservedPrefix	Admin	-	-	User	notifications	Notifications	-	Default	-
+shape	notifications-http	/api/v1/notifications	Path(Api(Notifications))	ContentAndMisc	Plain	Admin,User	-	-	User	notifications	Notifications	-	Default	-
+shape	notifications-http	/v1	Gateway(BridgeNotifications)	Gateway	GatewayRoute	-	GatewayCredential	-	HandlerResolved	bridge_notifications	Notifications	bearer	Default	-
+shape	relay-http	/api/v1/relay	Path(Api(Relay))	ContentAndMisc	HandlerVerified(RelayDeviceCredential)	-	RelayDeviceCredential	-	HandlerResolved	relay	PerSecond(50)	-	Default	-
+shape	relay-http	/api/v1/relay	Path(Api(Relay))	ContentAndMisc	HandlerVerified(RelayMobileCredential)	-	RelayMobileCredential	-	HandlerResolved	relay	PerSecond(50)	-	Default	-
+shape	relay-http	/api/v1/relay	Path(Api(Relay))	ContentAndMisc	HandlerVerified(RelayMobileToken)	-	RelayMobileToken	-	HandlerResolved	relay	PerSecond(50)	-	Default	-
+shape	relay-http	/api/v1/relay	Path(Api(Relay))	ContentAndMisc	HandlerVerified(RelayPairingToken)	-	RelayPairingToken	-	HandlerResolved	relay	PerSecond(50)	-	Default	-
+shape	relay-http	/api/v1/relay	Path(Api(Relay))	ContentAndMisc	HandlerVerified(RelayPersonToken)	-	RelayPersonToken	-	HandlerResolved	relay	PerSecond(50)	-	Default	-
+shape	relay-http	/api/v1/relay	Path(Api(Relay))	ContentAndMisc	ReservedPrefix	A2a,Admin,Anon,Mcp,Service,User	-	public	Public	relay	PerSecond(50)	-	Default	GET /mobile/discovery,GET /mobile/authorize,POST /mobile/authorize/decision,POST /mobile/token
+shape	slack	/api/v1/slack	Path(Api(Slack))	Messaging	HandlerVerified(SlackSignature)	-	SlackSignature	-	HandlerResolved	agents	Agents	-	Default	-
+shape	teams	/api/v1/teams	Path(Api(Teams))	Messaging	HandlerVerified(TeamsBotToken)	-	TeamsBotToken	-	HandlerResolved	agents	Agents	-	Default	-
