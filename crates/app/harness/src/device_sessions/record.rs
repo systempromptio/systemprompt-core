@@ -52,7 +52,7 @@ pub(super) async fn prompts_of(engine: &Engine, session: &SessionId) -> u32 {
         .map_or(0, |messages| prompts_in(&messages))
 }
 
-fn is_prompt(message: &Message) -> bool {
+const fn is_prompt(message: &Message) -> bool {
     matches!(message, Message::User(user) if !user.system)
 }
 
