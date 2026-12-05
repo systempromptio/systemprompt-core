@@ -59,6 +59,7 @@ mod model_docx_roundtrip;
 mod model_html_import;
 mod model_markdown_degrade;
 mod model_markdown_gfm;
+mod model_markdown_html;
 mod model_office;
 mod model_ops;
 mod model_ops_formats;
