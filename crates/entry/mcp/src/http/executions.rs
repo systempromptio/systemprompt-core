@@ -8,7 +8,9 @@
 //! authenticated, a user request context, the `mcp` rate scope and budget
 //! and the default body limit, in the MCP-and-stream role group. Its base is
 //! the member's reserved subtree nested in the kernel's `/api/v1/mcp`
-//! namespace, beside the MCP proxy's `/{service_name}/...` routes.
+//! namespace, beside the MCP proxy's `/{service_name}/...` routes. It is
+//! mounted only while the kernel holds the MCP proxy backends, so it is absent
+//! with the proxy.
 //!
 //! The ledger is the `ToolUsageRepository` the member builds in its provide
 //! fn ([`crate::extension`]).
@@ -24,7 +26,7 @@ use axum::{Json, Router};
 use serde::Serialize;
 use std::sync::Arc;
 use systemprompt_extension::router::{
-    ApiBase, ApiHttpError, BasePath, BodyLimit, RouteLimits, RouteSet, RouteSpec,
+    ApiBase, ApiHttpError, BasePath, BodyLimit, RouteCondition, RouteLimits, RouteSet, RouteSpec,
 };
 use systemprompt_extension::{
     AuthzPolicy, ContextKind, FromState, MissingDependency, RateBudget, RateLimit, Resolved,
@@ -81,6 +83,7 @@ pub fn executions_routes() -> RouteSet {
         BasePath::Api(ApiBase::McpExecutions),
         RouteGroup::McpAndStream,
     )
+    .when(RouteCondition::McpProxyBackends)
     .route(Method::GET, "/{id}", handle_get_execution, EXECUTIONS)
     .build()
 }
