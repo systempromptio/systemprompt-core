@@ -36,11 +36,9 @@ use crate::router::shape::{BodyLimit, RouteDef, RouteMethod, RoutePath};
 pub(super) type MaterializeWraps =
     Arc<dyn Fn(&Resolved<'_>) -> Result<SetWraps, MissingDependency> + Send + Sync>;
 
-
 pub(super) type StateWrap<S> = Arc<dyn Fn(S, Request, Next) -> WrapFuture + Send + Sync>;
 
 pub(super) type StateLimit<S> = Arc<dyn Fn(&S) -> usize + Send + Sync>;
-
 
 pub(super) struct GateWrap<S> {
     wrap: StateWrap<S>,
@@ -79,7 +77,6 @@ impl Selected {
     }
 }
 
-
 fn bind<S: Clone + Send + Sync + 'static>(wrap: StateWrap<S>, state: S) -> RequestWrap {
     Arc::new(move |request, next| wrap(state.clone(), request, next))
 }
@@ -91,7 +88,6 @@ where
 {
     Arc::new(move |state, request, next| Box::pin(wrap(state, request, next)))
 }
-
 
 pub(super) fn materialize_wraps<S: FromState + Clone + Send + Sync + 'static>(
     token_gate: Option<GateWrap<S>>,
