@@ -12,7 +12,7 @@ use systemprompt::{CompositionError, reference};
 use systemprompt_extension::router::{ApiBase, BasePath, RouteSet, WebBase};
 use systemprompt_extension::{Admitted, ContributionError, RouteGroup};
 
-use crate::probe::{PLAIN, Probe, ProbeState, build, build_with, ok, plain_set};
+use crate::probe::{PLAIN, Probe, ProbeState, build, build_with, ok, plain_set, profile};
 
 const ROOT: BasePath = BasePath::Web(WebBase::Root);
 
@@ -201,5 +201,27 @@ fn the_core_owners_hold_their_reserved_paths() {
             }
         ),
         "{error:?}"
+    );
+}
+
+#[test]
+fn a_disabled_core_members_path_stays_reserved_from_an_install() {
+    let result = reference()
+        .with(Probe::new("probe-install", |c| {
+            c.routes(plain_set(ROOT, "/api/v1/content/probe"));
+        }))
+        .build(&profile(&["content-http"]));
+    assert_eq!(refused_at(result), "/api/v1/content");
+}
+
+#[test]
+fn an_opt_in_core_members_path_stays_reserved_from_an_install_in_every_build() {
+    assert_eq!(
+        refused_at(install_page("/api/v1/slack/probe")),
+        "/api/v1/slack"
+    );
+    assert_eq!(
+        refused_at(install_page("/api/v1/teams/probe")),
+        "/api/v1/teams"
     );
 }

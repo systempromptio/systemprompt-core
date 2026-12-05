@@ -70,6 +70,7 @@ pub(super) async fn layers(rate_limits: RateLimitsConfig, caller: UserType) -> M
         context: Some(context(caller)),
     };
     MountLayers {
+        reservations: systemprompt_test_fixtures::reservations(),
         limits: RateLimitState::new(&config, Arc::new(UserRateLimitBucketRepository::new(&db))),
         public: PublicContextMiddleware::new(),
         user: UserOnlyContextMiddleware::new(extractor.clone()),

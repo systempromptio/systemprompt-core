@@ -1,10 +1,12 @@
 //! Probe extensions and fixtures shared by the composition acceptance tests.
 
+use std::collections::BTreeSet;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
+use systemprompt::composition::reservations;
 use systemprompt::{Composition, CompositionError, reference};
-use systemprompt_extension::reserved::{CoreId, PRIVILEGED_SHAPES, PrivilegedShape};
+use systemprompt_extension::reserved::PrivilegedShape;
 use systemprompt_extension::router::{
     Allowance, ApiBase, BasePath, BaseRef, BodyLimit, RouteLimits, RouteSet, RouteSpec,
 };
@@ -76,14 +78,31 @@ pub(crate) const PLAIN: RouteSpec =
 pub(crate) const EXT_BASE: BasePath = BasePath::Api(ApiBase::Extension("/api/probe"));
 
 pub(crate) fn shape(
-    owner: CoreId,
+    owner: &'static str,
     base: BaseRef,
     allowance: Allowance,
 ) -> &'static PrivilegedShape {
-    PRIVILEGED_SHAPES
-        .iter()
+    reservations()
+        .shapes()
         .find(|entry| entry.owner == owner && entry.base == base && entry.allowance == allowance)
         .expect("the privileged shape is listed")
+}
+
+pub(crate) fn reservation_owners() -> BTreeSet<&'static str> {
+    let table = reservations();
+    table
+        .paths()
+        .map(|path| path.owner)
+        .chain(table.shapes().map(|shape| shape.owner))
+        .chain(table.cli().map(|cli| cli.owner))
+        .chain(table.conferrals().map(|row| row.holder))
+        .collect()
+}
+
+pub(crate) fn core_owner(owner: &str) -> Option<&'static str> {
+    reservation_owners()
+        .into_iter()
+        .find(|listed| *listed == owner)
 }
 
 pub(crate) fn plain_set(base: BasePath, path: &'static str) -> RouteSet {

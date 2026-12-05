@@ -102,6 +102,11 @@ impl Reservations {
     }
 
     #[must_use]
+    pub fn admits_in(state: &Dependencies, row: &str, provider: &str, holder: &str) -> bool {
+        Self::sealed_in(state).is_some_and(|table| table.conferral_admits(row, provider, holder))
+    }
+
+    #[must_use]
     pub fn sealed_in(state: &Dependencies) -> Option<Self> {
         let from_host = state.is_sealed::<Self>()
             && matches!(state.provider_of::<Self>(), Some(DependencyProvider::Host));

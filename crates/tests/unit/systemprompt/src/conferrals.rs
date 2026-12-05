@@ -1,8 +1,13 @@
 use std::sync::Arc;
 
-use systemprompt::reference;
-use systemprompt_extension::reserved::{ConferralRow, CoreId, SEALED_CONFERRALS};
-use systemprompt_extension::{ProvideError, Resolved, StandingTag};
+use systemprompt::composition::reservations;
+use systemprompt::{CompositionError, reference};
+use systemprompt_extension::admitted::{AdmittedMember, AdmittedParts};
+use systemprompt_extension::contribute::{ContributionSink, Contributions};
+use systemprompt_extension::reserved::{
+    ConferralName, HELD_CALL_LEDGER_ROW, KERNEL_OWNER, OWNER_REASSIGNMENTS_ROW, Reservations,
+};
+use systemprompt_extension::{Admitted, ExtensionMetadata, ProvideError, Resolved, StandingTag};
 use systemprompt_identifiers::ExtensionId;
 use systemprompt_provider_contracts::{Conferred, Dependencies};
 use systemprompt_runtime::KernelError;
@@ -13,7 +18,7 @@ use crate::probe::{Probe, build, build_with, kernel, kernel_with};
 struct Sealed;
 
 fn conferred(provider: &str, holder: &str, row: &'static str) -> Dependencies {
-    let mut state = Dependencies::default();
+    let mut state = Dependencies::default().with_sealed(reservations());
     state
         .provide_conferred(
             &ExtensionId::new(provider),
@@ -36,7 +41,8 @@ fn route_reads(state: Dependencies, owner: &str, standing: StandingTag) -> bool 
         .is_ok()
 }
 
-const ENGINES: &str = ConferralRow::GatewayEngines.name();
+const ENGINES_ROW: ConferralName = ConferralName::new("gateway-engines");
+const ENGINES: &str = ENGINES_ROW.as_str();
 
 #[test]
 fn a_listed_conferral_is_read_by_its_core_holder_and_its_provider_only() {
@@ -79,68 +85,134 @@ fn a_conferral_is_withheld_from_member_commands_and_runtime_contexts() {
     assert!(kernel.runtime_state().find::<Sealed>().is_none());
 }
 
-#[test]
-fn an_install_providing_under_a_conferral_row_is_refused_before_any_provide_runs() {
-    let admitted = build_with(Probe::new("probe-conferral-forger", |c| {
-        c.provide_conferred(
-            ConferralRow::GatewayEngines,
-            |_: &Resolved<'_>| -> Result<Sealed, ProvideError> { Ok(Sealed) },
-        );
+fn provider_member(id: &'static str, standing: StandingTag, row: ConferralName) -> AdmittedMember {
+    let owner = ExtensionId::new(id);
+    let mut sink = ContributionSink::default();
+    Contributions::__new(owner.clone(), &mut sink)
+        .provide_conferred(row, |_: &Resolved<'_>| -> Result<Sealed, ProvideError> {
+            Ok(Sealed)
+        });
+    AdmittedMember {
+        secret_grants: Vec::new(),
+        owner,
+        metadata: ExtensionMetadata {
+            id,
+            name: id,
+            version: "0.0.1",
+        },
+        standing,
+        sink,
+    }
+}
+
+fn handoff(member: AdmittedMember, table: Reservations) -> Admitted {
+    Admitted::__from_facade(AdmittedParts {
+        reservations: table,
+        members: vec![member],
+        ..AdmittedParts::default()
+    })
+}
+
+fn refused_at_admission(id: &'static str, row: ConferralName) {
+    let error = build_with(Probe::new(id, move |c| {
+        c.provide_conferred(row, |_: &Resolved<'_>| -> Result<Sealed, ProvideError> {
+            Ok(Sealed)
+        });
     }))
-    .expect("admission does not judge conferral rows");
-    let error = kernel()
-        .resolve(&admitted)
-        .expect_err("the row names another provider");
+    .expect_err("admission refuses a conferral row the table does not give the member");
     assert!(
         matches!(
             &error,
-            KernelError::UnlistedConferral { owner, row }
-                if owner.as_str() == "probe-conferral-forger" && *row == ENGINES
+            CompositionError::UnlistedConferral { owner, row: refused }
+                if owner.as_str() == id && *refused == row.as_str()
+        ),
+        "unexpected error: {error:?}"
+    );
+}
+
+fn refused_by_the_kernel(admitted: &Admitted, id: &str, row: ConferralName) {
+    let error = kernel()
+        .resolve(admitted)
+        .expect_err("the kernel re-checks every conferred provide");
+    assert!(
+        matches!(
+            &error,
+            KernelError::UnlistedConferral { owner, row: refused }
+                if owner.as_str() == id && *refused == row.as_str()
         ),
         "unexpected error: {error:?}"
     );
 }
 
 #[test]
-fn a_member_other_than_agent_runs_providing_the_held_call_ledger_is_refused() {
-    let admitted = build_with(Probe::new("probe-ledger-forger", |c| {
-        c.provide_conferred(
-            ConferralRow::HeldCallLedger,
-            |_: &Resolved<'_>| -> Result<Sealed, ProvideError> { Ok(Sealed) },
-        );
-    }))
-    .expect("admission does not judge conferral rows");
-    let error = kernel()
-        .resolve(&admitted)
-        .expect_err("the row names agent_runs");
-    assert!(
-        matches!(
-            &error,
-            KernelError::UnlistedConferral { owner, row }
-                if owner.as_str() == "probe-ledger-forger"
-                    && *row == ConferralRow::HeldCallLedger.name()
-        ),
-        "unexpected error: {error:?}"
-    );
+fn an_install_providing_under_a_conferral_row_is_refused_at_admission() {
+    refused_at_admission("probe-conferral-forger", ENGINES_ROW);
+}
+
+#[test]
+fn a_member_other_than_agent_runs_providing_the_held_call_ledger_is_refused_at_admission() {
+    refused_at_admission("probe-ledger-forger", HELD_CALL_LEDGER_ROW);
+}
+
+#[test]
+fn a_provide_under_a_row_the_table_lacks_is_refused_at_admission() {
+    refused_at_admission("probe-made-up-row", ConferralName::new("made-up-row"));
+}
+
+#[test]
+fn a_forged_handoff_providing_under_another_members_row_is_refused_by_the_kernel() {
+    let member = provider_member("probe-conferral-forger", StandingTag::Core, ENGINES_ROW);
+    let admitted = handoff(member, reservations());
+    refused_by_the_kernel(&admitted, "probe-conferral-forger", ENGINES_ROW);
+}
+
+#[test]
+fn a_forged_handoff_giving_the_ledger_provider_install_standing_is_refused_by_the_kernel() {
+    let member = provider_member("agent_runs", StandingTag::Install, HELD_CALL_LEDGER_ROW);
+    let admitted = handoff(member, reservations());
+    refused_by_the_kernel(&admitted, "agent_runs", HELD_CALL_LEDGER_ROW);
+}
+
+#[test]
+fn a_forged_handoff_without_the_reservation_table_confers_nothing() {
+    let member = provider_member("gateway", StandingTag::Core, ENGINES_ROW);
+    let admitted = handoff(member, Reservations::default());
+    refused_by_the_kernel(&admitted, "gateway", ENGINES_ROW);
+}
+
+#[test]
+fn a_conferred_value_is_read_by_no_one_when_the_state_holds_no_reservation_table() {
+    let mut state = Dependencies::default();
+    state
+        .provide_conferred(
+            &ExtensionId::new("gateway"),
+            Arc::new(Sealed),
+            Conferred {
+                holder: ExtensionId::new("gateway-http"),
+                row: ENGINES,
+            },
+        )
+        .expect("one conferred value");
+    assert!(!route_reads(state, "gateway-http", StandingTag::Core));
 }
 
 #[test]
 fn the_held_call_ledger_is_read_by_no_member_route_set() {
-    let listed = || conferred("agent_runs", CoreId::Kernel.id(), LEDGER);
+    let listed = || conferred("agent_runs", "kernel", LEDGER);
     for owner in ["agent_runs_api", "mcp-http", "gateway-http", "an-install"] {
         assert!(!route_reads(listed(), owner, StandingTag::Core), "{owner}");
     }
 }
 
-const LEDGER: &str = ConferralRow::HeldCallLedger.name();
+const LEDGER: &str = HELD_CALL_LEDGER_ROW.as_str();
 
 #[test]
 fn every_conferral_row_names_the_kernel_or_a_core_provider_of_the_reference_composition_and_another_holder()
  {
     let admitted = build(reference()).expect("the reference composition admits");
-    for entry in SEALED_CONFERRALS {
-        assert_ne!(entry.provider, entry.holder.id(), "{}", entry.row.name());
-        if entry.provider == CoreId::Kernel.id() {
+    for entry in reservations().conferrals() {
+        assert_ne!(entry.provider, entry.holder, "{}", entry.row);
+        if entry.provider == KERNEL_OWNER {
             continue;
         }
         assert_eq!(
@@ -149,7 +221,7 @@ fn every_conferral_row_names_the_kernel_or_a_core_provider_of_the_reference_comp
                 .standing_of(&ExtensionId::new(entry.provider)),
             Some(StandingTag::Core),
             "{}",
-            entry.row.name()
+            entry.row
         );
     }
 }
@@ -157,10 +229,11 @@ fn every_conferral_row_names_the_kernel_or_a_core_provider_of_the_reference_comp
 #[derive(Clone)]
 struct OtherSealed;
 
-const REASSIGNMENTS: &str = ConferralRow::IdentityOwnerReassignments.name();
+const REASSIGNMENTS: &str = OWNER_REASSIGNMENTS_ROW.as_str();
 
 fn kernel_conferred(holder: &str, row: &'static str) -> Dependencies {
     Dependencies::default()
+        .with_sealed(reservations())
         .with_sealed_conferred(
             Sealed,
             Conferred {

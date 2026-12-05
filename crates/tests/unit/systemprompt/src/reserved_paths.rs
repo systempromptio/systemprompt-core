@@ -1,14 +1,14 @@
-//! The reserved list cannot rot: every kernel and core route in the route
+//! The reservation table cannot rot: every kernel and core route in the route
 //! baseline lies under a reserved path its owner may route and an install
 //! may not, and so does every privileged shape's base and pinned route. A
 //! route mounted outside the list fails here once the baseline records it.
 
-use systemprompt_extension::reserved::{CoreId, PRIVILEGED_SHAPES};
+use systemprompt::composition::reservations;
 use systemprompt_extension::router::{
     BasePath, BaseRef, RouteDef, RouteMethod, RoutePath, WebBase, refused_reservation,
 };
 
-use crate::probe::PLAIN;
+use crate::probe::{PLAIN, core_owner};
 
 const BASELINE: &str = include_str!("../fixtures/baseline/routes.tsv");
 const ROOT: BaseRef = BaseRef::Path(BasePath::Web(WebBase::Root));
@@ -44,14 +44,13 @@ fn every_baseline_route_is_reserved_for_its_owner() {
         };
         let route = def(path);
         assert!(
-            refused_reservation(ROOT, &route, None).is_some(),
+            refused_reservation(reservations(), ROOT, &route, None).is_some(),
             "{path} ({owner}) lies outside the reserved paths: an install could route it"
         );
         if group != "Gateway" {
-            let holder =
-                CoreId::for_id(owner).unwrap_or_else(|| panic!("{owner} is not a core id"));
+            let holder = core_owner(owner).unwrap_or_else(|| panic!("{owner} is not a core id"));
             assert_eq!(
-                refused_reservation(ROOT, &route, Some(holder)),
+                refused_reservation(reservations(), ROOT, &route, Some(holder)),
                 None,
                 "{path} is reserved away from its owner {owner}"
             );
@@ -60,7 +59,7 @@ fn every_baseline_route_is_reserved_for_its_owner() {
     }
     assert!(checked > 250, "the baseline was read: {checked} routes");
     assert_eq!(
-        refused_reservation(ROOT, &def("/api/probe/x"), None),
+        refused_reservation(reservations(), ROOT, &def("/api/probe/x"), None),
         None,
         "negative control: an unreserved path is open to an install"
     );
@@ -69,24 +68,24 @@ fn every_baseline_route_is_reserved_for_its_owner() {
 #[test]
 fn the_unmounted_api_constants_are_reserved_for_their_owners() {
     for (path, owner) in [
-        ("/api/v1/auth/me", CoreId::Kernel),
-        ("/api/v1/meta", CoreId::Kernel),
-        ("/api/v1/meta/probe", CoreId::Kernel),
-        ("/api/v1/tenants", CoreId::Cloud),
-        ("/api/v1/tenants/probe", CoreId::Cloud),
+        ("/api/v1/auth/me", "kernel"),
+        ("/api/v1/meta", "kernel"),
+        ("/api/v1/meta/probe", "kernel"),
+        ("/api/v1/tenants", "cloud"),
+        ("/api/v1/tenants/probe", "cloud"),
     ] {
         let route = def(path);
         assert!(
-            refused_reservation(ROOT, &route, None).is_some(),
+            refused_reservation(reservations(), ROOT, &route, None).is_some(),
             "{path} is open to an install"
         );
         assert_eq!(
-            refused_reservation(ROOT, &route, Some(owner)),
+            refused_reservation(reservations(), ROOT, &route, Some(owner)),
             None,
             "{path} is reserved away from {owner:?}"
         );
         assert!(
-            refused_reservation(ROOT, &route, Some(CoreId::ContentHttp)).is_some(),
+            refused_reservation(reservations(), ROOT, &route, Some("content-http")).is_some(),
             "{path} is open to a core member that does not own it"
         );
     }
@@ -94,7 +93,7 @@ fn the_unmounted_api_constants_are_reserved_for_their_owners() {
 
 #[test]
 fn every_privileged_shape_is_reserved_for_its_owner() {
-    for shape in PRIVILEGED_SHAPES {
+    for shape in systemprompt::composition::reservations().shapes() {
         let BaseRef::Path(base) = shape.base else {
             continue;
         };
@@ -105,11 +104,11 @@ fn every_privileged_shape_is_reserved_for_its_owner() {
         for path in paths {
             let route = def(path);
             assert!(
-                refused_reservation(shape.base, &route, None).is_some(),
+                refused_reservation(reservations(), shape.base, &route, None).is_some(),
                 "{base:?} {path} is open to an install"
             );
             assert_eq!(
-                refused_reservation(shape.base, &route, Some(shape.owner)),
+                refused_reservation(reservations(), shape.base, &route, Some(shape.owner)),
                 None,
                 "{base:?} {path} is reserved away from {:?}",
                 shape.owner

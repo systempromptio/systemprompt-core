@@ -249,16 +249,11 @@ impl Resolved<'_> {
         provider: &str,
         viewer: RouteViewer<'_>,
     ) -> bool {
+        let holder = viewer.owner.as_str();
         viewer.standing == StandingTag::Core
             && self.state.conferral_of::<T>().is_some_and(|conferred| {
-                &conferred.holder == viewer.owner
-                    && Reservations::sealed_in(self.state).is_some_and(|reservations| {
-                        reservations.conferral_admits(
-                            conferred.row,
-                            provider,
-                            viewer.owner.as_str(),
-                        )
-                    })
+                conferred.holder.as_str() == holder
+                    && Reservations::admits_in(self.state, conferred.row, provider, holder)
             })
     }
 

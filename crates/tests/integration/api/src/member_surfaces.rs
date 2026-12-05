@@ -14,7 +14,6 @@ use axum::body::Body;
 use axum::extract::ConnectInfo;
 use axum::http::{Method, Request, StatusCode, header};
 use systemprompt_api::services::server::{ReadinessState, setup_api_server};
-use systemprompt_extension::reserved::CoreId;
 use systemprompt_identifiers::ExtensionId;
 use systemprompt_manifest::profile::RateLimitsConfig;
 use systemprompt_models::modules::ApiPaths;
@@ -76,7 +75,7 @@ async fn the_member_surface_routes_refuse_an_anonymous_caller_at_their_gates() -
 
 #[tokio::test]
 async fn disabling_mcp_http_unmounts_the_executions_lookup_and_the_proxy() -> Result<()> {
-    let app = router(&[ExtensionId::new(CoreId::McpHttp.id())]).await?;
+    let app = router(&[ExtensionId::new("mcp-http")]).await?;
     let (status, body) = send(&app, Method::GET, EXECUTION).await?;
     assert_eq!(status, StatusCode::NOT_FOUND, "{body}");
     let (status, body) = send(&app, Method::POST, "/api/v1/mcp/any-server/mcp").await?;
@@ -86,7 +85,7 @@ async fn disabling_mcp_http_unmounts_the_executions_lookup_and_the_proxy() -> Re
 
 #[tokio::test]
 async fn disabling_marketplace_http_unmounts_the_managed_consumer_routes() -> Result<()> {
-    let app = router(&[ExtensionId::new(CoreId::MarketplaceHttp.id())]).await?;
+    let app = router(&[ExtensionId::new("marketplace-http")]).await?;
     let (status, body) = send(&app, Method::POST, ApiPaths::CONSUMER_DEVICE_ENROLLMENT).await?;
     assert_eq!(status, StatusCode::NOT_FOUND, "{body}");
     Ok(())
@@ -94,7 +93,7 @@ async fn disabling_marketplace_http_unmounts_the_managed_consumer_routes() -> Re
 
 #[tokio::test]
 async fn disabling_cloud_unmounts_the_sync_routes() -> Result<()> {
-    let app = router(&[ExtensionId::new(CoreId::Cloud.id())]).await?;
+    let app = router(&[ExtensionId::new("cloud")]).await?;
     let (status, body) = send(&app, Method::GET, SYNC_MANIFEST).await?;
     assert_eq!(status, StatusCode::NOT_FOUND, "{body}");
     Ok(())

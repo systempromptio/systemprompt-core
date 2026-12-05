@@ -4,9 +4,8 @@
 //! route is handler-verified, naming the credential its handler checks, with
 //! the handler-resolved context and no bearer window (which would read the
 //! bearer as a JWT before the handler). Only the phone's sign-in steps, the
-//! routes `RELAY_AUTH_ROUTES` pins, are public.
+//! routes the relay route member's public privileged shape pins, are public.
 
-use systemprompt_extension::reserved::RELAY_AUTH_ROUTES;
 use systemprompt_extension::router::{ApiBase, BasePath, BaseRef};
 use systemprompt_extension::{AuthzPolicy, ContextKind, HandlerVerifier};
 use systemprompt_relay_entry::mount::RELAY_BASE_PATH;
@@ -101,8 +100,11 @@ fn the_public_relay_routes_are_exactly_the_pinned_sign_in_steps() {
         .filter(|def| def.spec.policy == AuthzPolicy::public())
         .map(|def| (def.method.to_string(), def.path.as_str()))
         .collect();
-    let pinned: Vec<(String, &str)> = RELAY_AUTH_ROUTES
-        .iter()
+    let pinned: Vec<(String, &str)> = systemprompt::composition::reservations()
+        .shapes()
+        .filter(|shape| shape.owner == "relay-http" && shape.shape.policy == AuthzPolicy::public())
+        .filter_map(|shape| shape.routes)
+        .flatten()
         .map(|(method, path)| (method.to_string(), *path))
         .collect();
     assert_eq!(public, pinned);

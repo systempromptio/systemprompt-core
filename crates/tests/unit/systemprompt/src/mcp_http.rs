@@ -23,7 +23,6 @@ use systemprompt_cli::runner::refuse_disabled;
 use systemprompt_extension::cli::{
     CommandDecl, CommandDescriptor, DataImpact, KernelGrant, parents,
 };
-use systemprompt_extension::reserved::CoreId;
 use systemprompt_extension::router::{
     Allowance, ApiBase, BasePath, BaseRef, RouteSet, RouteSpec, WebBase,
 };
@@ -34,7 +33,7 @@ use systemprompt_traits::McpRegistryProvider;
 use crate::cli_probe::McpGroup;
 use crate::probe::{PLAIN, Probe, ProbeState, build, build_with, ok, plain_set, profile, shape};
 
-const OWNER: &str = CoreId::McpHttp.id();
+const OWNER: &str = "mcp-http";
 const REGISTRY: BasePath = BasePath::Api(ApiBase::McpRegistry);
 const ROOT: BasePath = BasePath::Web(WebBase::Root);
 
@@ -294,7 +293,7 @@ fn an_install_extension_base_at_the_registry_path_is_refused() {
 #[test]
 fn an_install_at_the_registry_base_with_its_shape_is_refused() {
     let conferred = shape(
-        CoreId::McpHttp,
+        "mcp-http",
         BaseRef::Path(REGISTRY),
         Allowance::ReservedPrefix,
     );

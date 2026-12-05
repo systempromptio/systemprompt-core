@@ -7,7 +7,6 @@ use systemprompt_api::services::middleware::{MountError, recheck};
 
 use super::forge::{PLAIN_LIMITS, analytics_set, entry, forged, gateway_set, routed, set, spec_of};
 use systemprompt_extension::admitted::AdmittedGatewayRoute;
-use systemprompt_extension::reserved::{CoreId, PRIVILEGED_SHAPES};
 use systemprompt_extension::router::{
     Allowance, ApiBase, BasePath, BaseRef, BodyLimit, GatewayPath, GatewayRouteDecl, RouteLimits,
     RouteSpec,
@@ -59,7 +58,7 @@ fn listed_privilege_under_a_non_core_id_is_an_owner_mismatch() {
     assert!(matches!(
         recheck(&admitted),
         Err(MountError::PrivilegeOwnerMismatch {
-            expected: CoreId::AnalyticsHttp,
+            expected: "analytics-http",
             ..
         })
     ));
@@ -68,7 +67,7 @@ fn listed_privilege_under_a_non_core_id_is_an_owner_mismatch() {
 #[test]
 fn one_id_holding_two_core_ids_is_an_owner_mismatch() {
     let content = entry(
-        CoreId::ContentHttp,
+        "content-http",
         BaseRef::Path(BasePath::Api(ApiBase::Content)),
         Allowance::ReservedPrefix,
     );
@@ -87,7 +86,7 @@ fn one_id_holding_two_core_ids_is_an_owner_mismatch() {
     assert!(matches!(
         recheck(&admitted),
         Err(MountError::PrivilegeOwnerMismatch {
-            expected: CoreId::AnalyticsHttp,
+            expected: "analytics-http",
             ..
         })
     ));
@@ -129,7 +128,9 @@ fn slack_shape_is_listed_only_in_a_slack_build() {
         )],
         vec![],
     );
-    let listed = PRIVILEGED_SHAPES.iter().any(|e| e.owner == CoreId::Slack);
+    let listed = systemprompt_test_fixtures::reservations()
+        .shapes()
+        .any(|e| e.owner == "slack");
     let result = recheck(&admitted);
     if listed {
         assert!(result.is_ok(), "a slack build lists the slack shape");
@@ -180,7 +181,7 @@ fn drifted(shape: RouteSpec) -> Vec<(&'static str, RouteSpec)> {
 
 #[test]
 fn every_listed_shape_refuses_drift_in_any_field_or_group() {
-    for listed in PRIVILEGED_SHAPES {
+    for listed in systemprompt_test_fixtures::reservations().shapes() {
         let BaseRef::Path(base) = listed.base else {
             continue;
         };
@@ -193,7 +194,7 @@ fn every_listed_shape_refuses_drift_in_any_field_or_group() {
             .unwrap_or((http::Method::GET, "/probe"));
         let exact = forged(
             vec![routed(
-                listed.owner.id(),
+                listed.owner,
                 set(
                     base,
                     listed.group,
@@ -211,7 +212,7 @@ fn every_listed_shape_refuses_drift_in_any_field_or_group() {
         for (field, spec) in drifted(spec_of(listed)) {
             let admitted = forged(
                 vec![routed(
-                    listed.owner.id(),
+                    listed.owner,
                     set(base, listed.group, &[(method.clone(), path, spec)]),
                     vec![],
                 )],
@@ -231,7 +232,7 @@ fn every_listed_shape_refuses_drift_in_any_field_or_group() {
         };
         let moved = forged(
             vec![routed(
-                listed.owner.id(),
+                listed.owner,
                 set(base, group, &[(method.clone(), path, spec_of(listed))]),
                 vec![],
             )],
@@ -247,12 +248,12 @@ fn every_listed_shape_refuses_drift_in_any_field_or_group() {
 
 #[test]
 fn only_the_kernel_agent_proxy_lists_the_agent_body_limit() {
-    let agent: Vec<_> = PRIVILEGED_SHAPES
-        .iter()
+    let agent: Vec<_> = systemprompt_test_fixtures::reservations()
+        .shapes()
         .filter(|e| e.shape.limits.body == BodyLimit::Agent || e.allowance == Allowance::BodyLimit)
         .collect();
     assert_eq!(agent.len(), 1);
-    assert_eq!(agent[0].owner, CoreId::Kernel);
+    assert_eq!(agent[0].owner, "kernel");
     assert_eq!(agent[0].base, BaseRef::Path(BasePath::Api(ApiBase::Agents)));
     assert_eq!(agent[0].allowance, Allowance::BodyLimit);
 }
@@ -261,7 +262,7 @@ fn only_the_kernel_agent_proxy_lists_the_agent_body_limit() {
 fn content_generate_with_the_public_shape_or_a_changed_group_is_refused() {
     let content = BasePath::Api(ApiBase::Content);
     let public = entry(
-        CoreId::ContentHttp,
+        "content-http",
         BaseRef::Path(content),
         Allowance::ReservedPrefix,
     );
@@ -328,7 +329,7 @@ fn reserved_extension_base_is_refused_at_mount() {
 
 fn bridge_route(limits: RouteLimits) -> AdmittedGatewayRoute {
     let shape = entry(
-        CoreId::NotificationsHttp,
+        "notifications-http",
         BaseRef::Gateway(GatewayPath::BridgeNotifications),
         Allowance::GatewayRoute,
     );
@@ -349,7 +350,7 @@ fn bridge_route(limits: RouteLimits) -> AdmittedGatewayRoute {
 #[test]
 fn bridge_gateway_route_needs_the_bearer_window() {
     let shape = entry(
-        CoreId::NotificationsHttp,
+        "notifications-http",
         BaseRef::Gateway(GatewayPath::BridgeNotifications),
         Allowance::GatewayRoute,
     );
@@ -375,7 +376,7 @@ fn bridge_gateway_route_needs_the_bearer_window() {
 #[test]
 fn bridge_gateway_route_under_a_non_core_id_is_an_owner_mismatch() {
     let shape = entry(
-        CoreId::NotificationsHttp,
+        "notifications-http",
         BaseRef::Gateway(GatewayPath::BridgeNotifications),
         Allowance::GatewayRoute,
     );
@@ -384,7 +385,7 @@ fn bridge_gateway_route_under_a_non_core_id_is_an_owner_mismatch() {
     assert!(matches!(
         recheck(&forged(vec![], vec![route])),
         Err(MountError::PrivilegeOwnerMismatch {
-            expected: CoreId::NotificationsHttp,
+            expected: "notifications-http",
             ..
         })
     ));
@@ -393,7 +394,7 @@ fn bridge_gateway_route_under_a_non_core_id_is_an_owner_mismatch() {
 #[test]
 fn a_gateway_route_built_at_a_path_base_is_refused() {
     let shape = entry(
-        CoreId::NotificationsHttp,
+        "notifications-http",
         BaseRef::Gateway(GatewayPath::BridgeNotifications),
         Allowance::GatewayRoute,
     );

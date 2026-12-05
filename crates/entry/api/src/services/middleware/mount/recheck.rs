@@ -141,10 +141,7 @@ fn recheck_services(
 }
 
 fn recheck_reserved(table: Reservations, admitted: &AdmittedRouteSet) -> Result<(), MountError> {
-    let holder = match admitted.standing {
-        StandingTag::Core => Some(admitted.owner.as_str()),
-        StandingTag::Install => None,
-    };
+    let holder = (admitted.standing == StandingTag::Core).then_some(admitted.owner.as_str());
     for def in admitted.set.defs() {
         if let Some(reserved) = refused_reservation(table, admitted.set.base(), def, holder) {
             return Err(MountError::ReservedPrefix(reserved.path));

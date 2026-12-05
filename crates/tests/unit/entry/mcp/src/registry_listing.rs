@@ -3,7 +3,6 @@
 //! full to `mcp-http`'s privileged shape, which pins that one route.
 
 use axum::http::Method;
-use systemprompt_extension::reserved::{CoreId, MCP_REGISTRY_ROUTES, PRIVILEGED_SHAPES};
 use systemprompt_extension::router::{ApiBase, BasePath, BaseRef, BodyLimit, RouteMethod};
 use systemprompt_extension::{AuthzPolicy, ContextKind, RateBudget, RateLimit, RouteGroup};
 use systemprompt_mcp_entry::http::registry_routes;
@@ -33,16 +32,15 @@ fn the_set_holds_exactly_the_public_registry_route() {
 #[test]
 fn the_set_equals_the_pinned_privileged_shape() {
     let set = registry_routes();
-    let entries: Vec<_> = PRIVILEGED_SHAPES
-        .iter()
-        .filter(|entry| entry.owner == CoreId::McpHttp)
+    let entries: Vec<_> = systemprompt_test_fixtures::reservations()
+        .shapes()
+        .filter(|entry| entry.owner == "mcp-http")
         .collect();
     assert_eq!(entries.len(), 1, "{entries:?}");
     let entry = entries[0];
     assert_eq!(entry.base, set.base());
     assert_eq!(entry.group, set.group());
-    assert_eq!(entry.routes, Some(MCP_REGISTRY_ROUTES));
-    assert_eq!(MCP_REGISTRY_ROUTES, &[(Method::GET, "/")]);
+    assert_eq!(entry.routes, Some(&[(Method::GET, "/")][..]));
     for def in set.defs() {
         assert_eq!(entry.shape, def.spec.shape());
     }

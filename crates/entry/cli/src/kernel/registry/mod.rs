@@ -103,6 +103,7 @@ pub fn kernel_commands() -> Vec<CommandDecl> {
 pub struct ResolvedCommand {
     pub owner: CommandOwner,
     pub core: Option<&'static str>,
+    pub identity_plane: bool,
     pub path: Vec<&'static str>,
     pub parsed: ParsedCommand,
 }
@@ -166,11 +167,6 @@ impl CommandRegistry {
         &self.entries
     }
 
-    #[must_use]
-    pub fn holds_plane(&self, owner: &ExtensionId, plane: GrantedPlane) -> bool {
-        self.reservations
-            .cli_grants(owner.as_str(), KernelGrant::ConfigPlaneWriter(plane))
-    }
 
     pub fn assemble(&self, mut root: Command) -> Result<Command, RegistryError> {
         let mut unslotted = 0;
@@ -231,9 +227,16 @@ impl CommandRegistry {
             }
             .into());
         }
+        let identity_plane = entry.core.is_some_and(|core| {
+            core != KERNEL_OWNER
+                && self
+                    .reservations
+                    .cli_grants(core, KernelGrant::ConfigPlaneWriter(GrantedPlane::Identity))
+        });
         Ok(Some(ResolvedCommand {
             owner: entry.owner.clone(),
             core: entry.core,
+            identity_plane,
             path: entry.decl.path(),
             parsed: parsed.granted(entry.decl.grants(), entry.decl.claims()),
         }))

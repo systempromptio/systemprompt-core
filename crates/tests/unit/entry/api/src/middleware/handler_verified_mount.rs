@@ -12,7 +12,6 @@ use axum::body::Body;
 use axum::extract::{ConnectInfo, Request};
 use axum::http::StatusCode;
 use systemprompt_api::services::middleware::{DEFAULT_BODY_LIMIT_BYTES, MountError, protect};
-use systemprompt_extension::reserved::PRIVILEGED_SHAPES;
 use systemprompt_extension::router::{Allowance, BaseRef};
 use systemprompt_extension::{
     AuthzPolicy, ContextKind, HandlerVerifier, RateBudget, RateLimit, RouteProtection,
@@ -153,7 +152,7 @@ async fn a_core_body_limit_above_the_default_must_be_exempted_for_its_own_group(
             if declared == DEFAULT_BODY_LIMIT_BYTES + 1
     ));
 
-    for exemption in PRIVILEGED_SHAPES {
+    for exemption in systemprompt_test_fixtures::reservations().shapes() {
         let (Allowance::BodyLimit, BaseRef::Path(base)) = (exemption.allowance, exemption.base)
         else {
             continue;

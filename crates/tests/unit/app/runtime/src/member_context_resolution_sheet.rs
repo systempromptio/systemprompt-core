@@ -11,7 +11,7 @@ use systemprompt_ai::repository::AiRepositories;
 use systemprompt_config::paths::AppPaths;
 use systemprompt_database::DbPool;
 use systemprompt_documents::tokens::DocumentLinkTokens;
-use systemprompt_extension::reserved::ConferralRow;
+use systemprompt_extension::reserved::{SIGNING_KEYS_ROW, TOKEN_AUTHORITY_ROW};
 use systemprompt_extension::router::{
     DynAgentSurface, DynManagedSurface, DynMcpSurface, DynSyncSurface,
 };
@@ -210,7 +210,7 @@ async fn the_token_authority_is_one_sealed_kernel_seed_conferred_on_identity_htt
     let conferred = state
         .conferral_of::<Arc<dyn TokenAuthority>>()
         .expect("recorded under its row");
-    assert_eq!(conferred.row, ConferralRow::IdentityTokenAuthority.name());
+    assert_eq!(conferred.row, TOKEN_AUTHORITY_ROW.as_str());
     assert_eq!(conferred.holder.as_str(), "identity-http");
     assert!(route_reads::<Arc<dyn TokenAuthority>>(
         &ctx,
@@ -387,7 +387,7 @@ async fn identity_http_alone_reads_the_conferred_signing_keys() {
         .state()
         .conferral_of::<SigningKeys>()
         .expect("recorded under its row");
-    assert_eq!(conferred.row, ConferralRow::IdentitySigningKeys.name());
+    assert_eq!(conferred.row, SIGNING_KEYS_ROW.as_str());
     conferred_on_identity_http_alone::<SigningKeys>(&ctx);
 }
 
@@ -406,10 +406,7 @@ async fn identity_http_alone_reads_the_conferred_oauth_repositories() {
     let conferred = state
         .conferral_of::<Arc<OAuthRepositories>>()
         .expect("recorded under its row");
-    assert_eq!(
-        conferred.row,
-        ConferralRow::IdentityOAuthRepositories.name()
-    );
+    assert_eq!(conferred.row, "identity-oauth-repositories");
     conferred_on_identity_http_alone::<Arc<OAuthRepositories>>(&ctx);
 }
 

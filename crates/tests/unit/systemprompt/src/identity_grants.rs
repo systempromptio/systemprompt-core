@@ -101,7 +101,7 @@ fn a_member_command_holding_the_signing_keys_grant_gets_the_handle() {
 const SETTINGS_REFUSED: &str = "only a command identity-http owns reads the identity settings";
 
 #[test]
-fn only_a_command_identity_http_owns_with_core_standing_reads_the_identity_settings() {
+fn only_a_core_command_holding_the_identity_plane_reads_the_identity_settings() {
     let ctx = member_ctx();
     let refused = [
         MemberHost::new(&ctx, CommandDescriptor::FULL),
@@ -111,6 +111,11 @@ fn only_a_command_identity_http_owns_with_core_standing_reads_the_identity_setti
             .owned_by(ExtensionId::new("an-install"), StandingTag::Install),
         MemberHost::new(&ctx, CommandDescriptor::FULL)
             .owned_by(ExtensionId::new("gateway-http"), StandingTag::Core),
+        MemberHost::new(&ctx, CommandDescriptor::FULL)
+            .owned_by(ExtensionId::new("identity-http"), StandingTag::Core),
+        MemberHost::new(&ctx, CommandDescriptor::FULL)
+            .owned_by(ExtensionId::new("identity-http"), StandingTag::Install)
+            .holding_identity_plane(),
     ];
     for member in refused {
         let Err(error) = member.identity_settings() else {
@@ -123,7 +128,8 @@ fn only_a_command_identity_http_owns_with_core_standing_reads_the_identity_setti
     };
     assert_eq!(error.to_string(), SETTINGS_REFUSED);
     let owned = MemberHost::new(&ctx, CommandDescriptor::FULL)
-        .owned_by(ExtensionId::new("identity-http"), StandingTag::Core);
+        .owned_by(ExtensionId::new("identity-http"), StandingTag::Core)
+        .holding_identity_plane();
     let Err(error) = owned.identity_settings() else {
         panic!("a context with no loaded profile has no configuration to read");
     };
