@@ -77,7 +77,8 @@ pub const fn refusal_of(error: &BrainError) -> Option<BrainRefusalCode> {
         | BrainError::Subject(_)
         | BrainError::Validate(_)
         | BrainError::InvalidFields { .. }
-        | BrainError::Cursor(_) => Some(BrainRefusalCode::InvalidInput),
+        | BrainError::Cursor(_)
+        | BrainError::ProposalUnreplayable { .. } => Some(BrainRefusalCode::InvalidInput),
         BrainError::Database(_)
         | BrainError::Repository(_)
         | BrainError::Encode(_)
@@ -88,7 +89,8 @@ pub const fn refusal_of(error: &BrainError) -> Option<BrainRefusalCode> {
         | BrainError::Extract(_)
         | BrainError::Source(_)
         | BrainError::SourceTimeout
-        | BrainError::BudgetExhausted => None,
+        | BrainError::BudgetExhausted
+        | BrainError::ReplayUnavailable => None,
     }
 }
 
