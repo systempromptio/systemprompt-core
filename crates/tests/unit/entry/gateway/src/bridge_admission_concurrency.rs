@@ -7,10 +7,10 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 use async_trait::async_trait;
+use systemprompt_catalog_fixtures::{CatalogFixture, claude_model, platform};
 use systemprompt_gateway_entry::http::bridge::admission::{
     AdmissionPrincipal, ModelAdmission, PROBE_CONCURRENCY,
 };
-use systemprompt_catalog_fixtures::{CatalogFixture, claude_model, platform};
 use systemprompt_governance::authz::{
     AuthzDecision, AuthzDecisionHook, AuthzRequest, DenyReason, SharedAuthzHook,
 };
