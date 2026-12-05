@@ -133,7 +133,6 @@ fn sessions_error(error: SessionsError) -> ApiError {
             ApiError::validation_error(error.to_string(), Vec::new())
                 .with_error_key(SESSION_ALLOW_UNAVAILABLE)
         },
-        SessionsError::ApprovalHeldElsewhere(_) => ApiError::conflict(error.to_string()),
         SessionsError::SessionLive(_) => {
             ApiError::conflict(error.to_string()).with_error_key(SESSION_LIVE)
         },
@@ -156,7 +155,8 @@ fn sessions_error(error: SessionsError) -> ApiError {
         | SessionsError::FilterValue { .. }
         | SessionsError::FilterLimit { .. }
         | SessionsError::UnknownFilter { .. } => ApiError::bad_request(error.to_string()),
-        SessionsError::SeqConflict { .. }
+        SessionsError::ApprovalHeldElsewhere(_)
+        | SessionsError::SeqConflict { .. }
         | SessionsError::DeviceReported(_)
         | SessionsError::MessageHeld(_) => ApiError::conflict(error.to_string()),
         SessionsError::Runtime(SessionRuntimeError::NotRunning(_)) => {
