@@ -31,16 +31,14 @@ use systemprompt_users::User;
 
 use super::MessagingError;
 
-pub fn permissions_for(roles: &[String]) -> Vec<Permission> {
-    vec![Permission::A2a, BaseRoles::permission_for(roles)]
-}
-
 pub(super) fn authenticated_user(user: &User) -> AuthenticatedUser {
     AuthenticatedUser {
         id: user.id.clone(),
         username: user.name.clone(),
         email: user.email.clone(),
-        permissions: permissions_for(&user.roles),
+        permissions: std::iter::once(Permission::A2a)
+            .chain(BaseRoles::permissions_for(&user.roles))
+            .collect(),
         roles: user.roles.clone(),
         attributes: std::collections::BTreeMap::new(),
         account_kind: user.account_kind,

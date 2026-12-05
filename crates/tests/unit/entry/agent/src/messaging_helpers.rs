@@ -1,14 +1,14 @@
 //! Unit coverage for the messaging dispatcher's pure helpers.
 //!
-//! `reply_text` and `permissions_for` are public in the dispatcher's A2A leg,
+//! `reply_text` is public in the dispatcher's A2A leg,
 //! as are the surrounding dispatch types. None of this touches the network or
 //! the database — the dispatch pipeline is covered by the integration suite.
 
 use systemprompt_agent_entry::messaging::MessagingError;
-use systemprompt_agent_entry::messaging::a2a::{permissions_for, reply_text};
+use systemprompt_agent_entry::messaging::a2a::reply_text;
 use systemprompt_identifiers::{ContextId, MessageId};
 use systemprompt_models::a2a::{Message, MessageRole, Part, SendMessageResult, Task};
-use systemprompt_models::auth::Permission;
+use systemprompt_models::auth::{BaseRoles, Permission};
 use systemprompt_traits::{DispatchOutcome, MessagingDispatchError};
 
 fn agent_message(parts: Vec<Part>) -> Message {
@@ -89,17 +89,17 @@ fn messaging_error_display_is_descriptive() {
 
 #[test]
 fn an_admin_role_mints_an_admin_scoped_token() {
-    let permissions = permissions_for(&["admin".to_owned()]);
-    assert_eq!(permissions, vec![Permission::A2a, Permission::Admin]);
+    let permissions = BaseRoles::permissions_for(&["admin".to_owned()]);
+    assert_eq!(permissions, vec![Permission::Admin, Permission::User]);
 }
 
 #[test]
 fn every_other_role_set_stays_below_admin() {
     for roles in [vec![], vec!["user".to_owned()], vec!["Admin".to_owned()]] {
-        let permissions = permissions_for(&roles);
+        let permissions = BaseRoles::permissions_for(&roles);
         assert_eq!(
             permissions,
-            vec![Permission::A2a, Permission::User],
+            vec![Permission::User],
             "roles {roles:?} must not reach admin"
         );
         assert!(
