@@ -12,3 +12,8 @@ text = "`IdentitySurface::build` takes the `identity-http` scoped `Resolved`; `I
 name = "systemprompt-identity-entry"
 section = "Breaking"
 text = "New route sets `http::oauth::{public_routes, authenticated_routes, revocation_routes}`, `http::sso::sso_routes`, `http::users::sessions_routes` and `http::passkey_page_routes`, over the new states `OAuthRouteState`, `SessionsState` and `PasskeyPageState`. The OAuth handlers read the identity configuration view and the JWKS cache from `OAuthRouteState` instead of request extensions, and `oauth::{public_router, authenticated_router, revocation_router, router}` take no arguments and return `Router<OAuthRouteState>`. `users::router` is removed. The member provides the sealed `IdentityHttpHost` the routes read."
+
+[[crate]]
+name = "systemprompt-api"
+section = "Changed"
+text = "The startup report lists an `ExtensionRouteMounted` event for each `identity-http` route set (OAuth public, authenticated and revocation, SSO, sessions, passkey-link page) and for the `files-http` issue set, as for every admitted route set."
