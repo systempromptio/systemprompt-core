@@ -137,10 +137,18 @@ pub(super) async fn admit(
     let Some(held) = state.held.as_ref() else {
         return Err(unavailable());
     };
-    state
+    if let Err(error) = state
         .service
         .check_drive_write(&who.user, &write, &who.trace)
-        .await?;
+        .await
+    {
+        tracing::warn!(
+            %error,
+            tool = write.tool(),
+            "a remote role's held Drive write was refused by the document access rules"
+        );
+        return Err(error.into());
+    }
     let arguments = match serde_json::to_value(&write) {
         Ok(arguments) => arguments,
         Err(error) => {
