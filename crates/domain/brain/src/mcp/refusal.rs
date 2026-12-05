@@ -68,6 +68,7 @@ impl BrainRefusalCode {
         }
     }
 
+    // JSON: the MCP structured content of a refusal, which the protocol leaves untyped.
     fn structured(self) -> serde_json::Value {
         json!({ "code": self.as_str(), REFUSAL_CLASS_KEY: self.class().as_str() })
     }
