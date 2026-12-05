@@ -1,0 +1,9 @@
+[root]
+section = "Fixed"
+area = "Gateway audit"
+text = "The gateway's rejection audit re-runs its insert and status write when Postgres aborts them as a deadlock or serialization victim, a bounded number of times, so a refusal no longer loses its audit row under concurrent turns of one session."
+
+[[crate]]
+name = "systemprompt-gateway-entry"
+section = "Fixed"
+text = "The rejection audit writes go through `systemprompt_database::retry_transaction_conflicts`."
