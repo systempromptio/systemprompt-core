@@ -11,7 +11,9 @@ use crate::contribute::{ContributionError, HandleId};
 use crate::protection::{ContextKind, RateLimit};
 use crate::reserved::WEB_ROOT_BASE_PATH;
 
+mod method;
 mod validate;
+pub use method::RouteMethod;
 pub use validate::reserved_prefix_of;
 use validate::{route_path_is_valid, validate_extension_base};
 
@@ -46,6 +48,19 @@ pub enum ApiBase {
     Brain,
     AdminBrain,
     Relay,
+    Oauth,
+    Sso,
+    CoreUsers,
+    AdminApiKeys,
+    Documents,
+    Uploads,
+    PublicDocumentLinks,
+    DocumentFolders,
+    Issues,
+    InternalLinks,
+    Consumer,
+    Sync,
+    GatewayPublic,
     Extension(&'static str),
 }
 
@@ -82,6 +97,19 @@ impl BasePath {
                 ApiBase::Brain => ApiPaths::BRAIN,
                 ApiBase::AdminBrain => ApiPaths::ADMIN_BRAIN,
                 ApiBase::Relay => ApiPaths::RELAY_BASE,
+                ApiBase::Oauth => ApiPaths::OAUTH_BASE,
+                ApiBase::Sso => ApiPaths::SSO_BASE,
+                ApiBase::CoreUsers => ApiPaths::CORE_USERS,
+                ApiBase::AdminApiKeys => ApiPaths::ADMIN_API_KEYS,
+                ApiBase::Documents => ApiPaths::DOCUMENTS,
+                ApiBase::Uploads => ApiPaths::UPLOADS,
+                ApiBase::PublicDocumentLinks => ApiPaths::PUBLIC_DOCUMENT_LINKS,
+                ApiBase::DocumentFolders => ApiPaths::DOCUMENT_FOLDERS,
+                ApiBase::Issues => ApiPaths::ISSUES,
+                ApiBase::InternalLinks => ApiPaths::INTERNAL_LINKS,
+                ApiBase::Consumer => ApiPaths::CONSUMER_BASE,
+                ApiBase::Sync => ApiPaths::SYNC_BASE,
+                ApiBase::GatewayPublic => ApiPaths::GATEWAY_PUBLIC_BASE,
                 ApiBase::Extension(path) => path,
             },
             Self::Web(WebBase::TrackEngagement) => ApiPaths::TRACK_ENGAGEMENT,
@@ -247,38 +275,5 @@ impl RouteDef {
     #[must_use]
     pub const fn is_service(&self) -> bool {
         matches!(self.method, RouteMethod::Any)
-    }
-}
-
-/// The method a declared route answers.
-///
-/// [`RouteMethod::Any`] marks a service
-/// def, one opaque entry `ANY {path}/*`: it answers every method on every
-/// path under its prefix, carries no operation schemas, and is admitted only
-/// for an install at an unreserved extension base or the web root.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub enum RouteMethod {
-    One(http::Method),
-    Any,
-}
-
-impl std::fmt::Display for RouteMethod {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::One(method) => method.fmt(f),
-            Self::Any => f.write_str("ANY"),
-        }
-    }
-}
-
-impl PartialEq<http::Method> for RouteMethod {
-    fn eq(&self, other: &http::Method) -> bool {
-        matches!(self, Self::One(method) if method == other)
-    }
-}
-
-impl PartialEq<RouteMethod> for http::Method {
-    fn eq(&self, other: &RouteMethod) -> bool {
-        other == self
     }
 }

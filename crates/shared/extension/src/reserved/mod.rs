@@ -125,22 +125,14 @@ pub const KERNEL_PATHS: &[ReservedPath] = &[
     kernel(ApiPaths::SCHEDULER_BASE, ReservedReach::Prefix),
     kernel(ApiPaths::CORE_BASE, ReservedReach::Prefix),
     kernel(ApiPaths::ADMIN_BASE, ReservedReach::Prefix),
-    kernel(ApiPaths::DOCUMENTS, ReservedReach::Prefix),
-    kernel(ApiPaths::DOCUMENT_FOLDERS, ReservedReach::Prefix),
-    kernel(ApiPaths::UPLOADS, ReservedReach::Prefix),
     kernel(ApiPaths::INTERNAL_BASE, ReservedReach::Prefix),
-    kernel(ApiPaths::ISSUES, ReservedReach::Prefix),
-    kernel(ApiPaths::SYNC_BASE, ReservedReach::Prefix),
     kernel(ApiPaths::HEALTH, ReservedReach::Prefix),
-    kernel(ApiPaths::CONSUMER_BASE, ReservedReach::Prefix),
-    kernel(ApiPaths::GATEWAY_PUBLIC_BASE, ReservedReach::Prefix),
     kernel(ApiPaths::GATEWAY_BASE, ReservedReach::Subtree),
     kernel(ApiPaths::WELLKNOWN_BASE, ReservedReach::Prefix),
     kernel(WEB_ROOT_BASE_PATH, ReservedReach::Exact),
     kernel(ApiPaths::HEALTH_ROOT, ReservedReach::Exact),
     kernel(ApiPaths::LIVEZ, ReservedReach::Exact),
     kernel(ApiPaths::READYZ, ReservedReach::Exact),
-    kernel(ApiPaths::AUTH_LINK_PASSKEY, ReservedReach::Exact),
 ];
 
 pub const BUILTIN_GATEWAY_PREFIXES: &[&str; 33] = &[

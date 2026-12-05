@@ -46,6 +46,19 @@ pub(super) const MEMBER_PATHS: &[ReservedPath] = &[
     prefix(CoreId::BrainHttp, ApiPaths::BRAIN),
     subtree(CoreId::BrainHttp, ApiPaths::ADMIN_BRAIN),
     prefix(CoreId::RelayHttp, ApiPaths::RELAY_BASE),
+    subtree(CoreId::IdentityHttp, ApiPaths::OAUTH_BASE),
+    subtree(CoreId::IdentityHttp, ApiPaths::SSO_BASE),
+    subtree(CoreId::IdentityHttp, ApiPaths::CORE_USERS),
+    subtree(CoreId::IdentityHttp, ApiPaths::ADMIN_API_KEYS),
+    exact(CoreId::IdentityHttp, ApiPaths::AUTH_LINK_PASSKEY),
+    prefix(CoreId::FilesHttp, ApiPaths::DOCUMENTS),
+    prefix(CoreId::FilesHttp, ApiPaths::DOCUMENT_FOLDERS),
+    prefix(CoreId::FilesHttp, ApiPaths::UPLOADS),
+    prefix(CoreId::FilesHttp, ApiPaths::ISSUES),
+    subtree(CoreId::Documents, ApiPaths::INTERNAL_LINKS),
+    prefix(CoreId::Cloud, ApiPaths::SYNC_BASE),
+    prefix(CoreId::MarketplaceHttp, ApiPaths::CONSUMER_BASE),
+    prefix(CoreId::GatewayHttp, ApiPaths::GATEWAY_PUBLIC_BASE),
 ];
 
 const PATH_COUNT: usize = KERNEL_PATHS.len() + MEMBER_PATHS.len();

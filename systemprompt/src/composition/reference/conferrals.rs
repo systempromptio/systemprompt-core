@@ -45,6 +45,11 @@ pub(super) const CONFERRALS: &[SealedConferral] = &[
     row("agent-secret-presence", "agent", CoreId::AgentHttp),
     SealedConferral::new(HELD_CALL_LEDGER_ROW, "agent_runs", KERNEL_OWNER),
     row("drive-held-writes", "agent_runs", CoreId::FilesHttp),
+    row(
+        "consumer-catalog",
+        CoreId::GatewayHttp.id(),
+        CoreId::MarketplaceHttp,
+    ),
 ];
 
 pub(super) const INSTALL_PROVIDERS: &[InstallProvider] = &[

@@ -15,7 +15,7 @@
 //! routes. A row whose source is `hand:<file:line>` is mounted by the API
 //! server outside admission and is carried as read from that mount; once a
 //! route with its (method, path) is admitted, the admitted row must equal it
-//! in every cell but the source, and the owner where [`OWNER_MOVES`] gives
+//! in every cell but the source, and the owner where `probe::OWNER_MOVES` gives
 //! the hand row's path to the member that serves it. The admitted extra cell
 //! is what the set selects: its token gate, its protection layers and its
 //! mount conditions; its body cell names a named body limit and its rate
@@ -41,7 +41,7 @@ use systemprompt_extension::{Admitted, AuthzPolicy, ContextKind, RateBudget};
 use systemprompt_models::auth::UserType;
 use systemprompt_models::modules::ApiPaths;
 
-use crate::probe::profile;
+use crate::probe::{moved_owner, profile};
 
 const RESERVATIONS: &str = include_str!("../fixtures/baseline/reservations.tsv");
 const ROUTE_TABLE: &str = include_str!("../fixtures/baseline/route_table.tsv");
@@ -77,42 +77,6 @@ fn short_type(name: &str) -> String {
     }
     out.push_str(&ident);
     out
-}
-
-const OWNER_MOVES: &[(&str, &str)] = &[
-    ("/.well-known/agent-card.json", "agent-http"),
-    ("/.well-known/agent-cards", "agent-http"),
-    ("/api/public/gateway", "gateway-http"),
-    ("/api/v1/admin/api-keys", "identity-http"),
-    ("/api/v1/consumer", "marketplace-http"),
-    ("/api/v1/core/oauth", "identity-http"),
-    ("/api/v1/core/sso", "identity-http"),
-    ("/api/v1/core/users", "identity-http"),
-    ("/api/v1/document-folders", "files-http"),
-    ("/api/v1/documents", "files-http"),
-    ("/api/v1/internal/links", "documents"),
-    ("/api/v1/issues", "files-http"),
-    ("/api/v1/mcp/executions", "mcp-http"),
-    ("/api/v1/stream", "agent-http"),
-    ("/api/v1/sync", "cloud"),
-    ("/api/v1/uploads", "files-http"),
-    ("/api/v1/webhook", "agent-http"),
-    ("/auth/link-passkey", "identity-http"),
-    ("/s", "files-http"),
-    ("/v1", "gateway-http"),
-    ("/v1/auth/bridge", "identity-http"),
-    ("/v1/bridge/drive", "files-http"),
-];
-
-fn moved_owner(path: &str) -> Option<&'static str> {
-    OWNER_MOVES
-        .iter()
-        .filter(|(prefix, _)| {
-            path.strip_prefix(prefix)
-                .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
-        })
-        .max_by_key(|(prefix, _)| prefix.len())
-        .map(|(_, member)| *member)
 }
 
 fn limit_cells(limits: RouteLimits) -> String {

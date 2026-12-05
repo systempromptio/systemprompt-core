@@ -1,14 +1,16 @@
 //! The reservation table cannot rot: every kernel and core route in the route
 //! baseline lies under a reserved path its owner may route and an install
 //! may not, and so does every privileged shape's base and pinned route. A
-//! route mounted outside the list fails here once the baseline records it.
+//! route mounted outside the list fails here once the baseline records it. A
+//! kernel-mounted route whose reservation moved to the member that serves it
+//! (`probe::OWNER_MOVES`) is reserved for that member.
 
 use systemprompt::composition::reservations;
 use systemprompt_extension::router::{
     BasePath, BaseRef, RouteDef, RouteMethod, RoutePath, WebBase, refused_reservation,
 };
 
-use crate::probe::{PLAIN, core_owner};
+use crate::probe::{PLAIN, core_owner, moved_owner};
 
 const BASELINE: &str = include_str!("../fixtures/baseline/routes.tsv");
 const ROOT: BaseRef = BaseRef::Path(BasePath::Web(WebBase::Root));
@@ -47,6 +49,10 @@ fn every_baseline_route_is_reserved_for_its_owner() {
             refused_reservation(reservations(), ROOT, &route, None).is_some(),
             "{path} ({owner}) lies outside the reserved paths: an install could route it"
         );
+        let owner = match moved_owner(path) {
+            Some(member) if owner == "kernel" => member,
+            _ => owner,
+        };
         if group != "Gateway" {
             let holder = core_owner(owner).unwrap_or_else(|| panic!("{owner} is not a core id"));
             assert_eq!(

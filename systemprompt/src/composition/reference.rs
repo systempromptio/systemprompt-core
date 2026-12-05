@@ -49,7 +49,7 @@ pub const CORE_MEMBER_IDS: &[&str] = &[
     "agent",
     "analytics",
     "content",
-    "documents",
+    CoreId::Documents.id(),
     "files",
     "brain",
     "relay",
