@@ -116,6 +116,14 @@ impl CoreSeamKind for DocumentSourceAccess {
     const OWNER: &'static str = "files";
 }
 
+/// The folder-project membership the `files` member provides.
+#[derive(Debug, Clone, Copy)]
+pub enum FolderProjectMembership {}
+
+impl CoreSeamKind for FolderProjectMembership {
+    const OWNER: &'static str = "files";
+}
+
 /// The document and comment source reader the `files` member provides.
 #[derive(Debug, Clone, Copy)]
 pub enum DocumentSourceContent {}
