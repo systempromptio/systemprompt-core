@@ -3,8 +3,10 @@
 //! header is 400 `device_fingerprint_required`, a malformed one 400
 //! `invalid_device_fingerprint`, client info the provider or the record
 //! cannot take 400 `invalid_client_info`, and a fingerprint that names no
-//! active device of the caller 403 `device_not_enrolled`. Every other
-//! failure answers as the users member's error does in the API error model.
+//! active device of the caller 403 `device_not_enrolled`, and a device list
+//! request whose context names no admin caller 403 `admin_required`. Every
+//! other failure answers as the users member's error does in the API error
+//! model.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -22,6 +24,8 @@ pub enum DevicesHttpError {
     MissingFingerprint,
     #[error("the device fingerprint header is not visible ASCII")]
     UnreadableFingerprint(#[source] ToStrError),
+    #[error("the device list requires an admin caller")]
+    AdminRequired,
     #[error(transparent)]
     Device(#[from] DevicePushError),
 }
@@ -35,6 +39,9 @@ impl IntoApiError for DevicesHttpError {
                 ApiError::bad_request("the device fingerprint header is not visible ASCII")
                     .with_error_key("device_fingerprint_required")
                     .with_source(source)
+            },
+            Self::AdminRequired => {
+                ApiError::forbidden(self.to_string()).with_error_key("admin_required")
             },
             Self::Device(error) => device(error),
         }

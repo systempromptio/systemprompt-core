@@ -7,6 +7,12 @@ handoff the kernel mounts and dispatches from; only the facade
 verified gateway caller; only the API kernel's gateway verifier
 (`crates/entry/api/src/routes/gateway/registered.rs`) calls it, after the
 request authenticator accepted the bearer.
+`AdminAuthority`'s constructors prove the authority an estate-wide admin read
+requires: `__from_admin_route` only in an admin handler, which builds it from
+a request context whose user type is Admin (set only by the kernel's auth
+middleware from the verified token), `__from_operator` only in an operator CLI
+command tree, and `__from_system` only in a scheduled job (none yet; every
+reference fails). The gate scans core only; a crate outside core can call them.
 A call or any other reference (a function pointer) anywhere else in the root
 workspace's production source fails.
 
@@ -40,6 +46,9 @@ FACADE = "systemprompt"
 ALLOWED = {
     "__from_facade": (FACADE,),
     "__from_kernel": ("crates/entry/api/src/routes/gateway/registered.rs",),
+    "__from_admin_route": ("crates/entry/notifications/src/http/devices/mod.rs",),
+    "__from_operator": ("crates/entry/identity/src/cli", "crates/entry/files/src/cli"),
+    "__from_system": (),
 }
 SCANNED = ("crates", FACADE)
 EXCLUDED = ("crates/tests",)

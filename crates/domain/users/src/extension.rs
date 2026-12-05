@@ -31,8 +31,10 @@
 //! the address a push reaches a device at: the notification channels read it
 //! in their factories. The device push service (`Arc<DevicePushService>`) is
 //! open: it writes and removes a token only for the active device a caller
-//! proves by its enrolment fingerprint, and lists device records without
-//! their tokens.
+//! proves by its enrolment fingerprint. The estate-wide reads
+//! (`Arc<UserAdminReadsService>`: user lists, searches, counts, statistics
+//! and device records without their tokens) are open, and each method
+//! requires an `AdminAuthority`.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -60,7 +62,9 @@ use crate::repository::{
     UsersRoleSubjectProvider,
 };
 use crate::schemas::schemas;
-use crate::services::{DevicePushService, UserRoleAudienceResolver, UsersPushTokenDirectory};
+use crate::services::{
+    DevicePushService, UserAdminReadsService, UserRoleAudienceResolver, UsersPushTokenDirectory,
+};
 
 const GATEWAY_SESSION_MINT_ROW: ConferralName = ConferralName::new("gateway-session-mint");
 const IDENTITY_SIGN_IN_SESSIONS_ROW: ConferralName =
@@ -121,6 +125,7 @@ impl Extension for UsersExtension {
             )
             .provide_sealed(push_token_directory)
             .provide(device_push_service)
+            .provide(admin_reads_service)
             .provide(crate::provides::request_authenticator)
             .provide(crate::provides::rate_limit_buckets)
             .provide(|r: &Resolved<'_>| {
@@ -175,6 +180,13 @@ fn user_purges(c: &mut Contributions<'_>) {
 fn device_push_service(r: &Resolved<'_>) -> Result<Arc<DevicePushService>, ProvideError> {
     let db = r.get::<DbPool>()?;
     Ok(Arc::new(DevicePushService::new(Arc::new(
+        UserRepository::new(&db),
+    ))))
+}
+
+fn admin_reads_service(r: &Resolved<'_>) -> Result<Arc<UserAdminReadsService>, ProvideError> {
+    let db = r.get::<DbPool>()?;
+    Ok(Arc::new(UserAdminReadsService::new(Arc::new(
         UserRepository::new(&db),
     ))))
 }

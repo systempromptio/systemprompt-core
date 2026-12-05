@@ -5,13 +5,15 @@ use std::sync::Arc;
 use systemprompt_identifiers::{SessionId, UserId};
 use systemprompt_test_fixtures::seed_user_session;
 use systemprompt_users::{
-    SessionRepository, UserError, UserRepository, UserRole, UserService, UserStatus,
+    AdminAuthority, SessionRepository, UserAdminReadsService, UserError, UserRepository, UserRole,
+    UserService, UserStatus,
 };
 use uuid::Uuid;
 
 struct Ctx {
     fixture: crate::privacy_fixture::PrivacyFixture,
     service: UserService,
+    reads: UserAdminReadsService,
     pool: systemprompt_database::DbPool,
 }
 
@@ -19,8 +21,10 @@ async fn setup() -> Ctx {
     let fixture = crate::privacy_fixture::PrivacyFixture::new().await;
     let pool = fixture.pool.clone();
     let service = systemprompt_test_fixtures::merging_user_service(&pool).expect("user service");
+    let reads = UserAdminReadsService::new(Arc::new(UserRepository::new(&pool)));
     Ctx {
         service,
+        reads,
         pool,
         fixture,
     }
@@ -175,8 +179,8 @@ async fn find_with_sessions_and_activity_count_open_sessions() {
     assert_eq!(activity.message_count, 3);
 
     let listed = ctx
-        .service
-        .list_non_anonymous_with_sessions(100)
+        .reads
+        .list_non_anonymous_with_sessions(&AdminAuthority::__from_operator(), 100)
         .await
         .expect("non-anon list");
     assert!(listed.iter().any(|u| u.id == user.id));
@@ -194,24 +198,40 @@ async fn list_search_and_count_reflect_created_users() {
     let ctx = setup().await;
     let user = create_user(&ctx, "listable").await;
 
-    let listed = ctx.service.list(10_000, 0).await.expect("list");
+    let listed = ctx
+        .reads
+        .list(&AdminAuthority::__from_operator(), 10_000, 0)
+        .await
+        .expect("list");
     assert!(listed.iter().any(|u| u.id == user.id));
 
-    let all = ctx.service.list_all().await.expect("list all");
+    let all = ctx
+        .reads
+        .list_all(&AdminAuthority::__from_operator())
+        .await
+        .expect("list all");
     assert!(all.iter().any(|u| u.id == user.id));
 
-    let found = ctx.service.search(&user.name, 50).await.expect("search");
+    let found = ctx
+        .reads
+        .search(&AdminAuthority::__from_operator(), &user.name, 50)
+        .await
+        .expect("search");
     assert_eq!(found.len(), 1);
     assert_eq!(found[0].id, user.id);
 
     let by_email = ctx
-        .service
-        .search(&user.email, 50)
+        .reads
+        .search(&AdminAuthority::__from_operator(), &user.email, 50)
         .await
         .expect("search email");
     assert!(by_email.iter().any(|u| u.id == user.id));
 
-    let total = ctx.service.count().await.expect("count");
+    let total = ctx
+        .reads
+        .count(&AdminAuthority::__from_operator())
+        .await
+        .expect("count");
     assert!(total >= 1);
 
     ctx.service
@@ -553,7 +573,11 @@ async fn stats_and_breakdowns_reflect_active_user_population() {
     let ctx = setup().await;
     let user = create_user(&ctx, "stats").await;
 
-    let stats = ctx.service.get_stats().await.expect("stats");
+    let stats = ctx
+        .reads
+        .get_stats(&AdminAuthority::__from_operator())
+        .await
+        .expect("stats");
     assert!(stats.total >= 1);
     assert!(stats.active >= 1);
     assert!(stats.created_24h >= 1);
@@ -562,7 +586,11 @@ async fn stats_and_breakdowns_reflect_active_user_population() {
     assert!(stats.newest_user.is_some());
     assert!(stats.oldest_user.is_some());
 
-    let breakdown = ctx.service.count_with_breakdown().await.expect("breakdown");
+    let breakdown = ctx
+        .reads
+        .count_with_breakdown(&AdminAuthority::__from_operator())
+        .await
+        .expect("breakdown");
     assert!(breakdown.total >= 1);
     assert!(*breakdown.by_status.get("active").unwrap_or(&0) >= 1);
     assert!(*breakdown.by_role.get("user").unwrap_or(&0) >= 1);

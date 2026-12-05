@@ -8,7 +8,9 @@ use clap::{Args, ValueEnum};
 use std::sync::Arc;
 use systemprompt_database::DbPool;
 use systemprompt_extension::cli::CommandHost;
-use systemprompt_users::{UserRepository, UserRole, UserService, UserStatus};
+use systemprompt_users::{
+    AdminAuthority, UserAdminReadsService, UserRepository, UserRole, UserService, UserStatus,
+};
 
 use super::types::{UserListOutput, UserSummary};
 use systemprompt_extension::cli::{CliConfig, CommandOutput};
@@ -86,16 +88,18 @@ pub(super) async fn execute_with_pool(
     _config: &CliConfig,
 ) -> Result<CommandOutput> {
     let user_service = UserService::new(Arc::new(UserRepository::new(pool)));
+    let operator = AdminAuthority::__from_operator();
+    let reads = UserAdminReadsService::new(Arc::new(UserRepository::new(pool)));
 
     let users = if let Some(role_filter) = args.role {
         let role: UserRole = role_filter.into();
         user_service.list_by_role(role).await?
     } else if args.include_anonymous {
-        user_service
-            .list_including_anonymous(args.limit, args.offset)
+        reads
+            .list_including_anonymous(&operator, args.limit, args.offset)
             .await?
     } else {
-        user_service.list(args.limit, args.offset).await?
+        reads.list(&operator, args.limit, args.offset).await?
     };
 
     let users: Vec<_> = if let Some(status_filter) = args.status {

@@ -63,7 +63,8 @@ pub use models::{
 };
 pub use repository::{FileRepository, FileStats, InsertFileRequest};
 pub use services::{
-    FileCategory, FileDeleteError, FileDeleteService, FileUploadError, FileUploadRequest,
-    FileUploadRequestBuilder, FileUploadService, FileValidationError, FileValidator,
-    FilesAiPersistenceProvider, StoredObjectOutcome, UploadedFile,
+    FileAdminReadsService, FileCategory, FileDeleteError, FileDeleteService, FileUploadError,
+    FileUploadRequest, FileUploadRequestBuilder, FileUploadService, FileValidationError,
+    FileValidator, FilesAiPersistenceProvider, StoredObjectOutcome, UploadedFile,
 };
+pub use systemprompt_models::auth::AdminAuthority;

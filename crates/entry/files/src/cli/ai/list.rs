@@ -5,7 +5,7 @@
 
 use anyhow::Result;
 use clap::Args;
-use systemprompt_files::FileRepository;
+use systemprompt_files::{AdminAuthority, FileAdminReadsService, FileRepository};
 use systemprompt_identifiers::UserId;
 
 use crate::cli::types::AiFilesListOutput;
@@ -38,7 +38,11 @@ pub async fn execute_with_repository(
                 .list_ai_images_by_user(&user_id, args.limit, args.offset)
                 .await?
         },
-        None => service.list_ai_images(args.limit, args.offset).await?,
+        None => {
+            FileAdminReadsService::new(service.clone())
+                .list_ai_images(&AdminAuthority::__from_operator(), args.limit, args.offset)
+                .await?
+        },
     };
 
     let files: Vec<FileSummary> = files

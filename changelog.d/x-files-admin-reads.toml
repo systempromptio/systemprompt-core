@@ -1,0 +1,9 @@
+[root]
+section = "Breaking"
+area = "Files"
+text = "the reads over every owner's files (list, path search, AI-image list and count, storage statistics) move behind `FileAdminReadsService`, whose every method takes an `AdminAuthority`; the matching `FileRepository` functions are crate-private."
+
+[[crate]]
+name = "systemprompt-files"
+section = "Breaking"
+text = "`FileRepository::{list_all, search_by_path, list_ai_images, count_ai_images, get_stats}` are crate-private; `FileAdminReadsService` serves them, each taking `&AdminAuthority` first."

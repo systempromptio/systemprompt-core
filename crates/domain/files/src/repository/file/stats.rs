@@ -24,7 +24,7 @@ pub struct FileStats {
 }
 
 impl FileRepository {
-    pub async fn get_stats(&self) -> FilesResult<FileStats> {
+    pub(crate) async fn get_stats(&self) -> FilesResult<FileStats> {
         let row = sqlx::query!(
             r#"
             SELECT

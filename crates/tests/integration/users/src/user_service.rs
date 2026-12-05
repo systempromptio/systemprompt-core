@@ -8,7 +8,9 @@
 use anyhow::Result;
 use std::sync::Arc;
 use systemprompt_test_fixtures::test_db_pool;
-use systemprompt_users::{UserRepository, UserRole, UserService, UserStatus};
+use systemprompt_users::{
+    AdminAuthority, UserAdminReadsService, UserRepository, UserRole, UserService, UserStatus,
+};
 
 #[tokio::test]
 async fn service_create_and_find_user() -> Result<()> {
@@ -82,9 +84,10 @@ async fn service_list_users() -> Result<()> {
     let db = test_db_pool().await;
 
     let db_pool = &db;
-    let service = UserService::new(Arc::new(UserRepository::new(&db_pool)));
+    let reads = UserAdminReadsService::new(Arc::new(UserRepository::new(&db_pool)));
+    let operator = AdminAuthority::__from_operator();
 
-    let users = service.list(10, 0).await?;
+    let users = reads.list(&operator, 10, 0).await?;
     assert!(users.len() <= 10);
 
     Ok(())
@@ -96,6 +99,8 @@ async fn service_search_users() -> Result<()> {
 
     let db_pool = &db;
     let service = UserService::new(Arc::new(UserRepository::new(&db_pool)));
+    let reads = UserAdminReadsService::new(Arc::new(UserRepository::new(&db_pool)));
+    let operator = AdminAuthority::__from_operator();
 
     let unique_email = format!("svc_search_{}@example.com", uuid::Uuid::new_v4());
     let unique_name = format!("svcsearch_{}", &uuid::Uuid::new_v4().to_string()[..8]);
@@ -104,7 +109,7 @@ async fn service_search_users() -> Result<()> {
         .create(&unique_name, &unique_email, None, None)
         .await?;
 
-    let results = service.search(&unique_name[0..10], 10).await?;
+    let results = reads.search(&operator, &unique_name[0..10], 10).await?;
     assert!(
         results
             .iter()
@@ -123,9 +128,10 @@ async fn service_count_users() -> Result<()> {
     let db = test_db_pool().await;
 
     let db_pool = &db;
-    let service = UserService::new(Arc::new(UserRepository::new(&db_pool)));
+    let reads = UserAdminReadsService::new(Arc::new(UserRepository::new(&db_pool)));
+    let operator = AdminAuthority::__from_operator();
 
-    service.count().await?;
+    reads.count(&operator).await?;
 
     Ok(())
 }
@@ -412,9 +418,12 @@ async fn service_list_non_anonymous_with_sessions() -> Result<()> {
     let db = test_db_pool().await;
 
     let db_pool = &db;
-    let service = UserService::new(Arc::new(UserRepository::new(&db_pool)));
+    let reads = UserAdminReadsService::new(Arc::new(UserRepository::new(&db_pool)));
+    let operator = AdminAuthority::__from_operator();
 
-    let users = service.list_non_anonymous_with_sessions(10).await?;
+    let users = reads
+        .list_non_anonymous_with_sessions(&operator, 10)
+        .await?;
     for user in users {
         assert!(!user.roles.contains(&"anonymous".to_string()));
     }
@@ -476,9 +485,10 @@ async fn service_get_stats() -> Result<()> {
     let db = test_db_pool().await;
 
     let db_pool = &db;
-    let service = UserService::new(Arc::new(UserRepository::new(&db_pool)));
+    let reads = UserAdminReadsService::new(Arc::new(UserRepository::new(&db_pool)));
+    let operator = AdminAuthority::__from_operator();
 
-    service.get_stats().await?;
+    reads.get_stats(&operator).await?;
 
     Ok(())
 }
@@ -488,9 +498,10 @@ async fn service_count_with_breakdown() -> Result<()> {
     let db = test_db_pool().await;
 
     let db_pool = &db;
-    let service = UserService::new(Arc::new(UserRepository::new(&db_pool)));
+    let reads = UserAdminReadsService::new(Arc::new(UserRepository::new(&db_pool)));
+    let operator = AdminAuthority::__from_operator();
 
-    service.count_with_breakdown().await?;
+    reads.count_with_breakdown(&operator).await?;
 
     Ok(())
 }

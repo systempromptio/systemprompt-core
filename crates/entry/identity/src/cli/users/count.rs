@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 use systemprompt_database::DbPool;
 use systemprompt_extension::cli::CommandHost;
-use systemprompt_users::{UserRepository, UserService};
+use systemprompt_users::{AdminAuthority, UserAdminReadsService, UserRepository};
 
 use super::types::{UserCountBreakdownOutput, UserCountOutput};
 use systemprompt_extension::cli::{CliConfig, CommandOutput};
@@ -42,10 +42,11 @@ pub(super) async fn execute_with_pool(
     pool: &DbPool,
     _config: &CliConfig,
 ) -> Result<CommandOutput> {
-    let user_service = UserService::new(Arc::new(UserRepository::new(pool)));
+    let operator = AdminAuthority::__from_operator();
+    let reads = UserAdminReadsService::new(Arc::new(UserRepository::new(pool)));
 
     if args.breakdown {
-        let breakdown = user_service.count_with_breakdown().await?;
+        let breakdown = reads.count_with_breakdown(&operator).await?;
 
         let output = UserCountBreakdownOutput {
             total: breakdown.total,
@@ -58,7 +59,7 @@ pub(super) async fn execute_with_pool(
             &CountResult::Breakdown(output),
         ))
     } else {
-        let count = user_service.count().await?;
+        let count = reads.count(&operator).await?;
         let output = UserCountOutput { count };
 
         Ok(CommandOutput::card_value(

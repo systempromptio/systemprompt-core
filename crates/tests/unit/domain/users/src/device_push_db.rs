@@ -9,6 +9,7 @@ use std::sync::Arc;
 
 use systemprompt_extension::notifications::{DevicePushToken, PushTokenDirectory};
 use systemprompt_identifiers::UserId;
+use systemprompt_models::auth::AdminAuthority;
 use systemprompt_models::devices::{AppIdentifier, DeviceClientInfo, DevicePlatform};
 use systemprompt_models::notifications::{PushProvider, PushToken, RegisterPushTokenRequest};
 use systemprompt_test_fixtures::{
@@ -16,13 +17,14 @@ use systemprompt_test_fixtures::{
 };
 use systemprompt_users::{
     DeviceCertService, DevicePushError, DevicePushService, EnrollDeviceCertServiceParams,
-    UserDeviceCert, UserRepository, UsersPushTokenDirectory,
+    UserAdminReadsService, UserDeviceCert, UserRepository, UsersPushTokenDirectory,
 };
 
 const APP_ID: &str = "io.example.app";
 
 struct Ctx {
     push: DevicePushService,
+    admin: UserAdminReadsService,
     directory: UsersPushTokenDirectory,
     certs: DeviceCertService,
     repo: UserRepository,
@@ -44,6 +46,7 @@ async fn setup(prefix: &str) -> Ctx {
     }
     Ctx {
         push: DevicePushService::new(Arc::clone(&shared)),
+        admin: UserAdminReadsService::new(Arc::clone(&shared)),
         directory: UsersPushTokenDirectory::new(Arc::clone(&shared)),
         certs: DeviceCertService::new(shared),
         repo,
@@ -473,8 +476,8 @@ async fn the_admin_list_shows_platform_and_app_version() {
         .expect("register");
 
     let devices = ctx
-        .push
-        .list_devices(Some(&ctx.owner))
+        .admin
+        .list_devices(&AdminAuthority::__from_operator(), Some(&ctx.owner))
         .await
         .expect("admin list");
     assert_eq!(devices.len(), 2);
@@ -512,8 +515,8 @@ async fn the_admin_list_shows_platform_and_app_version() {
     assert!(laptop.last_seen_at.is_none());
 
     assert!(
-        ctx.push
-            .list_devices(Some(&ctx.other))
+        ctx.admin
+            .list_devices(&AdminAuthority::__from_operator(), Some(&ctx.other))
             .await
             .expect("admin list")
             .is_empty()

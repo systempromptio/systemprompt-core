@@ -6,7 +6,7 @@
 use anyhow::{Result, anyhow};
 use clap::Args;
 use systemprompt_database::DbPool;
-use systemprompt_files::FileRepository;
+use systemprompt_files::{AdminAuthority, FileAdminReadsService, FileRepository};
 
 use super::types::FileSearchOutput;
 use systemprompt_database::pool_from_handle;
@@ -30,9 +30,11 @@ pub(super) async fn execute_with_pool(args: SearchArgs, pool: &DbPool) -> Result
         return Err(anyhow!("Search query cannot be empty"));
     }
 
-    let service = FileRepository::new(pool);
+    let reads = FileAdminReadsService::new(FileRepository::new(pool));
 
-    let found_files = service.search_by_path(&args.query, args.limit).await?;
+    let found_files = reads
+        .search_by_path(&AdminAuthority::__from_operator(), &args.query, args.limit)
+        .await?;
 
     let total = found_files.len() as i64;
     let files: Vec<FileSummary> = found_files
