@@ -66,6 +66,29 @@ class HiddenConstructors(unittest.TestCase):
         self.write("crates/entry/api/src/routes/gateway/bridge.rs", "fn f(u: UserId) { GatewayPrincipal::__from_kernel(u) }\n")
         self.check(["crates/entry/api/src/routes/gateway/bridge.rs:1"])
 
+    def test_admin_route_proof_in_its_handler_passes(self):
+        self.write("crates/entry/notifications/src/http/devices/mod.rs", "fn f(c: &C) { AdminAuthority::__from_admin_route(&c); }\n")
+        self.check([])
+
+    def test_admin_route_proof_elsewhere_fails(self):
+        self.write("crates/entry/notifications/src/http/admin.rs", "fn f(c: &C) { AdminAuthority::__from_admin_route(&c); }\n")
+        self.check(["crates/entry/notifications/src/http/admin.rs:1"])
+
+    def test_operator_proof_only_under_a_cli_tree(self):
+        call = "fn f() { AdminAuthority::__from_operator(); }\n"
+        self.write("crates/entry/identity/src/cli/users/x.rs", call)
+        self.write("crates/entry/identity/src/http/x.rs", call)
+        self.write("crates/entry/identity/src/cli_evil/x.rs", call)
+        self.check(["crates/entry/identity/src/cli_evil/x.rs:1", "crates/entry/identity/src/http/x.rs:1"])
+
+    def test_system_proof_has_no_owner_yet(self):
+        self.write("crates/app/scheduler/src/jobs/x.rs", "fn f() { AdminAuthority::__from_system(); }\n")
+        self.check(["crates/app/scheduler/src/jobs/x.rs:1"])
+
+    def test_operator_function_pointer_outside_cli_fails(self):
+        self.write("crates/entry/files/src/http/x.rs", "fn f() {\n    let f = AdminAuthority::__from_operator;\n}\n")
+        self.check(["crates/entry/files/src/http/x.rs:2"])
+
     def test_comment_and_string_are_not_calls(self):
         self.write("crates/app/runtime/src/x.rs", "// Admitted::__from_facade(p)\nconst S: &str = \"__from_facade(\";\n")
         self.check([])
