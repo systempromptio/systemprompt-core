@@ -33,7 +33,9 @@ use systemprompt_models::RequestContext;
 use systemprompt_models::auth::UserType;
 use systemprompt_models::execution::ContextExtractionError;
 use systemprompt_runtime::AppContext;
-use systemprompt_test_fixtures::{ensure_test_bootstrap, fixture_config, reservations};
+use systemprompt_test_fixtures::{
+    AppContextSeeds as _, ensure_test_bootstrap, fixture_config, reservations,
+};
 use systemprompt_users::UserRateLimitBucketRepository;
 
 const OWNER: &str = "files-http";

@@ -282,11 +282,9 @@ impl SignIn {
             Ok(session) => Ok(Some(session)),
             Err(SignInFault::Refused) => {
                 let address = &discovered.facts.address;
-                let forgotten = self
-                    .platform
-                    .vault
-                    .forget(address)
-                    .and(self.platform.vault.forget_person(address));
+                let device_forgotten = self.platform.vault.forget(address);
+                let person_forgotten = self.platform.vault.forget_person(address);
+                let forgotten = device_forgotten.and(person_forgotten);
                 self.cell.update(|state| {
                     state.step = SignInStep::Options { paths };
                     state.phase = Phase::Content;
