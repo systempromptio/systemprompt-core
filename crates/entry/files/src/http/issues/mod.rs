@@ -25,9 +25,7 @@ mod views;
 
 use std::sync::Arc;
 
-use axum::Router;
 use axum::http::Method;
-use axum::routing::{get, patch, post};
 use systemprompt_documents::tokens::DocumentLinkTokens;
 use systemprompt_extension::router::{
     ApiBase, BasePath, BodyLimit, RouteLimits, RouteSet, RouteSpec,
@@ -112,15 +110,4 @@ pub fn issues_routes() -> RouteSet {
             ISSUES,
         )
         .build()
-}
-
-pub fn router(state: IssuesState) -> Router {
-    Router::new()
-        .route("/", get(handlers::list).post(handlers::file))
-        .route("/admin", get(admin::list))
-        .route("/admin/{id}", patch(admin::set_status))
-        .route("/{id}", get(handlers::find))
-        .route("/{id}/attachments", post(attachments::declare))
-        .route("/{id}/attachments/{upload_id}", post(attachments::attach))
-        .with_state(state)
 }

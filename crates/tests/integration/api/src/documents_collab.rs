@@ -4,15 +4,14 @@
 use std::sync::Arc;
 
 use anyhow::{Result, bail};
+use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::http::{Method, Request, StatusCode, header};
-use axum::{Extension, Router};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use loro::{Container, ExportMode, LoroDoc, ValueOrContainer};
 use serde_json::{Value, json};
 use systemprompt_database::DbPool;
-use systemprompt_files_entry::http::documents::{DocumentsState, router};
 use systemprompt_governance::authz::{AllowAllHook, SharedAuthzHook, SubjectProviderSet};
 use systemprompt_runtime::AppContext;
 use systemprompt_storage::LocalFileStorage;
@@ -24,22 +23,23 @@ use tower::ServiceExt;
 use uuid::Uuid;
 
 use super::common::{browser_page, request_context, setup_ctx};
+use crate::served_set::ServedDocuments;
 
-async fn fixture() -> Result<(DbPool, Arc<AppContext>, DocumentsState)> {
+async fn fixture() -> Result<(DbPool, Arc<AppContext>, ServedDocuments)> {
     let (pool, ctx) = setup_ctx().await?;
     let state = crate::common::documents_state(&ctx)?;
     Ok((pool, ctx, state))
 }
 
 async fn post(
-    state: &DocumentsState,
+    state: &ServedDocuments,
     user: &AuthedFixture,
     uri: &str,
     body: &Value,
 ) -> Result<(StatusCode, Value)> {
-    let app: Router = browser_page(router(state.clone())).layer(Extension(
-        request_context(user.user_id.as_str()).with_browser_session(),
-    ));
+    let app: Router = browser_page(
+        state.documents(request_context(user.user_id.as_str()).with_browser_session()),
+    );
     let req = Request::builder()
         .method(Method::POST)
         .uri(uri)
@@ -54,7 +54,7 @@ async fn post(
     ))
 }
 
-async fn create_html(state: &DocumentsState, owner: &AuthedFixture) -> Result<String> {
+async fn create_html(state: &ServedDocuments, owner: &AuthedFixture) -> Result<String> {
     let body = json!({
         "template_id": "blank-html",
         "name": format!("page-{}.html", Uuid::new_v4().simple()),

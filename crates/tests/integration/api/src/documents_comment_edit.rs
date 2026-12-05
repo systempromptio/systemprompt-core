@@ -1,14 +1,14 @@
 use anyhow::Result;
+use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::http::{Method, Request, StatusCode, header};
-use axum::{Extension, Router};
 use serde_json::{Value, json};
-use systemprompt_files_entry::http::documents::{DocumentsState, router};
 use systemprompt_test_fixtures::{AuthedFixture, seed_bridge_credential};
 use tower::ServiceExt;
 use uuid::Uuid;
 
 use super::common::{browser_page, request_context, setup_ctx};
+use crate::served_set::ServedDocuments;
 
 async fn send(app: Router, req: Request<Body>) -> Result<(StatusCode, Value)> {
     let resp = app.oneshot(req).await?;
@@ -17,10 +17,8 @@ async fn send(app: Router, req: Request<Body>) -> Result<(StatusCode, Value)> {
     Ok((status, serde_json::from_slice(&body).unwrap_or(Value::Null)))
 }
 
-fn app(state: &DocumentsState, user: &AuthedFixture) -> Router {
-    browser_page(router(state.clone())).layer(Extension(
-        request_context(user.user_id.as_str()).with_browser_session(),
-    ))
+fn app(state: &ServedDocuments, user: &AuthedFixture) -> Router {
+    browser_page(state.documents(request_context(user.user_id.as_str()).with_browser_session()))
 }
 
 fn empty(method: Method, uri: &str) -> Request<Body> {
@@ -41,7 +39,7 @@ fn json_request(method: Method, uri: &str, body: &Value) -> Request<Body> {
 }
 
 struct Doc {
-    state: DocumentsState,
+    state: ServedDocuments,
     owner: AuthedFixture,
     id: String,
     comment: String,

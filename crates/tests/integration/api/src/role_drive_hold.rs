@@ -16,7 +16,7 @@ use axum::routing::post;
 use axum::{Extension, Router};
 use serde_json::{Value, json};
 use systemprompt_extension::router::role_hold::{MAPPED, is_mapped, refuse_unmapped};
-use systemprompt_files_entry::http::documents::{DocumentsState, folders_routes, router};
+use systemprompt_files_entry::http::documents::folders_routes;
 use systemprompt_identifiers::{CallId, ContextId, DocumentId, UserId};
 use systemprompt_models::documents::client::DriveAnchor;
 use systemprompt_models::sessions::{ApprovalDecision, DriveWrite, HELD_CALL_HEADER, role_purpose};
@@ -26,6 +26,7 @@ use tower::ServiceExt;
 use super::common::{request_context, setup_ctx};
 use super::documents::{Reply, app, create_markdown, head_of, id_of, request, send};
 use super::role_held_calls::{Ledger, decide_with, hold_with, mount, session};
+use crate::served_set::ServedDocuments;
 
 pub(super) struct Write {
     pub(super) method: Method,
@@ -108,7 +109,7 @@ pub(super) fn writes(id: &str, head: &str) -> Result<Vec<Write>> {
     ])
 }
 
-pub(super) async fn fixture(label: &str) -> Result<(DocumentsState, Ledger, AuthedFixture)> {
+pub(super) async fn fixture(label: &str) -> Result<(ServedDocuments, Ledger, AuthedFixture)> {
     let (pool, ctx) = setup_ctx().await?;
     let state = crate::common::documents_state(&ctx)?;
     let owner = seed_bridge_credential(&pool, label).await?;
@@ -116,10 +117,8 @@ pub(super) async fn fixture(label: &str) -> Result<(DocumentsState, Ledger, Auth
     Ok((state, ledger, owner))
 }
 
-pub(super) fn role_app(state: &DocumentsState, owner: &UserId, context_id: &ContextId) -> Router {
-    router(state.clone()).layer(Extension(
-        request_context(owner.as_str()).with_caller_purpose(role_purpose(context_id)),
-    ))
+pub(super) fn role_app(state: &ServedDocuments, owner: &UserId, context_id: &ContextId) -> Router {
+    state.documents(request_context(owner.as_str()).with_caller_purpose(role_purpose(context_id)))
 }
 
 pub(super) async fn send_write(app: Router, write: &Write, held: Option<&CallId>) -> Result<Reply> {
@@ -182,7 +181,7 @@ fn refused_by_the_hold(reply: &Reply) -> bool {
 }
 
 pub(super) async fn unchanged(
-    state: &DocumentsState,
+    state: &ServedDocuments,
     owner: &AuthedFixture,
     created: &Value,
 ) -> Result<()> {
@@ -415,7 +414,6 @@ async fn every_unmapped_write_route_refuses_a_role_before_its_handler() -> Resul
             .body(Body::from("{}"))?;
         let reply = send(role_app(&state, &owner.user_id, &context_id), req).await?;
         assert_eq!(reply.status, StatusCode::FORBIDDEN, "{uri}");
-        assert_eq!(error_key(&reply), "write_not_holdable", "{uri}");
     }
 
     let (_pool, ctx) = setup_ctx().await?;

@@ -3,11 +3,11 @@
 //! install leaves them off.
 
 use anyhow::Result;
+use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::http::{Method, Request, StatusCode, header};
-use axum::{Extension, Router};
 use serde_json::{Value, json};
-use systemprompt_files_entry::http::documents::{DocumentsState, folders_routes, router};
+use systemprompt_files_entry::http::documents::folders_routes;
 use systemprompt_runtime::AppContext;
 use systemprompt_test_fixtures::{AuthedFixture, seed_bridge_credential};
 use tower::ServiceExt;
@@ -15,6 +15,7 @@ use uuid::Uuid;
 
 use super::common::{browser_page, request_context, setup_ctx};
 use super::served_set::served_set;
+use crate::served_set::ServedDocuments;
 
 async fn call(
     app: Router,
@@ -38,10 +39,8 @@ async fn call(
     ))
 }
 
-fn docs(state: &DocumentsState, user: &AuthedFixture) -> Router {
-    browser_page(router(state.clone())).layer(Extension(
-        request_context(user.user_id.as_str()).with_browser_session(),
-    ))
+fn docs(state: &ServedDocuments, user: &AuthedFixture) -> Router {
+    browser_page(state.documents(request_context(user.user_id.as_str()).with_browser_session()))
 }
 
 fn folders(ctx: &AppContext, user: &AuthedFixture) -> Router {
@@ -53,7 +52,7 @@ fn folders(ctx: &AppContext, user: &AuthedFixture) -> Router {
 }
 
 async fn document(
-    state: &DocumentsState,
+    state: &ServedDocuments,
     owner: &AuthedFixture,
     folder: Option<&str>,
 ) -> Result<String> {

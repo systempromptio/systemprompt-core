@@ -54,12 +54,10 @@
 //! core-family refusal is what keeps a core path's bearer from it.
 //!
 //! The body-limit check sees only the group-level limit a declaration
-//! carries. A few routes set their own `DefaultBodyLimit` inside their
-//! router, which this module does not see: the document content routes (the
-//! configured `files.documents` limit, `routes/documents/mod.rs`), the bridge
-//! drive routes (the same limit, `routes/documents/drive.rs`) and the upload
-//! part `PUT` (the configured part size plus slack, `routes/uploads/mod.rs`).
-//! They are reviewed at those sites.
+//! carries. The live-page broker sets its own `DefaultBodyLimit` inside its
+//! router, which this module does not see (`files/src/http/live_pages`); it
+//! is reviewed at that site. The document content routes and the upload part
+//! `PUT` declare named body limits their route sets resolve.
 //!
 //! A group its node role does not serve is logged at `info`.
 //!

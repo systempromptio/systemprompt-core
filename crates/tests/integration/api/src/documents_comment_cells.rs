@@ -1,14 +1,14 @@
 use anyhow::Result;
+use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::http::{Method, Request, StatusCode, header};
-use axum::{Extension, Router};
 use serde_json::{Value, json};
-use systemprompt_files_entry::http::documents::{DocumentsState, router};
 use systemprompt_test_fixtures::{AuthedFixture, seed_bridge_credential};
 use tower::ServiceExt;
 use uuid::Uuid;
 
 use super::common::{browser_page, request_context, setup_ctx};
+use crate::served_set::ServedDocuments;
 
 async fn send(app: Router, req: Request<Body>) -> Result<(StatusCode, Value)> {
     let resp = app.oneshot(req).await?;
@@ -17,10 +17,8 @@ async fn send(app: Router, req: Request<Body>) -> Result<(StatusCode, Value)> {
     Ok((status, serde_json::from_slice(&body).unwrap_or(Value::Null)))
 }
 
-fn app(state: &DocumentsState, user: &AuthedFixture) -> Router {
-    browser_page(router(state.clone())).layer(Extension(
-        request_context(user.user_id.as_str()).with_browser_session(),
-    ))
+fn app(state: &ServedDocuments, user: &AuthedFixture) -> Router {
+    browser_page(state.documents(request_context(user.user_id.as_str()).with_browser_session()))
 }
 
 fn json_request(method: Method, uri: &str, body: &Value) -> Request<Body> {
@@ -33,7 +31,7 @@ fn json_request(method: Method, uri: &str, body: &Value) -> Request<Body> {
 }
 
 async fn created(
-    state: &DocumentsState,
+    state: &ServedDocuments,
     owner: &AuthedFixture,
     template: &str,
     name: &str,
@@ -48,7 +46,7 @@ async fn created(
     Ok(created["document"]["id"].as_str().expect("id").to_owned())
 }
 
-async fn first_node(state: &DocumentsState, owner: &AuthedFixture, id: &str) -> Result<String> {
+async fn first_node(state: &ServedDocuments, owner: &AuthedFixture, id: &str) -> Result<String> {
     let req = Request::builder()
         .method(Method::GET)
         .uri(format!("/{id}/read?view=outline"))
@@ -65,7 +63,7 @@ async fn first_node(state: &DocumentsState, owner: &AuthedFixture, id: &str) -> 
 }
 
 async fn comment(
-    state: &DocumentsState,
+    state: &ServedDocuments,
     owner: &AuthedFixture,
     id: &str,
     anchor: Value,

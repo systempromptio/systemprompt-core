@@ -12,7 +12,6 @@ use axum::http::{Method, StatusCode, header};
 use serde_json::Value;
 use systemprompt_database::DbPool;
 use systemprompt_extension::router::role_hold::{MAPPED, ROLE_PROBES, is_mapped};
-use systemprompt_files_entry::http::documents::router;
 use systemprompt_identifiers::{ContextId, UserId};
 use systemprompt_models::sessions::{DriveWrite, ROLE_PURPOSE_PREFIX};
 use systemprompt_test_fixtures::seed_bridge_credential;
@@ -151,9 +150,9 @@ async fn the_role_checks_that_need_no_held_call_refuse_the_check() -> Result<()>
     let mut all = writes(&id_of(&created), &head_of(&created))?;
     let rename = all.swap_remove(1);
 
-    let sessionless = router(state.clone()).layer(axum::Extension(
+    let sessionless = state.documents(
         request_context(owner.user_id.as_str()).with_caller_purpose(ROLE_PURPOSE_PREFIX.to_owned()),
-    ));
+    );
     let reply = check(sessionless, &rename.held).await?;
     assert_eq!(reply.status, StatusCode::FORBIDDEN);
     assert_eq!(error_key(&reply), "approval_other_session");

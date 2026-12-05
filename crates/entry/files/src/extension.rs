@@ -1,13 +1,14 @@
 //! [`FilesHttpExtension`] (`files-http`): the document store's HTTP surface
 //! and the files commands.
 //!
-//! With `http` it contributes the issue route set at `/api/v1/issues` (the
-//! user gate, a user request context, the `issues` rate scope, the
+//! With `http` it contributes the document route set at `/api/v1/documents`,
+//! the upload set at `/api/v1/uploads`, the issue set at `/api/v1/issues`
+//! (the user gate, a user request context, the `issues` rate scope, the
 //! content-and-misc role group), the public-link set at `/s` and the folder
 //! set at `/api/v1/document-folders`, the open
 //! [`DynFilesSurface`](systemprompt_extension::router::DynFilesSurface)
-//! the API mount builds the document and upload routes from (see
-//! [`crate::http`]), the open
+//! the API mount builds the live-page broker from (see [`crate::http`]), the
+//! open
 //! [`DynDriveSurface`](systemprompt_extension::router::DynDriveSurface)
 //! the bridge Drive feed is built from, and the open
 //! [`FilesHttpSettings`](crate::http::FilesHttpSettings) it copies out of the
@@ -16,8 +17,8 @@
 //! read and, after governance, the
 //! [`FilesHttpHost`](crate::http::host::FilesHttpHost): the user provider and
 //! the client-address resolver, withheld when no user provider is provided. The
-//! API keeps their layering: the two-stage token and user gates of
-//! documents and uploads, the policies and the rate limits.
+//! API keeps the live-page broker's layering: the two-stage token and user
+//! gates, the policies and the shared documents rate scope.
 //!
 //! With `cli` it contributes the `core files` group under the kernel's
 //! `core` group, and the operator's `admin documents` group under the
@@ -82,11 +83,12 @@ mod surface {
 
     use systemprompt_manifest::Config;
 
-    use crate::http::documents::folders_routes;
     use crate::http::documents::public_link::public_link_routes;
+    use crate::http::documents::{documents_routes, folders_routes};
     use crate::http::drive::FilesDriveSurface;
     use crate::http::host::files_http_host;
     use crate::http::issues::issues_routes;
+    use crate::http::uploads::uploads_routes;
     use crate::http::{FilesHttpRepositories, FilesHttpSettings, FilesHttpSurface};
 
     pub(super) fn contribute(c: &mut Contributions<'_>) {
@@ -110,7 +112,9 @@ mod surface {
         .provide_sealed_after_governance(files_http_host)
         .routes(issues_routes())
         .routes(public_link_routes())
-        .routes(folders_routes());
+        .routes(folders_routes())
+        .routes(documents_routes())
+        .routes(uploads_routes());
     }
 
     fn repositories(r: &Resolved<'_>) -> Result<Arc<FilesHttpRepositories>, ProvideError> {

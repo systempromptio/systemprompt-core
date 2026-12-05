@@ -68,9 +68,9 @@ pub use decl::{
 pub use fallback::SiteFallback;
 #[cfg(feature = "router")]
 pub use files_surface::{
-    ChargeRefused, ClientIpResolver, DocumentRoutes, DocumentsKernel, DriveSurface,
-    DynDocumentsKernel, DynDriveSurface, DynFilesSurface, DynSubjectCharge, FilesRouteState,
-    FilesRoutes, FilesSurface, FilesSurfaceError, SubjectCharge, TokenGate, TokenGatedRoutes,
+    ChargeRefused, ClientIpResolver, DocumentsKernel, DriveSurface, DynDocumentsKernel,
+    DynDriveSurface, DynFilesSurface, DynSubjectCharge, FilesRouteState, FilesRoutes, FilesSurface,
+    FilesSurfaceError, SubjectCharge, TokenGate, TokenGatedRoutes,
 };
 #[cfg(feature = "router")]
 pub use gateway_decl::GatewayRouteDecl;

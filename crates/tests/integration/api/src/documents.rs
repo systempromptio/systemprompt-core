@@ -7,11 +7,11 @@ use std::sync::Arc;
 use systemprompt_test_fixtures::AppContextSeeds as _;
 
 use anyhow::Result;
+use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::extract::State;
 use axum::http::{HeaderMap, Method, Request, StatusCode, Uri, header};
 use axum::response::IntoResponse;
-use axum::{Extension, Router};
 use base64::Engine;
 use chrono::{DateTime, Utc};
 use serde_json::{Value, json};
@@ -21,7 +21,6 @@ use systemprompt_api::services::static_content::static_files::{
     StaticContentState, serve_static_content,
 };
 use systemprompt_database::DbPool;
-use systemprompt_files_entry::http::documents::{DocumentsState, router};
 use systemprompt_models::RouteClassifier;
 use systemprompt_models::documents::content_hash;
 use systemprompt_runtime::AppContext;
@@ -33,6 +32,7 @@ use tower::ServiceExt;
 use uuid::Uuid;
 
 use super::common::{browser_page, request_context, setup_ctx, setup_drive_ctx};
+use crate::served_set::ServedDocuments;
 
 pub(super) const BOUNDARY: &str = "sp-documents-test-boundary";
 
@@ -60,10 +60,8 @@ pub(super) async fn send(app: Router, req: Request<Body>) -> Result<Reply> {
     })
 }
 
-pub(super) fn app(state: &DocumentsState, user: &AuthedFixture) -> Router {
-    browser_page(router(state.clone())).layer(Extension(
-        request_context(user.user_id.as_str()).with_browser_session(),
-    ))
+pub(super) fn app(state: &ServedDocuments, user: &AuthedFixture) -> Router {
+    browser_page(state.documents(request_context(user.user_id.as_str()).with_browser_session()))
 }
 
 pub(super) fn request(method: Method, uri: &str) -> axum::http::request::Builder {
@@ -77,14 +75,14 @@ pub(super) fn json_request(method: Method, uri: &str, body: &Value) -> Request<B
         .expect("request")
 }
 
-pub(super) async fn fixture() -> Result<(DbPool, Arc<AppContext>, DocumentsState)> {
+pub(super) async fn fixture() -> Result<(DbPool, Arc<AppContext>, ServedDocuments)> {
     let (pool, ctx) = setup_ctx().await?;
     let state = crate::common::documents_state(&ctx)?;
     Ok((pool, ctx, state))
 }
 
 pub(super) async fn create_markdown(
-    state: &DocumentsState,
+    state: &ServedDocuments,
     owner: &AuthedFixture,
 ) -> Result<Value> {
     let body = json!({
@@ -109,7 +107,7 @@ pub(super) fn head_of(created: &Value) -> String {
 }
 
 pub(super) async fn put_content(
-    state: &DocumentsState,
+    state: &ServedDocuments,
     owner: &AuthedFixture,
     id: &str,
     base: &str,
@@ -728,7 +726,6 @@ fn foreign_authority(ctx: &AppContext) -> Result<systemprompt_security::Deployme
 #[tokio::test]
 async fn a_signed_download_link_reads_only_its_document_revision() -> Result<()> {
     use systemprompt_documents::download::{DOWNLOAD_AUDIENCE, DOWNLOAD_TTL, download_purpose};
-    use systemprompt_files_entry::http::documents::with_download_tokens;
     use systemprompt_identifiers::{DocumentId, DocumentRevisionId};
 
     let (pool, ctx, state) = fixture().await?;
@@ -737,7 +734,7 @@ async fn a_signed_download_link_reads_only_its_document_revision() -> Result<()>
     let other = create_markdown(&state, &owner).await?;
     let (id, revision) = (id_of(&created), head_of(&created));
     let purpose = download_purpose(&DocumentId::new(&id), &DocumentRevisionId::new(&revision));
-    let tokenised = with_download_tokens(router(state.clone()), state.clone());
+    let tokenised = state.documents(request_context(owner.user_id.as_str()));
     let fetch = |doc: String, token: String| {
         send(
             tokenised.clone(),
@@ -787,7 +784,7 @@ async fn a_signed_download_link_reads_only_its_document_revision() -> Result<()>
     );
 
     let session = send(
-        with_download_tokens(app(&state, &owner), state.clone()),
+        app(&state, &owner),
         request(Method::GET, &format!("/{id}/content"))
             .body(Body::empty())
             .expect("request"),

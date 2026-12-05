@@ -2,24 +2,23 @@
 //! `/{id}/media` through the documents router.
 
 use anyhow::{Context, Result};
+use axum::Router;
 use axum::body::Body;
 use axum::http::{Method, StatusCode};
-use axum::{Extension, Router};
 use serde_json::json;
-use systemprompt_files_entry::http::documents::DocumentsState;
 use systemprompt_test_fixtures::{AuthedFixture, seed_bridge_credential};
 use tower::ServiceExt;
 
 use super::common::request_context;
 use super::documents::{app, create_markdown, fixture, id_of, json_request, request, send};
 use super::routes_uploads::{PAYLOAD, open};
+use crate::served_set::ServedDocuments;
 
-fn uploads(state: &DocumentsState, user: &AuthedFixture) -> Router {
-    systemprompt_files_entry::http::uploads::router(state.clone())
-        .layer(Extension(request_context(user.user_id.as_str())))
+fn uploads(state: &ServedDocuments, user: &AuthedFixture) -> Router {
+    state.uploads(request_context(user.user_id.as_str()))
 }
 
-async fn completed_blob(state: &DocumentsState, user: &AuthedFixture) -> Result<String> {
+async fn completed_blob(state: &ServedDocuments, user: &AuthedFixture) -> Result<String> {
     let id = open(state, user).await?;
     let put = uploads(state, user)
         .oneshot(

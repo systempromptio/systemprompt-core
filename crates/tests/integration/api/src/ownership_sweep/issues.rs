@@ -1,9 +1,9 @@
 use anyhow::Result;
+use axum::Router;
 use axum::body::Body;
 use axum::http::{Method, Request, StatusCode, header};
-use axum::{Extension, Router};
 use serde_json::json;
-use systemprompt_files_entry::http::issues::router;
+use systemprompt_files_entry::http::issues::issues_routes;
 use systemprompt_identifiers::UserId;
 use systemprompt_models::auth::{AuthenticatedUser, Permission};
 use systemprompt_runtime::AppContext;
@@ -28,8 +28,11 @@ fn as_user(ctx: &AppContext, user: &UserId) -> Router {
         "sweep-reporter@example.invalid".to_owned(),
         vec![Permission::User],
     );
-    router(crate::common::issues_state(ctx).expect("the issue routes build"))
-        .layer(Extension(request_context(user.as_str()).with_user(authed)))
+    crate::served_set::served_set(
+        ctx,
+        issues_routes(),
+        request_context(user.as_str()).with_user(authed),
+    )
 }
 
 impl Fixture for Issues {

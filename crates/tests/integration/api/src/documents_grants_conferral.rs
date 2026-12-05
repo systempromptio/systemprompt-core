@@ -15,7 +15,6 @@ use axum::body::Body;
 use axum::http::{Method, Request, StatusCode, header};
 use systemprompt_extension::reserved::InstallConferral;
 use systemprompt_extension::{ProvideError, Resolved};
-use systemprompt_files_entry::http::documents::{DocumentsState, router};
 use systemprompt_identifiers::{AgentName, DocumentId, TraceId, UserId};
 use systemprompt_models::document_grants::{
     ConferredShare, DocumentGrantTarget, DocumentGrants, DocumentGrantsError, GrantCaller,
@@ -33,6 +32,7 @@ use uuid::Uuid;
 
 use super::common::{documents_state, edge_view, request_context};
 use super::documents::{create_markdown, id_of};
+use crate::served_set::ServedDocuments;
 
 #[derive(Clone, Debug)]
 struct MemberGrants(Arc<dyn DocumentGrants>);
@@ -48,7 +48,7 @@ fn member() -> Probe {
 
 struct Instance {
     ctx: Arc<AppContext>,
-    state: DocumentsState,
+    state: ServedDocuments,
     grants: Arc<dyn DocumentGrants>,
 }
 
@@ -213,9 +213,7 @@ async fn list_status(at: &Instance, owner: &AuthedFixture, cookie: bool) -> Resu
     if cookie {
         ctx = ctx.with_cookie_transport();
     }
-    let app = router(at.state.clone())
-        .layer(Extension(ctx))
-        .layer(Extension(edge_view(&at.ctx)));
+    let app = at.state.documents(ctx).layer(Extension(edge_view(&at.ctx)));
     let request = Request::builder()
         .method(Method::GET)
         .uri(format!("/{}/grants", id.as_str()))

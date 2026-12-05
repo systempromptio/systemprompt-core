@@ -1,18 +1,17 @@
 use anyhow::Result;
+use axum::Router;
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
-use axum::{Extension, Router};
-use systemprompt_files_entry::http::documents::DocumentsState;
-use systemprompt_files_entry::http::uploads::router;
 use systemprompt_test_fixtures::{AuthedFixture, seed_bridge_credential};
 
 use super::engine::{Fixture, get, sweep};
 use super::table::Family;
 use crate::common::{request_context, setup_ctx};
 use crate::routes_uploads::open;
+use crate::served_set::ServedDocuments;
 
 struct Uploads {
-    state: DocumentsState,
+    state: ServedDocuments,
     owner: AuthedFixture,
     stranger: AuthedFixture,
     id: String,
@@ -21,11 +20,13 @@ struct Uploads {
 
 impl Fixture for Uploads {
     fn owner(&self) -> Router {
-        router(self.state.clone()).layer(Extension(request_context(self.owner.user_id.as_str())))
+        self.state
+            .uploads(request_context(self.owner.user_id.as_str()))
     }
 
     fn stranger(&self) -> Router {
-        router(self.state.clone()).layer(Extension(request_context(self.stranger.user_id.as_str())))
+        self.state
+            .uploads(request_context(self.stranger.user_id.as_str()))
     }
 
     fn resource(&self) -> &str {

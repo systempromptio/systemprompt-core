@@ -4,9 +4,9 @@
 use std::sync::Arc;
 
 use anyhow::Result;
+use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::http::{Method, Request, StatusCode, header};
-use axum::{Extension, Router};
 use serde_json::{Value, json};
 use systemprompt_documents::mcp::{
     DocumentsMcpConfig, DocumentsMcpTools, ReadHandler, refusal_result,
@@ -14,7 +14,6 @@ use systemprompt_documents::mcp::{
 use systemprompt_documents::views::{NodeRange, ReadInput, ReadView};
 use systemprompt_extension::DynNotificationInbox;
 use systemprompt_extension::mcp::{McpToolHandler, REFUSAL_CLASS_KEY};
-use systemprompt_files_entry::http::documents::{DocumentsState, router};
 use systemprompt_identifiers::{
     DocumentId, DocumentNodeId, DocumentRevisionId, McpExecutionId, McpServerId, UserId,
 };
@@ -25,6 +24,7 @@ use tower::ServiceExt;
 use uuid::Uuid;
 
 use super::common::{browser_page, request_context, setup_ctx};
+use crate::served_set::ServedDocuments;
 
 async fn send(app: Router, req: Request<Body>) -> Result<(StatusCode, Value)> {
     let resp = app.oneshot(req).await?;
@@ -137,7 +137,7 @@ fn cases(document: &str, base: &str, node: &str) -> Vec<Case> {
     out
 }
 
-async fn create(state: &DocumentsState, owner: &AuthedFixture) -> Result<(String, String)> {
+async fn create(state: &ServedDocuments, owner: &AuthedFixture) -> Result<(String, String)> {
     let body = json!({
         "template_id": "blank-markdown",
         "name": format!("parity-{}.md", Uuid::new_v4().simple()),
@@ -156,10 +156,8 @@ async fn create(state: &DocumentsState, owner: &AuthedFixture) -> Result<(String
     ))
 }
 
-fn rest(state: &DocumentsState, user: &AuthedFixture) -> Router {
-    browser_page(router(state.clone())).layer(Extension(
-        request_context(user.user_id.as_str()).with_browser_session(),
-    ))
+fn rest(state: &ServedDocuments, user: &AuthedFixture) -> Router {
+    browser_page(state.documents(request_context(user.user_id.as_str()).with_browser_session()))
 }
 
 fn first_node(read: &Value) -> String {
