@@ -16,8 +16,10 @@ User-policy handler modules are found two ways:
   defining `fn handler`, preferring the one whose path names the module
   segments;
 * the routers `crates/entry/api` mounts with `AuthzPolicy::user()` or
-  `AuthzPolicy::authenticated()` through `declare`/`RouteProtection`
-  (`USER_ROUTERS` below, each with the mount that makes it user-policy).
+  `AuthzPolicy::authenticated()` through `declare`/`RouteProtection`, and the
+  member route sets declared under `AuthzPolicy::authenticated()`
+  (`USER_ROUTERS` below, each with the declaration that makes it
+  user-policy).
 
 In those modules a finding is a call to a method in `ID_ONLY` or any name
 ending in `AdminRepository`. A user-directory read (`find_by_id` on
@@ -47,9 +49,9 @@ USER_ROUTERS = (
     ("crates/entry/identity/src/http/oauth/endpoints/userinfo.rs", "oauth_mount.rs: authenticated router"),
     ("crates/entry/identity/src/http/oauth/endpoints/revoke.rs", "oauth_mount.rs: revocation router"),
     ("crates/entry/identity/src/http/users", "oauth_mount.rs mount_sessions: AuthzPolicy::user()"),
-    ("crates/entry/agent/src/http/stream", "protocol/stream.rs: STREAM_BASE under AuthzPolicy::user()"),
-    ("crates/entry/agent/src/http/webhook", "protocol/agent.rs: WEBHOOK under AuthzPolicy::authenticated()"),
-    ("crates/entry/mcp/src/http/executions.rs", "protocol/mcp.rs: executions under AuthzPolicy::authenticated()"),
+    ("crates/entry/agent/src/http/stream", "stream_routes: STREAM_BASE under AuthzPolicy::user()"),
+    ("crates/entry/agent/src/http/webhook", "webhook_routes: WEBHOOK under AuthzPolicy::authenticated()"),
+    ("crates/entry/mcp/src/http/executions.rs", "executions_routes: under AuthzPolicy::authenticated()"),
 )
 
 ROUTE = re.compile(

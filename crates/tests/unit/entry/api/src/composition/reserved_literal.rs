@@ -139,7 +139,7 @@ async fn mounted(routes: Vec<AdmittedRouteSet>) -> Result<Router, MountError> {
         },
         &layers().await,
         &|_| true,
-        &|router| router,
+        &|_, router| router,
     )
 }
 

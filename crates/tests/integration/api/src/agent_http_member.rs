@@ -9,7 +9,8 @@
 //!
 //! The webhook is limited under its own `webhook` scope (200 per second per
 //! caller, times the profile burst multiplier): past the budget it refuses
-//! with 429.
+//! with 429. Its three routes share that one budget, so requests spread across
+//! `/a2a` and `/agui` are refused once their sum passes it.
 //!
 //! With the member disabled the exact registry reservation answers 404 ahead
 //! of the A2A proxy's `/{service_name}` route, so it never reaches the proxy's
@@ -34,6 +35,8 @@ use systemprompt_test_fixtures::{
 use tower::ServiceExt;
 
 const WEBHOOK: &str = "/api/v1/webhook/broadcast";
+const WEBHOOK_A2A: &str = "/api/v1/webhook/a2a";
+const WEBHOOK_AGUI: &str = "/api/v1/webhook/agui";
 const STREAM: &str = "/api/v1/stream/contexts";
 const CARDS: &str = "/.well-known/agent-cards";
 const REGISTRY: &str = "/api/v1/agents/registry";
@@ -194,6 +197,41 @@ async fn the_webhook_refuses_past_its_rate_budget() -> Result<()> {
     assert!(
         refused > 0,
         "the webhook scope refuses a caller past its 200-request budget"
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn the_webhook_routes_share_one_rate_budget() -> Result<()> {
+    let (pool, app) = node_limited(
+        &[],
+        RateLimitsConfig {
+            burst_multiplier: 1,
+            disabled: false,
+            ..RateLimitsConfig::testing()
+        },
+    )
+    .await?;
+    let user = seed_bridge_credential(&pool, "agent-http-webhook-shared").await?;
+    let spread = futures::future::join_all((0..300).map(|index| {
+        let uri = if index % 2 == 0 {
+            WEBHOOK_A2A
+        } else {
+            WEBHOOK_AGUI
+        };
+        status(&app, Method::POST, uri, Some(&user.jwt))
+    }))
+    .await;
+    let mut refused = 0_usize;
+    for outcome in spread {
+        if outcome? == StatusCode::TOO_MANY_REQUESTS {
+            refused += 1;
+        }
+    }
+    assert!(
+        refused > 0,
+        "150 requests at each of two webhook routes pass a 200-request budget only when each \
+         route keeps its own bucket"
     );
     Ok(())
 }

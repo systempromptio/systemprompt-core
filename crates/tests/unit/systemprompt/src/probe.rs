@@ -99,6 +99,43 @@ pub(crate) fn reservation_owners() -> BTreeSet<&'static str> {
         .collect()
 }
 
+/// The hand-mounted paths whose reservation moved from the kernel to the member
+/// that serves them, longest prefix first when two match.
+pub(crate) const OWNER_MOVES: &[(&str, &str)] = &[
+    ("/api/public/gateway", "gateway-http"),
+    ("/api/v1/admin/api-keys", "identity-http"),
+    ("/api/v1/consumer", "marketplace-http"),
+    ("/api/v1/consumer-devices", "marketplace-http"),
+    ("/api/v1/core/oauth", "identity-http"),
+    ("/api/v1/core/sso", "identity-http"),
+    ("/api/v1/core/users", "identity-http"),
+    ("/api/v1/document-folders", "files-http"),
+    ("/api/v1/documents", "files-http"),
+    ("/api/v1/internal/links", "documents"),
+    ("/api/v1/issues", "files-http"),
+    ("/api/v1/mcp/executions", "mcp-http"),
+    ("/api/v1/stream", "agent-http"),
+    ("/api/v1/sync", "cloud"),
+    ("/api/v1/uploads", "files-http"),
+    ("/api/v1/webhook", "agent-http"),
+    ("/auth/link-passkey", "identity-http"),
+    ("/s", "files-http"),
+    ("/v1", "gateway-http"),
+    ("/v1/auth/bridge", "identity-http"),
+    ("/v1/bridge/drive", "files-http"),
+];
+
+pub(crate) fn moved_owner(path: &str) -> Option<&'static str> {
+    OWNER_MOVES
+        .iter()
+        .filter(|(prefix, _)| {
+            path.strip_prefix(prefix)
+                .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+        })
+        .max_by_key(|(prefix, _)| prefix.len())
+        .map(|(_, member)| *member)
+}
+
 pub(crate) fn core_owner(owner: &str) -> Option<&'static str> {
     reservation_owners()
         .into_iter()

@@ -1,19 +1,22 @@
 //! [`AgentHttpExtension`] (`agent-http`): the agent conversation route sets
 //! and the agent, context and artifact commands.
 //!
-//! With `http` it contributes four route sets in the agent role group (see
-//! [`crate::http`]): `/api/v1/core/{contexts,tasks,artifacts}` behind the
-//! user gate with a user request context under the `contexts`, `tasks` and
-//! `artifacts` rate-limit scopes, and `GET /api/v1/agents/registry` behind
-//! the public gate with a public request context under `agent_registry`. Each
+//! With `http` it contributes six route sets (see [`crate::http`]):
+//! `/api/v1/core/{contexts,tasks,artifacts}` behind the user gate with a user
+//! request context under the `contexts`, `tasks` and `artifacts` rate-limit
+//! scopes, `GET /api/v1/agents/registry` behind the public gate with a public
+//! request context under `agent_registry`, and the webhook broadcasts at
+//! `/api/v1/webhook` (authenticated, `webhook`), all in the agent role group;
+//! and the SSE streams at `/api/v1/stream` (user, `stream`) in the
+//! MCP-and-stream role group. Each
 //! set's shape equals the reference composition's conferral for `agent-http`
 //! at its base. It provides the [`ContextEventPublisher`] its handlers
 //! publish through, built here from the kernel's event router so route state
 //! never holds the router, and requires the open `Arc<AgentCardSite>` the
 //! `agent` member provides. It provides the open
 //! [`AgentSurface`](systemprompt_extension::router::AgentSurface) the API
-//! mounts the webhook broadcasts, the SSE streams and the well-known agent
-//! cards through; the [`StreamFeeds`](crate::http::stream::StreamFeeds) those
+//! mounts the well-known agent cards through; the
+//! [`StreamFeeds`](crate::http::stream::StreamFeeds) the
 //! streams subscribe through **sealed** (only its own route state reads it);
 //! the chat-platform messaging dispatcher **sealed**, built here from the
 //! host's authz hook cell, signing keys, issuer and agent dispatch cell, which
@@ -100,7 +103,8 @@ mod routes {
     use systemprompt_users::UserRepository;
 
     use crate::a2a_server::serve::HostedAgentServer;
-    use crate::http::stream::StreamFeeds;
+    use crate::http::stream::{StreamFeeds, stream_routes};
+    use crate::http::webhook::webhook_routes;
     use crate::http::{
         AgentHttpSurface, ContextEventPublisher, artifacts_routes, contexts_routes,
         registry_routes, tasks_routes,
@@ -138,7 +142,9 @@ mod routes {
         .routes(contexts_routes())
         .routes(tasks_routes())
         .routes(artifacts_routes())
-        .routes(registry_routes());
+        .routes(registry_routes())
+        .routes(webhook_routes())
+        .routes(stream_routes());
     }
 
     fn messaging_dispatcher(

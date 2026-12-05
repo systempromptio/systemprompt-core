@@ -5,7 +5,7 @@
 
 use systemprompt_extension::{LoaderError, ProtectionLayer, RouteGroup};
 
-use systemprompt_extension::router::{Allowance, BasePath, BaseRef, RouteMethod};
+use systemprompt_extension::router::{Allowance, BasePath, BaseRef, NamedBodyLimit, RouteMethod};
 use systemprompt_identifiers::ExtensionId;
 use systemprompt_provider_contracts::MissingDependency;
 
@@ -89,6 +89,18 @@ pub enum MountError {
     #[error("gateway route {path} lies outside its claimed gateway path {claimed}")]
     GatewayRouteOutsideClaim { path: String, claimed: &'static str },
 
+    #[error(
+        "gateway route of {owner} selects a protection layer, token gate or response contract, \
+         or declares a named body limit or the unthrottled rate without core standing"
+    )]
+    GatewayRouteSelection { owner: ExtensionId },
+
+    #[error(
+        "gateway route of {owner} declares at the own-prefixes claim, which the kernel refuses \
+         until the gateway can confine and verify such a route"
+    )]
+    OwnPrefixesRefused { owner: ExtensionId },
+
     #[error("service nested at {base:?} by {owner}, which holds no plain install standing there")]
     ServiceNotAdmitted { base: BasePath, owner: ExtensionId },
 
@@ -111,6 +123,33 @@ pub enum MountError {
         declared: usize,
         ceiling: usize,
     },
+
+    #[error(
+        "route set at {base:?} of {owner} selects a protection layer, token gate, response \
+         contract, named body limit or the unthrottled rate, which only a core member may select"
+    )]
+    SelectionByInstall { base: BasePath, owner: ExtensionId },
+
+    #[error(
+        "route set at {base:?} of {owner} selects a protection layer, token gate, response \
+         contract, named body limit or the unthrottled rate at a base it does not hold"
+    )]
+    SelectionOnUnownedBase { base: BasePath, owner: ExtensionId },
+
+    #[error(
+        "route set at {base:?} of {owner} declares a token gate that a route's handler-verified \
+         policy does not name"
+    )]
+    TokenGateMismatch { base: BasePath, owner: ExtensionId },
+
+    #[error("route {path} declares a token gate the set's state does not build")]
+    TokenGateUnbound { path: String },
+
+    #[error("route {path} declares a response contract the set's state does not build")]
+    ContractUnbound { path: String },
+
+    #[error("route {path} declares the {limit:?} body limit, which its set does not resolve")]
+    NamedBodyLimitUnresolved { limit: NamedBodyLimit, path: String },
 
     #[error("dependency resolution failed")]
     Resolve(#[from] MissingDependency),

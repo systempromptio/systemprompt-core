@@ -1,8 +1,9 @@
 //! The reservation mechanism and the kernel's own rows.
 //!
-//! The rows are the reserved paths, built-in gateway prefixes, the kernel's
-//! CLI paths and privileged shape, the conferral vocabulary and the
-//! host-sealed seeds an install may read.
+//! The rows are the reserved paths, the built-in gateway prefixes (the
+//! composition writes the member that holds each), the kernel's CLI paths and
+//! privileged shape, the conferral vocabulary and the host-sealed seeds an
+//! install may read.
 //!
 //! A reservation row names its holder by extension id. The kernel's own rows
 //! are held by [`KERNEL_OWNER`] and live here; every row a core member holds
@@ -51,6 +52,21 @@ pub use table::{ReservationError, ReservationParts, Reservations};
 pub const WEB_ROOT_BASE_PATH: &str = "/";
 
 pub const KERNEL_OWNER: &str = "kernel";
+
+/// A built-in gateway prefix and the core member that holds it; the
+/// composition writes one row per prefix of [`BUILTIN_GATEWAY_PREFIXES`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct GatewayPrefix {
+    pub owner: &'static str,
+    pub prefix: &'static str,
+}
+
+impl GatewayPrefix {
+    #[must_use]
+    pub const fn new(owner: &'static str, prefix: &'static str) -> Self {
+        Self { owner, prefix }
+    }
+}
 
 /// How far a [`ReservedPath`] extends.
 ///
@@ -123,28 +139,18 @@ pub const KERNEL_PATHS: &[ReservedPath] = &[
     kernel(ApiPaths::LEGACY_USERS_BASE, ReservedReach::Prefix),
     kernel(ApiPaths::AGENTS_BASE, ReservedReach::Prefix),
     kernel(ApiPaths::MCP_BASE, ReservedReach::Prefix),
-    kernel(ApiPaths::STREAM_BASE, ReservedReach::Prefix),
     kernel(ApiPaths::LEGACY_FILES_BASE, ReservedReach::Prefix),
     kernel(ApiPaths::SCHEDULER_BASE, ReservedReach::Prefix),
     kernel(ApiPaths::CORE_BASE, ReservedReach::Prefix),
     kernel(ApiPaths::ADMIN_BASE, ReservedReach::Prefix),
-    kernel(ApiPaths::DOCUMENTS, ReservedReach::Prefix),
-    kernel(ApiPaths::DOCUMENT_FOLDERS, ReservedReach::Prefix),
-    kernel(ApiPaths::UPLOADS, ReservedReach::Prefix),
     kernel(ApiPaths::INTERNAL_BASE, ReservedReach::Prefix),
-    kernel(ApiPaths::ISSUES, ReservedReach::Prefix),
-    kernel(ApiPaths::SYNC_BASE, ReservedReach::Prefix),
-    kernel(ApiPaths::WEBHOOK, ReservedReach::Prefix),
     kernel(ApiPaths::HEALTH, ReservedReach::Prefix),
-    kernel(ApiPaths::CONSUMER_BASE, ReservedReach::Prefix),
-    kernel(ApiPaths::GATEWAY_PUBLIC_BASE, ReservedReach::Prefix),
     kernel(ApiPaths::GATEWAY_BASE, ReservedReach::Subtree),
     kernel(ApiPaths::WELLKNOWN_BASE, ReservedReach::Prefix),
     kernel(WEB_ROOT_BASE_PATH, ReservedReach::Exact),
     kernel(ApiPaths::HEALTH_ROOT, ReservedReach::Exact),
     kernel(ApiPaths::LIVEZ, ReservedReach::Exact),
     kernel(ApiPaths::READYZ, ReservedReach::Exact),
-    kernel(ApiPaths::AUTH_LINK_PASSKEY, ReservedReach::Exact),
 ];
 
 pub const BUILTIN_GATEWAY_PREFIXES: &[&str; 33] = &[

@@ -38,6 +38,9 @@ pub enum ContextKind {
 
 /// The per-second budget a rate limit draws: a named profile rate or a
 /// fixed rate.
+///
+/// `Unthrottled` mounts no limiter: a core member's set may declare it for a
+/// route that runs without one, and admission refuses it in an install's set.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RateBudget {
     OauthPublic,
@@ -56,6 +59,7 @@ pub enum RateBudget {
     Gateway,
     BridgeAuth,
     PerSecond(u64),
+    Unthrottled,
 }
 
 impl RateBudget {
@@ -78,6 +82,7 @@ impl RateBudget {
             Self::Gateway => config.gateway_per_second,
             Self::BridgeAuth => config.bridge_auth_per_second,
             Self::PerSecond(per_second) => per_second,
+            Self::Unthrottled => u64::MAX,
         }
     }
 }
@@ -99,6 +104,16 @@ impl RateLimit {
             budget,
             bearer_window: false,
         }
+    }
+
+    #[must_use]
+    pub const fn unthrottled() -> Self {
+        Self::new("-", RateBudget::Unthrottled)
+    }
+
+    #[must_use]
+    pub const fn is_unthrottled(self) -> bool {
+        matches!(self.budget, RateBudget::Unthrottled)
     }
 
     #[must_use]
@@ -136,7 +151,7 @@ pub enum RouteGroup {
 }
 
 /// Everything the host applies around a router before mounting it.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RouteProtection {
     pub policy: AuthzPolicy,
     pub context: ContextKind,

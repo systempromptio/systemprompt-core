@@ -21,8 +21,9 @@
 use systemprompt_provider_contracts::{Dependencies, DependencyProvider};
 
 use super::{
-    ConferralName, InstallConferral, InstallProvider, KERNEL_CLI_PATHS, KERNEL_OWNER, KERNEL_PATHS,
-    KERNEL_SHAPES, PrivilegedShape, ReservedCliPath, ReservedPath, SealedConferral,
+    ConferralName, GatewayPrefix, InstallConferral, InstallProvider, KERNEL_CLI_PATHS,
+    KERNEL_OWNER, KERNEL_PATHS, KERNEL_SHAPES, PrivilegedShape, ReservedCliPath, ReservedPath,
+    SealedConferral,
 };
 use crate::cli::KernelGrant;
 
@@ -44,6 +45,7 @@ pub struct ReservationParts {
     pub paths: &'static [ReservedPath],
     pub shapes: &'static [PrivilegedShape],
     pub cli: &'static [ReservedCliPath],
+    pub gateway_prefixes: &'static [GatewayPrefix],
     pub conferrals: &'static [SealedConferral],
     pub install_providers: &'static [InstallProvider],
     pub core_ids: &'static [&'static str],
@@ -92,6 +94,19 @@ impl Reservations {
 
     pub fn cli(self) -> impl Iterator<Item = &'static ReservedCliPath> {
         KERNEL_CLI_PATHS.iter().chain(self.parts.cli)
+    }
+
+    pub fn gateway_prefixes(self) -> impl Iterator<Item = &'static GatewayPrefix> {
+        self.parts.gateway_prefixes.iter()
+    }
+
+    #[must_use]
+    pub fn gateway_prefix_owner(self, prefix: &str) -> Option<&'static str> {
+        self.parts
+            .gateway_prefixes
+            .iter()
+            .find(|row| row.prefix == prefix)
+            .map(|row| row.owner)
     }
 
     pub fn conferrals(self) -> impl Iterator<Item = &'static SealedConferral> {

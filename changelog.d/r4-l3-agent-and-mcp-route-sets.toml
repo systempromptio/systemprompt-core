@@ -1,0 +1,24 @@
+[root]
+section = "Breaking"
+area = "Routes"
+text = "The webhook broadcasts (`/api/v1/webhook`), the agent event streams (`/api/v1/stream`) and the MCP tool-execution lookup (`/api/v1/mcp/executions/{id}`) are route sets of the `agent-http` and `mcp-http` members, admitted and re-checked with the composition, with the same policy, context, rate scope and role group as before. `/api/v1/webhook` and `/api/v1/stream` are reserved to `agent-http`, and `/api/v1/mcp/executions` to `mcp-http`, in every build. Migrate: drop `McpSurface`; build the routes from `systemprompt_agent_entry::http::{webhook::webhook_routes, stream::stream_routes}` and `systemprompt_mcp_entry::http::executions_routes`."
+
+[[crate]]
+name = "systemprompt-extension"
+section = "Breaking"
+text = "Removed `router::{McpSurface, DynMcpSurface, McpRoutes}`. `AgentSurfaceRoutes` carries only `agent_cards`. `ApiBase` gains `Stream` and `McpExecutions`. `reserved::KERNEL_PATHS` no longer holds `/api/v1/webhook` or `/api/v1/stream`."
+
+[[crate]]
+name = "systemprompt-api"
+section = "Breaking"
+text = "Removed `services::server::routes::WEBHOOK_RATE`. The MCP proxy is mounted whenever the MCP backends are provided."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Added"
+text = "`ApiPaths::MCP_EXECUTIONS`."
+
+[[crate]]
+name = "systemprompt"
+section = "Changed"
+text = "The reference composition reserves `/api/v1/webhook` and `/api/v1/stream` to `agent-http` and `/api/v1/mcp/executions` to `mcp-http`, with a privileged shape for each."

@@ -1,0 +1,52 @@
+//! The re-check of what a route set selects beyond its per-route specs: only a
+//! core member selects a protection layer, token gate, response contract,
+//! named body limit or the unthrottled rate; any of them only at a base it
+//! holds (`holds_base`: the most specific reserved row covering the base is
+//! its own); and a token gate only over routes whose handler-verified policy
+//! names the gate's verifier.
+//!
+//! Copyright (c) systemprompt.io — Business Source License 1.1.
+//! See <https://systemprompt.io> for licensing details.
+
+use systemprompt_extension::StandingTag;
+use systemprompt_extension::admitted::AdmittedRouteSet;
+use systemprompt_extension::reserved::Reservations;
+use systemprompt_extension::router::{BasePath, holds_base};
+
+use crate::services::middleware::MountError;
+
+pub(super) fn recheck_selection(
+    table: Reservations,
+    admitted: &AdmittedRouteSet,
+    base: BasePath,
+) -> Result<(), MountError> {
+    let set = &admitted.set;
+    if !set.selects_core_only() {
+        return Ok(());
+    }
+    let owner = || admitted.owner.clone();
+    if admitted.standing != StandingTag::Core {
+        return Err(MountError::SelectionByInstall {
+            base,
+            owner: owner(),
+        });
+    }
+    if !holds_base(table, base.path(), admitted.owner.as_str()) {
+        return Err(MountError::SelectionOnUnownedBase {
+            base,
+            owner: owner(),
+        });
+    }
+    if let Some(gate) = set.token_gate()
+        && set
+            .defs()
+            .iter()
+            .any(|def| def.spec.policy.handler_verifier() != Some(gate.verifier))
+    {
+        return Err(MountError::TokenGateMismatch {
+            base,
+            owner: owner(),
+        });
+    }
+    Ok(())
+}

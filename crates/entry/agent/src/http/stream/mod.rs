@@ -4,9 +4,11 @@
 //! Each route opens a per-user SSE connection through the member's
 //! [`StreamFeeds`]: the feed registers the connection (with a per-user cap)
 //! and returns the [`ConnectionGuard`] a [`StreamWithGuard`] holds, so the
-//! connection deregisters on drop; the response emits keep-alive frames. The
-//! API mounts the router at `/api/v1/stream` behind the user gate with a user
-//! request context under the `stream` rate scope.
+//! connection deregisters on drop; the response emits keep-alive frames.
+//! [`stream_routes`] is the route set the `agent-http` member contributes at
+//! `/api/v1/stream`: the user gate, a user request context, the `stream` rate
+//! scope and budget and the default body limit, in the MCP-and-stream role
+//! group.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -17,12 +19,19 @@ use std::sync::Arc;
 
 use axum::Router;
 use axum::extract::{Extension, State};
+use axum::http::Method;
 use axum::response::sse::Sse;
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use systemprompt_agent::services::ContextProviderService;
 use systemprompt_events::{ConnectionGuard, EventSender, ToSse, standard_keep_alive};
-use systemprompt_extension::router::subscription_refused;
+use systemprompt_extension::router::{
+    ApiBase, BasePath, BodyLimit, RouteLimits, RouteSet, RouteSpec, subscription_refused,
+};
+use systemprompt_extension::{
+    AuthzPolicy, ContextKind, FromState, MissingDependency, RateBudget, RateLimit, Resolved,
+    RouteGroup,
+};
 use systemprompt_identifiers::{ConnectionId, UserId};
 use systemprompt_models::RequestContext;
 use tokio::sync::mpsc;
@@ -33,13 +42,50 @@ mod feeds;
 
 pub use feeds::StreamFeeds;
 
+use super::AgentHttpState;
+
 const STREAM_BUFFER: usize = 1024;
+
+const STREAM: RouteSpec = RouteSpec::new(
+    AuthzPolicy::user(),
+    ContextKind::User,
+    RouteLimits {
+        rate: RateLimit::new("stream", RateBudget::Stream),
+        body: BodyLimit::Default,
+    },
+);
 
 /// Router-scoped state of the stream routes.
 #[derive(Clone, Debug)]
 pub struct StreamState {
     pub contexts: Arc<ContextProviderService>,
     pub feeds: Arc<StreamFeeds>,
+}
+
+impl FromState for StreamState {
+    fn from_state(r: &Resolved<'_>) -> Result<Self, MissingDependency> {
+        let http = AgentHttpState::from_state(r)?;
+        Ok(Self {
+            contexts: Arc::new(ContextProviderService::new(
+                http.repositories.contexts.clone(),
+            )),
+            feeds: r.get::<Arc<StreamFeeds>>()?,
+        })
+    }
+}
+
+#[must_use]
+pub fn stream_routes() -> RouteSet {
+    RouteSet::at::<StreamState>(BasePath::Api(ApiBase::Stream), RouteGroup::McpAndStream)
+        .route(
+            Method::GET,
+            "/contexts",
+            contexts::stream_context_state,
+            STREAM,
+        )
+        .route(Method::GET, "/agui", stream_agui_events, STREAM)
+        .route(Method::GET, "/a2a", stream_a2a_events, STREAM)
+        .build()
 }
 
 pub fn router(state: StreamState) -> Router {

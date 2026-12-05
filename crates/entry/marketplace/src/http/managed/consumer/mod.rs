@@ -9,7 +9,7 @@ mod error;
 
 pub use authorization::instance_serves;
 
-use axum::extract::{DefaultBodyLimit, Path, State};
+use axum::extract::{Path, State};
 use axum::http::HeaderMap;
 use axum::routing::{get, post};
 use axum::{Json, Router};
@@ -37,7 +37,6 @@ pub fn router() -> Router<ManagedConsumerState> {
             ApiPaths::api_v1_relative(ApiPaths::CONSUMER_SESSION_BINDINGS),
             post(bind_session),
         )
-        .layer(DefaultBodyLimit::max(1024 * 1024))
 }
 
 async fn receipt(

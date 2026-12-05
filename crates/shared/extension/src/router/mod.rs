@@ -26,10 +26,13 @@ mod base_ref;
 mod body;
 #[cfg(feature = "router")]
 mod capability;
+mod decl;
 #[cfg(feature = "router")]
 mod fallback;
 #[cfg(feature = "router")]
 mod files_surface;
+#[cfg(feature = "router")]
+mod gateway_decl;
 mod gateway_def;
 #[cfg(feature = "router")]
 mod gateway_surface;
@@ -60,6 +63,7 @@ pub use base_ref::{BaseRef, GatewayPath};
 pub use body::{BodyReadError, read_body_bounded, read_request_bounded};
 #[cfg(feature = "router")]
 pub use capability::{IntoApiError, capability_response};
+pub use decl::{BuildFeature, NamedBodyLimit, ResponseContract, RouteCondition, TokenGateDecl};
 #[cfg(feature = "router")]
 pub use fallback::SiteFallback;
 #[cfg(feature = "router")]
@@ -69,7 +73,9 @@ pub use files_surface::{
     FilesRouteState, FilesRoutes, FilesSurface, FilesSurfaceError, SubjectCharge, TokenGate,
     TokenGatedRoutes,
 };
-pub use gateway_def::{GatewayDefRefusal, refused_gateway_def};
+#[cfg(feature = "router")]
+pub use gateway_decl::GatewayRouteDecl;
+pub use gateway_def::{GatewayDefRefusal, refused_gateway_def, refused_own_prefix_def};
 #[cfg(feature = "router")]
 pub use gateway_surface::{
     DynGatewayKeyPurposes, DynGatewayOperations, DynGatewaySurface, GatewayKeyPurposes,
@@ -88,8 +94,8 @@ pub use negotiation::{
     AcceptedFormat, AcceptedMediaType, content_negotiation_middleware, parse_accept_header,
 };
 pub use overlap::{
-    RouteOverlap, first_overlap, full_path, path_covers, refused_reservation, reserved_answering,
-    reserved_below, shadows_reserved_literal,
+    RouteOverlap, first_overlap, full_path, holds_base, path_covers, refused_reservation,
+    reserved_answering, reserved_below, shadows_reserved_literal,
 };
 pub use principal::{
     DeviceCredentials, DynDeviceCredentials, DynPersonalCredentialNames, GatewayPrincipal,
@@ -101,7 +107,7 @@ pub use proxy_backend::{
     ProxyBackendError, ProxyBackendResolver, ProxyBodyStream,
 };
 #[cfg(feature = "router")]
-pub use set::{GatewayRouteDecl, RouteSet, RouteSetBuilder};
+pub use set::{RequestWrap, RouteSet, RouteSetBuilder, SetWraps, WrapFuture};
 pub use shape::{
     Allowance, ApiBase, BasePath, BodyLimit, OperationSpec, RouteDef, RouteLimits, RouteMethod,
     RoutePath, RouteShape, RouteSpec, TypedSpec, WebBase, reserved_prefix_of,
@@ -112,7 +118,7 @@ pub use sse::{
     subscription_refused,
 };
 #[cfg(feature = "router")]
-pub use surface::{DynMcpSurface, DynSyncSurface, McpRoutes, McpSurface, SyncSurface};
+pub use surface::{DynSyncSurface, SyncSurface};
 
 #[cfg(feature = "router")]
 #[doc(hidden)]

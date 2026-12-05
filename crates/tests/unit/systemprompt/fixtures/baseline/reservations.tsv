@@ -44,39 +44,39 @@ conferral	identity-plugin-tokens	oauth	identity-http	Arc<dyn PluginTokenMinter>
 conferral	identity-sign-in-sessions	users	identity-http	Arc<dyn SessionProvider>
 conferral	identity-signing-keys	kernel	identity-http	host-seed
 conferral	identity-token-authority	kernel	identity-http	host-seed
-gateway-prefix	kernel	/
-gateway-prefix	kernel	/auth/bridge/capabilities
-gateway-prefix	kernel	/auth/bridge/oauth-client
-gateway-prefix	kernel	/auth/bridge/pat
-gateway-prefix	kernel	/auth/bridge/session
-gateway-prefix	kernel	/auth/bridge/session-pat
-gateway-prefix	kernel	/bridge/device
-gateway-prefix	kernel	/bridge/download
-gateway-prefix	kernel	/bridge/drive/blob
-gateway-prefix	kernel	/bridge/drive/changes
-gateway-prefix	kernel	/bridge/drive/commit
-gateway-prefix	kernel	/bridge/drive/manifest
-gateway-prefix	kernel	/bridge/drive/move
-gateway-prefix	kernel	/bridge/drive/presence
-gateway-prefix	kernel	/bridge/drive/proposals
-gateway-prefix	kernel	/bridge/drive/token
-gateway-prefix	kernel	/bridge/drive/trash
-gateway-prefix	kernel	/bridge/heartbeat
-gateway-prefix	kernel	/bridge/latest
-gateway-prefix	kernel	/bridge/manifest
-gateway-prefix	kernel	/bridge/plugins
-gateway-prefix	kernel	/bridge/profile
-gateway-prefix	kernel	/bridge/pubkey
-gateway-prefix	kernel	/bridge/stream
-gateway-prefix	kernel	/bridge/whoami
-gateway-prefix	kernel	/chat/completions
-gateway-prefix	kernel	/harness/download
-gateway-prefix	kernel	/harness/latest
-gateway-prefix	kernel	/me/provider-credentials
-gateway-prefix	kernel	/messages
-gateway-prefix	kernel	/models
-gateway-prefix	kernel	/otel
-gateway-prefix	kernel	/responses
+gateway-prefix	files-http	/bridge/drive/blob
+gateway-prefix	files-http	/bridge/drive/changes
+gateway-prefix	files-http	/bridge/drive/commit
+gateway-prefix	files-http	/bridge/drive/manifest
+gateway-prefix	files-http	/bridge/drive/move
+gateway-prefix	files-http	/bridge/drive/presence
+gateway-prefix	files-http	/bridge/drive/proposals
+gateway-prefix	files-http	/bridge/drive/token
+gateway-prefix	files-http	/bridge/drive/trash
+gateway-prefix	gateway-http	/
+gateway-prefix	gateway-http	/bridge/device
+gateway-prefix	gateway-http	/bridge/download
+gateway-prefix	gateway-http	/bridge/heartbeat
+gateway-prefix	gateway-http	/bridge/latest
+gateway-prefix	gateway-http	/bridge/manifest
+gateway-prefix	gateway-http	/bridge/plugins
+gateway-prefix	gateway-http	/bridge/profile
+gateway-prefix	gateway-http	/bridge/pubkey
+gateway-prefix	gateway-http	/bridge/stream
+gateway-prefix	gateway-http	/bridge/whoami
+gateway-prefix	gateway-http	/chat/completions
+gateway-prefix	gateway-http	/harness/download
+gateway-prefix	gateway-http	/harness/latest
+gateway-prefix	gateway-http	/me/provider-credentials
+gateway-prefix	gateway-http	/messages
+gateway-prefix	gateway-http	/models
+gateway-prefix	gateway-http	/otel
+gateway-prefix	gateway-http	/responses
+gateway-prefix	identity-http	/auth/bridge/capabilities
+gateway-prefix	identity-http	/auth/bridge/oauth-client
+gateway-prefix	identity-http	/auth/bridge/pat
+gateway-prefix	identity-http	/auth/bridge/session
+gateway-prefix	identity-http	/auth/bridge/session-pat
 install-conferral	admitted-models	gateway-http	Arc<dyn ConferralIssuer<dyn AdmittedModels>>
 install-conferral	agent-invocations	agent-http	Arc<dyn ConferralIssuer<dyn AgentInvoker>>
 install-conferral	broker-calls	kernel	Arc<dyn ConferralIssuer<dyn BrokerCallVerifier>>
@@ -89,6 +89,8 @@ path	agent-http	/api/v1/agents/registry	Exact
 path	agent-http	/api/v1/core/artifacts	Subtree
 path	agent-http	/api/v1/core/contexts	Subtree
 path	agent-http	/api/v1/core/tasks	Subtree
+path	agent-http	/api/v1/stream	Prefix
+path	agent-http	/api/v1/webhook	Prefix
 path	agent_runs_api	/api/v1/agent-runs	Prefix
 path	agent_runs_api	/api/v1/approvals	Prefix
 path	agent_runs_api	/api/v1/sessions	Prefix
@@ -96,39 +98,44 @@ path	analytics-http	/api/v1/analytics	Prefix
 path	analytics-http	/track	Subtree
 path	brain-http	/api/v1/admin/brain	Subtree
 path	brain-http	/api/v1/brain	Prefix
+path	cloud	/api/v1/sync	Prefix
 path	cloud	/api/v1/tenants	Prefix
 path	content-http	/api/v1/content	Prefix
 path	content-http	/r	Subtree
+path	documents	/api/v1/internal/links	Subtree
+path	files-http	/api/v1/document-folders	Prefix
+path	files-http	/api/v1/documents	Prefix
+path	files-http	/api/v1/issues	Prefix
+path	files-http	/api/v1/uploads	Prefix
+path	files-http	/s	Subtree
+path	gateway-http	/api/public/gateway	Prefix
+path	identity-http	/api/v1/admin/api-keys	Subtree
+path	identity-http	/api/v1/core/oauth	Subtree
+path	identity-http	/api/v1/core/sso	Subtree
+path	identity-http	/api/v1/core/users	Subtree
+path	identity-http	/auth/link-passkey	Exact
 path	kernel	/	Exact
 path	kernel	/.well-known	Prefix
-path	kernel	/api/public/gateway	Prefix
 path	kernel	/api/v1	Exact
 path	kernel	/api/v1/admin	Prefix
 path	kernel	/api/v1/agents	Prefix
 path	kernel	/api/v1/auth/me	Exact
-path	kernel	/api/v1/consumer	Prefix
 path	kernel	/api/v1/core	Prefix
-path	kernel	/api/v1/document-folders	Prefix
-path	kernel	/api/v1/documents	Prefix
 path	kernel	/api/v1/files	Prefix
 path	kernel	/api/v1/health	Prefix
 path	kernel	/api/v1/internal	Prefix
-path	kernel	/api/v1/issues	Prefix
 path	kernel	/api/v1/mcp	Prefix
 path	kernel	/api/v1/meta	Prefix
 path	kernel	/api/v1/oauth	Prefix
 path	kernel	/api/v1/scheduler	Prefix
-path	kernel	/api/v1/stream	Prefix
-path	kernel	/api/v1/sync	Prefix
-path	kernel	/api/v1/uploads	Prefix
 path	kernel	/api/v1/users	Prefix
-path	kernel	/api/v1/webhook	Prefix
-path	kernel	/auth/link-passkey	Exact
 path	kernel	/health	Exact
 path	kernel	/livez	Exact
 path	kernel	/readyz	Exact
 path	kernel	/v1	Subtree
+path	marketplace-http	/api/v1/consumer	Prefix
 path	marketplace-http	/api/v1/marketplace	Prefix
+path	mcp-http	/api/v1/mcp/executions	Subtree
 path	mcp-http	/api/v1/mcp/registry	Exact
 path	notifications-http	/api/v1/admin/notifications	Subtree
 path	notifications-http	/api/v1/notifications	Prefix
@@ -138,6 +145,7 @@ path	teams	/api/v1/teams	Prefix
 sealed-row	agent-secret-presence	agent	agent-http
 sealed-row	bridge-event-stream	gateway	gateway-http
 sealed-row	bridge-release-source	gateway	gateway-http
+sealed-row	consumer-catalog	gateway-http	marketplace-http
 sealed-row	document-link-tokens	documents	files-http
 sealed-row	drive-held-writes	agent_runs	files-http
 sealed-row	drive-tokens	documents	files-http
@@ -158,6 +166,8 @@ shape	agent-http	/api/v1/agents/registry	Path(Api(AgentsRegistry))	Agent	Reserve
 shape	agent-http	/api/v1/core/artifacts	Path(Api(CoreArtifacts))	Agent	ReservedPrefix	Admin,User	-	-	User	artifacts	Artifacts	-	Default	-
 shape	agent-http	/api/v1/core/contexts	Path(Api(CoreContexts))	Agent	ReservedPrefix	Admin,User	-	-	User	contexts	Contexts	-	Default	-
 shape	agent-http	/api/v1/core/tasks	Path(Api(CoreTasks))	Agent	ReservedPrefix	Admin,User	-	-	User	tasks	Tasks	-	Default	-
+shape	agent-http	/api/v1/stream	Path(Api(Stream))	McpAndStream	ReservedPrefix	Admin,User	-	-	User	stream	Stream	-	Default	-
+shape	agent-http	/api/v1/webhook	Path(Api(Webhook))	Agent	ReservedPrefix	A2a,Admin,Mcp,Service,User	-	-	User	webhook	PerSecond(200)	-	Default	-
 shape	agent_runs_api	/api/v1/agent-runs	Path(Api(AgentRuns))	Agent	Plain	Admin,User	-	-	User	agent_runs	Tasks	-	Default	-
 shape	agent_runs_api	/api/v1/approvals	Path(Api(Approvals))	Agent	Plain	Admin,User	-	-	User	agent_runs	Tasks	-	Default	-
 shape	agent_runs_api	/api/v1/sessions	Path(Api(Sessions))	Agent	Plain	Admin,User	-	-	User	agent_runs	Tasks	-	Default	-
@@ -173,6 +183,7 @@ shape	content-http	/api/v1/content	Path(Api(Content))	ContentAndMisc	ReservedPre
 shape	content-http	/api/v1/content	Path(Api(Content))	ContentAndMisc	ReservedPrefix	Admin,User	-	-	User	content	Content	-	Default	POST /links/generate
 shape	kernel	/api/v1/agents	Path(Api(Agents))	Agent	BodyLimit	A2a,Admin,Mcp,Service,User	-	-	A2a	agents	Agents	-	Agent	-
 shape	marketplace-http	/api/v1/marketplace	Path(Api(Marketplace))	ContentAndMisc	ReservedPrefix	A2a,Admin,Anon,Mcp,Service,User	-	public	Public	marketplace	Content	-	Default	-
+shape	mcp-http	/api/v1/mcp/executions	Path(Api(McpExecutions))	McpAndStream	ReservedPrefix	A2a,Admin,Mcp,Service,User	-	-	User	mcp	Mcp	-	Default	-
 shape	mcp-http	/api/v1/mcp/registry	Path(Api(McpRegistry))	McpAndStream	ReservedPrefix	A2a,Admin,Anon,Mcp,Service,User	-	public	Public	mcp_registry	McpRegistry	-	Default	GET /
 shape	notifications-http	/api/v1/admin/notifications	Path(Api(AdminNotifications))	ContentAndMisc	ReservedPrefix	Admin	-	-	User	notifications	Notifications	-	Default	-
 shape	notifications-http	/api/v1/notifications	Path(Api(Notifications))	ContentAndMisc	Plain	Admin,User	-	-	User	notifications	Notifications	-	Default	-

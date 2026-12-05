@@ -1,10 +1,8 @@
 //! The MCP HTTP surface.
 //!
-//! [`registry_routes`] is the one route set
-//! [`crate::extension::McpHttpExtension`] contributes; [`McpHttpSurface`] is
-//! the [`McpSurface`] the API mounts the tool-execution lookup from under its
-//! own declaration (authenticated, a user context, the `mcp` rate scope and
-//! budget).
+//! [`crate::extension::McpHttpExtension`] contributes two route sets:
+//! [`registry_routes`] and [`executions_routes`] (the tool-execution lookup
+//! under `/api/v1/mcp/executions`; see [`executions`]).
 //!
 //! `GET /api/v1/mcp/registry` lists the enabled MCP servers with the endpoint
 //! a client connects to, behind the public gate with a public request
@@ -31,7 +29,7 @@ use std::sync::Arc;
 
 use axum::http::Method;
 use systemprompt_extension::router::{
-    ApiBase, BasePath, BodyLimit, McpRoutes, McpSurface, RouteLimits, RouteSet, RouteSpec,
+    ApiBase, BasePath, BodyLimit, RouteLimits, RouteSet, RouteSpec,
 };
 use systemprompt_extension::{
     AuthzPolicy, ContextKind, FromState, MissingDependency, RateBudget, RateLimit, Resolved,
@@ -40,7 +38,9 @@ use systemprompt_extension::{
 use systemprompt_mcp::repository::ToolUsageRepository;
 use systemprompt_traits::McpRegistryProvider;
 
-pub use executions::{ExecutionsState, ToolExecutionResponse, executions_router};
+pub use executions::{
+    ExecutionsState, ToolExecutionResponse, executions_router, executions_routes,
+};
 pub use registry::{McpPublicServer, McpRegistryServer, handle_mcp_registry};
 
 const SPEC: RouteSpec = RouteSpec::new(
@@ -92,17 +92,4 @@ pub fn registry_routes() -> RouteSet {
 #[derive(Debug, Clone)]
 pub struct McpHttpRepositories {
     pub tool_usage: Arc<ToolUsageRepository>,
-}
-
-/// The `mcp-http` member's MCP surface.
-#[derive(Debug, Clone, Copy, Default)]
-pub struct McpHttpSurface;
-
-impl McpSurface for McpHttpSurface {
-    fn build(&self, resolved: &Resolved<'_>) -> Result<McpRoutes, MissingDependency> {
-        let repositories = resolved.get::<Arc<McpHttpRepositories>>()?;
-        Ok(McpRoutes {
-            executions: executions_router(Arc::clone(&repositories.tool_usage)),
-        })
-    }
 }

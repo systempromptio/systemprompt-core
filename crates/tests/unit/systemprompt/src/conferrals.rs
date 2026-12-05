@@ -154,6 +154,27 @@ fn a_member_other_than_agent_runs_providing_the_held_call_ledger_is_refused_at_a
     refused_at_admission("probe-ledger-forger", HELD_CALL_LEDGER_ROW);
 }
 
+const CONSUMER_CATALOG_ROW: ConferralName = ConferralName::new("consumer-catalog");
+
+#[test]
+fn an_install_providing_the_consumer_catalog_is_refused_at_admission() {
+    refused_at_admission("probe-catalog-forger", CONSUMER_CATALOG_ROW);
+}
+
+#[test]
+fn a_core_member_other_than_gateway_http_providing_the_consumer_catalog_is_refused_by_the_kernel() {
+    let member = provider_member("marketplace-http", StandingTag::Core, CONSUMER_CATALOG_ROW);
+    let admitted = handoff(member, reservations());
+    refused_by_the_kernel(&admitted, "marketplace-http", CONSUMER_CATALOG_ROW);
+}
+
+#[test]
+fn a_forged_handoff_giving_the_catalog_provider_install_standing_is_refused_by_the_kernel() {
+    let member = provider_member("gateway-http", StandingTag::Install, CONSUMER_CATALOG_ROW);
+    let admitted = handoff(member, reservations());
+    refused_by_the_kernel(&admitted, "gateway-http", CONSUMER_CATALOG_ROW);
+}
+
 #[test]
 fn a_provide_under_a_row_the_table_lacks_is_refused_at_admission() {
     refused_at_admission("probe-made-up-row", ConferralName::new("made-up-row"));

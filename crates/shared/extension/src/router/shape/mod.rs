@@ -5,12 +5,15 @@
 
 use systemprompt_models::modules::ApiPaths;
 
+use super::decl::NamedBodyLimit;
 use crate::authz::{AuthzPolicy, HandlerVerifier};
 use crate::contribute::{ContributionError, HandleId};
 use crate::protection::{ContextKind, RateLimit};
 use crate::reserved::WEB_ROOT_BASE_PATH;
 
+mod method;
 mod validate;
+pub use method::RouteMethod;
 pub use validate::reserved_prefix_of;
 use validate::{route_path_is_valid, validate_extension_base};
 
@@ -35,14 +38,30 @@ pub enum ApiBase {
     Teams,
     Marketplace,
     McpRegistry,
+    McpExecutions,
     CoreContexts,
     CoreTasks,
     CoreArtifacts,
     Webhook,
+    Stream,
     AgentsRegistry,
     Brain,
     AdminBrain,
     Relay,
+    Oauth,
+    Sso,
+    CoreUsers,
+    AdminApiKeys,
+    Documents,
+    Uploads,
+    PublicDocumentLinks,
+    DocumentFolders,
+    Issues,
+    InternalLinks,
+    Consumer,
+    ConsumerDevices,
+    Sync,
+    GatewayPublic,
     Extension(&'static str),
 }
 
@@ -69,14 +88,30 @@ impl BasePath {
                 ApiBase::Teams => ApiPaths::TEAMS_BASE,
                 ApiBase::Marketplace => ApiPaths::MARKETPLACE_BASE,
                 ApiBase::McpRegistry => ApiPaths::MCP_REGISTRY,
+                ApiBase::McpExecutions => ApiPaths::MCP_EXECUTIONS,
                 ApiBase::CoreContexts => ApiPaths::CORE_CONTEXTS,
                 ApiBase::CoreTasks => ApiPaths::CORE_TASKS,
                 ApiBase::CoreArtifacts => ApiPaths::CORE_ARTIFACTS,
                 ApiBase::Webhook => ApiPaths::WEBHOOK,
+                ApiBase::Stream => ApiPaths::STREAM_BASE,
                 ApiBase::AgentsRegistry => ApiPaths::AGENTS_REGISTRY,
                 ApiBase::Brain => ApiPaths::BRAIN,
                 ApiBase::AdminBrain => ApiPaths::ADMIN_BRAIN,
                 ApiBase::Relay => ApiPaths::RELAY_BASE,
+                ApiBase::Oauth => ApiPaths::OAUTH_BASE,
+                ApiBase::Sso => ApiPaths::SSO_BASE,
+                ApiBase::CoreUsers => ApiPaths::CORE_USERS,
+                ApiBase::AdminApiKeys => ApiPaths::ADMIN_API_KEYS,
+                ApiBase::Documents => ApiPaths::DOCUMENTS,
+                ApiBase::Uploads => ApiPaths::UPLOADS,
+                ApiBase::PublicDocumentLinks => ApiPaths::PUBLIC_DOCUMENT_LINKS,
+                ApiBase::DocumentFolders => ApiPaths::DOCUMENT_FOLDERS,
+                ApiBase::Issues => ApiPaths::ISSUES,
+                ApiBase::InternalLinks => ApiPaths::INTERNAL_LINKS,
+                ApiBase::Consumer => ApiPaths::CONSUMER_BASE,
+                ApiBase::ConsumerDevices => ApiPaths::CONSUMER_DEVICES,
+                ApiBase::Sync => ApiPaths::SYNC_BASE,
+                ApiBase::GatewayPublic => ApiPaths::GATEWAY_PUBLIC_BASE,
                 ApiBase::Extension(path) => path,
             },
             Self::Web(WebBase::TrackEngagement) => ApiPaths::TRACK_ENGAGEMENT,
@@ -124,12 +159,14 @@ pub enum Allowance {
 /// privileged limit. `Bytes(n)` is a route's own limit, smaller or larger
 /// than the default; the API mount refuses the boot when `n` is zero or above
 /// the profile's `server.max_route_body_bytes` ceiling, and enforces it on the
-/// declared `Content-Length` and on a streamed body alike.
+/// declared `Content-Length` and on a streamed body alike. `Named` is read
+/// from configuration when the set is mounted and enforced on the extractors.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum BodyLimit {
     Default,
     Agent,
     Bytes(usize),
+    Named(NamedBodyLimit),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -240,38 +277,5 @@ impl RouteDef {
     #[must_use]
     pub const fn is_service(&self) -> bool {
         matches!(self.method, RouteMethod::Any)
-    }
-}
-
-/// The method a declared route answers.
-///
-/// [`RouteMethod::Any`] marks a service
-/// def, one opaque entry `ANY {path}/*`: it answers every method on every
-/// path under its prefix, carries no operation schemas, and is admitted only
-/// for an install at an unreserved extension base or the web root.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub enum RouteMethod {
-    One(http::Method),
-    Any,
-}
-
-impl std::fmt::Display for RouteMethod {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::One(method) => method.fmt(f),
-            Self::Any => f.write_str("ANY"),
-        }
-    }
-}
-
-impl PartialEq<http::Method> for RouteMethod {
-    fn eq(&self, other: &http::Method) -> bool {
-        matches!(self, Self::One(method) if method == other)
-    }
-}
-
-impl PartialEq<RouteMethod> for http::Method {
-    fn eq(&self, other: &RouteMethod) -> bool {
-        other == self
     }
 }

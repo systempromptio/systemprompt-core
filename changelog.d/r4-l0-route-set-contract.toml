@@ -1,0 +1,29 @@
+[root]
+section = "Breaking"
+area = "Routes"
+text = "A member route set can carry what the kernel's own route mounts applied: a protection layer, a two-tier token gate, a response contract, mount conditions and named body limits, all from a closed kernel vocabulary. Only a core member may select them, and only at a base it holds (the most specific reserved row covering the base segment by segment is its own); the token gate and the response contract are request middleware the mount layers itself, the mount applies every selection in a fixed order, and the routes of a set with equal protection share one rate-limit bucket per client. A gateway declaration selects no layer, gate or contract, only a core member's declares a named body limit or the unthrottled rate, and the kernel refuses every declaration at the own-prefixes claim. The reservations of the documents, document folders, uploads, issues, sync, consumer, public gateway and passkey link paths, and of the OAuth, SSO, session, API-key and internal-link subtrees, belong to the members that serve those routes. Each path stays reserved in every build. The built-in gateway prefixes are held by `gateway-http`, `identity-http` and `files-http`. A gateway declaration carries a spec for each route. The MCP tool-execution lookup is absent when the MCP proxy backends are absent, as it was before it became a member route set. A composition built on `systemprompt-extension` alone, outside the reference composition, no longer reserves the documents, document-folders, uploads, issues, sync, consumer, public gateway and passkey link paths: those rows come from the composition's own table. Migrate: build a `GatewayRouteDecl` with `GatewayRouteDecl::new(router)` and put the limits on each route's spec; a composition of its own lists the moved rows in its `ReservationParts`."
+
+[[crate]]
+name = "systemprompt-extension"
+section = "Breaking"
+text = "`RouteSetBuilder` gains `layer`, `token_gated` and `normalised` (each wrap a request middleware `Fn(S, Request, Next) -> impl Future<Output = Response>`), `when` and `named_limit`, and `RouteSet` gains `layers`, `token_gate`, `contract`, `conditions`, `named_limits`, `selects_anything`, `selects_core_only` and `materialize_wraps`. New `router::{TokenGateDecl, ResponseContract, RouteCondition, BuildFeature, NamedBodyLimit, SetWraps, RequestWrap, WrapFuture, holds_base, refused_own_prefix_def}` and `reserved::GatewayPrefix`. `ContributionError` gains `UnregisteredBodyLimit`: a route naming a body limit its set never registers is refused when the set is read. `RouteProtection` derives `PartialEq` and `Eq`. `BodyLimit` gains `Named`, `RateBudget` gains `Unthrottled` (`RateLimit::unthrottled`), `GatewayPath` gains `OwnPrefixes`, and `ApiBase` gains `Oauth`, `Sso`, `CoreUsers`, `AdminApiKeys`, `Documents`, `Uploads`, `PublicDocumentLinks`, `DocumentFolders`, `Issues`, `InternalLinks`, `Consumer`, `ConsumerDevices`, `Sync` and `GatewayPublic`, so an exhaustive match on any of these breaks. `GatewayRouteDecl` loses `limits` and gains `new`. `ReservationParts` gains `gateway_prefixes`, and `Reservations` gains `gateway_prefixes` and `gateway_prefix_owner`. `reserved::KERNEL_PATHS` no longer holds the documents, document-folders, uploads, issues, sync, consumer, public gateway or passkey link rows."
+
+[[crate]]
+name = "systemprompt-api"
+section = "Breaking"
+text = "`MountError` gains `SelectionByInstall`, `SelectionOnUnownedBase`, `TokenGateMismatch`, `TokenGateUnbound`, `ContractUnbound`, `NamedBodyLimitUnresolved`, `GatewayRouteSelection` and `OwnPrefixesRefused`. New `services::middleware::{RoutePlan, route_plan}`; `mount_admitted`'s `decorate` hook takes the base it decorates. `protection_of` mounts no limiter for an unthrottled route."
+
+[[crate]]
+name = "systemprompt"
+section = "Breaking"
+text = "`CompositionError` gains `SelectionByInstall`, `SelectionOnUnownedBase`, `TokenGateMismatch` and `GatewayRouteSelection`. The reference composition reserves the moved paths to their serving members, names the holder of each built-in gateway prefix and lists the `consumer-catalog` conferral row from `gateway-http` to `marketplace-http`."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Added"
+text = "`ApiPaths::CONSUMER_DEVICES`."
+
+[[crate]]
+name = "systemprompt-mcp-entry"
+section = "Fixed"
+text = "The tool-execution route set is mounted only while the kernel holds the MCP proxy backends."

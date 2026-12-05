@@ -58,8 +58,8 @@ use systemprompt_manifest::profile::NodeRole;
 use crate::routes::admin::services::RefreshLock;
 pub(super) use error::RouteMountError;
 pub(crate) use oauth_mount::identity_bridge_auth;
+pub use protocol::Composed;
 use protocol::MountCtx;
-pub use protocol::{Composed, WEBHOOK_RATE};
 use systemprompt_extension::router::DynGatewayOperations;
 use systemprompt_runtime::AppContext;
 use systemprompt_traits::{DynIpBanStore, StartupEventSender};
@@ -159,15 +159,14 @@ fn build_routes(
         } else {
             (None, None, None, None)
         };
-    let agent = protocol::agent_routes(&mount)?;
+    let agent_cards = protocol::agent_cards(&mount)?;
     if serves(RouteGroup::Agent) {
-        router = protocol::mount_agent(router, &mount, agent.webhook)?;
+        router = protocol::mount_agent(router, &mount)?;
     }
     if serves(RouteGroup::McpAndStream) {
         router = protocol::mount_mcp(router, &mount)?;
-        router = protocol::mount_stream(router, &mount, agent.stream)?;
     }
-    router = protocol::mount_agent_cards(router, &mount, agent.cards)?;
+    router = protocol::mount_agent_cards(router, &mount, agent_cards)?;
     if serves(RouteGroup::ContentAndMisc) {
         let (sessions, api_keys) = identity_accounts.unzip();
         router = mount_content(router, &mount, api_keys)?;

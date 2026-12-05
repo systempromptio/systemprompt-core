@@ -26,15 +26,19 @@
 use std::collections::HashMap;
 
 use systemprompt_extension::admitted::{AdmittedGatewayRoute, AdmittedRouteSet};
-use systemprompt_extension::reserved::{BUILTIN_GATEWAY_PREFIXES, PrivilegedShape, Reservations};
+use systemprompt_extension::reserved::{PrivilegedShape, Reservations};
 use systemprompt_extension::router::{
-    Allowance, ApiBase, BasePath, BaseRef, BodyLimit, GatewayDefRefusal, RouteDef, RouteSet,
-    WebBase, first_overlap, path_covers, refused_gateway_def, refused_reservation, reserved_below,
+    Allowance, ApiBase, BasePath, BaseRef, BodyLimit, RouteDef, RouteSet, WebBase, first_overlap,
+    refused_reservation, reserved_below,
 };
 use systemprompt_extension::{Admitted, ContextKind, StandingTag};
 use systemprompt_identifiers::ExtensionId;
-use systemprompt_models::modules::ApiPaths;
 
+mod gateway;
+mod selection;
+
+use self::gateway::recheck_gateway_route;
+use self::selection::recheck_selection;
 use super::MountError;
 
 pub fn recheck(admitted: &Admitted) -> Result<(), MountError> {
@@ -45,7 +49,11 @@ pub fn recheck(admitted: &Admitted) -> Result<(), MountError> {
         recheck_reserved(table, set)?;
     }
     for route in admitted.gateway_routes() {
-        recheck_gateway_route(table, route, &mut holders)?;
+        let standing = admitted
+            .built()
+            .standing_of(&route.owner)
+            .unwrap_or(StandingTag::Install);
+        recheck_gateway_route(table, route, standing, &mut holders)?;
     }
     refuse_route_conflicts(admitted.routes(), admitted.gateway_routes())
 }
@@ -69,6 +77,7 @@ fn recheck_route_set(
     }
     base.validate()
         .map_err(|source| MountError::InvalidBase { base, source })?;
+    recheck_selection(table, admitted, base)?;
     let mut needed: Vec<Allowance> = Vec::new();
     match base {
         BasePath::Web(WebBase::TrackEngagement) => needed.push(Allowance::WebPath),
@@ -78,6 +87,11 @@ fn recheck_route_set(
     }
     if reserved.is_some() {
         needed.push(Allowance::ReservedPrefix);
+    }
+    if let Some(gate) = set.token_gate()
+        && gate.context == ContextKind::UserUi
+    {
+        needed.push(Allowance::UiSession);
     }
     for def in set.defs() {
         let spec = &def.spec;
@@ -219,55 +233,6 @@ fn check_owner(
         Some(previous) if previous != expected => Err(mismatch()),
         _ => Ok(()),
     }
-}
-
-fn recheck_gateway_route(
-    table: Reservations,
-    route: &AdmittedGatewayRoute,
-    holders: &mut HashMap<ExtensionId, &'static str>,
-) -> Result<(), MountError> {
-    let Some(path) = route.decl.path() else {
-        return Err(MountError::RouteSetKind(route.decl.router.base()));
-    };
-    let base = BaseRef::Gateway(path);
-    let relative = ApiPaths::gateway_relative(path.path());
-    if let Some(builtin) = BUILTIN_GATEWAY_PREFIXES
-        .iter()
-        .copied()
-        .find(|prefix| path_covers(relative, prefix))
-    {
-        return Err(MountError::GatewayShadowsBuiltin(builtin));
-    }
-    for def in route.decl.router.defs() {
-        match refused_gateway_def(path, def) {
-            Some(GatewayDefRefusal::UnderBuiltin { path, builtin }) => {
-                return Err(MountError::GatewayRouteUnderBuiltin { path, builtin });
-            },
-            Some(GatewayDefRefusal::OutsideClaim { path, claimed }) => {
-                return Err(MountError::GatewayRouteOutsideClaim { path, claimed });
-            },
-            None => {},
-        }
-    }
-    let entry = table
-        .shapes()
-        .find(|entry| {
-            entry.base == base
-                && entry.allowance == Allowance::GatewayRoute
-                && entry.group == route.decl.router.group()
-                && entry.shape.limits == route.decl.limits
-                && route
-                    .decl
-                    .router
-                    .defs()
-                    .iter()
-                    .all(|def| def.spec.shape() == entry.shape)
-        })
-        .ok_or(MountError::UnlistedPrivilege {
-            base,
-            allowance: Allowance::GatewayRoute,
-        })?;
-    check_owner(base, &route.owner, entry.owner, holders)
 }
 
 pub(super) const fn path_base(set: &RouteSet) -> Result<BasePath, MountError> {

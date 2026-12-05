@@ -10,7 +10,10 @@
 //! an axum extension: a route that enforces policy must charge the same
 //! rate-limiter budget as the gateway. The same layer carries a
 //! `ServicesRefresh` handle, so a console that authorises a caller by its own
-//! rule can run the services refresh in-process.
+//! rule can run the services refresh in-process. The routes that moved here
+//! from the server's own mount (the webhook, the event streams and the
+//! tool-execution lookup) never carried either extension and are placed
+//! without them.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -18,12 +21,18 @@
 use super::RouteMountError;
 use super::protocol::MountCtx;
 use axum::{Extension, Router};
-use systemprompt_extension::router::full_path;
+use systemprompt_extension::router::{ApiBase, BasePath, full_path};
 use systemprompt_governance::policy::GovernanceEngine;
 use systemprompt_traits::{ConfigWatch, StartupEvent, StartupEventSender};
 
 use crate::routes::admin::services::{RefreshLock, ServicesRefresh};
 use crate::services::middleware::mount_admitted;
+
+const UNDECORATED_BASES: &[BasePath] = &[
+    BasePath::Api(ApiBase::Webhook),
+    BasePath::Api(ApiBase::Stream),
+    BasePath::Api(ApiBase::McpExecutions),
+];
 
 pub(super) fn mount_extension_routes(
     router: Router,
@@ -37,7 +46,10 @@ pub(super) fn mount_extension_routes(
         .state()
         .get::<ConfigWatch<GovernanceEngine>>()?
         .clone();
-    let decorate = |routes: Router| {
+    let decorate = |base: BasePath, routes: Router| {
+        if UNDECORATED_BASES.contains(&base) {
+            return routes;
+        }
         routes
             .layer(Extension(governance.clone()))
             .layer(Extension(ServicesRefresh::new(ctx, refresh_lock.clone())))

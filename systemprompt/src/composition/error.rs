@@ -88,11 +88,31 @@ pub enum CompositionError {
          base or the web root, without a conferral"
     )]
     ServiceNotAdmitted { owner: ExtensionId, base: BasePath },
+    #[cfg(feature = "api")]
+    #[error(
+        "{owner} selects a protection layer, token gate, response contract, named body limit or \
+         the unthrottled rate at {base:?}, which only a core member may select"
+    )]
+    SelectionByInstall { owner: ExtensionId, base: BasePath },
+    #[cfg(feature = "api")]
+    #[error(
+        "{owner} selects a protection layer, token gate, response contract, named body limit or \
+         the unthrottled rate at {base:?}, which it does not hold"
+    )]
+    SelectionOnUnownedBase { owner: ExtensionId, base: BasePath },
+    #[cfg(feature = "api")]
+    #[error("{owner} declares a token gate at {base:?} that a route's verifier does not name")]
+    TokenGateMismatch { owner: ExtensionId, base: BasePath },
     #[error("{owner} mounts under reserved prefix {prefix}")]
     ReservedPrefix {
         owner: ExtensionId,
         prefix: &'static str,
     },
+    #[error(
+        "{owner} gateway route selects a protection layer, token gate or response contract, or \
+         declares a named body limit or the unthrottled rate without core standing"
+    )]
+    GatewayRouteSelection { owner: ExtensionId },
     #[error("{owner} gateway route without conferral")]
     UnlistedGatewayRoute { owner: ExtensionId },
     #[error("{owner} gateway route shadows built-in {builtin}")]

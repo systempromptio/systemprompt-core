@@ -24,6 +24,8 @@ pub enum ContributionError {
     RouteSetKind(crate::router::BaseRef),
     #[error("unsupported method {0}")]
     UnsupportedMethod(http::Method),
+    #[error("a route declares the {0:?} body limit, which its set does not register")]
+    UnregisteredBodyLimit(crate::router::NamedBodyLimit),
     #[error("schema {0} declared twice")]
     DuplicateSchema(&'static str),
     #[error("config section invalid")]

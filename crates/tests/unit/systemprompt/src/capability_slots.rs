@@ -309,8 +309,13 @@ fn bridge_notifications_gateway_route_carries_the_bearer_window() {
     let route = routes[0];
     assert_eq!(route.decl.path(), Some(GatewayPath::BridgeNotifications));
     assert!(
-        route.decl.limits.rate.bearer_window,
-        "the admitted limits carry the bearer window"
+        route
+            .decl
+            .router
+            .defs()
+            .iter()
+            .all(|def| def.spec.limits.rate.bearer_window),
+        "every admitted def's limits carry the bearer window"
     );
 
     let listed = shape(
@@ -318,7 +323,6 @@ fn bridge_notifications_gateway_route_carries_the_bearer_window() {
         BaseRef::Gateway(GatewayPath::BridgeNotifications),
         Allowance::GatewayRoute,
     );
-    assert_eq!(route.decl.limits, listed.shape.limits);
     assert_eq!(route.decl.router.group(), listed.group);
     let listed_spec = RouteSpec::new(
         listed.shape.policy,

@@ -367,7 +367,7 @@ async fn the_webhook_budget_refuses_an_authenticated_caller_past_its_burst() {
         ..RateLimitsConfig::default()
     };
     let protection = RouteProtection::new(AuthzPolicy::authenticated(), ContextKind::User)
-        .with_rate_limit(systemprompt_api::services::server::routes::WEBHOOK_RATE);
+        .with_rate_limit(RateLimit::new("webhook", RateBudget::PerSecond(200)));
     let app = protect(
         ok_router(),
         &protection,

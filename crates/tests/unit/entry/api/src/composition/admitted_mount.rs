@@ -61,7 +61,7 @@ impl DatabaseHandle for StubDb {
     }
 }
 
-async fn layers() -> MountLayers {
+pub(super) async fn layers() -> MountLayers {
     let config = fixture_config("postgres://localhost/admitted-mount");
     let db = test_db_pool().await;
     MountLayers {
@@ -95,11 +95,11 @@ async fn mount(owner: &str, serves: &dyn Fn(RouteGroup) -> bool) -> Result<Route
         },
         &layers().await,
         serves,
-        &|router| router,
+        &|_, router| router,
     )
 }
 
-fn kernel() -> Kernel {
+pub(super) fn kernel() -> Kernel {
     Kernel::new(
         Arc::new(StubDb),
         BackgroundTasks::new(),
@@ -175,7 +175,7 @@ async fn an_install_service_is_nested_behind_its_def_protection() {
         },
         &layers().await,
         &|_| true,
-        &|router| router,
+        &|_, router| router,
     )
     .expect("an install service mounts");
     let nested = status_at(router.clone(), "/dash").await;

@@ -1,0 +1,14 @@
+[root]
+section = "Changed"
+area = "Routes"
+text = "The managed consumer routes' 1 MiB body limit is part of their kernel protection, enforced in one place. A request whose declared length is above it is refused with 413 before the origin guard and the handler run, and a body streamed past it is cut off at the limit; the limit itself is unchanged."
+
+[[crate]]
+name = "systemprompt-api"
+section = "Changed"
+text = "The managed consumer mount declares the 1 MiB body limit on its `RouteProtection`."
+
+[[crate]]
+name = "systemprompt-marketplace-entry"
+section = "Changed"
+text = "The managed consumer router no longer layers its own body limit; the API mount applies it."
