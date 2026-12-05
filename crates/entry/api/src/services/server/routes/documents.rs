@@ -2,23 +2,21 @@
 //! and `/api/v1/internal/links`.
 //!
 //! The [`FilesSurface`](systemprompt_extension::router::FilesSurface) builds
-//! `/api/v1/documents`, `/api/v1/document-folders`, `/api/v1/uploads` and
-//! the anonymous public-link open `/s/{token}`. They are absent when
-//! `files.documents.enabled` is off, and when `files-http` is not admitted.
-//! The member's issue routes are its own route set.
+//! `/api/v1/documents`, `/api/v1/document-folders` and `/api/v1/uploads`.
+//! They are absent when `files.documents.enabled` is off, and when
+//! `files-http` is not admitted. The member's issue routes and its anonymous
+//! public-link open `/s/{token}` are its own route sets.
 //!
 //! The member owns the handlers; this mount owns their layering. Documents
 //! and uploads are two-stage groups: the router is protected with the user
 //! context and policy, wrapped in its token gate (a download or upload token
 //! admits a request before it reaches the user gate), and the wrapped router
 //! is declared handler-verified by that token with the documents rate limit
-//! outermost. Folders are a plain user declaration. The public-link open is a
-//! public declaration: it reads no session and no authz context, and the link
-//! token is the credential. Internal links authenticate by the MCP hop
-//! token they are presented, not a session, and are served wherever managed
-//! MCP servers run, a worker included; the `documents` member builds their
-//! router through its sealed `DocumentsKernel`, and without that member they
-//! are not mounted (404).
+//! outermost. Folders are a plain user declaration. Internal links authenticate
+//! by the MCP hop token they are presented, not a session, and are served
+//! wherever managed MCP servers run, a worker included; the `documents` member
+//! builds their router through its sealed `DocumentsKernel`, and without that
+//! member they are not mounted (404).
 //!
 //! Documents, uploads, folders and the OAuth `/revoke` route are the only
 //! routers mounted behind the context middleware that admits a person's UI
@@ -39,7 +37,6 @@ use systemprompt_models::modules::ApiPaths;
 
 use super::RouteMountError;
 use super::protocol::{MountCtx, declare};
-use crate::routes::documents::files_host_handles;
 
 const FILES_HTTP: &str = "files-http";
 
@@ -57,8 +54,6 @@ fn files_routes(mount: &MountCtx<'_>) -> Result<Option<FilesRoutes>, RouteMountE
     surface
         .build(FilesRouteState {
             resolved: kernel.route_scoped(&owner, standing, &[]),
-            host: files_host_handles(mount.ctx)
-                .map_err(|source| RouteMountError::initialization("files", source))?,
         })
         .map(Some)
         .map_err(|source| RouteMountError::initialization("files", source))
@@ -102,18 +97,6 @@ pub(super) fn mount_files(
             ApiPaths::UPLOADS,
             AuthzPolicy::handler_verified(HandlerVerifier::DocumentUploadToken),
             ContextKind::HandlerResolved,
-            group,
-        )
-        .with_rate_limit(DOCUMENTS_RATE),
-    )?;
-
-    router = mount.mount(
-        router,
-        declare(
-            documents.public_link,
-            ApiPaths::PUBLIC_DOCUMENT_LINKS,
-            AuthzPolicy::public(),
-            ContextKind::Public,
             group,
         )
         .with_rate_limit(DOCUMENTS_RATE),

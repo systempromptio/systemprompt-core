@@ -9,6 +9,11 @@
 //! `404` page, which also offers the password form, so an unknown, revoked,
 //! expired or withheld link and a missing or wrong password look the same.
 //!
+//! [`public_link_routes`] is the route set the `files-http` member
+//! contributes at `/s`: public, no request context, the `documents` rate
+//! scope on the content budget, mounted only while `files.documents.enabled`
+//! is on.
+//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
@@ -19,17 +24,35 @@ use std::sync::Arc;
 use axum::body::Body;
 use axum::extract::{ConnectInfo, FromRequestParts, Path, State};
 use axum::http::request::Parts;
-use axum::http::{HeaderValue, StatusCode, header};
+use axum::http::{HeaderValue, Method, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use axum::{Form, Router};
 use serde::Deserialize;
-use systemprompt_extension::router::ClientIpResolver;
+use systemprompt_extension::router::{
+    ApiBase, BasePath, BodyLimit, ClientIpResolver, RouteCondition, RouteLimits, RouteSet,
+    RouteSpec,
+};
+use systemprompt_extension::{
+    AuthzPolicy, ContextKind, FromState, MissingDependency, RateBudget, RateLimit, Resolved,
+    RouteGroup,
+};
 use systemprompt_files::documents::DocumentService;
 use systemprompt_files::documents::service::{PublicLinkOpen, PublicLinkRefusal};
 use systemprompt_models::documents::DocumentFormat;
 
+use crate::http::handles_of;
+use crate::http::host::FilesHttpHost;
 use crate::http::user_content::harden;
+
+const PUBLIC_LINK: RouteSpec = RouteSpec::new(
+    AuthzPolicy::public(),
+    ContextKind::Public,
+    RouteLimits {
+        rate: RateLimit::new("documents", RateBudget::Content),
+        body: BodyLimit::Default,
+    },
+);
 
 const DOWNLOAD_CSP: HeaderValue = HeaderValue::from_static("sandbox; default-src 'none'");
 const PAGE_CSP: HeaderValue = HeaderValue::from_static(
@@ -79,10 +102,35 @@ impl FromRequestParts<PublicLinkState> for CallerIp {
     }
 }
 
-pub fn router(service: Arc<DocumentService>, client_ip: ClientIpResolver) -> Router {
+impl FromState for PublicLinkState {
+    fn from_state(r: &Resolved<'_>) -> Result<Self, MissingDependency> {
+        let service = handles_of(r)?
+            .service
+            .clone()
+            .ok_or_else(MissingDependency::of::<Arc<DocumentService>>)?;
+        Ok(Self {
+            service,
+            client_ip: Arc::clone(&r.get::<Arc<FilesHttpHost>>()?.client_ip),
+        })
+    }
+}
+
+#[must_use]
+pub fn public_link_routes() -> RouteSet {
+    RouteSet::at::<PublicLinkState>(
+        BasePath::Api(ApiBase::PublicDocumentLinks),
+        RouteGroup::ContentAndMisc,
+    )
+    .when(RouteCondition::DocumentsEnabled)
+    .route(Method::GET, "/{token}", open, PUBLIC_LINK)
+    .route(Method::POST, "/{token}", open_with_password, PUBLIC_LINK)
+    .build()
+}
+
+pub fn router(state: PublicLinkState) -> Router {
     Router::new()
         .route("/{token}", get(open).post(open_with_password))
-        .with_state(PublicLinkState { service, client_ip })
+        .with_state(state)
 }
 
 async fn open(

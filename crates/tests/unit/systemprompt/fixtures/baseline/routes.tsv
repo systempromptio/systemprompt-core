@@ -253,8 +253,8 @@ GET	/livez	public	Public	-	Default	Probes	kernel	role:worker|runner
 GET	/r/{short_code}	public	Public	content/Content	Default	ContentAndMisc	content-http	-
 GET	/readyz	public	Public	-	Default	Discovery	kernel	-
 GET	/readyz	public	Public	-	Default	Probes	kernel	role:worker|runner
-GET	/s/{token}	public	Public	documents/Content	Default	ContentAndMisc	kernel	files.documents.enabled
-POST	/s/{token}	public	Public	documents/Content	Default	ContentAndMisc	kernel	files.documents.enabled
+GET	/s/{token}	public	Public	documents/Content	Default	ContentAndMisc	files-http	files.documents.enabled
+POST	/s/{token}	public	Public	documents/Content	Default	ContentAndMisc	files-http	files.documents.enabled
 POST	/track/engagement	public	Public	content/Content	Default	ContentAndMisc	analytics-http	-
 POST	/track/engagement/batch	public	Public	content/Content	Default	ContentAndMisc	analytics-http	-
 GET	/v1	handler_verified(GatewayCredential)	HandlerResolved	gateway/Gateway+bearer	Default	Gateway	kernel	-

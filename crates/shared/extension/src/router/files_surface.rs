@@ -12,10 +12,10 @@
 //! rate limit outermost.
 //!
 //! [`FilesRouteState::resolved`] is the kernel resolution scoped to
-//! `files-http`: it serves the open state and the sealed values conferred on
-//! `files-http` (the document link token view) and nothing else sealed.
-//! [`FilesHostHandles`] carries the live process handles the kernel state
-//! does not hold. [`DriveSurface`] builds the bridge Drive feed the API
+//! `files-http`: it serves the open state, the values `files-http` provided
+//! (its sealed host value among them) and the sealed values conferred on
+//! `files-http` (the document link token view), and nothing else sealed.
+//! [`DriveSurface`] builds the bridge Drive feed the API
 //! mounts under the gateway from the same route-scoped resolution.
 //!
 //! The `documents` member provides, sealed, the one [`DocumentsKernel`] of
@@ -39,7 +39,7 @@ use axum::Router;
 use axum::extract::ConnectInfo;
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
-use systemprompt_traits::{BoxedSource, UserProvider};
+use systemprompt_traits::BoxedSource;
 
 use crate::{MissingDependency, Resolved};
 
@@ -69,22 +69,6 @@ pub type ClientIpResolver =
 #[derive(Debug)]
 pub struct FilesRouteState<'a> {
     pub resolved: Resolved<'a>,
-    pub host: FilesHostHandles,
-}
-
-/// The live process handles the files surface reads that the kernel state
-/// does not hold: the user provider that resolves a caller's current roles
-/// and the server's one client-address resolver.
-#[derive(Clone)]
-pub struct FilesHostHandles {
-    pub users: Option<Arc<dyn UserProvider>>,
-    pub client_ip: ClientIpResolver,
-}
-
-impl std::fmt::Debug for FilesHostHandles {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("FilesHostHandles").finish_non_exhaustive()
-    }
 }
 
 /// What a [`FilesSurface`] builds: the document routers when the document
@@ -100,7 +84,6 @@ pub struct FilesRoutes {
 pub struct DocumentRoutes {
     pub documents: TokenGatedRoutes,
     pub uploads: TokenGatedRoutes,
-    pub public_link: Router,
     pub folders: Router,
 }
 
@@ -131,8 +114,6 @@ pub enum FilesSurfaceError {
     Resolve(#[from] MissingDependency),
     #[error("the files routes need the document store")]
     Unbound,
-    #[error("the document routes need a user provider")]
-    MissingUserProvider,
     #[error("the document routes need the document store enabled")]
     Disabled,
     #[error("the document folder entities do not reconcile")]
