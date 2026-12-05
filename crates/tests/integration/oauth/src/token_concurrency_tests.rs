@@ -16,7 +16,7 @@ use futures::future::join_all;
 use sha2::{Digest, Sha256};
 use std::sync::Arc;
 use systemprompt_identifiers::{
-    AuthorizationCode, ClientId, RefreshTokenFamilyId, RefreshTokenId, UserId,
+    AuthorizationCode, ClientId, RefreshTokenFamilyId, RefreshTokenId, SessionId, UserId,
 };
 use systemprompt_oauth::repository::{
     AuthCodeParams, AuthCodeRedemption, ClientRepository, CreateClientParams, RefreshTokenLineage,
@@ -222,6 +222,7 @@ async fn test_refresh_token_replay_revokes_family() {
             "fam-{}",
             uuid::Uuid::new_v4()
         ))),
+        session_id: &SessionId::generate(),
     })
     .await
     .expect("store r1");
@@ -243,6 +244,7 @@ async fn test_refresh_token_replay_revokes_family() {
         authenticated_at: chrono::Utc::now(),
         session_started_at: chrono::Utc::now(),
         lineage: RefreshTokenLineage::Family(&family),
+        session_id: &SessionId::generate(),
     })
     .await
     .expect("store r2");
@@ -300,6 +302,7 @@ async fn test_concurrent_refresh_rotation_admits_exactly_one() {
             "fam-{}",
             uuid::Uuid::new_v4()
         ))),
+        session_id: &SessionId::generate(),
     })
     .await
     .expect("store r1");

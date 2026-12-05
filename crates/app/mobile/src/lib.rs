@@ -84,7 +84,7 @@ pub use agents::{
     AgentDirectory, AgentDirectoryListener, AgentDirectorySnapshot, AgentProfile, AgentSkillProfile,
 };
 pub use app::{
-    App, AppFacts, ManagedConfig, ManagedConfigFault, MobilePlatform, ProductFeature,
+    App, AppFacts, ManagedConfig, ManagedConfigFault, MobilePlatform, PersonSignIn, ProductFeature,
     SignInOptions, VersionCheck, compiled_features,
 };
 pub use appearance::{Appearance, AppearanceSource, InstanceThemeMode};
@@ -174,8 +174,8 @@ pub use runs::{
     RunSchedules, RunSchedulesListener, RunSchedulesSnapshot, RunStart, Runs, ScheduleOutcome,
 };
 pub use session::{
-    Home, HomeListener, HomeSnapshot, KeyTrust, Session, SessionListener, SessionSnapshot,
-    SessionUser, SignedOut, SyncFault, SyncState, SyncStop,
+    Home, HomeListener, HomeSnapshot, KeyTrust, PersonEnded, PersonSessionState, Session,
+    SessionListener, SessionSnapshot, SessionUser, SignedOut, SyncFault, SyncState, SyncStop,
 };
 pub use sign_in::{
     AttachmentLimits, BrowserLauncher, InstanceFacts, PasskeyFailure, PasskeyRequest, SignIn,

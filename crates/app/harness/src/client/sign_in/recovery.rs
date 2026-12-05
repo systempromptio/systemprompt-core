@@ -53,6 +53,7 @@ impl SignIn {
             return Err(SignInFault::OutOfStep);
         }
         flow.pkce = None;
+        flow.person = None;
         self.cell.update(|state| {
             state.step = step;
             state.phase = Phase::Content;
@@ -66,6 +67,7 @@ impl SignIn {
         }
         flow.discovered = None;
         flow.pkce = None;
+        flow.person = None;
         self.cell.update(|state| {
             state.step = SignInStep::EnterAddress;
             state.phase = Phase::Empty;
@@ -76,6 +78,7 @@ impl SignIn {
 
     pub(super) fn back(&self, flow: &mut Flow) {
         flow.pkce = None;
+        flow.person = None;
         let paths = self.paths();
         self.cell.update(|state| {
             state.step = match state.step {

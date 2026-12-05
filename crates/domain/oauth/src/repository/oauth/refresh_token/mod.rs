@@ -8,7 +8,9 @@
 //! descends from was issued; a rotated token is stored with the values its
 //! predecessor carried. A token that descends from a device link's code
 //! carries that link's `device_key_id`, taken from the code on redemption and
-//! from the family on rotation, never from the caller.
+//! from the family on rotation, never from the caller. Each token also records
+//! the session of the access token minted beside it (`session_id`), so a
+//! bearer can be traced to the family it came from.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -17,7 +19,7 @@ mod ops;
 
 use chrono::{DateTime, Utc};
 use systemprompt_identifiers::{
-    AuthorizationCode, ClientId, RefreshTokenFamilyId, RefreshTokenId, UserId,
+    AuthorizationCode, ClientId, RefreshTokenFamilyId, RefreshTokenId, SessionId, UserId,
 };
 
 #[derive(Debug)]
@@ -31,6 +33,7 @@ pub struct RefreshTokenParams<'a> {
     pub authenticated_at: DateTime<Utc>,
     pub session_started_at: DateTime<Utc>,
     pub lineage: RefreshTokenLineage<'a>,
+    pub session_id: &'a SessionId,
 }
 
 /// Where a stored refresh token comes from.

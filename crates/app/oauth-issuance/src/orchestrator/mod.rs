@@ -1,13 +1,15 @@
 //! Grant-type dispatch for the token endpoint.
 //!
 //! [`TokenIssuanceOrchestrator`] parses `grant_type` and runs the matching
-//! flow: authorization-code redemption and refresh-token rotation (`grants`),
+//! flow: authorization-code redemption and refresh-token rotation (`grants`,
+//! with the device binding of a device-link refresh in `device_bound`),
 //! and the client-credentials, RFC 8693 token-exchange and RFC 7523
 //! jwt-bearer flows (`exchange`).
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+mod device_bound;
 mod exchange;
 mod grants;
 

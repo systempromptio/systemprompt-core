@@ -197,6 +197,7 @@ pub(crate) fn settings(version: semver::Version) -> SignInSettings {
         stream_policy: fast(),
         features: compiled_features(),
         product_features: Vec::new(),
+        person: None,
     }
 }
 

@@ -16,6 +16,7 @@ mod api_key_lifetime;
 mod api_key_limits_and_scopes;
 mod device_cert;
 mod device_cert_service;
+mod device_key_lifetime_db;
 mod providers_db;
 mod user_archive_db;
 mod user_provider;

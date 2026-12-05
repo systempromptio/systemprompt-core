@@ -9,9 +9,13 @@
 //!
 //! Every path ends in a one-time code that the device's code exchange turns
 //! into the personal access token the vault keeps; the session token is
-//! minted from it. The machine produces what a platform sheet needs (the
-//! browser URL, the passkey request) and consumes what it answers (the
-//! redirect, the assertion).
+//! minted from it. When the app names its `person_ui` client, the browser
+//! path also carries a second PKCE challenge, and the `ui_code` the exchange
+//! returns opens the person's UI session (see `person`), kept beside the PAT;
+//! a restore finds it again. A pairing code or a passkey opens none, and no
+//! failure to open one fails the sign-in. The machine produces what a platform
+//! sheet needs (the browser URL, the passkey request) and consumes what it
+//! answers (the redirect, the assertion).
 //!
 //! A refused code exchange says why: `CodeExpired` (issued, but expired or
 //! already redeemed), `CodeRejected` (never issued) or `RateLimited` with
@@ -26,14 +30,17 @@
 
 mod discovery;
 mod flows;
+mod person;
 mod pkce;
 pub mod platform;
 
 mod recovery;
 mod state;
+mod vault;
 mod view;
 use std::sync::Arc;
 
+use systemprompt_device::accounts::PersonPkce;
 use systemprompt_device::client::SpClient;
 use systemprompt_models::bridge::clients::DiscoveryClients;
 use systemprompt_models::bridge::instance::{HostOffer, WindowStatus};
@@ -47,8 +54,9 @@ use pkce::Pkce;
 pub use platform::{
     CredentialVault, KeyPins, LockedTo, ManagedConfiguration, MemberPolicySource, MemoryPins,
     MemoryStore, PasskeyAuthority, PasskeyFailure, PasskeyRequest, PasskeyResponse, PinError,
-    SealedStore, SealedVault, Unmanaged, VaultError,
+    SealedStore, Unmanaged, VaultError,
 };
+pub use vault::{SealedVault, VaultPersonKeep};
 
 const USER_AGENT: &str = "systemprompt-harness-client";
 
@@ -68,6 +76,7 @@ pub use view::{fault_kind, step_kind};
 struct Flow {
     discovered: Option<Discovered>,
     pkce: Option<Pkce>,
+    person: Option<PersonPkce>,
 }
 
 struct Discovered {
@@ -117,6 +126,7 @@ impl SignIn {
             flow: Arc::new(Mutex::new(Flow {
                 discovered: None,
                 pkce: None,
+                person: None,
             })),
             established: None,
         }
@@ -210,6 +220,7 @@ impl SignIn {
         let step = self.admission_step(&discovered);
         flow.discovered = Some(discovered);
         flow.pkce = None;
+        flow.person = None;
         self.cell.update(|state| {
             state.step = step;
             state.phase = Phase::Content;
@@ -264,12 +275,18 @@ impl SignIn {
             .open(&discovered.facts.address)
             .map_err(SignInFault::Vault)?
             .ok_or(SignInFault::NothingKept)?;
-        let established = self.establish(discovered, None, &pat).await;
+        let person = self.restored_person(discovered, &pat);
+        let established = self.establish(discovered, None, &pat, person).await;
         let paths = self.paths();
         match established {
             Ok(session) => Ok(Some(session)),
             Err(SignInFault::Refused) => {
-                let forgotten = self.platform.vault.forget(&discovered.facts.address);
+                let address = &discovered.facts.address;
+                let forgotten = self
+                    .platform
+                    .vault
+                    .forget(address)
+                    .and(self.platform.vault.forget_person(address));
                 self.cell.update(|state| {
                     state.step = SignInStep::Options { paths };
                     state.phase = Phase::Content;

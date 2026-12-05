@@ -47,6 +47,9 @@ pub(crate) async fn token(
     State(state): State<Arc<InstanceState>>,
     Form(form): Form<BTreeMap<String, String>>,
 ) -> Response {
+    if let Some(answer) = super::person::token(&state, &form) {
+        return answer;
+    }
     let field = |name: &str| form.get(name).map(String::as_str);
     let granted = field("grant_type") == Some(CLIENT_CREDENTIALS_GRANT)
         && field("client_id") == Some(HOOK_CLIENT_ID)

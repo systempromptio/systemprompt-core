@@ -31,6 +31,8 @@
 //! - [`ids`] — typed newtypes for manifest-scoped identifiers (plugin id,
 //!   sha256 digest, signature, tool policy, …) so wire fields carry their
 //!   semantics through every layer.
+//! - [`person_routes`] — [`person_routes::PersonRoute`], the closed list of
+//!   routes a device sends a person's UI session to.
 //! - [`profile`] — the `/v1/bridge/profile` payload (gateway base url, auth
 //!   scheme, advertised models, per-provider health).
 //! - [`update_policy`] — [`update_policy::AutoUpdatePolicy`], the self-update
@@ -59,6 +61,7 @@ pub mod instance;
 pub mod manifest;
 pub mod manifest_version;
 pub mod opencode;
+pub mod person_routes;
 pub mod plugin_bundle;
 pub mod profile;
 pub mod rollout;

@@ -13,6 +13,7 @@ pub(crate) mod hooks;
 pub(crate) mod manage;
 pub(crate) mod model;
 pub(crate) mod notify;
+pub(crate) mod person;
 pub(crate) mod release;
 pub(crate) mod schedules;
 pub(crate) mod session_manage;

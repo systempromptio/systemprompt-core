@@ -12,7 +12,7 @@ use std::time::SystemTime;
 use chrono::{DateTime, Utc};
 use systemprompt_identifiers::engine::{PartId, PermissionId, QuestionId, SessionId};
 use systemprompt_identifiers::{
-    AgentName, AiToolCallId, ArtifactId, CallId, ContextId, DeviceId, DocumentCommentId,
+    AgentName, AiToolCallId, ArtifactId, CallId, ClientId, ContextId, DeviceId, DocumentCommentId,
     DocumentFolderId, DocumentId, DocumentInviteId, DocumentRevisionId, DocumentUploadId, HostId,
     McpServerId, McpToolName, MessageId, NotificationId, NotificationRuleId, NotificationStreamId,
     PhoneFeatureId, PublicLinkId, ScheduledJobId, SkillId, UserId,
@@ -35,6 +35,7 @@ identifier!(
     AiToolCallId,
     ArtifactId,
     CallId,
+    ClientId,
     ContextId,
     DeviceId,
     DocumentCommentId,

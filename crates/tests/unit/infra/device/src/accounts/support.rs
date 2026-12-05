@@ -149,6 +149,12 @@ fn answer(
             (200, serde_json::json!({ "pat": PAT }))
         },
         ("POST", "/api/v1/core/oauth/token") => ui_token(&request.body),
+        ("POST", "/api/v1/core/oauth/revoke") if bearer(UI_TOKEN) || bearer(UI_TOKEN_RENEWED) => {
+            (200, serde_json::json!({}))
+        },
+        ("GET", "/api/v1/documents") if bearer(UI_TOKEN) || bearer(UI_TOKEN_RENEWED) => {
+            (200, serde_json::json!({ "documents": [] }))
+        },
         ("POST", "/v1/auth/bridge/pat") if bearer(PAT) && !refuse_pat => (
             200,
             serde_json::json!({ "token": TOKEN, "ttl": 3600, "headers": { "x-session-id": "sess-1" } }),
@@ -189,7 +195,10 @@ fn ui_token(form: &str) -> (u16, serde_json::Value) {
             serde_json::json!({ "access_token": UI_TOKEN, "token_type": "Bearer", "expires_in": 900, "refresh_token": REFRESH }),
         );
     }
-    if public_client && has("grant_type=refresh_token") && has(&format!("refresh_token={REFRESH}"))
+    if public_client
+        && has("grant_type=refresh_token")
+        && has(&format!("refresh_token={REFRESH}"))
+        && has(&format!("device_pat={PAT}"))
     {
         return (
             200,

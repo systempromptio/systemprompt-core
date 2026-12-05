@@ -16,7 +16,7 @@ use systemprompt_models::ApiPaths;
 use crate::record::{RecordedBody, Route};
 use crate::routes::{
     self, approvals, attach, auth, brain, consumer, decisions, documents, drive, hooks, manage,
-    model, notify, release, schedules, session_manage, sessions, sync,
+    model, notify, person, release, schedules, session_manage, sessions, sync,
 };
 use crate::state::{Arrival, InstanceState};
 
@@ -53,6 +53,7 @@ fn routes() -> Router<Arc<InstanceState>> {
         .route(ApiPaths::BRIDGE_HEARTBEAT, post(sync::heartbeat))
         .route(ApiPaths::BRIDGE_AUTH_OAUTH_CLIENT, post(hooks::client))
         .route(ApiPaths::OAUTH_TOKEN, post(hooks::token))
+        .route(ApiPaths::OAUTH_REVOKE, post(person::revoke))
         .route(ApiPaths::PUBLIC_HOOKS_TRACK, post(hooks::track))
         .route(ApiPaths::PUBLIC_HOOKS_GOVERN, post(hooks::govern))
         .route(ApiPaths::PUBLIC_HOOKS_DECISIONS, get(decisions::list))

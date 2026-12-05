@@ -86,12 +86,42 @@ pub enum SyncState {
     },
 }
 
+/// What became of the person's UI session when the session ended: none was
+/// held, the instance acknowledged the sign-out (no proof of revocation), or
+/// it was only wiped on this phone.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum PersonEnded {
+    NotHeld,
+    Acknowledged,
+    LocalOnly,
+}
+
+/// Whether this phone holds the person's UI session: none was opened, it is
+/// held, or it ended (refused, or signed out) and needs a new browser sign-in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum PersonSessionState {
+    Absent,
+    Held,
+    Ended,
+}
+
 /// How the session ended.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Record)]
 pub struct SignedOut {
     pub reason: SignOutReason,
     pub credential_removed: bool,
     pub push_token_revoked: bool,
+    pub person: PersonEnded,
+}
+
+impl From<machine::PersonEnded> for PersonEnded {
+    fn from(ended: machine::PersonEnded) -> Self {
+        match ended {
+            machine::PersonEnded::NotHeld => Self::NotHeld,
+            machine::PersonEnded::Acknowledged => Self::Acknowledged,
+            machine::PersonEnded::LocalOnly => Self::LocalOnly,
+        }
+    }
 }
 
 /// The session machine's state with the instance's appearance.
@@ -199,6 +229,7 @@ impl SessionSnapshot {
                 reason: SignOutReason::from(signed_out.reason),
                 credential_removed: signed_out.credential_removed,
                 push_token_revoked: signed_out.push_token_revoked,
+                person: PersonEnded::from(signed_out.person),
             }),
             appearance,
         }
