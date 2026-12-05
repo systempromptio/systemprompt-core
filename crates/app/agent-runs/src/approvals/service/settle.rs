@@ -172,7 +172,7 @@ impl ApprovalService {
             .find_session(context_id)
             .await?
             .ok_or_else(|| SessionsError::SessionNotFound(context_id.clone()))?;
-        let view = self.view_of(&request, &session, widening).await?;
+        let view = self.view_of(&request, Some(&session), widening).await?;
         let mut tx = self.repo().pool().begin().await?;
         let locked = SessionRepository::lock_record(&mut tx, context_id)
             .await?
@@ -208,7 +208,7 @@ impl ApprovalService {
             let notice = HeldNotice {
                 owner: &locked.user_id,
                 call_id,
-                session: Some((context_id, &view.agent)),
+                session: Some((context_id, &session.agent_name)),
             };
             self.notify_requested(&mut tx, &notice).await?;
         }

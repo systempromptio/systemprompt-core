@@ -20,6 +20,7 @@ const PUBLISH_GAP: &str = "publish_gap";
 const PUBLISH_UNOPENED: &str = "publish_unopened";
 const DEVICE_REQUIRED: &str = "device_required";
 const SESSION_LIVE: &str = "session_live";
+const DECISION_SEAL_UNAVAILABLE: &str = "decision_seal_unavailable";
 
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum SessionsHttpError {
@@ -139,6 +140,11 @@ fn sessions_error(error: SessionsError) -> ApiError {
         },
         SessionsError::RuntimeUnavailable(_) | SessionsError::Runtime(_) => {
             ApiError::service_unavailable("The session runtime is not available")
+        },
+        SessionsError::DecisionSealUnavailable(_) => {
+            tracing::error!(%error, "an allow cannot be sealed on this host");
+            ApiError::service_unavailable("Approval decisions cannot be recorded on this host")
+                .with_error_key(DECISION_SEAL_UNAVAILABLE)
         },
         other => ApiError::internal("Session storage failed", other),
     }

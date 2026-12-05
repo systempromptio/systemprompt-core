@@ -42,6 +42,11 @@ pub enum SessionsError {
         refusal: PolicyRefusal,
     },
 
+    #[error(
+        "this host holds no decision seal key, so the allow of the held call {0} was not recorded"
+    )]
+    DecisionSealUnavailable(CallId),
+
     #[error("an allow of the held call {0} names other input than the call holds")]
     ApprovalInputChanged(CallId),
 

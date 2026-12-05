@@ -8,13 +8,16 @@
 //!
 //! The decider is the one writer of a decision
 //! (`ApprovalRepository::record_decision_in`; a source gate keeps every other
-//! caller out). Only the held call's requester decides it. An allow is recorded
-//! with the end of its window, the row's own hold length counted from the
-//! decision, and the [`DecisionSealer`]'s seal over the call id, the held
-//! input's digest, the approver, the decision time and that window; a host
-//! that cannot seal records no allow. A held call no session holds is decided
-//! in one transaction with no session record to lock or settle, and an allow
-//! for the session given to it is recorded as a single allow. Recording a
+//! caller and every other write of the decision columns out). Only the held
+//! call's requester decides it. An allow is recorded with the end of its
+//! window, the row's own hold length counted from the decision on the
+//! service's clock, and the [`DecisionSealer`]'s seal over the decision, the
+//! requester, the session that holds the call, the managed MCP server and
+//! tool, the held input's digest, the approver, the decision time and that
+//! window; a host that cannot seal records no allow and answers
+//! [`SessionsError::DecisionSealUnavailable`]. A held call no session holds is
+//! decided in one transaction with no session record to lock or settle, and an
+//! allow for the session given to it is recorded as a single allow. Recording a
 //! decision, or finding the held call past its time, marks its owner notice
 //! read.
 //!
@@ -40,9 +43,7 @@ use super::seal::SealInput;
 use super::{ApprovalService, expired_response, recorded_response};
 use crate::approvals::DecisionPolicy;
 use crate::sessions::service::Routed;
-use crate::sessions::{
-    PolicyRefusal, SessionRepository, SessionRow, SessionsError, SessionsResult,
-};
+use crate::sessions::{SessionRepository, SessionRow, SessionsError, SessionsResult};
 
 /// The approval service with the governance chain every allow is checked
 /// against.
@@ -124,18 +125,25 @@ impl ApprovalDecider {
         }
         let username = decider.map_or_else(|| owner.as_str().to_owned(), |user| user.name);
         let (status, note) = status_of(decision, session.as_ref(), &request)?;
-        let decided_at = Utc::now().trunc_subsecs(6);
-        let sealed = self.sealed(&request, owner, decided_at, status)?;
+        let decided_at = self.approvals.now().trunc_subsecs(6);
+        let admits_until = decided_at + (request.expires_at - request.created_at);
+        let seal = if status.allows() {
+            Some(
+                self.sealed(call_id, status, owner, (decided_at, admits_until))
+                    .await?,
+            )
+        } else {
+            None
+        };
         let verdict = ApprovalVerdict {
             status,
             approver_id: owner,
             approver_username: &username,
             note,
             decided_at,
-            admits: sealed.as_ref().map(|(admits_until, seal)| SealedAllow {
-                admits_until: *admits_until,
-                seal,
-            }),
+            admits: seal
+                .as_deref()
+                .map(|seal| SealedAllow { admits_until, seal }),
         };
         match session {
             Some(session) => self.record_for_session(&session, &request, &verdict).await,
@@ -143,34 +151,34 @@ impl ApprovalDecider {
         }
     }
 
-    fn sealed(
+    async fn sealed(
         &self,
-        request: &ApprovalRequest,
-        approver: &UserId,
-        decided_at: DateTime<Utc>,
+        call_id: &CallId,
         status: ApprovalStatus,
-    ) -> SessionsResult<Option<(DateTime<Utc>, String)>> {
-        if !status.allows() {
-            return Ok(None);
-        }
-        let admits_until = decided_at + (request.expires_at - request.created_at);
-        let seal = self
+        approver: &UserId,
+        (decided_at, admits_until): (DateTime<Utc>, DateTime<Utc>),
+    ) -> SessionsResult<String> {
+        let held = self
             .approvals
+            .links
+            .find_held(call_id)
+            .await?
+            .ok_or_else(|| SessionsError::ApprovalNotFound(call_id.clone()))?;
+        self.approvals
             .sealer
             .seal(&SealInput {
-                call_id: &request.call_id,
-                args_digest: &request.args_digest,
+                call_id,
+                status,
+                requested_by: &held.requested_by,
+                context_id: held.context_id.as_ref(),
+                server: held.mcp_server.as_ref(),
+                tool: held.mcp_tool.as_ref(),
+                args_digest: &held.args_digest,
                 approver,
                 decided_at,
                 admits_until,
             })
-            .ok_or_else(|| SessionsError::ApprovalPolicyDenied {
-                call_id: request.call_id.clone(),
-                refusal: PolicyRefusal::Denied {
-                    reason: "this host holds no decision seal key".to_owned(),
-                },
-            })?;
-        Ok(Some((admits_until, seal)))
+            .ok_or_else(|| SessionsError::DecisionSealUnavailable(call_id.clone()))
     }
 
     async fn record_for_session(

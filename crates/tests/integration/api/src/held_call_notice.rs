@@ -19,9 +19,7 @@ use systemprompt_models::sessions::ApprovalDecision;
 use systemprompt_test_fixtures::{seed_admin_credential, seed_user_row};
 use systemprompt_traits::{HeldCallLedger, HoldOutcome, HoldRequest};
 
-use super::role_held_calls::{
-    Ledger, SERVER, TOOL, arguments, decide, held, hold_lapsing, ledger, session,
-};
+use super::role_held_calls::{Ledger, SERVER, TOOL, arguments, decide, held, ledger, session};
 
 const SEEN: Visibility = Visibility::Visible {
     excerpt_allowed: true,
@@ -159,9 +157,15 @@ async fn the_notice_clears_on_allow_and_on_deny_for_its_recipient_only() -> Resu
 async fn the_notice_clears_when_the_held_call_expires() -> Result<()> {
     let (state, owner) = ledger("notice-expired").await?;
     let context_id = session(&state, &owner).await?;
-    let call = hold_lapsing(&state, &owner, &context_id).await?;
+    let call = held(&state, &owner, &context_id).await?;
     let notice = delivered(&state, &owner, &call).await?;
-    tokio::time::sleep(Duration::from_millis(1_200)).await;
+    sqlx::query(
+        "UPDATE approval_requests SET expires_at = NOW() - INTERVAL '1 second' \
+         WHERE call_id = $1 AND status = 'pending'",
+    )
+    .bind(call.as_str())
+    .execute(state.pool.write_pool().as_ref())
+    .await?;
 
     state.decider.approvals().expire_due(100).await?;
 

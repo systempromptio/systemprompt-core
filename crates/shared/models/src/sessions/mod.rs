@@ -27,8 +27,8 @@ mod widen;
 
 pub use approval::{
     APPROVAL_POLICY_DENIED, ApprovalDecidedPayload, ApprovalDecision, ApprovalDecisionRequest,
-    ApprovalDecisionResponse, ApprovalOutcome, ApprovalRequestedPayload, ApprovalView,
-    DecisionRecording, PendingApprovals, input_hash,
+    ApprovalDecisionResponse, ApprovalOutcome, ApprovalRequestedPayload, ApprovalSession,
+    ApprovalView, DecisionRecording, PendingApprovals, input_hash,
 };
 pub use control::{
     ClientControl, ControlAck, ControlBatch, ControlEnvelope, ControlSendRequest, DeskDecision,

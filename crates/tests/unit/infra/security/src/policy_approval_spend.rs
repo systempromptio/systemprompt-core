@@ -1,8 +1,8 @@
 //! `ApprovalRepository::update_spent`: an allowed held call is spent once,
 //! and only by a spend naming its session, requester, server, tool, argument
-//! digest and sealed decision exactly, inside the allow's window; a pending or
-//! denied call, an allow past its window and an allow recorded by anyone but
-//! its requester are never spent.
+//! digest and sealed decision (its status included) exactly, inside the allow's
+//! window; a pending or denied call, an allow past its window and an allow
+//! recorded by anyone but its requester are never spent.
 
 #![allow(clippy::all, clippy::pedantic, clippy::nursery, clippy::cargo)]
 
@@ -22,6 +22,7 @@ struct Held {
     requester: UserId,
     target: HeldTarget,
     digest: String,
+    status: ApprovalStatus,
     decided_at: DateTime<Utc>,
     admits_until: DateTime<Utc>,
 }
@@ -38,6 +39,7 @@ impl Held {
             tool: &self.target.tool,
             args_digest: &self.digest,
             allow: VerifiedAllow {
+                status: self.status,
                 decided_at: self.decided_at,
                 admits_until: self.admits_until,
                 seal: SEAL,
@@ -117,6 +119,7 @@ async fn held_by(
         requester,
         target,
         digest: args_digest(&arguments),
+        status: decision.unwrap_or(ApprovalStatus::Pending),
         decided_at,
         admits_until,
     }
@@ -190,6 +193,13 @@ async fn a_spend_differing_in_any_field_spends_nothing() {
         },
         HeldSpend {
             args_digest: &other_digest,
+            ..base
+        },
+        HeldSpend {
+            allow: VerifiedAllow {
+                status: ApprovalStatus::AllowedForSession,
+                ..base.allow
+            },
             ..base
         },
         HeldSpend {

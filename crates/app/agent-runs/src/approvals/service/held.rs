@@ -17,14 +17,18 @@
 //! still evaluated by the governance chain.
 //!
 //! An allow admits only when the approval decider recorded it for the held
-//! call's own requester (`approval_other_decider` otherwise), its seal
-//! verifies under this host's [`DecisionSealer`] (`approval_unsealed`
-//! otherwise, logged) and its window has not ended (`approval_expired`).
-//! The spend is governance's single `UPDATE` on `approval_requests`, which
-//! repeats those conditions and compares the sealed columns with the values
-//! verified here; it is asked for only after the holder and the held call were
-//! read as the claim's, so a held call that belongs to anyone else is refused
-//! unspent.
+//! call's own requester (`approval_other_decider` otherwise), its seal over
+//! the row's decision, requester, session, server, tool and input verifies
+//! under this host's [`DecisionSealer`] (`approval_unsealed` otherwise,
+//! logged) and its window has not ended on the service's clock
+//! (`approval_expired`). A standing grant is honoured only when its seal
+//! verifies over the session grant it was recorded as, so a single allow,
+//! spent or not, whose status was rewritten never stands. The spend is
+//! governance's single `UPDATE` on `approval_requests`, which repeats those
+//! conditions and compares the sealed columns, the decision included, with
+//! the values verified here; it is asked for only after the holder and the held
+//! call were read as the claim's, so a held call that belongs to anyone else is
+//! refused unspent.
 //!
 //! [`DecisionSealer`]: super::DecisionSealer
 //!
@@ -42,6 +46,7 @@ use crate::approvals::repository::{HeldCallRow, HeldCallScope};
 use crate::sessions::SessionsResult;
 
 struct Sealed {
+    status: ApprovalStatus,
     decided_at: DateTime<Utc>,
     admits_until: DateTime<Utc>,
     seal: String,
@@ -50,6 +55,7 @@ struct Sealed {
 impl Sealed {
     fn allow(&self) -> VerifiedAllow<'_> {
         VerifiedAllow {
+            status: self.status,
             decided_at: self.decided_at,
             admits_until: self.admits_until,
             seal: &self.seal,
@@ -111,7 +117,7 @@ impl ApprovalService {
         if let Some(refusal) = mismatch(&held, claim, &digest) {
             return Ok(HeldCallAdmission::Refused(refusal));
         }
-        let sealed = match self.verified(call_id, &held.args_digest).await? {
+        let sealed = match self.verified(call_id, &held).await? {
             Ok(sealed) => sealed,
             Err(refusal) => return Ok(HeldCallAdmission::Refused(refusal)),
         };
@@ -155,7 +161,7 @@ impl ApprovalService {
     async fn verified(
         &self,
         call_id: &CallId,
-        digest: &str,
+        held: &HeldCallRow,
     ) -> SessionsResult<Result<Sealed, HeldCallRefusal>> {
         let Some(decision) = self.store.find_decision(call_id).await? else {
             return Ok(Err(HeldCallRefusal::Unknown));
@@ -174,7 +180,12 @@ impl ApprovalService {
         };
         let input = SealInput {
             call_id,
-            args_digest: digest,
+            status: held.status,
+            requested_by: &held.requested_by,
+            context_id: held.context_id.as_ref(),
+            server: held.mcp_server.as_ref(),
+            tool: held.mcp_tool.as_ref(),
+            args_digest: &held.args_digest,
             approver,
             decided_at,
             admits_until,
@@ -183,10 +194,11 @@ impl ApprovalService {
             tracing::warn!(call_id = %call_id, "an allow whose seal does not verify is not spendable");
             return Ok(Err(HeldCallRefusal::Unsealed));
         }
-        if !decision.admits_at(Utc::now()) {
+        if !decision.admits_at(self.now()) {
             return Ok(Err(HeldCallRefusal::Expired));
         }
         Ok(Ok(Sealed {
+            status: held.status,
             decided_at,
             admits_until,
             seal: seal.to_owned(),
@@ -198,6 +210,11 @@ impl ApprovalService {
         Ok(grants.iter().any(|grant| {
             let input = SealInput {
                 call_id: &grant.call_id,
+                status: grant.status,
+                requested_by: &grant.requested_by,
+                context_id: Some(&grant.context_id),
+                server: Some(&grant.server),
+                tool: Some(&grant.tool),
                 args_digest: &grant.args_digest,
                 approver: &grant.approver_id,
                 decided_at: grant.decided_at,

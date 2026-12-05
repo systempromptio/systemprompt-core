@@ -1,0 +1,19 @@
+[root]
+section = "Breaking"
+area = "Approvals"
+text = "The decision seal (label `systemprompt.approval-decision-seal.v2`) covers the decision, the requester, the session, the managed MCP server and tool, the input digest, the approver, the decision time and the window, each field length-prefixed. A row whose status, holder or target is rewritten without the key is neither spent nor honoured as a session grant, so a single allow, spent or not, can no longer be turned into a standing grant or pointed at another tool. The spend compares the sealed status, and a held call is linked to a session only while it is pending. A host without `encryption_master_key` answers a decision with `503` and the `decision_seal_unavailable` error key instead of a policy denial. During a rolling upgrade an older binary still running honours the session grants recorded before migration 034, since its spend checks neither marker nor seal; that window closes when the last older process stops."
+
+[[crate]]
+name = "systemprompt-governance"
+section = "Breaking"
+text = "`VerifiedAllow` gains `status`, and `update_spent` spends only a row whose status equals it; `update_context_in` links only a pending held call."
+
+[[crate]]
+name = "systemprompt-agent-runs"
+section = "Breaking"
+text = "`ApprovalService::deciding_at(DecisionClock)` sets the clock decisions are timed by and allow windows are checked against (the wall clock by default). `SessionsError::DecisionSealUnavailable` replaces the policy denial a host without the seal key reported. `StandingAllow` carries `status`, `requested_by`, `context_id`, `server` and `tool`; `PendingLink::context_id` is optional."
+
+[[crate]]
+name = "systemprompt-agent-runs-entry"
+section = "Changed"
+text = "`SessionsError::DecisionSealUnavailable` maps to `503` with the `decision_seal_unavailable` error key, its cause logged."
