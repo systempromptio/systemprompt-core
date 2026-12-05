@@ -11,7 +11,7 @@ text = "`RouteSetBuilder` gains `layer`, `token_gated` and `normalised` (each wr
 [[crate]]
 name = "systemprompt-api"
 section = "Breaking"
-text = "`MountError` gains `SelectionByInstall`, `SelectionOnUnownedBase`, `TokenGateMismatch`, `TokenGateUnbound`, `ContractUnbound`, `NamedBodyLimitUnresolved`, `GatewayRouteSelection` and `OwnPrefixesRefused`. New `services::middleware::{RoutePlan, route_plan}`; `mount_admitted`'s `decorate` hook takes the base it decorates. `protection_of` mounts no limiter for an unthrottled route."
+text = "`MountError` gains `SelectionByInstall`, `SelectionOnUnownedBase`, `TokenGateMismatch`, `TokenGateUnbound`, `ContractUnbound`, `NamedBodyLimitUnresolved`, `GatewayRouteSelection` and `OwnPrefixesRefused`. New `services::middleware::{RoutePlan, route_plan}`; `mount_admitted`'s `decorate` parameter is `&dyn Fn(&AdmittedRouteSet, Router) -> Router`, called once for each admitted route set, and `services::server::routes::carries_composition_extensions(base, group)` decides which sets receive the governance and ServicesRefresh extensions. `protection_of` mounts no limiter for an unthrottled route."
 
 [[crate]]
 name = "systemprompt"
@@ -27,3 +27,8 @@ text = "`ApiPaths::CONSUMER_DEVICES`."
 name = "systemprompt-mcp-entry"
 section = "Fixed"
 text = "The tool-execution route set is mounted only while the kernel holds the MCP proxy backends."
+
+[[crate]]
+name = "systemprompt-extension"
+section = "Breaking"
+text = "`router::holds_base` judges a reserved row by its own reach: a prefix row reaches a base by text and a subtree row by path segment. A row that held a base by the other measure no longer does, and a route set selecting a layer, token gate, contract, condition or named limit there is refused with `MountError::SelectionOnUnownedBase`."

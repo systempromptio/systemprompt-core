@@ -22,3 +22,13 @@ text = "The session stream sends its `end` frame for a released session as well 
 name = "systemprompt-harness"
 section = "Fixed"
 text = "A run's followed stream reads every turn of a Remote session; the transcript read-back sits in the session's last turn."
+
+[[crate]]
+name = "systemprompt-client"
+section = "Breaking"
+text = "`SessionStream` does not end at a `RUN_FINISHED` or `RUN_ERROR` event: a consumer that treats the first terminal event as the end of the stream stops reading too early and must read to the end of the stream, which closes at the server's `end` frame, when dropped, or with one error. A stream of a session that is not finished stays open until it is, so a consumer that awaited end-of-stream after the first turn waits for the session's last turn."
+
+[[crate]]
+name = "systemprompt-client"
+section = "Breaking"
+text = "`PhoneClient::new` sets a 45-second read timeout on its HTTP client; a request of any kind on that client whose connection is silent for longer fails as a transport error."
