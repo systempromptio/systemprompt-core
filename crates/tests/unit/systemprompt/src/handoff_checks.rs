@@ -15,7 +15,7 @@ use systemprompt_extension::admitted::{
 use systemprompt_extension::cli::CommandDecl;
 use systemprompt_extension::contribute::{ContributionSink, Contributions};
 use systemprompt_extension::reserved::{
-    ConferralName, ReservationError, ReservationParts, Reservations, SealedConferral,
+    ConferralName, GatewayPrefix, ReservationError, ReservationParts, Reservations, SealedConferral,
 };
 use systemprompt_extension::{
     Admitted, AdmittedOwnerReassignments, DeclaredCommands, ExtensionMetadata, ProvideError,
@@ -52,6 +52,8 @@ const SELF_HELD: &[SealedConferral] = &[SealedConferral::new(
     "gateway",
     "gateway",
 )];
+
+const FOREIGN_PREFIX_OWNER: &[GatewayPrefix] = &[GatewayPrefix::new("probe-install", "/")];
 
 fn table(conferrals: &'static [SealedConferral]) -> Reservations {
     Reservations::__from_facade(ReservationParts {
@@ -145,6 +147,25 @@ fn a_row_whose_provider_is_its_holder_is_refused() {
     assert_eq!(
         table(SELF_HELD).checked().err(),
         Some(ReservationError::ConferralSelfHeld("probe-row"))
+    );
+}
+
+#[test]
+fn a_gateway_prefix_held_by_a_non_core_id_is_refused_at_the_handoff() {
+    let foreign = Reservations::__from_facade(ReservationParts {
+        gateway_prefixes: FOREIGN_PREFIX_OWNER,
+        core_ids: CORE_IDS,
+        ..ReservationParts::default()
+    });
+    let refused = ReservationError::GatewayPrefixOwnerNotCore {
+        prefix: "/",
+        id: "probe-install",
+    };
+    assert_eq!(foreign.checked().err(), Some(refused));
+    let error = kernel_refusal(&handoff(Vec::new(), foreign));
+    assert!(
+        matches!(error, KernelError::Reservations(found) if found == refused),
+        "{error:?}"
     );
 }
 

@@ -1,6 +1,6 @@
 //! Protocol-surface route mounting.
 //!
-//! Mounts the kernel's agent (the A2A proxy and the agent cards), MCP proxy,
+//! Mounts the kernel's agent (the A2A proxy), MCP proxy,
 //! and content/admin route groups onto the server router. Each group is
 //! an [`KernelRoutes`] declaration — base path, `AuthzPolicy`, context kind,
 //! rate limit, body limit — mounted through the one declaration mount in
@@ -20,7 +20,7 @@ mod agent;
 mod content;
 mod mcp;
 
-pub(super) use agent::{agent_cards, mount_agent, mount_agent_cards};
+pub(super) use agent::mount_agent;
 pub(super) use content::mount_content_and_misc;
 pub(super) use mcp::mount_mcp;
 

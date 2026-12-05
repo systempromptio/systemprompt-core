@@ -6,10 +6,9 @@
 //! conferred, the routes of a set whose plans are equal are protected once,
 //! together, so they share one rate-limit bucket per client as a single
 //! declaration does, and the routes of every set at one base are placed there
-//! together, after the
-//! server's `decorate` hook has layered, base by base, the request extensions
-//! composition routes read (the governance watch, the services refresh). A
-//! set whose
+//! together, after the server's `decorate` hook has layered, set by set, the
+//! request extensions composition routes read (the governance watch, the
+//! services refresh). A set whose
 //! state needs a handle its base was not conferred fails with
 //! [`MountError::Resolve`]. A route's own byte limit (`BodyLimit::Bytes`) of
 //! zero or above `MountLayers::body_ceiling` (the profile's
@@ -33,6 +32,7 @@
 use std::sync::Arc;
 
 use axum::Router;
+use systemprompt_extension::admitted::AdmittedRouteSet;
 use systemprompt_extension::router::{
     BasePath, BaseRef, BodyLimit, BuildFeature, DynProxyBackendResolver, RouteCondition, RouteDef,
     RouteSet, RouteSpec, full_path,
@@ -86,7 +86,7 @@ pub fn mount_admitted(
     composed: Composed<'_>,
     layers: &MountLayers,
     serves: &dyn Fn(RouteGroup) -> bool,
-    decorate: &dyn Fn(BasePath, Router) -> Router,
+    decorate: &dyn Fn(&AdmittedRouteSet, Router) -> Router,
 ) -> Result<Router, MountError> {
     let Composed { admitted, kernel } = composed;
     recheck(admitted)?;
@@ -116,14 +116,17 @@ pub fn mount_admitted(
         let resolved = kernel.route_scoped(&set.owner, set.standing, &set.handles);
         let routers = set.set.materialize(&resolved)?;
         let wraps = set.set.materialize_wraps(&resolved)?;
-        let group = mount_set(set, routers, &wraps, layers, admitted.reservations(), base)?;
+        let group = decorate(
+            set,
+            mount_set(set, routers, &wraps, layers, admitted.reservations(), base)?,
+        );
         match by_base.iter_mut().find(|(at, _)| *at == base) {
             Some((_, existing)) => *existing = std::mem::take(existing).merge(group),
             None => by_base.push((base, group)),
         }
     }
     for (base, router) in by_base {
-        tree = place(tree, base.path(), decorate(base, router));
+        tree = place(tree, base.path(), router);
     }
     Ok(tree)
 }

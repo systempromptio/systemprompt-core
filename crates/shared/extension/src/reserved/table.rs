@@ -36,6 +36,11 @@ pub enum ReservationError {
     ConferralOwnerNotCore { row: &'static str, id: &'static str },
     #[error("conferral row {0} names its provider as its holder")]
     ConferralSelfHeld(&'static str),
+    #[error("gateway prefix {prefix} names {id}, which is not a core member id")]
+    GatewayPrefixOwnerNotCore {
+        prefix: &'static str,
+        id: &'static str,
+    },
 }
 
 /// The member rows the composition hands the kernel.
@@ -80,6 +85,17 @@ impl Reservations {
             {
                 return Err(ReservationError::ConferralOwnerNotCore { row: entry.row, id });
             }
+        }
+        if let Some(row) = self
+            .parts
+            .gateway_prefixes
+            .iter()
+            .find(|row| !self.is_core_id(row.owner))
+        {
+            return Err(ReservationError::GatewayPrefixOwnerNotCore {
+                prefix: row.prefix,
+                id: row.owner,
+            });
         }
         Ok(self)
     }

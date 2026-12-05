@@ -8,7 +8,7 @@
 //! `systemprompt cloud …`; one without it has no `cloud` command. The cloud API
 //! client, credentials and tenant store are `systemprompt-cloud`. The `http`
 //! feature carries the services-tree sync routes ([`http`]), contributed as
-//! the open `DynSyncSurface` the API mounts under `/api/v1/sync`.
+//! the member's route set at `/api/v1/sync`.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
