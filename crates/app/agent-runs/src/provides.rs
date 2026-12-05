@@ -12,13 +12,10 @@
 use std::sync::Arc;
 
 use systemprompt_database::DbPool;
-use systemprompt_extension::prelude::{ProvideError, Resolved};
+use systemprompt_extension::prelude::{FactoryError, ProvideError, Resolved};
 use systemprompt_extension::{DynNotificationSink, ResourceVisibility};
 use systemprompt_governance::policy::ApprovalRepository;
-use systemprompt_traits::core_seam::{
-    HeldCallVisibility as HeldCallVisibilityKind, ScheduleVisibility as ScheduleVisibilityKind,
-};
-use systemprompt_traits::{AgentRegistryProvider, CoreSeam};
+use systemprompt_traits::AgentRegistryProvider;
 use systemprompt_users::UserRepository;
 
 use crate::approvals::{
@@ -30,9 +27,6 @@ use crate::schedules::{
     ScheduledSessionNotices,
 };
 use crate::sessions::{SessionRepository, SessionService};
-
-type HeldCallVisibilitySeam = CoreSeam<dyn ResourceVisibility, HeldCallVisibilityKind>;
-type ScheduleVisibilitySeam = CoreSeam<dyn ResourceVisibility, ScheduleVisibilityKind>;
 
 pub(crate) fn approval_service(r: &Resolved<'_>) -> Result<ApprovalService, ProvideError> {
     let db = r.get::<DbPool>()?;
@@ -48,22 +42,20 @@ pub(crate) fn approval_service(r: &Resolved<'_>) -> Result<ApprovalService, Prov
 
 pub(crate) fn held_call_visibility(
     r: &Resolved<'_>,
-) -> Result<HeldCallVisibilitySeam, ProvideError> {
+) -> Result<Arc<dyn ResourceVisibility>, FactoryError> {
     let db = r.get::<DbPool>()?;
-    let seam: Arc<dyn ResourceVisibility> = Arc::new(HeldCallVisibility::new(
+    Ok(Arc::new(HeldCallVisibility::new(
         ApprovalLinkRepository::new(&db),
         SessionRepository::new(&db),
-    ));
-    Ok(CoreSeam::new(seam))
+    )))
 }
 
 pub(crate) fn schedule_visibility(
     r: &Resolved<'_>,
-) -> Result<ScheduleVisibilitySeam, ProvideError> {
-    let seam: Arc<dyn ResourceVisibility> = Arc::new(ScheduleVisibility::new(
-        ScheduleRepository::new(&r.get::<DbPool>()?),
-    ));
-    Ok(CoreSeam::new(seam))
+) -> Result<Arc<dyn ResourceVisibility>, FactoryError> {
+    Ok(Arc::new(ScheduleVisibility::new(ScheduleRepository::new(
+        &r.get::<DbPool>()?,
+    ))))
 }
 
 pub(crate) fn schedule_service(r: &Resolved<'_>) -> Result<ScheduleService, ProvideError> {

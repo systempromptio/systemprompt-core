@@ -63,7 +63,7 @@ fn table(conferrals: &'static [SealedConferral]) -> Reservations {
     })
 }
 
-fn member(
+pub(crate) fn member(
     id: &'static str,
     standing: StandingTag,
     contribute: impl FnOnce(&mut Contributions<'_>),
@@ -84,7 +84,7 @@ fn member(
     }
 }
 
-fn handoff(members: Vec<AdmittedMember>, reservations: Reservations) -> Admitted {
+pub(crate) fn handoff(members: Vec<AdmittedMember>, reservations: Reservations) -> Admitted {
     Admitted::__from_facade(AdmittedParts {
         reservations,
         members,
@@ -92,7 +92,7 @@ fn handoff(members: Vec<AdmittedMember>, reservations: Reservations) -> Admitted
     })
 }
 
-fn kernel_refusal(admitted: &Admitted) -> KernelError {
+pub(crate) fn kernel_refusal(admitted: &Admitted) -> KernelError {
     kernel()
         .resolve(admitted)
         .expect_err("the kernel refuses the handoff")

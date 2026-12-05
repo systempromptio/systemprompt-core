@@ -32,7 +32,7 @@ use systemprompt_models::{AlreadyBound, LateBound};
 use crate::handle::BrainHandleSlot;
 use crate::service::{BrainService, FACT_SUBJECT};
 
-const FACT_KINDS: &[&str] = &[FACT_SUBJECT];
+pub(crate) const FACT_KINDS: &[&str] = &[FACT_SUBJECT];
 
 #[derive(Debug, thiserror::Error)]
 #[error("the brain handle cell is not bound yet")]

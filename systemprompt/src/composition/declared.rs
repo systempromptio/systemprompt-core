@@ -26,6 +26,7 @@ use super::reference::reservations;
 use super::routes::{
     admit_gateway_route, admit_route_set, check_gateway_overlaps, check_route_conflicts,
 };
+use super::visibility::check_visibility_seams;
 use super::{CompositionError, Standing};
 
 pub(super) struct DeclaredMember {
@@ -103,6 +104,7 @@ impl Declared {
             .collect();
         check_providers(&enabled, &dropped, &carried)?;
         check_conferrals(&enabled)?;
+        check_visibility_seams(&enabled)?;
         drop(carried);
         drop(dropped);
         drop(held_back);

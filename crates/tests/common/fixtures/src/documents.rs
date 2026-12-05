@@ -4,7 +4,8 @@ use systemprompt_database::DbPool;
 use systemprompt_documents::{DocumentsRuntime, DocumentsRuntimeParts, UserSubjectDirectory};
 use systemprompt_events::{EventBroadcasters, EventRouter};
 use systemprompt_extension::{
-    DynNotificationSink, NotificationAudienceResolver, ResourceVisibility,
+    ContributionError, Contributions, DynNotificationSink, Extension, ExtensionMetadata,
+    FactoryError, NotificationAudienceResolver, Resolved, ResourceVisibility, VisibilitySlot,
 };
 use systemprompt_files::contract::{AgentAccess, DocumentSeams};
 use systemprompt_files::documents::agents::DocumentActor;
@@ -21,7 +22,7 @@ use systemprompt_notifications::{
     NotificationsService, NotificationsServiceSlot, OutboxNotificationSink,
 };
 use systemprompt_runtime::AppContext;
-use systemprompt_traits::{core_seam, BackgroundTasks, CoreSeam, FileStorage};
+use systemprompt_traits::{BackgroundTasks, FileStorage};
 use systemprompt_users::{UserRepository, UserRoleAudienceResolver};
 
 pub fn fixture_notification_sink(pool: &DbPool) -> DynNotificationSink {
@@ -30,9 +31,9 @@ pub fn fixture_notification_sink(pool: &DbPool) -> DynNotificationSink {
 
 // The notification service over the kernel seeds a host composes: the users
 // member (its role audience) and the notifications member resolve over
-// `fixture_kernel_seed` with the test's event router; the document and issue
-// visibilities the files member provides in a host are read from the test's
-// document store.
+// `fixture_kernel_seed` with the test's event router; a core probe under the
+// files member's id contributes the document and issue visibilities to the
+// visibility slot over the test's document store.
 pub fn fixture_notifications(
     pool: &DbPool,
     event_router: &EventRouter,
@@ -61,15 +62,12 @@ pub fn fixture_notifications(
     );
     seed.insert(Arc::new(NotificationsProfile::default()));
     seed.insert(crate::unique_instance());
-    seed.insert(CoreSeam::<
-        dyn ResourceVisibility,
-        core_seam::DocumentVisibility,
-    >::new(document_visibility));
-    seed.insert(
-        CoreSeam::<dyn ResourceVisibility, core_seam::IssueVisibility>::new(issue_visibility),
-    );
     let admitted = crate::app_context::fixture_admitted_of(vec![
         Box::new(systemprompt_users::UsersExtension),
+        Box::new(VisibilitySeamsProbe(vec![
+            document_visibility,
+            issue_visibility,
+        ])),
         Box::new(systemprompt_notifications::NotificationsExtension),
     ]);
     let kernel = crate::composed::resolved_kernel(pool, &admitted, seed)
@@ -79,6 +77,32 @@ pub fn fixture_notifications(
         .get::<Arc<NotificationsServiceSlot>>()
         .expect("the notifications slot build returns its service");
     Arc::clone(slot.get().expect("the slot build binds the service"))
+}
+
+struct VisibilitySeamsProbe(Vec<Arc<dyn ResourceVisibility>>);
+
+impl Extension for VisibilitySeamsProbe {
+    fn metadata(&self) -> ExtensionMetadata {
+        ExtensionMetadata {
+            id: "files",
+            name: "Files visibility probe",
+            version: "0.0.1",
+        }
+    }
+
+    fn contribute(&self, c: &mut Contributions<'_>) -> Result<(), ContributionError> {
+        let slot = c.slot::<VisibilitySlot>();
+        for seam in &self.0 {
+            let seam = Arc::clone(seam);
+            slot.seam(
+                seam.kinds(),
+                move |_: &Resolved<'_>| -> Result<Arc<dyn ResourceVisibility>, FactoryError> {
+                    Ok(Arc::clone(&seam))
+                },
+            );
+        }
+        Ok(())
+    }
 }
 
 // The document store handles the context's documents member bound.

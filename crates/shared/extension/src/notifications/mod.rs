@@ -3,7 +3,8 @@
 //!
 //! Producers emit through the injected `NotificationSink` inside their own
 //! transaction. Extensions contribute the other five seams through the
-//! notifications capability's slot, as factories over `Resolved`. Every trait
+//! notifications capability's slot, as factories over `Resolved`; a core
+//! member's resource visibility goes to [`VisibilitySlot`] instead. Every trait
 //! is held as `Arc<dyn _>`, so each uses `#[async_trait]`; native `async fn` in
 //! traits is not `dyn`-compatible.
 //!
@@ -23,6 +24,7 @@
 mod errors;
 mod push;
 mod traits;
+mod visibility;
 
 pub use errors::{
     ChannelError, InboxError, NotificationAudienceError, NotificationRouterError,
@@ -38,3 +40,4 @@ pub use traits::{
 };
 #[cfg(feature = "sqlx")]
 pub use traits::{DynNotificationSink, NotificationSink};
+pub use visibility::{VisibilitySeams, VisibilitySlot, VisibilitySlotBuilder};

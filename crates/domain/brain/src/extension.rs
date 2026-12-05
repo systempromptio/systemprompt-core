@@ -23,11 +23,10 @@
 //! source (`DynBrainToolsetSource`), which the toolset host's `brain`
 //! toolset builds from while the handle is bound.
 //!
-//! It declares the [`BrainHandleCell`] late cell and provides, open and
-//! before any slot is built, the `CoreSeam<dyn ResourceVisibility,
-//! BrainFactVisibility>` the notifications slot appends: a notice about a
-//! fact reaches only a reader who may see the fact, and none while the cell
-//! or the handle is unbound.
+//! It declares the [`BrainHandleCell`] late cell and contributes the fact
+//! visibility to the [`VisibilitySlot`] the notifications slot reads: a
+//! notice about a fact reaches only a reader who may see the fact, and none
+//! while the cell or the handle is unbound.
 //!
 //! It requires the producer `DynNotificationSink`, which the `notifications`
 //! member provides: a profile that disables notifications and keeps the
@@ -44,11 +43,12 @@ use systemprompt_extension::brain::{
     DynBrainToolsetSource, MemoryRecall,
 };
 use systemprompt_extension::prelude::*;
-use systemprompt_extension::{DiagnosticProbe, DynNotificationSink, ResourceVisibility};
+use systemprompt_extension::{
+    DiagnosticProbe, DynNotificationSink, ResourceVisibility, VisibilitySlot,
+};
 use systemprompt_identifiers::InstanceId;
 use systemprompt_models::AlreadyBound;
-use systemprompt_traits::core_seam::BrainFactVisibility;
-use systemprompt_traits::{CoreSeam, RunnerService};
+use systemprompt_traits::RunnerService;
 
 use crate::OutboxBrainSink;
 use crate::consumer::BacklogDiagnostic;
@@ -58,7 +58,7 @@ use crate::jobs::{
     BrainAnalysisJob, BrainConsolidateJob, BrainRetentionJob, BrainReviewJob, BrainUsageJob,
 };
 use crate::mcp::BoundBrainToolsets;
-use crate::notice_visibility::{BoundFactVisibility, BrainHandleCell};
+use crate::notice_visibility::{BoundFactVisibility, BrainHandleCell, FACT_KINDS};
 use crate::plane::BrainPlane;
 use crate::recall::BoundMemoryRecall;
 use crate::schema::{BRAIN_SCHEMAS, BRAIN_VIEWS};
@@ -142,19 +142,17 @@ impl Extension for BrainExtension {
                 column: "owner_user_id",
                 predicate: None,
             });
-        c.late_cell::<BrainHandleCell>().provide(
-            |r: &Resolved<'_>| -> Result<FactVisibilitySeam, ProvideError> {
-                let seam: Arc<dyn ResourceVisibility> =
-                    Arc::new(BoundFactVisibility(r.get::<BrainHandleCell>()?));
-                Ok(CoreSeam::new(seam))
+        c.late_cell::<BrainHandleCell>();
+        c.slot::<VisibilitySlot>().seam(
+            FACT_KINDS,
+            |r: &Resolved<'_>| -> Result<Arc<dyn ResourceVisibility>, FactoryError> {
+                Ok(Arc::new(BoundFactVisibility(r.get::<BrainHandleCell>()?)))
             },
         );
         c.slot::<BrainSlot>();
         Ok(())
     }
 }
-
-type FactVisibilitySeam = CoreSeam<dyn ResourceVisibility, BrainFactVisibility>;
 
 struct HandleConsumerStart(Arc<BrainHandleSlot>);
 
