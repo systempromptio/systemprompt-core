@@ -173,6 +173,30 @@ pub(super) async fn admin_pool(db: &DbUrl) -> sqlx::PgPool {
     sqlx::PgPool::connect_with(options).await.expect("connect")
 }
 
+pub(super) async fn create_scratch_database(db: &DbUrl, prefix: &str) -> String {
+    let database = scratch_name(prefix);
+    let pool = admin_pool(db).await;
+    sqlx::query(sqlx::AssertSqlSafe(format!(
+        "CREATE DATABASE \"{database}\" OWNER \"{}\"",
+        db.user
+    )))
+    .execute(&pool)
+    .await
+    .expect("create the scratch database");
+    pool.close().await;
+    database
+}
+
+pub(super) async fn drop_scratch_database(db: &DbUrl, database: &str) {
+    let pool = admin_pool(db).await;
+    let _ = sqlx::query(sqlx::AssertSqlSafe(format!(
+        "DROP DATABASE IF EXISTS \"{database}\" WITH (FORCE)"
+    )))
+    .execute(&pool)
+    .await;
+    pool.close().await;
+}
+
 pub(super) async fn drop_scratch(db: &DbUrl, role: &str, database: &str) {
     let pool = admin_pool(db).await;
     let _ = sqlx::query(sqlx::AssertSqlSafe(format!(
@@ -203,23 +227,25 @@ fn test_connection_fails_for_bad_credentials() {
 #[test]
 fn non_interactive_with_reachable_database() {
     let db = db_url();
+    let database = runtime().block_on(create_scratch_database(&db, "cov_ni_db"));
     let mut setup_args = args();
     setup_args.db_host = db.host.clone();
     setup_args.db_port = db.port;
     setup_args.db_user = Some(db.user.clone());
     setup_args.db_password = Some(db.password.clone());
-    setup_args.db_name = Some(db.database.clone());
+    setup_args.db_name = Some(database.clone());
 
-    let config = runtime()
-        .block_on(setup_non_interactive(
-            &setup_args,
-            "covtest",
-            &CliConfig::default(),
-            &ForegroundChildren::default(),
-        ))
-        .expect("non-interactive setup succeeds");
+    let outcome = runtime().block_on(setup_non_interactive(
+        &setup_args,
+        "covtest",
+        &CliConfig::default(),
+        &ForegroundChildren::default(),
+    ));
+    runtime().block_on(drop_scratch_database(&db, &database));
+
+    let config = outcome.expect("non-interactive setup succeeds");
     assert_eq!(config.user, db.user);
-    assert_eq!(config.database, db.database);
+    assert_eq!(config.database, database);
 }
 
 #[test]
@@ -244,6 +270,7 @@ fn non_interactive_with_unreachable_database_is_an_error() {
 #[test]
 fn interactive_existing_connection_succeeds() {
     let db = db_url();
+    let database = runtime().block_on(create_scratch_database(&db, "cov_ie_db"));
     let mut setup_args = args();
     setup_args.db_password = Some(db.password.clone());
 
@@ -252,19 +279,21 @@ fn interactive_existing_connection_succeeds() {
         db.host.as_str(),
         &db.port.to_string(),
         db.user.as_str(),
-        db.database.as_str(),
+        database.as_str(),
     ]);
-    let config = runtime()
-        .block_on(setup_interactive(
-            &setup_args,
-            &prompter,
-            "covtest",
-            &CliConfig::default(),
-            &ForegroundChildren::default(),
-        ))
-        .expect("interactive setup against live database succeeds");
+    let outcome = runtime().block_on(setup_interactive(
+        &setup_args,
+        &prompter,
+        "covtest",
+        &CliConfig::default(),
+        &ForegroundChildren::default(),
+    ));
+    runtime().block_on(drop_scratch_database(&db, &database));
+
+    let config = outcome.expect("interactive setup against live database succeeds");
     assert_eq!(config.host, db.host);
     assert_eq!(config.user, db.user);
+    assert_eq!(config.database, database);
 }
 
 #[test]
@@ -452,26 +481,28 @@ fn interactive_superuser_empty_password_is_error() {
 #[test]
 fn docker_non_interactive_reuses_reachable_database_without_compose() {
     let db = db_url();
+    let database = runtime().block_on(create_scratch_database(&db, "cov_dr_db"));
     let dir = systemprompt_test_fixtures::canonical_tempdir();
     std::env::set_current_dir(dir.path()).expect("chdir");
 
     let config = PostgresConfig {
-        host: db.host,
+        host: db.host.clone(),
         port: db.port,
-        user: db.user,
-        password: db.password,
-        database: db.database,
+        user: db.user.clone(),
+        password: db.password.clone(),
+        database: database.clone(),
     };
-    let result = runtime()
-        .block_on(
-            systemprompt_cli::admin::setup::docker::setup_docker_postgres_non_interactive(
-                &ForegroundChildren::default(),
-                &config,
-                "covtest",
-                false,
-            ),
-        )
-        .expect("reachable database is reused as-is");
+    let outcome = runtime().block_on(
+        systemprompt_cli::admin::setup::docker::setup_docker_postgres_non_interactive(
+            &ForegroundChildren::default(),
+            &config,
+            "covtest",
+            false,
+        ),
+    );
+    runtime().block_on(drop_scratch_database(&db, &database));
+
+    let result = outcome.expect("reachable database is reused as-is");
     assert_eq!(result.database, config.database);
     assert!(!dir.path().join("infrastructure/docker").exists());
 }
