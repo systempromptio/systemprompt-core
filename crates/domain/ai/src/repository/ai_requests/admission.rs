@@ -10,7 +10,8 @@
 //! request row's insert, so the rollup rows its statement triggers maintain are
 //! locked once, by that insert, in the triggers' order. The prepared-body
 //! digest and the findings stay best-effort: each runs under its own savepoint,
-//! so a failure is logged and rolled back without losing the request row.
+//! so a failure is logged and rolled back without losing the request row,
+//! except a deadlock or serialization failure, which fails the transaction.
 //!
 //! A transaction Postgres aborts as one side of a deadlock or serialization
 //! conflict runs again through `retry_transaction_conflicts`, a bounded number
@@ -125,6 +126,10 @@ async fn settle_savepoint(
 ) -> Result<(), RepositoryError> {
     match outcome {
         Ok(()) => sp.commit().await?,
+        Err(error) if error.is_serialization_failure() => {
+            sp.rollback().await?;
+            return Err(error);
+        },
         Err(error) => {
             tracing::warn!(%error, "{message}");
             sp.rollback().await?;
