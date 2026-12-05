@@ -10,13 +10,14 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use systemprompt_extension::prelude::{ProvideError, Resolved};
 use systemprompt_traits::{
-    BoxedSource, DynHeldCallLedger, HeldCallAdmission, HeldCallClaim, HeldCallLedger,
+    BoxedSource, DynHeldCallLedger, HeldCallAdmission, HeldCallClaim, HeldCallLedger, HoldOutcome,
+    HoldRequest,
 };
 
 use super::ApprovalService;
 
-/// The held calls of the instance's sessions, consulted by the MCP proxy for
-/// a remote role's `tools/call`.
+/// The held calls of the instance, consulted by the MCP proxy for a remote
+/// role's `tools/call` and for the hold of a caller with no session.
 #[derive(Debug, Clone)]
 pub struct HeldCalls {
     approvals: ApprovalService,
@@ -38,6 +39,13 @@ impl HeldCallLedger for HeldCalls {
     async fn admit(&self, claim: HeldCallClaim<'_>) -> Result<HeldCallAdmission, BoxedSource> {
         self.approvals
             .admit_held(&claim)
+            .await
+            .map_err(|error| -> BoxedSource { Box::new(error) })
+    }
+
+    async fn hold(&self, request: HoldRequest<'_>) -> Result<HoldOutcome, BoxedSource> {
+        self.approvals
+            .hold_for_caller(&request)
             .await
             .map_err(|error| -> BoxedSource { Box::new(error) })
     }

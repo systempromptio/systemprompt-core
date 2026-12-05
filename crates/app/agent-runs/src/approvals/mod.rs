@@ -6,7 +6,8 @@
 //! the instance and never read from a session's log, and only that
 //! session's owner sees or decides it; to anyone else it does not exist. A
 //! person's allow is checked against governance first ([`DecisionPolicy`]). The
-//! store records a decision with `UPDATE ... WHERE status = 'pending' AND
+//! decider seals every allow it records ([`DecisionSealer`]), and the store
+//! records a decision with `UPDATE ... WHERE status = 'pending' AND
 //! expires_at > NOW()`, so the database decides which decision wins:
 //! [`ApprovalDecider::decide`] reports the first as `Recorded` and every later
 //! one as `AlreadyDecided` or `Expired` with the outcome the store holds. A
@@ -17,8 +18,10 @@
 //! A remote role's `tools/call` that needs approval is admitted by
 //! [`HeldCalls`], the ledger the MCP proxy consults: it spends the allow of
 //! the held call the role names once, bound to that call's session, owner,
-//! managed MCP server, tool and arguments, or finds the session's standing
-//! grant for that exact server and tool while the session is live.
+//! managed MCP server, tool and arguments, inside the allow's window and only
+//! when its seal verifies, or finds the session's standing grant for that
+//! exact server and tool while the session is live. A caller with no session
+//! is held through the same ledger ([`HeldCalls`]'s `hold`).
 //!
 //! What a decider is shown is built by the instance, from the store's row and
 //! the session's record; the summary is the audit redaction of the input,
@@ -36,5 +39,7 @@ mod service;
 pub use job::ApprovalTimeoutJob;
 pub use ledger::HeldCalls;
 pub use policy::DecisionPolicy;
-pub use repository::{ApprovalLinkRepository, HeldCallRow, HeldCallScope, SessionLink};
-pub use service::{APPROVAL_REQUESTED_KIND, ApprovalDecider, ApprovalService};
+pub use repository::{
+    ApprovalLinkRepository, HeldCallRow, HeldCallScope, SessionLink, StandingAllow,
+};
+pub use service::{APPROVAL_REQUESTED_KIND, ApprovalDecider, ApprovalService, DecisionSealer};

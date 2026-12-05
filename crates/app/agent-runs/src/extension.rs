@@ -42,7 +42,6 @@ use std::sync::Arc;
 
 use systemprompt_config::paths::AppPaths;
 use systemprompt_database::DbPool;
-use systemprompt_extension::DynNotificationSink;
 use systemprompt_extension::prelude::*;
 use systemprompt_extension::revision_bundles::DynRevisionBundleSource;
 use systemprompt_governance::policy::ApprovalRepository;
@@ -51,9 +50,8 @@ use systemprompt_manifest::profile::{DeviceSessionsProfile, RemoteProfile};
 use systemprompt_oauth::repository::OAuthRepositories;
 use systemprompt_security::keys::SigningKeys;
 use systemprompt_traits::{DynAgentRunLauncher, RunnerService};
-use systemprompt_users::UserRepository;
 
-use crate::approvals::{ApprovalLinkRepository, ApprovalService, ApprovalTimeoutJob, HeldCalls};
+use crate::approvals::{ApprovalService, ApprovalTimeoutJob, HeldCalls};
 use crate::contract::{RunOriginSlot, RunOrigins};
 use crate::launcher::RepositoryRunLauncher;
 use crate::remote::{
@@ -98,18 +96,7 @@ impl Extension for AgentRunsExtension {
                 )
                 .admitting_device_sessions(admit))
             })
-            .provide(
-                |r: &Resolved<'_>| -> Result<ApprovalService, ProvideError> {
-                    let db = r.get::<DbPool>()?;
-                    Ok(ApprovalService::new(
-                        r.get::<SessionService>()?,
-                        ApprovalLinkRepository::new(&db),
-                        ApprovalRepository::new(db.write_pool().as_ref().clone()),
-                        Arc::new(UserRepository::new(&db)),
-                        r.optional::<DynNotificationSink>(),
-                    ))
-                },
-            )
+            .provide(crate::provides::approval_service)
             .provide_conferred(ConferralRow::HeldCallLedger, HeldCalls::provide)
             .provide(
                 |r: &Resolved<'_>| -> Result<AgentRunRetention, ProvideError> {

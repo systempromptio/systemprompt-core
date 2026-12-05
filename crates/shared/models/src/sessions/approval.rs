@@ -24,9 +24,9 @@ pub const APPROVAL_POLICY_DENIED: &str = "approval_policy_denied";
 /// A held call as its owner sees it, from `GET`
 /// [`crate::ApiPaths::APPROVALS`] or [`crate::ApiPaths::APPROVAL_ROUTE`].
 ///
-/// Only the owner of the session is shown it. `summary` is the server's
-/// redaction of the input, by the same rules as audit views
-/// (`systemprompt_logging::sanitize`); the raw arguments never leave the
+/// Only the held call's requester (the owner of its session) is shown it.
+/// `summary` is the server's redaction of the input, by the same rules as audit
+/// views (`systemprompt_logging::sanitize`); the raw arguments never leave the
 /// instance on this route. `mode` and `provenance` are the session's, so the
 /// decider sees whether the call would run on a machine and whether the
 /// instance witnessed the session or a device reported it. The instance's own
@@ -124,9 +124,9 @@ pub enum ApprovalDecision {
 ///
 /// `input_hash` is the [`ApprovalView::input_hash`] the decider was shown.
 /// When it is sent, an allow is refused unless it names the held call's
-/// input; a client that sends none is bound to the held input all the same,
-/// since the recorded decision carries that input's hash to the engine that
-/// runs the call.
+/// input; a client that sends none is bound to the held input all the same:
+/// the held call's input is never rewritten, and the allow admits only a call
+/// whose input has that hash.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ApprovalDecisionRequest {
@@ -158,9 +158,8 @@ impl ApprovalOutcome {
 
 /// Whether the caller's decision is the one recorded.
 ///
-/// The approval store records a decision with one
-/// `UPDATE approval_requests SET status = .., approver_id = .., decided_at =
-/// NOW() WHERE call_id = $1 AND status = 'pending' AND expires_at > NOW()`. The
+/// The approval decider records a decision with one conditional update of the
+/// held call that matches only while it is pending and inside its deadline. The
 /// database, not the handler, decides which decision wins: the first update
 /// matches the row and is `Recorded`; every later one matches nothing and
 /// reads back the row as `AlreadyDecided` or `Expired`.

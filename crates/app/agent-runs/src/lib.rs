@@ -16,6 +16,7 @@
 #![cfg_attr(docsrs, feature(doc_cfg))]
 
 mod macros;
+mod provides;
 
 pub mod a2a;
 pub mod approvals;

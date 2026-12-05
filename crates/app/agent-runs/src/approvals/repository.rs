@@ -10,7 +10,10 @@
 //! grant for a managed MCP server's tool is the held call the owner allowed for
 //! the session: it is found by the session, its owner and the server and tool
 //! as two exact columns (`mcp_server`, `mcp_tool`), never by the governed name,
-//! and only while that session is running or awaiting approval.
+//! only when the approval decider recorded it for its requester, and only
+//! until the session ends (completed, cancelled or failed; a released or idle
+//! session keeps its grants). It is read with its seal, which the ledger
+//! verifies before it honours the grant.
 //!
 //! A held call belongs to the session recorded on its approval row
 //! (`approval_requests.context_id`), which only the instance sets: when it
@@ -26,6 +29,7 @@
 
 use std::sync::Arc;
 
+use chrono::{DateTime, Utc};
 use sqlx::PgPool;
 use systemprompt_database::DbPool;
 use systemprompt_governance::policy::ApprovalStatus;
@@ -60,6 +64,18 @@ pub struct HeldCallScope<'a> {
     pub owner: &'a UserId,
     pub server: &'a McpServerId,
     pub tool: &'a McpToolName,
+}
+
+/// An allow for the session the approval decider recorded for its requester,
+/// read with the columns its seal covers so the ledger can verify it.
+#[derive(Debug, Clone)]
+pub struct StandingAllow {
+    pub call_id: CallId,
+    pub args_digest: String,
+    pub approver_id: UserId,
+    pub decided_at: DateTime<Utc>,
+    pub admits_until: DateTime<Utc>,
+    pub seal: String,
 }
 
 /// A pending held call of one of the owner's sessions.
@@ -170,26 +186,49 @@ impl ApprovalLinkRepository {
         }))
     }
 
-    pub async fn find_standing(&self, scope: &HeldCallScope<'_>) -> SessionsResult<bool> {
-        let granted = sqlx::query_scalar!(
+    pub async fn find_standing(
+        &self,
+        scope: &HeldCallScope<'_>,
+    ) -> SessionsResult<Vec<StandingAllow>> {
+        let rows = sqlx::query!(
             r#"
-            SELECT EXISTS (
-                SELECT 1 FROM approval_requests a
-                JOIN session_records r ON r.context_id = a.context_id
-                WHERE a.context_id = $1 AND r.user_id = $2 AND a.requested_by = $2
-                  AND r.state IN ('running', 'awaiting_approval')
-                  AND a.status = 'allowed_for_session'
-                  AND a.mcp_server = $3 AND a.mcp_tool = $4
-            ) AS "granted!"
+            SELECT a.call_id AS "call_id!: CallId",
+                   a.args_digest,
+                   a.approver_id AS "approver_id!: UserId",
+                   a.decided_at AS "decided_at!",
+                   a.allow_admits_until AS "allow_admits_until!",
+                   a.decision_seal AS "decision_seal!"
+            FROM approval_requests a
+            JOIN session_records r ON r.context_id = a.context_id
+            WHERE a.context_id = $1 AND r.user_id = $2 AND a.requested_by = $2
+              AND r.state NOT IN ('completed', 'cancelled', 'failed')
+              AND a.status = 'allowed_for_session'
+              AND a.mcp_server = $3 AND a.mcp_tool = $4
+              AND a.decision_marker = 'approval_decider'
+              AND a.approver_id = a.requested_by
+              AND a.decided_at IS NOT NULL
+              AND a.allow_admits_until IS NOT NULL
+              AND a.decision_seal IS NOT NULL
+            ORDER BY a.decided_at DESC, a.call_id
             "#,
             scope.context_id as _,
             scope.owner as _,
             scope.server as _,
             scope.tool as _,
         )
-        .fetch_one(&*self.pool)
+        .fetch_all(&*self.pool)
         .await?;
-        Ok(granted)
+        Ok(rows
+            .into_iter()
+            .map(|r| StandingAllow {
+                call_id: r.call_id,
+                args_digest: r.args_digest,
+                approver_id: r.approver_id,
+                decided_at: r.decided_at,
+                admits_until: r.allow_admits_until,
+                seal: r.decision_seal,
+            })
+            .collect())
     }
 
     /// The widening a held call asks for, from its `approval_requested`

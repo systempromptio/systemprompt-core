@@ -1,6 +1,11 @@
 //! [`ApprovalService`]: the owner's view of held calls, the request
-//! notification and the timeout; [`ApprovalDecider`] adds the decision,
-//! checked against governance.
+//! notification, the timeout and the hold of a caller with no session;
+//! [`ApprovalDecider`] adds the decision, checked against governance and
+//! sealed with the [`DecisionSealer`].
+//!
+//! A held call is its requester's alone: the owner of the session that holds
+//! it, or for a held call no session holds, the user whose call was held. No
+//! one else sees or decides it, an administrator included.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -24,11 +29,14 @@ use crate::sessions::{
 };
 
 mod decider;
+mod direct;
 mod granted;
 mod held;
+mod seal;
 mod settle;
 
 pub use decider::ApprovalDecider;
+pub use seal::DecisionSealer;
 
 pub const APPROVAL_REQUESTED_KIND: &str = "session.approval_requested";
 
@@ -39,12 +47,14 @@ pub struct ApprovalService {
     store: ApprovalRepository,
     users: Arc<UserRepository>,
     notifications: Option<DynNotificationSink>,
+    sealer: DecisionSealer,
 }
 
 impl std::fmt::Debug for ApprovalService {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("ApprovalService")
             .field("notifications", &self.notifications.is_some())
+            .field("sealer", &self.sealer)
             .finish_non_exhaustive()
     }
 }
@@ -109,7 +119,14 @@ impl ApprovalService {
             store,
             users,
             notifications,
+            sealer: DecisionSealer::withheld(),
         }
+    }
+
+    #[must_use]
+    pub fn sealing_with(mut self, sealer: DecisionSealer) -> Self {
+        self.sealer = sealer;
+        self
     }
 
     #[must_use]
@@ -125,28 +142,32 @@ impl ApprovalService {
         &self,
         owner: &UserId,
         call_id: &CallId,
-    ) -> SessionsResult<(ApprovalRequest, SessionRow)> {
+    ) -> SessionsResult<(ApprovalRequest, Option<SessionRow>)> {
         let (request, session) = self.held(call_id).await?;
-        if session.user_id != *owner {
+        let session_owner = session
+            .as_ref()
+            .map_or(&request.requested_by, |session| &session.user_id);
+        if session_owner != owner || request.requested_by != *owner {
             return Err(SessionsError::ApprovalNotFound(call_id.clone()));
         }
         Ok((request, session))
     }
 
-    async fn held(&self, call_id: &CallId) -> SessionsResult<(ApprovalRequest, SessionRow)> {
+    async fn held(
+        &self,
+        call_id: &CallId,
+    ) -> SessionsResult<(ApprovalRequest, Option<SessionRow>)> {
         let missing = || SessionsError::ApprovalNotFound(call_id.clone());
         let request = self.store.find(call_id).await?.ok_or_else(missing)?;
-        let context_id = self
-            .links
-            .find_session_of(call_id)
-            .await?
-            .ok_or_else(missing)?;
+        let Some(context_id) = self.links.find_session_of(call_id).await? else {
+            return Ok((request, None));
+        };
         let session = self
             .repo()
             .find_session(&context_id)
             .await?
             .ok_or_else(missing)?;
-        Ok((request, session))
+        Ok((request, Some(session)))
     }
 
     async fn view_of(
@@ -206,6 +227,7 @@ impl ApprovalService {
 
     pub async fn view(&self, owner: &UserId, call_id: &CallId) -> SessionsResult<ApprovalView> {
         let (request, session) = self.owned(owner, call_id).await?;
+        let session = session.ok_or_else(|| SessionsError::ApprovalNotFound(call_id.clone()))?;
         self.view_of(&request, &session, None).await
     }
 }
