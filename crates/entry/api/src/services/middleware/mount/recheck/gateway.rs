@@ -3,7 +3,10 @@
 //! gateway-route shape its owner holds at the claim, a def at the own-prefixes
 //! claim lies under a built-in prefix its owner holds, and a gateway route
 //! selects no protection layer, token gate or response contract, and declares
-//! a named body limit or the unthrottled rate only when its owner is core.
+//! a named body limit or the unthrottled rate only when its owner is core. A
+//! declaration at the own-prefixes claim is refused outright, after its defs
+//! are checked against the built-in prefixes: the gateway has no word yet that
+//! confines and verifies such a route.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -65,6 +68,11 @@ pub(super) fn recheck_gateway_route(
             },
             None => {},
         }
+    }
+    if path == GatewayPath::OwnPrefixes {
+        return Err(MountError::OwnPrefixesRefused {
+            owner: route.owner.clone(),
+        });
     }
     for def in route.decl.router.defs() {
         let entry = listed_shape(table, route, base, def, true)

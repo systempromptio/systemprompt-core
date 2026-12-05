@@ -95,6 +95,12 @@ pub enum MountError {
     )]
     GatewayRouteSelection { owner: ExtensionId },
 
+    #[error(
+        "gateway route of {owner} declares at the own-prefixes claim, which the kernel refuses \
+         until the gateway can confine and verify such a route"
+    )]
+    OwnPrefixesRefused { owner: ExtensionId },
+
     #[error("service nested at {base:?} by {owner}, which holds no plain install standing there")]
     ServiceNotAdmitted { base: BasePath, owner: ExtensionId },
 
