@@ -27,3 +27,18 @@ text = "`RegistryError::ReservedPath::owner` and `ResolvedCommand::core` are own
 name = "systemprompt-runtime"
 section = "Breaking"
 text = "`kernel_state` takes the admission handoff's `Reservations`; the kernel inserts the handoff's table sealed before any member provide runs and records each conferred value's holder from it."
+
+[[crate]]
+name = "systemprompt-extension"
+section = "Breaking"
+text = "`reserved::ReservationError` is new. `Reservations::checked()` refuses a duplicate conferral row name, a provider or holder that is not a core member id, and a row whose provider is its holder."
+
+[[crate]]
+name = "systemprompt-runtime"
+section = "Breaking"
+text = "`KernelError` gains `Reservations` (from `ReservationError`) and `UnlistedCoreMember { owner }`. The kernel refuses to boot when a member is admitted with core standing and the handoff's table does not list its id; a binary that builds its own handoff lists every core-standing member it admits."
+
+[[crate]]
+name = "systemprompt-cli"
+section = "Breaking"
+text = "`RegistryError` gains `Reservations` (from `ReservationError`); `CommandRegistry::build` refuses a handoff whose table fails `Reservations::checked()`."

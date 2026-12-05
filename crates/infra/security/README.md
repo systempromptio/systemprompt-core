@@ -21,7 +21,7 @@ The crate owns the request-level security shared by the HTTP API and the runtime
 | `jwt` | Admin-token minting and validation (`decode`, `mint`, `validate` submodules); `JwtService`, `AdminTokenParams`. |
 | `session` | Session-scoped token generation and claim validation (`SessionGenerator`, `SessionParams`, `ValidatedSessionClaims`). |
 | `extraction` | Token extraction from `Authorization` headers, MCP proxy headers, and cookies, plus header injection for context propagation. |
-| `auth` | Request validation into a `RequestContext` (`AuthValidationService`) and bridge hook-token verification. |
+| `auth` | Bridge hook-token verification (`HookTokenValidator`). Request validation into a `RequestContext` is the `request_auth` module's `JwtRequestAuthenticator`. |
 | `at_rest` | HMAC-SHA256 keyed hashing (`hmac_sha256`, `hmac_sha256_hex`) under the deployment `oauth_at_rest_pepper`, used to store refresh-token ids and authorisation codes as digests rather than plaintext. |
 | `manifest_signing` | Ed25519 bridge-manifest signing with RFC 8785 JCS canonicalisation, keyed independently of the JWT signing key. |
 | `services` | Lightweight scanner / bot detection (`ScannerDetector`). |
@@ -31,12 +31,10 @@ Authorization and the governed-call policy chain live in `systemprompt-governanc
 
 ### `auth`
 
-Authentication validation with configurable enforcement modes plus bridge hook-token verification.
+Bridge hook-token verification.
 
 | Export | Type | Purpose |
 |--------|------|---------|
-| `AuthValidationService` | Struct | Validates JWT tokens and constructs `RequestContext` |
-| `AuthMode` | Enum | `Required`, `Optional`, `Disabled` enforcement levels |
 | `HookTokenValidator` | Struct | Verifies short-lived hook tokens minted for the bridge |
 | `ValidatedHookClaims` | Struct | Claims extracted from a verified hook token |
 
@@ -131,14 +129,9 @@ let browser_extractor = TokenExtractor::browser_only()
     .with_cookie_name("auth_token".to_string());
 ```
 
-### Authentication Validation
+### Request Authentication
 
-```rust
-use systemprompt_security::{AuthValidationService, AuthMode};
-
-let service = AuthValidationService::new(issuer, audiences);
-let context = service.validate_request(&headers, AuthMode::Required)?;
-```
+`JwtRequestAuthenticator` implements `systemprompt_models::auth::RequestAuthenticator`, the one verifier every request-context extractor delegates to. It validates the bearer token or session cookie, the backing user and session rows and the token's revocation, then builds the caller's `RequestContext`.
 
 Token signing and verification both resolve the active `kid` through the
 process-wide signing-key authority (`keys::authority`), which loads the

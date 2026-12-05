@@ -17,3 +17,8 @@ text = "`Refusal` gains `at_limit: Option<LimitCount>` and `PhoneError::from_sta
 name = "systemprompt-mobile"
 section = "Breaking"
 text = "`ChatSendFault::RemoteUserAtLimit` becomes `RemoteUserAtLimit { active, limit }` and `RemoteNodeAtLimit` becomes `RemoteNodeAtLimit { limit }`; regenerated Swift and Kotlin bindings change these cases from unit to associated-value cases."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Breaking"
+text = "`ApiError` and `ErrorEnvelope` gain the public field `at_limit: Option<LimitCount>`; a struct literal of either sets it (`None` for no count)."
