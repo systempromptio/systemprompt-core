@@ -32,10 +32,11 @@
 //! its hold: it takes the [`DriveWrite`] the owner would be shown and runs
 //! the same caller resolution, the same role checks that need no held call
 //! (a credential naming a session, a host with the ledger) and the same
-//! decision on its probe path (`DocumentService::probe_drive_write`), so it
-//! answers `204` or the refusal the write would get, records nothing, opens
-//! no hold and spends no allow. A caller that is not a role is judged by the
-//! same probe. It is a mapped route: a role may send it.
+//! decision (`DocumentService::check_drive_write`), so it answers `204` or
+//! the refusal the write would get. An allowed write records nothing; a
+//! refused one is recorded as the write's own refusal would be. It opens no
+//! hold and spends no allow. A caller that is not a role is judged the same
+//! way. A role may send it ([`ROLE_PROBES`]); it is not a held write.
 //!
 //! A role's request to any other write route is refused before its handler
 //! ([`refuse_unmapped`] on the document routes, [`refuse_role_writes`] on
@@ -47,6 +48,7 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+use axum::extract::rejection::JsonRejection;
 use axum::extract::{MatchedPath, Request, State};
 use axum::http::{HeaderMap, Method, StatusCode};
 use axum::middleware::Next;
@@ -64,14 +66,15 @@ use systemprompt_traits::{HeldCallAdmission, HeldCallClaim, HeldHolder};
 use super::DocumentsState;
 use super::caller::{Caller, caller};
 
-pub const MAPPED: [(&str, &str); 6] = [
+pub const MAPPED: [(&str, &str); 5] = [
     ("POST", "/"),
     ("PATCH", "/{id}"),
     ("DELETE", "/{id}"),
     ("POST", "/{id}/edits"),
     ("POST", "/{id}/comments"),
-    ("POST", "/held-writes/check"),
 ];
+
+pub const ROLE_PROBES: [(&str, &str); 1] = [("POST", "/held-writes/check")];
 
 const NOT_HOLDABLE: &str = "write_not_holdable";
 
@@ -199,9 +202,10 @@ fn no_session() -> DocumentsHttpError {
 pub(super) async fn check(
     State(state): State<DocumentsState>,
     Extension(req_ctx): Extension<RequestContext>,
-    Json(write): Json<DriveWrite>,
+    body: Result<Json<DriveWrite>, JsonRejection>,
 ) -> DocumentsResult<StatusCode> {
     let who = caller(&state, &req_ctx).await?;
+    let Json(write) = body?;
     if let Some(purpose) = req_ctx.caller_purpose().filter(|p| is_role_purpose(p)) {
         if role_context(purpose).is_none() {
             return Err(no_session());
@@ -212,7 +216,7 @@ pub(super) async fn check(
     }
     state
         .service
-        .probe_drive_write(&who.user, &write, &who.trace)
+        .check_drive_write(&who.user, &write, &who.trace)
         .await?;
     Ok(StatusCode::NO_CONTENT)
 }
@@ -228,6 +232,7 @@ pub fn is_mapped(method: &Method, matched: &str) -> bool {
     let route = if route.is_empty() { "/" } else { route };
     MAPPED
         .iter()
+        .chain(ROLE_PROBES.iter())
         .any(|(verb, mapped)| method.as_str() == *verb && route == *mapped)
 }
 

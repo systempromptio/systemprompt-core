@@ -11,9 +11,9 @@ use axum::body::Body;
 use axum::http::{Method, StatusCode, header};
 use serde_json::Value;
 use systemprompt_database::DbPool;
-use systemprompt_files_entry::http::documents::role_hold::is_mapped;
+use systemprompt_files_entry::http::documents::role_hold::{MAPPED, ROLE_PROBES, is_mapped};
 use systemprompt_files_entry::http::documents::router;
-use systemprompt_identifiers::ContextId;
+use systemprompt_identifiers::{ContextId, UserId};
 use systemprompt_models::sessions::{DriveWrite, ROLE_PURPOSE_PREFIX};
 use systemprompt_test_fixtures::seed_bridge_credential;
 
@@ -42,6 +42,15 @@ async fn holds(pool: &DbPool, context_id: &ContextId) -> Result<i64> {
     Ok(count)
 }
 
+async fn decisions(pool: &DbPool, user: &UserId) -> Result<i64> {
+    let count: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM governance_decisions WHERE user_id = $1")
+            .bind(user.as_str())
+            .fetch_one(pool.write_pool().as_ref())
+            .await?;
+    Ok(count)
+}
+
 fn same_answer(write: &Write, checked: &Reply, written: &Reply) {
     assert_eq!(
         checked.status,
@@ -51,6 +60,12 @@ fn same_answer(write: &Write, checked: &Reply, written: &Reply) {
         checked.json()
     );
     assert_eq!(error_key(checked), error_key(written), "{}", write.uri);
+    assert_eq!(
+        checked.json()["message"],
+        written.json()["message"],
+        "{}",
+        write.uri
+    );
 }
 
 #[tokio::test]
@@ -59,6 +74,7 @@ async fn a_write_that_may_reach_its_hold_is_answered_204_and_opens_none() -> Res
     let context_id = session(&ledger, &owner.user_id).await?;
     let created = create_markdown(&state, &owner).await?;
     let all = writes(&id_of(&created), &head_of(&created))?;
+    let before = decisions(&ledger.pool, &owner.user_id).await?;
 
     for write in all.iter().filter(|write| {
         matches!(
@@ -70,6 +86,7 @@ async fn a_write_that_may_reach_its_hold_is_answered_204_and_opens_none() -> Res
         assert_eq!(reply.status, StatusCode::NO_CONTENT, "{}", write.uri);
     }
     assert_eq!(holds(&ledger.pool, &context_id).await?, 0);
+    assert_eq!(decisions(&ledger.pool, &owner.user_id).await?, before);
     unchanged(&state, &owner, &created).await
 }
 
@@ -87,14 +104,23 @@ async fn a_policy_refused_write_gets_the_writes_refusal_and_no_hold() -> Result<
         ) {
             continue;
         }
+        let before = decisions(&ledger.pool, &owner.user_id).await?;
         let checked = check(role(), &write.held).await?;
+        let recorded = decisions(&ledger.pool, &owner.user_id).await? - before;
         assert_eq!(checked.status, StatusCode::FORBIDDEN, "{}", write.uri);
         assert_eq!(error_key(&checked), "agent_forbidden", "{}", write.uri);
         assert_eq!(holds(&ledger.pool, &context_id).await?, 0, "{}", write.uri);
 
         let pending = held(&ledger, (&owner.user_id, &context_id), &write).await?;
+        let mid = decisions(&ledger.pool, &owner.user_id).await?;
         let written = send_write(role(), &write, Some(&pending)).await?;
         same_answer(&write, &checked, &written);
+        let by_write = decisions(&ledger.pool, &owner.user_id).await? - mid;
+        assert_eq!(
+            recorded, by_write,
+            "{} records as its write does",
+            write.uri
+        );
     }
     unchanged(&state, &owner, &created).await
 }
@@ -141,6 +167,18 @@ async fn the_role_checks_that_need_no_held_call_refuse_the_check() -> Result<()>
         "/api/v1/documents/held-writes/check"
     ));
     assert!(!is_mapped(&Method::PUT, CHECK));
+    assert_eq!(ROLE_PROBES, [("POST", CHECK)]);
+    assert!(!MAPPED.iter().any(|(_, route)| *route == CHECK));
+
+    let malformed = request(Method::POST, CHECK)
+        .header(header::CONTENT_TYPE, "application/json")
+        .body(Body::from("{"))?;
+    let reply = send(role_app(&state, &owner.user_id, &context_id), malformed).await?;
+    assert!(reply.status.is_client_error(), "{}", reply.status);
+    assert!(
+        reply.json().is_object(),
+        "the refusal is the JSON error body"
+    );
     Ok(())
 }
 

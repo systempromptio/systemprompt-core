@@ -14,10 +14,6 @@
 //! as the write's own check did; a hard rule or cap refuses before the hook
 //! is asked on either path.
 //!
-//! [`DocumentService::probe_drive_write`] is the same decision on the probe
-//! path alone: it records nothing, changes nothing and answers the refusal
-//! the write would get, for a role to learn before its owner is asked.
-//!
 //! `authorized_document` and `authorize_create` are `decide_document` and
 //! `decide_create` under `Decision::Audited`, and a move's own check is
 //! `move_decision`, so a held write is judged by the same code its write
@@ -56,15 +52,6 @@ impl DocumentService {
         self.decide_write(who, write, trace, Decision::Audited)
             .await
             .and(Err(refused))
-    }
-
-    pub async fn probe_drive_write(
-        &self,
-        who: &AuthenticatedUser,
-        write: &DriveWrite,
-        trace: &TraceId,
-    ) -> Result<(), DocumentsError> {
-        self.decide_write(who, write, trace, Decision::Probe).await
     }
 
     async fn decide_write(
