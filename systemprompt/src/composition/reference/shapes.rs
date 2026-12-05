@@ -51,7 +51,7 @@ pub(crate) const AGENT_REGISTRY_ROUTES: &[RoutePin] = &[(Method::GET, "/")];
 
 const BRAIN_LIMITS: RouteLimits = limits(RateLimit::new("brain", RateBudget::Brain));
 
-pub(super) const ALWAYS: [PrivilegedShape; 22] = [
+pub(super) const ALWAYS: [PrivilegedShape; 25] = [
     PrivilegedShape {
         owner: CoreId::ContentHttp.id(),
         base: BaseRef::Path(BasePath::Api(ApiBase::Content)),
@@ -203,6 +203,18 @@ pub(super) const ALWAYS: [PrivilegedShape; 22] = [
         ),
         routes: Some(MCP_REGISTRY_ROUTES),
     },
+    PrivilegedShape {
+        owner: CoreId::McpHttp.id(),
+        base: BaseRef::Path(BasePath::Api(ApiBase::McpExecutions)),
+        group: RouteGroup::McpAndStream,
+        allowance: Allowance::ReservedPrefix,
+        shape: shape(
+            AuthzPolicy::authenticated(),
+            ContextKind::User,
+            limits(RateLimit::new("mcp", RateBudget::Mcp)),
+        ),
+        routes: None,
+    },
     agent_user(
         ApiBase::CoreContexts,
         RateLimit::new("contexts", RateBudget::Contexts),
@@ -226,6 +238,30 @@ pub(super) const ALWAYS: [PrivilegedShape; 22] = [
             limits(RateLimit::new("agent_registry", RateBudget::AgentRegistry)),
         ),
         routes: Some(AGENT_REGISTRY_ROUTES),
+    },
+    PrivilegedShape {
+        owner: CoreId::AgentHttp.id(),
+        base: BaseRef::Path(BasePath::Api(ApiBase::Webhook)),
+        group: RouteGroup::Agent,
+        allowance: Allowance::ReservedPrefix,
+        shape: shape(
+            AuthzPolicy::authenticated(),
+            ContextKind::User,
+            limits(RateLimit::new("webhook", RateBudget::PerSecond(200))),
+        ),
+        routes: None,
+    },
+    PrivilegedShape {
+        owner: CoreId::AgentHttp.id(),
+        base: BaseRef::Path(BasePath::Api(ApiBase::Stream)),
+        group: RouteGroup::McpAndStream,
+        allowance: Allowance::ReservedPrefix,
+        shape: shape(
+            AuthzPolicy::user(),
+            ContextKind::User,
+            limits(RateLimit::new("stream", RateBudget::Stream)),
+        ),
+        routes: None,
     },
     PrivilegedShape {
         owner: CoreId::MarketplaceHttp.id(),

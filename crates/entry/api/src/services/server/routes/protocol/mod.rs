@@ -1,7 +1,7 @@
 //! Protocol-surface route mounting.
 //!
-//! Mounts the kernel's agent (the A2A proxy and the webhook broadcasts), MCP,
-//! stream, and content/admin route groups onto the server router. Each group is
+//! Mounts the kernel's agent (the A2A proxy and the agent cards), MCP proxy,
+//! and content/admin route groups onto the server router. Each group is
 //! an [`KernelRoutes`] declaration — base path, `AuthzPolicy`, context kind,
 //! rate limit, body limit — mounted through the one declaration mount in
 //! `services::middleware::mount`. [`MountCtx`] carries the enforcement
@@ -19,13 +19,10 @@ use crate::services::middleware::{KernelRoutes, MountError, MountLayers, mount, 
 mod agent;
 mod content;
 mod mcp;
-mod stream;
 
-pub use agent::WEBHOOK_RATE;
-pub(super) use agent::{agent_routes, mount_agent, mount_agent_cards};
+pub(super) use agent::{agent_cards, mount_agent, mount_agent_cards};
 pub(super) use content::mount_content_and_misc;
 pub(super) use mcp::mount_mcp;
-pub(super) use stream::mount_stream;
 
 pub(super) struct MountCtx<'a> {
     pub ctx: &'a AppContext,

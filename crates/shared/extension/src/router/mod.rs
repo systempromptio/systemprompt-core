@@ -112,7 +112,7 @@ pub use sse::{
     subscription_refused,
 };
 #[cfg(feature = "router")]
-pub use surface::{DynMcpSurface, DynSyncSurface, McpRoutes, McpSurface, SyncSurface};
+pub use surface::{DynSyncSurface, SyncSurface};
 
 #[cfg(feature = "router")]
 #[doc(hidden)]

@@ -16,9 +16,12 @@
 //! exactly. Every accessor checks ownership against the authenticated caller
 //! before it returns data.
 //!
-//! [`AgentHttpSurface`] builds the routers the API mounts with its own
-//! layering: the webhook broadcasts (`/api/v1/webhook`), the SSE streams
-//! (`/api/v1/stream`) and the well-known agent cards.
+//! The member also contributes [`webhook::webhook_routes`] at
+//! `/api/v1/webhook` (authenticated, a user context, the `webhook` rate scope,
+//! agent role group) and [`stream::stream_routes`] at `/api/v1/stream` (user,
+//! a user context, the `stream` rate scope, MCP-and-stream role group); both
+//! bases are the member's reserved prefixes. [`AgentHttpSurface`] builds the
+//! well-known agent cards, which the API mounts with its own layering.
 //!
 //! Handlers read [`AgentHttpState`] (repositories built from the database
 //! handle, the [`ContextEventPublisher`] the member provides, and the UI

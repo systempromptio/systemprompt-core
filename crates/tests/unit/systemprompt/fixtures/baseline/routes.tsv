@@ -206,7 +206,7 @@ GET	/api/v1/marketplace/marketplaces/{id}	public	Public	marketplace/Content	Defa
 GET	/api/v1/marketplace/marketplaces/{id}/manifest.yaml	public	Public	marketplace/Content	Default	ContentAndMisc	marketplace-http	-
 GET	/api/v1/marketplace/plugins/{plugin_id}/{*path}	public	Public	marketplace/Content	Default	ContentAndMisc	marketplace-http	-
 GET	/api/v1/mcp	public	Public	-	Default	Discovery	kernel	-
-GET	/api/v1/mcp/executions/{id}	authenticated	User	mcp/Mcp	Default	McpAndStream	kernel	-
+GET	/api/v1/mcp/executions/{id}	authenticated	User	mcp/Mcp	Default	McpAndStream	mcp-http	-
 GET	/api/v1/mcp/registry	public	Public	mcp_registry/McpRegistry	Default	McpAndStream	mcp-http	-
 GET	/api/v1/mcp/{service_name}/mcp/.well-known/oauth-authorization-server	deferred_to_handler	Mcp	mcp/Mcp	Default	McpAndStream	kernel	-
 GET	/api/v1/mcp/{service_name}/mcp/.well-known/oauth-protected-resource	deferred_to_handler	Mcp	mcp/Mcp	Default	McpAndStream	kernel	-
@@ -228,9 +228,9 @@ POST	/api/v1/notifications/{id}/escalate	user	User	notifications/Notifications	D
 POST	/api/v1/slack/commands	handler_verified(SlackSignature)	HandlerResolved	agents/Agents	Default	Messaging	slack	feature:slack
 POST	/api/v1/slack/events	handler_verified(SlackSignature)	HandlerResolved	agents/Agents	Default	Messaging	slack	feature:slack
 POST	/api/v1/slack/interactivity	handler_verified(SlackSignature)	HandlerResolved	agents/Agents	Default	Messaging	slack	feature:slack
-GET	/api/v1/stream/a2a	user	User	stream/Stream	Default	McpAndStream	kernel	-
-GET	/api/v1/stream/agui	user	User	stream/Stream	Default	McpAndStream	kernel	-
-GET	/api/v1/stream/contexts	user	User	stream/Stream	Default	McpAndStream	kernel	-
+GET	/api/v1/stream/a2a	user	User	stream/Stream	Default	McpAndStream	agent-http	-
+GET	/api/v1/stream/agui	user	User	stream/Stream	Default	McpAndStream	agent-http	-
+GET	/api/v1/stream/contexts	user	User	stream/Stream	Default	McpAndStream	agent-http	-
 GET	/api/v1/sync/files	restricted_to([Service])	User	-	Default	ContentAndMisc	kernel	-
 GET	/api/v1/sync/files/manifest	restricted_to([Service])	User	-	Default	ContentAndMisc	kernel	-
 POST	/api/v1/teams/messages	handler_verified(TeamsBotToken)	HandlerResolved	agents/Agents	Default	Messaging	teams	feature:teams
@@ -241,9 +241,9 @@ POST	/api/v1/uploads/{id}/complete	handler_verified(DocumentUploadToken)>user	Ha
 GET	/api/v1/uploads/{id}/content	handler_verified(DocumentUploadToken)>user	HandlerResolved>UserUi	documents/Content	Default	ContentAndMisc	kernel	files.documents.enabled
 HEAD	/api/v1/uploads/{id}/content	handler_verified(DocumentUploadToken)>user	HandlerResolved>UserUi	documents/Content	Default	ContentAndMisc	kernel	files.documents.enabled
 PUT	/api/v1/uploads/{id}/parts/{part}	handler_verified(DocumentUploadToken)>user	HandlerResolved>UserUi	documents/Content	uploads.part_size_bytes+PART_BODY_SLACK(64KiB)	ContentAndMisc	kernel	files.documents.enabled
-POST	/api/v1/webhook/a2a	authenticated	User	-	Default	Agent	kernel	-
-POST	/api/v1/webhook/agui	authenticated	User	-	Default	Agent	kernel	-
-POST	/api/v1/webhook/broadcast	authenticated	User	-	Default	Agent	kernel	-
+POST	/api/v1/webhook/a2a	authenticated	User	webhook/PerSecond(200)	Default	Agent	agent-http	-
+POST	/api/v1/webhook/agui	authenticated	User	webhook/PerSecond(200)	Default	Agent	agent-http	-
+POST	/api/v1/webhook/broadcast	authenticated	User	webhook/PerSecond(200)	Default	Agent	agent-http	-
 GET	/auth/link-passkey	public	Public	oauth_public/OauthPublic	Default	Oauth	kernel	-
 GET	/health	public	Public	-	Default	Discovery	kernel	-
 GET	/health	public	Public	-	Default	Probes	kernel	role:worker|runner

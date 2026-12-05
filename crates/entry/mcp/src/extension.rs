@@ -1,12 +1,14 @@
 //! [`McpHttpExtension`] (`mcp-http`): the MCP registry route set and the
 //! `plugins mcp` commands.
 //!
-//! With `http` it contributes one route set, `GET /api/v1/mcp/registry`,
-//! behind the public gate with a public request context, in the
-//! MCP-and-stream role group under the `mcp_registry` rate-limit scope and
-//! budget. Its shape equals the reference composition's conferral for
-//! `mcp-http` at its base, which pins the set to that one route. The handler
-//! reads the MCP server registry the `mcp` member provides.
+//! With `http` it contributes two route sets in the MCP-and-stream role
+//! group: `GET /api/v1/mcp/registry`, behind the public gate with a public
+//! request context under the `mcp_registry` rate-limit scope and budget,
+//! whose conferral pins the set to that one route; and the tool-execution
+//! lookup `GET /api/v1/mcp/executions/{id}`, authenticated with a user
+//! context under the `mcp` rate scope and budget. Each set's shape equals the
+//! reference composition's conferral for `mcp-http` at its base. The
+//! registry handler reads the MCP server registry the `mcp` member provides.
 //!
 //! With `cli` it contributes the `plugins mcp` group under the kernel's
 //! `plugins` group, requesting the `services-tree` grant (for the API's
@@ -16,13 +18,10 @@
 //! and `tools` and `call` reach a server only through the API's MCP proxy
 //! with the caller's own session. The member `requires` each value it reads.
 //!
-//! With `http` it also provides the open
-//! [`DynMcpSurface`](systemprompt_extension::router::DynMcpSurface) the API
-//! builds the tool-execution lookup `/api/v1/mcp/executions/{id}` from, and,
-//! sealed, the [`McpHttpRepositories`](crate::http::McpHttpRepositories) it
-//! reads (the tool-execution ledger, built here). The API keeps the lookup's
-//! declaration: authenticated, a user context, the `mcp` rate scope and
-//! budget. With `http` it provides, sealed and after governance, the
+//! With `http` it also provides, sealed, the
+//! [`McpHttpRepositories`](crate::http::McpHttpRepositories) the lookup reads
+//! (the tool-execution ledger, built here), and, sealed and after governance,
+//! the
 //! [`DynProxyBackendResolver`](systemprompt_extension::router::DynProxyBackendResolver)
 //! the kernel's MCP proxy engine forwards through
 //! ([`McpProxyBackends`](crate::http::proxy::McpProxyBackends): it mints
@@ -83,7 +82,7 @@ mod surface {
 
     use systemprompt_database::DbPool;
     use systemprompt_extension::prelude::*;
-    use systemprompt_extension::router::{DynMcpSurface, DynProxyBackendResolver};
+    use systemprompt_extension::router::DynProxyBackendResolver;
     use systemprompt_manifest::Config;
     use systemprompt_manifest::services::{ServicesView, SystemAdmin};
     use systemprompt_mcp::repository::{McpProxySessionRepository, ToolUsageRepository};
@@ -94,13 +93,11 @@ mod surface {
     use systemprompt_traits::{DynToolCallIntentClaims, SecretLookup};
 
     use crate::http::proxy::{AuditSinks, McpProxyBackends};
-    use crate::http::{McpHttpRepositories, McpHttpSurface, registry_routes};
+    use crate::http::{McpHttpRepositories, executions_routes, registry_routes};
 
     pub(super) fn contribute(c: &mut Contributions<'_>) {
         c.routes(registry_routes())
-            .provide(|_r: &Resolved<'_>| -> Result<DynMcpSurface, ProvideError> {
-                Ok(Arc::new(McpHttpSurface))
-            })
+            .routes(executions_routes())
             .provide_sealed(repositories)
             .provide_sealed_after_governance(proxy_backends);
     }

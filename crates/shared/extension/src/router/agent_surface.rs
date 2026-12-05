@@ -1,12 +1,12 @@
-//! The agent HTTP surface contract.
+//! The agent-card surface contract.
 //!
 //! The `agent-http` member contributes an [`AgentSurface`]: one builder the
 //! API mount calls with the route-scoped state of `agent-http`
-//! ([`AgentRouteState`]). The member owns the handlers; the API owns the
-//! layering around what the builder returns — each router's authorization
-//! policy, request-context kind, rate scope and budget, and the route group it
-//! is served in. The contract lives here, not in the agent crates, so the API
-//! mounts the surface without naming the agent capability.
+//! ([`AgentRouteState`]) for the well-known agent cards it serves at the web
+//! root. The member owns the handlers; the API owns the layering around what
+//! the builder returns: the public policy and context, no rate limit, and the
+//! well-known role group. The webhook broadcasts and the event streams are the
+//! member's own route sets.
 //!
 //! [`AgentRouteState::resolved`] is the kernel resolution scoped to
 //! `agent-http`: the open state and `agent-http`'s own sealed provides, and
@@ -21,8 +21,8 @@ use axum::Router;
 
 use crate::{MissingDependency, Resolved};
 
-/// Builds the webhook, stream and agent-card routers from the `agent-http`
-/// route state.
+/// Builds the well-known agent-card router from the `agent-http` route
+/// state.
 pub trait AgentSurface: Send + Sync + std::fmt::Debug {
     fn build(&self, state: AgentRouteState<'_>) -> Result<AgentSurfaceRoutes, AgentSurfaceError>;
 }
@@ -35,12 +35,10 @@ pub struct AgentRouteState<'a> {
     pub resolved: Resolved<'a>,
 }
 
-/// What an [`AgentSurface`] builds, each router still to be protected and
-/// mounted by the API.
+/// What an [`AgentSurface`] builds, still to be protected and mounted by the
+/// API.
 #[derive(Debug)]
 pub struct AgentSurfaceRoutes {
-    pub webhook: Router,
-    pub stream: Router,
     pub agent_cards: Router,
 }
 

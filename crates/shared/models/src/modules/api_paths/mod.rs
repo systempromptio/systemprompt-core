@@ -35,6 +35,7 @@ impl ApiPaths {
     pub const AGENTS_REGISTRY: &'static str = "/api/v1/agents/registry";
 
     pub const MCP_REGISTRY: &'static str = "/api/v1/mcp/registry";
+    pub const MCP_EXECUTIONS: &'static str = "/api/v1/mcp/executions";
     pub const MCP_SERVER_ENDPOINT_ROUTE: &'static str = "/api/v1/mcp/{server}/mcp";
 
     pub const STREAM_CONTEXTS: &'static str = "/api/v1/stream/contexts";
