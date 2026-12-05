@@ -21,6 +21,12 @@
 //! sessions root is the node's own, so the sweep never touches a session
 //! another node is running.
 //!
+//! A session directory with a `released` marker belongs to a released session
+//! whose state is kept for its next message: it is left as it is while its
+//! record is still `released` (or cannot be read). A marker whose record has
+//! left `released` without a role (a re-launch the server stopped in the
+//! middle of) is withdrawn as abandoned, and the marker goes with it.
+//!
 //! Every session directory no live process holds, abandoned or finished, then
 //! has its workspace and `base` removed (`clear_leftovers`): a checkout
 //! whose changes were never left gets one more attempt at its patch first.
@@ -73,6 +79,7 @@ struct Unheld {
     context_id: ContextId,
     dirs: SessionDirs,
     abandoned: bool,
+    released: bool,
     _owner: SessionOwner,
 }
 
@@ -95,11 +102,13 @@ async fn unheld(config: &RemoteRuntimeConfig) -> std::io::Result<Vec<Unheld>> {
         }
         let dirs = SessionDirs::under(entry.path());
         if let SessionLiveness::Free(owner) = SessionOwner::probe(&dirs)? {
-            let abandoned = tokio::fs::try_exists(&dirs.data).await?;
+            let released = tokio::fs::try_exists(dirs.released_marker()).await?;
+            let abandoned = !released && tokio::fs::try_exists(&dirs.data).await?;
             found.push(Unheld {
                 context_id,
                 dirs,
                 abandoned,
+                released,
                 _owner: owner,
             });
         }
@@ -119,7 +128,15 @@ where
     let found = unheld(config).await?;
     let mut withdrawn = 0;
     for session in &found {
-        if session.abandoned {
+        let stale = session.released && !still_released(sessions, &session.context_id).await;
+        if session.released && !stale {
+            tracing::debug!(context_id = %session.context_id, "a released remote session's state is kept");
+            continue;
+        }
+        if stale {
+            remove_markers(&session.dirs).await;
+        }
+        if session.abandoned || stale {
             withdrawn += 1;
             if !withdraw_role(
                 &session.context_id,
@@ -144,6 +161,26 @@ where
         }
     }
     Ok(withdrawn)
+}
+
+async fn still_released(sessions: &SessionService, context_id: &ContextId) -> bool {
+    match sessions.record_state(context_id).await {
+        Ok(state) => state == Some(SessionState::Released),
+        Err(error) => {
+            tracing::warn!(%context_id, %error, "a released session's record could not be read; its state is kept");
+            true
+        },
+    }
+}
+
+async fn remove_markers(dirs: &SessionDirs) {
+    for marker in [dirs.released_marker(), dirs.engine_session()] {
+        if let Err(error) = tokio::fs::remove_file(&marker).await
+            && error.kind() != std::io::ErrorKind::NotFound
+        {
+            tracing::warn!(root = %dirs.root.display(), %error, "a stale released marker was not removed");
+        }
+    }
 }
 
 async fn withdraw_role<F>(

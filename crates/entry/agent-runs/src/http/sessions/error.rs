@@ -10,7 +10,8 @@ use systemprompt_extension::router::{ApiHttpError, IntoApiError};
 use systemprompt_identifiers::error::IdValidationError;
 use systemprompt_models::api::ApiError;
 use systemprompt_models::sessions::{
-    APPROVAL_POLICY_DENIED, REMOTE_NODE_AT_LIMIT, REMOTE_USER_AT_LIMIT,
+    APPROVAL_POLICY_DENIED, REMOTE_NODE_AT_LIMIT, REMOTE_NOT_RUNNING, REMOTE_OTHER_NODE,
+    REMOTE_STATE_LOST, REMOTE_USER_AT_LIMIT,
 };
 
 const APPROVAL_INPUT_CHANGED: &str = "approval_input_changed";
@@ -71,6 +72,16 @@ fn remote_error(error: RemoteStartError) -> ApiError {
         },
         RemoteStartError::NodeAtLimit { .. } => {
             ApiError::rate_limited(error.to_string()).with_error_key(REMOTE_NODE_AT_LIMIT)
+        },
+        RemoteStartError::NotRunning => {
+            ApiError::conflict(error.to_string()).with_error_key(REMOTE_NOT_RUNNING)
+        },
+        RemoteStartError::StateLost => {
+            ApiError::conflict(error.to_string()).with_error_key(REMOTE_STATE_LOST)
+        },
+        RemoteStartError::OtherNode => {
+            ApiError::service_unavailable("Another node keeps this session's state")
+                .with_error_key(REMOTE_OTHER_NODE)
         },
         RemoteStartError::WorkspaceUnsupported
         | RemoteStartError::InvalidCheckout { .. }

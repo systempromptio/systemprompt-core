@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            DELETE FROM session_records\n            WHERE context_id = $1 AND user_id = $2\n              AND state NOT IN ('running', 'awaiting_approval', 'released')\n              AND NOT (mode = 'remote' AND state = 'idle')\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "c47f6ee98e96285c703d919b1694769df210b3da76d01a6163d2796029005760"
+}

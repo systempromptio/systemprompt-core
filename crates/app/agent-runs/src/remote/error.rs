@@ -38,6 +38,15 @@ pub enum RemoteStartError {
     #[error("no remote runtime is configured on this node")]
     RuntimeUnavailable,
 
+    #[error("the session's turn has ended and it is no longer running")]
+    NotRunning,
+
+    #[error("another node keeps this released session's state")]
+    OtherNode,
+
+    #[error("the node that ran this session no longer holds its state")]
+    StateLost,
+
     #[error("an uploaded bundle is not a workspace this node provisions")]
     WorkspaceUnsupported,
 

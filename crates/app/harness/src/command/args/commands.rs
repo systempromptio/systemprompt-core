@@ -9,12 +9,13 @@ use std::path::{Path, PathBuf};
 use systemprompt_device::view::KeyFingerprint;
 
 use systemprompt_engine::environment::SandboxPreset;
+use systemprompt_identifiers::engine::SessionId;
 
 use super::{
     AGENT, ANSWERS, CEILING_WRITE, CONTROL, CONTROL_EXCLUDES, Command, DATA_ROOT, FINGERPRINT,
     Given, INSTANCE, LOGIN, LoginArgs, MODE, MODEL, PERMISSION_MODE, PRESET, PROMPT, PROMPT_FILE,
-    PromptSource, REMOTE, RUN, RemoteArgs, RunArgs, STDIN, SYNC_TIMEOUT, SandboxedArgs, ServeArgs,
-    TIMEOUT, WORKSPACE, has, required, seconds, single,
+    PromptSource, REMOTE, RESUME, RUN, RemoteArgs, RunArgs, STDIN, SYNC_TIMEOUT, SandboxedArgs,
+    ServeArgs, TIMEOUT, WORKSPACE, has, required, seconds, single,
 };
 use crate::command::permission::{Answers, PermissionMode};
 use crate::command::run::{DEFAULT_SYNC_TIMEOUT, RunRequest};
@@ -140,9 +141,19 @@ fn parse_plain(given: Vec<Given>) -> Result<Command, UsageError> {
 
 pub(super) fn parse_remote(given: Vec<Given>) -> Result<Command, UsageError> {
     let instance = required(&given, REMOTE, INSTANCE)?;
+    let resume = match single(&given, RESUME)? {
+        None => None,
+        Some(value) => Some(
+            SessionId::parse(&value).map_err(|_invalid| UsageError::Invalid {
+                flag: RESUME,
+                value,
+                expected: "an engine session id",
+            })?,
+        ),
+    };
     let run = given
         .into_iter()
-        .filter(|entry| entry.flag != INSTANCE)
+        .filter(|entry| entry.flag != INSTANCE && entry.flag != RESUME)
         .collect();
     match parse_run(run)? {
         Command::Run(mut args) => {
@@ -150,6 +161,7 @@ pub(super) fn parse_remote(given: Vec<Given>) -> Result<Command, UsageError> {
             Ok(Command::Remote(Box::new(RemoteArgs {
                 run: *args,
                 instance,
+                resume,
             })))
         },
         other => Ok(other),
@@ -221,6 +233,8 @@ impl RunArgs {
             data_root: self.data_root,
             sync_timeout: self.sync_timeout,
             timeout: self.timeout,
+            resume: None,
+            release_on_idle: false,
         })
     }
 }

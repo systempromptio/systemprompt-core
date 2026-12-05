@@ -36,6 +36,12 @@
 //! sweep finds the session and revokes them, beside an `ended` marker when
 //! the session's outcome was already recorded, which the sweep keeps.
 //!
+//! A released session keeps its workspace and data root: the session root
+//! then holds a `released` marker and `engine.session`, the engine session
+//! the role's turn ran in, which the next message's role re-opens. Both are
+//! written by the instance after the role has exited, outside every root the
+//! role can write.
+//!
 //! Every path of a session is settled before the role starts
 //! ([`SessionDirs::settled`]): the sandbox opens each root without following
 //! a symlink, so a sessions root reached through a symlinked storage path is
@@ -76,6 +82,8 @@ const BASE_DIR: &str = "base";
 const PATCH_FILE: &str = "changes.patch";
 const OWNER_LOCK: &str = "owner.lock";
 const ENDED_MARKER: &str = "ended";
+const RELEASED_MARKER: &str = "released";
+const ENGINE_SESSION_FILE: &str = "engine.session";
 pub(super) const GIT_DIR: &str = ".git";
 const GIT: &str = "git";
 const HTTPS: &str = "https";
@@ -135,6 +143,16 @@ impl SessionDirs {
     #[must_use]
     pub fn ended_marker(&self) -> PathBuf {
         self.root.join(ENDED_MARKER)
+    }
+
+    #[must_use]
+    pub fn released_marker(&self) -> PathBuf {
+        self.root.join(RELEASED_MARKER)
+    }
+
+    #[must_use]
+    pub fn engine_session(&self) -> PathBuf {
+        self.root.join(ENGINE_SESSION_FILE)
     }
 }
 

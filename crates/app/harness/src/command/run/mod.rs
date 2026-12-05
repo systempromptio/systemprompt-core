@@ -38,7 +38,10 @@ pub const DEFAULT_SYNC_TIMEOUT: Duration = Duration::from_secs(30);
 ///
 /// `workspace` is an absolute directory. `sync_timeout` bounds the wait for
 /// the instance to be applied; `timeout`, when set, bounds the whole run,
-/// which is then aborted.
+/// which is then aborted. `resume` names the engine session a remote role
+/// re-opens instead of creating one, and `release_on_idle`, set only on the
+/// remote role's path, ends the run with its first turn once nothing waits
+/// on the person or the control feed.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RunRequest {
     pub prompts: Vec<String>,
@@ -50,6 +53,8 @@ pub struct RunRequest {
     pub data_root: Option<PathBuf>,
     pub sync_timeout: Duration,
     pub timeout: Option<Duration>,
+    pub resume: Option<SessionId>,
+    pub release_on_idle: bool,
 }
 
 /// How a run ended: the same status, session and message as its `finished`
@@ -174,7 +179,7 @@ async fn drive<W: Write + Send>(
     };
     let session = match parts.opening.open(engine, &parts.request.workspace).await {
         Ok(session) => session,
-        Err(error) => return Stop::of_engine(&error).report(None),
+        Err(stop) => return stop.report(None),
     };
     let id = session.id.clone();
     let conversed = converse::converse(parts, feeds, &session, decider, out).await;

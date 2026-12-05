@@ -1,5 +1,8 @@
 //! [`RemoteRunHandler`]: starts a `Remote` session and reports which modes a
-//! surface may start.
+//! surface may start. A session started from a route is released when its
+//! turn ends; one a schedule started ([`StartOrigin::Schedule`]) records the
+//! schedule as its provenance and completes with its turn. Re-launching a
+//! released session and ending one are in `relaunch`.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -7,29 +10,36 @@
 use std::sync::Arc;
 
 use systemprompt_governance::policy::ApprovalRepository;
-use systemprompt_identifiers::{ContextId, UserId};
+use systemprompt_identifiers::{ScheduledJobId, UserId};
 use systemprompt_models::sessions::{
     ClientSurface, ExecutionMode, ModeAvailability, ModeAvailabilityReport, ModeUnavailable,
-    ResourceRef, SessionProvenance, SessionState, StartRemoteSessionRequest,
-    StartRemoteSessionResponse,
+    ResourceRef, StartRemoteSessionRequest, StartRemoteSessionResponse,
 };
 use systemprompt_traits::BackgroundTasks;
-use tokio::sync::mpsc;
 
 use super::availability::mode_report;
 use super::config::RemoteRuntimeConfig;
 use super::error::RemoteStartError;
 use super::grants::SessionGrants;
-use super::launcher::{DynRoleLauncher, RoleLaunch, RoleProcess};
-use super::owner::SessionOwner;
-use super::pump::{PROMPT_TURN, Pump, prompt_events};
+use super::launcher::{DynRoleLauncher, RoleLaunch};
+use super::pump::FIRST_TURN;
 use super::runtime::RemoteSessions;
 use super::targets::HeldTargets;
-use super::workspace::{SessionDirs, discard, provision};
 use crate::approvals::ApprovalService;
-use crate::sessions::{CappedStart, NewSession, SessionService};
+use crate::sessions::SessionService;
 
-const TASK_NAME: &str = "remote_session";
+mod launch;
+mod relaunch;
+use launch::PumpSeed;
+pub use relaunch::Relaunch;
+
+/// Who started a `Remote` session: a person through a route, or one of
+/// their schedules.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum StartOrigin {
+    Route,
+    Schedule(ScheduledJobId),
+}
 
 /// What a [`RemoteRunHandler`] is built from.
 #[derive(Clone)]
@@ -55,7 +65,7 @@ impl std::fmt::Debug for RemoteRunParts {
 
 #[derive(Clone)]
 pub struct RemoteRunHandler {
-    parts: Arc<RemoteRunParts>,
+    pub(super) parts: Arc<RemoteRunParts>,
 }
 
 impl std::fmt::Debug for RemoteRunHandler {
@@ -101,7 +111,7 @@ impl RemoteRunHandler {
         )
     }
 
-    fn admit(&self) -> Result<&DynRoleLauncher, RemoteStartError> {
+    pub(super) fn admit(&self) -> Result<&DynRoleLauncher, RemoteStartError> {
         let config = &self.parts.config;
         if !config.enabled {
             return Err(RemoteStartError::ModeUnavailable(
@@ -127,92 +137,6 @@ impl RemoteRunHandler {
         Ok(launcher)
     }
 
-    async fn record(
-        &self,
-        owner: &UserId,
-        request: &StartRemoteSessionRequest,
-    ) -> Result<(ContextId, SessionDirs, SessionOwner), RemoteStartError> {
-        let parts = &self.parts;
-        let context_id = ContextId::generate();
-        let named = SessionDirs::under(parts.config.session_root(&context_id));
-        let held = SessionOwner::hold(&named)?;
-        let dirs = match named.settled() {
-            Ok(dirs) => dirs,
-            Err(error) => {
-                discard(&named).await;
-                return Err(error.into());
-            },
-        };
-        let started = parts
-            .sessions
-            .create_capped(
-                NewSession {
-                    context_id: &context_id,
-                    owner,
-                    agent: &request.agent,
-                    mode: ExecutionMode::Remote,
-                    provenance: &SessionProvenance::Instance,
-                    isolation: Some(parts.config.isolation),
-                    workspace: &request.workspace,
-                },
-                parts.config.per_user_sessions,
-            )
-            .await?;
-        if let CappedStart::AtLimit { active } = started {
-            discard(&dirs).await;
-            return Err(RemoteStartError::UserAtLimit {
-                active,
-                limit: parts.config.per_user_sessions,
-            });
-        }
-        if let Err(error) = provision(&dirs, &request.workspace, &parts.config, &context_id).await {
-            self.release_place(&context_id).await;
-            discard(&dirs).await;
-            return Err(error);
-        }
-        parts
-            .sessions
-            .append_next(
-                &context_id,
-                PROMPT_TURN,
-                prompt_events(&context_id, &request.prompt),
-            )
-            .await?;
-        parts
-            .sessions
-            .update_state(&context_id, SessionState::Running)
-            .await?;
-        Ok((context_id, dirs, held))
-    }
-
-    async fn release_place(&self, context_id: &ContextId) {
-        if let Err(error) = self
-            .parts
-            .sessions
-            .update_state(context_id, SessionState::Failed)
-            .await
-        {
-            tracing::warn!(%context_id, %error, "a remote session whose workspace was not provisioned still holds its place under the per-user cap");
-        }
-    }
-
-    async fn launch(
-        &self,
-        launcher: &DynRoleLauncher,
-        launch: RoleLaunch<'_>,
-    ) -> Result<RoleProcess, RemoteStartError> {
-        match launcher.start(launch).await {
-            Ok(process) => Ok(process),
-            Err(error) => {
-                self.parts
-                    .sessions
-                    .update_state(launch.context_id, SessionState::Failed)
-                    .await?;
-                Err(error)
-            },
-        }
-    }
-
     #[expect(
         clippy::significant_drop_tightening,
         reason = "the node slot is held from admission until the pump owns it, so concurrent starts cannot pass the per-node cap"
@@ -222,11 +146,12 @@ impl RemoteRunHandler {
         owner: &UserId,
         request: StartRemoteSessionRequest,
         grants: SessionGrants,
+        origin: StartOrigin,
     ) -> Result<StartRemoteSessionResponse, RemoteStartError> {
         let launcher = self.admit()?;
         let parts = &self.parts;
         let slot = parts.running.take_slot()?;
-        let (context_id, dirs, held) = self.record(owner, &request).await?;
+        let (context_id, dirs, held) = self.record(owner, &request, &origin).await?;
         let prompt = ResourceRef::fold_into(&request.prompt, &request.context);
         let process = self
             .launch(
@@ -242,32 +167,24 @@ impl RemoteRunHandler {
                     isolation: parts.config.isolation,
                     process: parts.config.process,
                     wall_clock: parts.config.wall_clock,
+                    resume: None,
                 },
             )
             .await?;
-        let (sender, control) = mpsc::unbounded_channel();
-        parts.running.register(context_id.clone(), sender);
-        let pump = Pump {
-            context_id: context_id.clone(),
-            owner: owner.clone(),
-            sessions: parts.sessions.clone(),
-            approvals: parts.approvals.clone(),
-            grants,
-            store: parts.store.clone(),
-            running: parts.running.clone(),
-            control,
-            targets: parts.targets.clone(),
-            wall_clock: parts.config.wall_clock,
-            approval_timeout: parts.config.approval_timeout,
-            written_bytes: parts.config.written_bytes,
-            dirs,
-            workspace: request.workspace,
-            slot,
-            held,
-        };
-        parts
-            .tasks
-            .spawn_cancellable(TASK_NAME, move |cancel| pump.run(process, cancel));
+        self.spawn_pump(
+            process,
+            PumpSeed {
+                context_id: context_id.clone(),
+                owner: owner.clone(),
+                grants,
+                dirs,
+                workspace: request.workspace,
+                slot,
+                held,
+                turn: FIRST_TURN,
+                release_on_turn_end: origin == StartOrigin::Route,
+            },
+        );
         Ok(StartRemoteSessionResponse {
             context_id,
             mode: ExecutionMode::Remote,

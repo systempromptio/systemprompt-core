@@ -119,6 +119,7 @@ impl Forward {
                 .await
                 .map(|_| ()),
             RemoteRoleLine::ApprovalAsked { .. }
+            | RemoteRoleLine::TurnEnded { .. }
             | RemoteRoleLine::Finished { .. }
             | RemoteRoleLine::Refused { .. } => Ok(()),
         }

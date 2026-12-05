@@ -1,3 +1,6 @@
+//! Why the pump stopped: the role ended its turn (`Stop::Release`) or the
+//! session ended (`Stop::End`).
+//!
 //! How a `Remote` session ended: as its role said, or by the pump because the
 //! role wrote past its bound or what it wrote could not be measured; the
 //! session state each ending records, how the role is finished, and the
@@ -12,6 +15,7 @@ use systemprompt_models::agui::{AgUiEvent, RunErrorPayload};
 use systemprompt_models::sessions::{RemoteRoleOutcome, SessionState};
 
 use systemprompt_identifiers::ContextId;
+use systemprompt_identifiers::engine::SessionId as EngineSessionId;
 
 use super::super::launcher::RoleEnd;
 use super::super::workspace::{SessionDirs, written_bytes};
@@ -21,6 +25,23 @@ const WRITES_UNMEASURED: &str = "written_bytes_unmeasured";
 const ROLE_FAILED: &str = "role_failed";
 const ROLE_REFUSED: &str = "role_refused";
 const ROLE_TIMED_OUT: &str = "role_timed_out";
+const ROLE_NOT_REVOKED: &str = "role_not_revoked";
+
+pub(super) enum Stop {
+    End(Ending),
+    Release(EngineSessionId),
+}
+
+pub(super) fn not_revoked() -> AgUiEvent {
+    AgUiEvent::RunError {
+        timestamp: chrono::Utc::now(),
+        payload: RunErrorPayload {
+            message: "the session's role credentials were not revoked when its turn ended"
+                .to_owned(),
+            code: Some(ROLE_NOT_REVOKED.to_owned()),
+        },
+    }
+}
 
 #[derive(Debug, Clone, Copy)]
 pub(super) enum Ending {

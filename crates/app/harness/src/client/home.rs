@@ -170,7 +170,10 @@ fn subscribe(cell: &StateCell<HomeState>, parts: &Parts) -> Vec<Subscription> {
                 .filter(|run| {
                     !matches!(
                         run.state,
-                        SessionState::Completed | SessionState::Failed | SessionState::Cancelled
+                        SessionState::Completed
+                            | SessionState::Failed
+                            | SessionState::Cancelled
+                            | SessionState::Released
                     )
                 })
                 .cloned()

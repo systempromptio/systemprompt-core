@@ -3,7 +3,8 @@
 //! It contributes the `agent_runs`, `agent_run_events` and session tables
 //! (`session_records`, `session_events`, `session_transcript`,
 //! `session_control_queue`, `session_tool_grants`, `session_schedules`), the
-//! run-directory retention job, the agent runner service, the `a2a` run origin
+//! run-directory retention job, the released-session retention job, the
+//! agent runner service, the `a2a` run origin
 //! (through [`RunOriginSlot`], which it opens), the session record
 //! ([`SessionService`]), approvals ([`ApprovalService`]; the deciding
 //! [`ApprovalDecider`](crate::ApprovalDecider) needs the host's governance
@@ -57,8 +58,8 @@ use crate::approvals::{ApprovalLinkRepository, ApprovalService, ApprovalTimeoutJ
 use crate::contract::{RunOriginSlot, RunOrigins};
 use crate::launcher::RepositoryRunLauncher;
 use crate::remote::{
-    DynRoleLauncher, OWED_BEFORE_DEFAULT, RemoteRunHandler, RemoteRunParts, RemoteRuntimeConfig,
-    RemoteSessions,
+    DynRoleLauncher, RemoteReleasedReaperJob, RemoteRunHandler, RemoteRunParts,
+    RemoteRuntimeConfig, RemoteSessions,
 };
 use crate::repository::AgentRunRepository;
 use crate::retention::{AgentRunDirsCleanupJob, AgentRunRetention};
@@ -145,7 +146,8 @@ impl Extension for AgentRunsExtension {
             )
             .job(AgentRunDirsCleanupJob)
             .job(ApprovalTimeoutJob)
-            .job(SessionScheduleJob);
+            .job(SessionScheduleJob)
+            .job(RemoteReleasedReaperJob);
         remote_handler(c);
         Ok(())
     }
@@ -233,12 +235,12 @@ fn remote(c: &mut Contributions<'_>) {
     c.provide(
         |r: &Resolved<'_>| -> Result<RemoteRuntimeConfig, ProvideError> {
             let paths = r.get::<Arc<AppPaths>>()?;
-            let config = RemoteRuntimeConfig::provisional(paths.storage().data());
-            let config = match r.optional::<Arc<RemoteProfile>>() {
-                Some(operator) => config.with_operator(&operator),
-                None => config,
-            };
-            warn_when_enabled(&config);
+            let node = r.get::<Arc<Config>>()?.instance_id.clone();
+            let mut config = RemoteRuntimeConfig::provisional(paths.storage().data(), node);
+            if let Some(operator) = r.optional::<Arc<RemoteProfile>>() {
+                config = config.with_operator(&operator);
+            }
+            config.warn_when_enabled();
             Ok(config)
         },
     )
@@ -252,22 +254,6 @@ fn remote(c: &mut Contributions<'_>) {
             Ok(Arc::new(r.get::<RemoteSessions>()?))
         },
     );
-}
-
-fn warn_when_enabled(config: &RemoteRuntimeConfig) {
-    if !config.enabled {
-        return;
-    }
-    tracing::warn!(
-        cgroup_parent = ?config.cgroup_parent,
-        owed = ?OWED_BEFORE_DEFAULT,
-        "Remote is switched on by the profile before its security review is closed"
-    );
-    if config.cgroup_parent.is_none() {
-        tracing::warn!(
-            "Remote is switched on with no remote.cgroup_parent: every Remote start is refused"
-        );
-    }
 }
 
 // Why: core runs each phase's provide fns in member order, and the launcher's

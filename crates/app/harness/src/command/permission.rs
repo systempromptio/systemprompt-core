@@ -143,6 +143,10 @@ impl WaitingAsks {
     pub const fn is_empty(&self) -> bool {
         self.asks.is_empty()
     }
+
+    pub const fn holds_nothing(&self) -> bool {
+        self.asks.is_empty() && self.questions.is_empty()
+    }
 }
 
 /// Answers every request of one run from its mode and its script.

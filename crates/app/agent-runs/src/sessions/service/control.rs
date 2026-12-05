@@ -1,6 +1,7 @@
-//! Controls a client sends a session: queued for the device that runs it or
-//! handed to the runtime that runs it here, and the state and grants the
-//! runtime reports back.
+//! Controls a client sends a session: queued for the device that runs it,
+//! handed to the runtime that runs it here, or, for a released `Remote`
+//! session, answered `Released` so the caller re-launches or ends it; and
+//! the state and grants the runtime reports back.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -14,7 +15,7 @@ use super::super::error::{SessionsError, SessionsResult};
 use super::super::repository::SessionRepository;
 use super::super::repository::control::NewControl;
 use super::super::repository::records::LockedRecord;
-use super::convert::{cursor_of, state_str};
+use super::convert::{cursor_of, instance_kept, state_str};
 use super::{CONTROL_TTL, ControlDelivery, Handoff, Routed, SessionService};
 
 impl SessionService {
@@ -29,8 +30,11 @@ impl SessionService {
             .await?
             .filter(|locked| locked.user_id == *owner)
             .ok_or_else(|| SessionsError::SessionNotFound(context_id.clone()))?;
-        if locked.provenance == "instance" && self.runtime.is_none() {
+        if instance_kept(&locked.provenance) && self.runtime.is_none() {
             return Err(SessionsError::RuntimeUnavailable(context_id.clone()));
+        }
+        if locked.state == state_str(SessionState::Released) {
+            return Ok(ControlDelivery::Released);
         }
         let routed = self
             .route_in_tx(

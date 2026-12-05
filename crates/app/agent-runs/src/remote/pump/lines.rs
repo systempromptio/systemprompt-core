@@ -5,7 +5,9 @@
 //! MCP server and tool it would run, when the role named them: the held call is
 //! then named by its governed name, the one the MCP proxy evaluates, and the
 //! owner is shown the server and the tool as two fields), and a refusal or
-//! the `finished` line ends the pump.
+//! the `finished` line ends the pump. The `turn_ended` line ends the turn
+//! only while the role holds no call: a session started from a route is then
+//! released, and a session a schedule started completes with its turn.
 //!
 //! A held call naming a target the instance does not admit (`HeldTargets`:
 //! a malformed name, or a server that is not one of its enabled internal MCP
@@ -17,15 +19,17 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use systemprompt_governance::policy::NewApprovalRequest;
-use systemprompt_identifiers::engine::PermissionId;
+use systemprompt_identifiers::engine::{PermissionId, SessionId as EngineSessionId};
 use systemprompt_identifiers::{CallId, McpServerId, McpToolName};
 use systemprompt_models::sessions::{
     ApprovalDecision, HeldTarget, RemoteReply, RemoteRoleControl, RemoteRoleLine, RemoteRoleOutcome,
 };
 
+use super::Pump;
 use super::control::send;
+use super::ending::{Ending, Stop};
 use super::streams::Streams;
-use super::{PROMPT_TURN, Pump};
+use super::turns::turn_finished;
 use crate::remote::error::RemoteRunError;
 use crate::remote::grants::SessionGrants;
 use crate::sessions::instance_only;
@@ -47,7 +51,7 @@ impl Pump {
         &self,
         streams: &mut Streams,
         text: &str,
-    ) -> Result<Option<RemoteRoleOutcome>, RemoteRunError> {
+    ) -> Result<Option<Stop>, RemoteRunError> {
         let line: RemoteRoleLine = match serde_json::from_str(text) {
             Ok(line) => line,
             Err(error) => {
@@ -62,7 +66,7 @@ impl Pump {
                     return Ok(None);
                 }
                 self.sessions
-                    .append_next(&self.context_id, PROMPT_TURN, vec![event])
+                    .append_next(&self.context_id, self.turn, vec![event])
                     .await?;
                 Ok(None)
             },
@@ -85,13 +89,36 @@ impl Pump {
             },
             RemoteRoleLine::Refused { reason } => {
                 tracing::warn!(context_id = %self.context_id, ?reason, "the remote role refused to run unconfined");
-                Ok(Some(RemoteRoleOutcome::Refused))
+                Ok(Some(Stop::End(Ending::Role(RemoteRoleOutcome::Refused))))
             },
+            RemoteRoleLine::TurnEnded { session } => self.turn_ended(streams, session).await,
             RemoteRoleLine::Finished { outcome, message } => {
                 tracing::debug!(context_id = %self.context_id, ?outcome, ?message, "remote role finished");
-                Ok(Some(outcome))
+                Ok(Some(Stop::End(Ending::Role(outcome))))
             },
         }
+    }
+
+    async fn turn_ended(
+        &self,
+        streams: &Streams,
+        session: EngineSessionId,
+    ) -> Result<Option<Stop>, RemoteRunError> {
+        if !streams.held.is_empty() {
+            tracing::warn!(context_id = %self.context_id, held = streams.held.len(), "the remote role ended its turn while holding calls; it keeps its role");
+            return Ok(None);
+        }
+        self.sessions
+            .append_next(
+                &self.context_id,
+                self.turn,
+                vec![turn_finished(&self.context_id, self.turn)],
+            )
+            .await?;
+        if self.release_on_turn_end {
+            return Ok(Some(Stop::Release(session)));
+        }
+        Ok(Some(Stop::End(Ending::Role(RemoteRoleOutcome::Completed))))
     }
 
     async fn ask(

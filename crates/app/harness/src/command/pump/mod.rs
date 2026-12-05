@@ -15,6 +15,8 @@
 
 mod asks;
 
+pub use asks::TurnEnd;
+
 use std::io::{self, Write};
 use std::time::Duration;
 

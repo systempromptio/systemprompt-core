@@ -3,7 +3,10 @@
 //!
 //! Each running session registers the sender of its pump's control channel;
 //! the session service hands it the owner's steering and cancel and every
-//! decision the approval store recorded. A node slot is taken before a
+//! decision the approval store recorded. A message for a released session
+//! that another message is already re-launching is parked under the session
+//! and handed to the new pump when it registers, so it is neither lost nor
+//! re-launched twice. A node slot is taken before a
 //! session starts and released when its pump ends, so the per-node cap holds
 //! however many sessions start at once.
 //!
@@ -24,8 +27,14 @@ use crate::sessions::{SessionRuntime, SessionRuntimeError};
 pub(crate) type ControlSender = mpsc::UnboundedSender<DeviceControl>;
 
 #[derive(Debug)]
+enum Entry {
+    Running(ControlSender),
+    Parked(Vec<DeviceControl>),
+}
+
+#[derive(Debug)]
 struct Inner {
-    running: Mutex<HashMap<ContextId, ControlSender>>,
+    running: Mutex<HashMap<ContextId, Entry>>,
     slots: Arc<Semaphore>,
     limit: u32,
 }
@@ -58,11 +67,50 @@ impl RemoteSessions {
     }
 
     pub(crate) fn register(&self, context_id: ContextId, sender: ControlSender) {
-        self.inner
+        let parked = self
+            .inner
             .running
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
-            .insert(context_id, sender);
+            .insert(context_id.clone(), Entry::Running(sender.clone()));
+        let Some(Entry::Parked(commands)) = parked else {
+            return;
+        };
+        for command in commands {
+            if sender.send(command).is_err() {
+                tracing::warn!(%context_id, "a parked command did not reach the re-launched role");
+            }
+        }
+    }
+
+    pub(crate) fn deliver_or_park(&self, context_id: &ContextId, command: DeviceControl) {
+        let mut running = self
+            .inner
+            .running
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        match running.get_mut(context_id) {
+            Some(Entry::Running(sender)) => {
+                if sender.send(command).is_err() {
+                    tracing::warn!(%context_id, "a command for a re-launched role was not taken");
+                }
+            },
+            Some(Entry::Parked(commands)) => commands.push(command),
+            None => {
+                running.insert(context_id.clone(), Entry::Parked(vec![command]));
+            },
+        }
+    }
+
+    pub(crate) fn drop_parked(&self, context_id: &ContextId) {
+        let mut running = self
+            .inner
+            .running
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        if matches!(running.get(context_id), Some(Entry::Parked(_))) {
+            running.remove(context_id);
+        }
     }
 
     pub(crate) fn unregister(&self, context_id: &ContextId) {
@@ -79,7 +127,9 @@ impl RemoteSessions {
             .running
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
-            .len()
+            .values()
+            .filter(|entry| matches!(entry, Entry::Running(_)))
+            .count()
     }
 
     fn sender(&self, context_id: &ContextId) -> Option<ControlSender> {
@@ -88,7 +138,10 @@ impl RemoteSessions {
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .get(context_id)
-            .cloned()
+            .and_then(|entry| match entry {
+                Entry::Running(sender) => Some(sender.clone()),
+                Entry::Parked(_) => None,
+            })
     }
 }
 

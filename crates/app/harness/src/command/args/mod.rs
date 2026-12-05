@@ -8,10 +8,11 @@
 //! input, as `remote` does. `runtime` is that launcher's confined runtime
 //! and is started by it, never by a person.
 //! `remote` takes `run`'s arguments but the permission ones, and is always
-//! controlled. `--control` leaves every permission request to the control
-//! stream, so it is refused beside `--permission-mode` and `--answers`.
-//! [`parse`] is pure; [`RunArgs::load`] then reads the files a `run` names and
-//! checks its workspace.
+//! controlled; its `--resume` names the engine session a relaunch re-opens.
+//! `--control` leaves every permission request to the control stream, so it is
+//! refused beside `--permission-mode` and `--answers`. [`parse`] is pure;
+//! [`RunArgs::load`] then reads the files a `run` names and checks its
+//! workspace.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -21,6 +22,7 @@ use std::time::Duration;
 
 use systemprompt_device::view::KeyFingerprint;
 use systemprompt_engine::environment::SandboxPreset;
+use systemprompt_identifiers::engine::SessionId;
 
 use crate::command::permission::PermissionMode;
 use crate::command::usage::UsageError;
@@ -50,6 +52,7 @@ const CONTROL: &str = "--control";
 const STDIN: &str = "--stdin";
 const INSTANCE: &str = "--instance";
 const FINGERPRINT: &str = "--fingerprint";
+const RESUME: &str = "--resume";
 
 const RUN_VALUED: [&str; 14] = [
     MODE,
@@ -68,8 +71,9 @@ const RUN_VALUED: [&str; 14] = [
     TIMEOUT,
 ];
 const RUN_SWITCHES: [&str; 1] = [CONTROL];
-const REMOTE_VALUED: [&str; 9] = [
+const REMOTE_VALUED: [&str; 10] = [
     INSTANCE,
+    RESUME,
     PROMPT,
     PROMPT_FILE,
     WORKSPACE,
@@ -107,11 +111,13 @@ pub struct RunArgs {
 }
 
 /// The arguments of `remote`: a controlled `run` and the instance it signs
-/// in to with the token the first line of standard input carries.
+/// in to with the token the first line of standard input carries, and the
+/// engine session it re-opens when the instance relaunches it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RemoteArgs {
     pub run: RunArgs,
     pub instance: String,
+    pub resume: Option<SessionId>,
 }
 
 /// The arguments of `login`. The token is never an argument: it is read from
