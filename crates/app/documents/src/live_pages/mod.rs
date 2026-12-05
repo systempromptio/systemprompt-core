@@ -9,10 +9,10 @@
 //! ([`admit`](fn@crate::live_pages::admit)): the viewer sees the document, the
 //! page's manifest declares the server and the tool, the operator's policy
 //! allows them, and the viewer has allowed the server for this page. A tool
-//! that does not declare `readOnlyHint: true` also needs a one-shot approval of
-//! that exact call. A read may be served from the viewer's cache. Manifests,
-//! consents, approvals, cached reads and audit rows live behind
-//! [`LivePageStore`](crate::live_pages::LivePageStore):
+//! that the operator does not list as a read, or the server marks a write,
+//! also needs a one-shot approval of that exact call. A read may be served from
+//! the viewer's cache. Manifests, consents, approvals, cached reads and audit
+//! rows live behind [`LivePageStore`](crate::live_pages::LivePageStore):
 //! [`LivePageRepository`](crate::live_pages::LivePageRepository) keeps them
 //! in Postgres, and a host without that storage binds
 //! [`LivePagesStoreUnavailable`](crate::live_pages::LivePagesStoreUnavailable),

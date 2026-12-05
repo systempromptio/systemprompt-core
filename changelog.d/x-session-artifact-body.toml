@@ -6,14 +6,24 @@ text = "A session's `artifact_updated` event carries the artifact's body as opti
 [[crate]]
 name = "systemprompt-models"
 section = "Added"
-text = "`sessions::ArtifactUpdatedPayload::body` (optional, omitted when absent), `ArtifactUpdatedPayload::capped_body` and `sessions::ARTIFACT_BODY_CAP_BYTES`."
+text = "`sessions::ArtifactUpdatedPayload::capped_body` and `sessions::ARTIFACT_BODY_CAP_BYTES`."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Breaking"
+text = "`sessions::ArtifactUpdatedPayload` gains `body: Option<serde_json::Value>`, omitted when absent. Migrate a struct literal by setting `body: None`; a reader built before this field rejects an event that carries one."
 
 [[crate]]
 name = "systemprompt-harness"
 section = "Added"
-text = "`RunEvent::Artifact`, projected as an `artifact_updated` event with its body within the cap; `ArtifactRef::body`. `ArtifactRef` is `PartialEq` only."
+text = "`RunEvent::Artifact`, projected as an `artifact_updated` event with its body within the cap."
+
+[[crate]]
+name = "systemprompt-harness"
+section = "Breaking"
+text = "`ArtifactRef` gains `body: Option<ArtifactBody>` and is `PartialEq` only, no longer `Eq`; `RunEvent` gains the `Artifact` variant. Migrate an exhaustive match on `RunEvent` by handling it and a struct literal of `ArtifactRef` by setting `body: None`."
 
 [[crate]]
 name = "systemprompt-mobile"
-section = "Added"
-text = "`ChatArtifact::body_json`: the artifact body as `ArtifactBody` JSON when the session carried it within `ARTIFACT_BODY_CAP_BYTES`."
+section = "Breaking"
+text = "`ChatArtifact` gains `body_json: Option<String>`, the artifact body as `ArtifactBody` JSON when the session carried it within `ARTIFACT_BODY_CAP_BYTES`. Regenerate the bindings and set `body_json` in a literal."

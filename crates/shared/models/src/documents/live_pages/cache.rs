@@ -2,8 +2,8 @@
 //!
 //! The identity is the server, the tool and the input with its object keys
 //! sorted, hashed, so inputs that differ only in key order are one call (an
-//! approval binds to the same hash). Only a tool that declares
-//! `readOnlyHint: true` is ever stored or served. Omitted options store a
+//! approval binds to the same hash). Only a tool the operator lists
+//! as a read is ever stored or served. Omitted options store a
 //! read for five minutes and never serve it (`staleTime` 0); `{staleTime,
 //! gcTime}` serves an entry younger than `staleTime` and keeps it for
 //! `gcTime` (both at most 7 days); `refresh` runs the tool and overwrites
