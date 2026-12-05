@@ -5,6 +5,7 @@
 
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
+use systemprompt_models::net::is_loopback_url;
 use url::Url;
 // JSON: the farm's workspace and origin context are objects it defines and
 // echoes back; this client carries them without reading them.
@@ -12,8 +13,6 @@ use serde_json::{Map, Value};
 
 use super::ids::FarmAgentId;
 use crate::model::RunId;
-
-const LOOPBACK: [&str; 3] = ["localhost", "127.0.0.1", "[::1]"];
 
 /// A farm task's state as the farm names it; a state newer than this client is
 /// kept as it came.
@@ -172,7 +171,7 @@ impl FarmResultLink {
         if !url.username().is_empty() || url.password().is_some() {
             return None;
         }
-        let loopback = url.host_str().is_some_and(|host| LOOPBACK.contains(&host));
+        let loopback = is_loopback_url(&url);
         (url.scheme() == "https" || (url.scheme() == "http" && loopback)).then_some(url)
     }
 }

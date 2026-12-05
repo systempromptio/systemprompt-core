@@ -24,6 +24,7 @@ use axum::http::{StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use std::sync::Arc;
 use systemprompt_models::api::ApiError;
+use systemprompt_models::net::is_loopback_host;
 
 use super::EdgeConfigView;
 
@@ -48,11 +49,6 @@ impl RequestBaseUrl {
     pub fn into_string(self) -> String {
         self.base
     }
-}
-
-fn is_loopback_host(host: &str) -> bool {
-    let bare = host.split(':').next().unwrap_or(host).to_ascii_lowercase();
-    bare == "localhost" || bare == "127.0.0.1" || bare == "[::1]" || bare == "::1"
 }
 
 fn split_host_port(candidate_host: &str) -> (String, Option<&str>) {

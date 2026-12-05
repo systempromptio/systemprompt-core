@@ -20,8 +20,8 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use systemprompt_manifest::profile::AuthorizeConfig;
+use systemprompt_models::net::is_loopback_url;
 use systemprompt_oauth::repository::REAUTH_MARKER_TTL_SECS;
-use systemprompt_oauth::services::validation::registration_redirect::is_loopback;
 
 use super::AuthorizeQuery;
 use super::session::BrowserSignIn;
@@ -138,7 +138,7 @@ pub fn decide(
 
 #[must_use]
 pub fn is_web_redirect(redirect_uri: &str) -> bool {
-    url::Url::parse(redirect_uri).is_ok_and(|url| url.scheme() == "https" && !is_loopback(&url))
+    url::Url::parse(redirect_uri).is_ok_and(|url| url.scheme() == "https" && !is_loopback_url(&url))
 }
 
 #[must_use]

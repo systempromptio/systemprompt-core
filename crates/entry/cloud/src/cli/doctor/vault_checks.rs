@@ -22,7 +22,7 @@ pub fn check_vault_address(vault: &VaultSecretsConfig) -> CheckResult {
             format!("secrets.vault.address is not a URL: {}", vault.address),
         );
     };
-    if url.scheme() != "https" && !is_loopback_host(url.host_str()) {
+    if url.scheme() != "https" && !systemprompt_models::net::is_loopback_url(&url) {
         return CheckResult::fail(
             "vault-address",
             format!(
@@ -94,8 +94,4 @@ pub async fn check_vault_document(
             )
         },
     }
-}
-
-fn is_loopback_host(host: Option<&str>) -> bool {
-    matches!(host, Some("localhost" | "127.0.0.1" | "::1"))
 }

@@ -4,9 +4,8 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+use systemprompt_models::net::is_loopback_url;
 use url::Url;
-
-const LOOPBACK: [&str; 3] = ["localhost", "127.0.0.1", "[::1]"];
 
 /// Why a typed address names no instance URL.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
@@ -36,7 +35,7 @@ impl InstanceUrl {
         } else {
             parse(&format!("https://{text}"))?
         };
-        if !explicit && url.host_str().is_some_and(|host| LOOPBACK.contains(&host)) {
+        if !explicit && is_loopback_url(&url) {
             url = parse(&format!("http://{text}"))?;
         }
         if !matches!(url.scheme(), "http" | "https")

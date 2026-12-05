@@ -120,13 +120,7 @@ fn gateway_aligned_endpoint(raw: &str, gateway: &str) -> String {
     let (Ok(mut parsed), Ok(gw)) = (url::Url::parse(raw), url::Url::parse(gateway)) else {
         return raw.to_owned();
     };
-    let is_loopback = match parsed.host() {
-        Some(url::Host::Domain(d)) => d.eq_ignore_ascii_case("localhost"),
-        Some(url::Host::Ipv4(a)) => a.is_loopback(),
-        Some(url::Host::Ipv6(a)) => a.is_loopback(),
-        None => false,
-    };
-    if !is_loopback {
+    if !systemprompt_models::net::is_loopback_url(&parsed) {
         return raw.to_owned();
     }
     let Some(gw_host) = gw.host_str() else {

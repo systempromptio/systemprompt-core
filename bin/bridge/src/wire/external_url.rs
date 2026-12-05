@@ -32,7 +32,7 @@ impl ExternalUrl {
             .map_err(|_source| ExternalUrlRejected::Malformed(target.to_owned()))?;
         let allowed = match parsed.scheme() {
             "https" => parsed.host_str().is_some(),
-            "http" => parsed.host().as_ref().is_some_and(is_loopback_host),
+            "http" => systemprompt_models::net::is_loopback_url(&parsed),
             _ => false,
         };
         if !allowed {
@@ -44,16 +44,6 @@ impl ExternalUrl {
     #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
-    }
-}
-
-// Why: a gateway on the developer's own machine is reached over plain http;
-// that never leaves the host, unlike http to any other name.
-const fn is_loopback_host(host: &url::Host<&str>) -> bool {
-    match host {
-        url::Host::Domain(name) => name.eq_ignore_ascii_case("localhost"),
-        url::Host::Ipv4(ip) => ip.is_loopback(),
-        url::Host::Ipv6(ip) => ip.is_loopback(),
     }
 }
 

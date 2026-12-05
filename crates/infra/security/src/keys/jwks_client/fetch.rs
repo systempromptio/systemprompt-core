@@ -6,7 +6,7 @@
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use url::{Host, Url};
+use url::Url;
 
 use super::cache::{CacheProbe, CachedJwks};
 use super::{JwksClient, JwksClientError, WELLKNOWN_JWKS_PATH, parse_max_age};
@@ -183,12 +183,7 @@ impl JwksClient {
 fn scheme_is_acceptable(url: &Url) -> bool {
     match url.scheme() {
         "https" => true,
-        "http" => match url.host() {
-            Some(Host::Ipv4(ip)) => ip.is_loopback(),
-            Some(Host::Ipv6(ip)) => ip.is_loopback(),
-            Some(Host::Domain(d)) => d.eq_ignore_ascii_case("localhost"),
-            None => false,
-        },
+        "http" => systemprompt_models::net::is_loopback_url(url),
         _ => false,
     }
 }

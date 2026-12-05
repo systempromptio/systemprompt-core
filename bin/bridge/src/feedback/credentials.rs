@@ -21,7 +21,7 @@ pub struct GatewayOrigin(String);
 impl GatewayOrigin {
     pub fn parse(gateway: &str) -> Result<Self> {
         let url = url::Url::parse(gateway)?;
-        let local = matches!(url.host_str(), Some("localhost" | "127.0.0.1" | "[::1]"));
+        let local = systemprompt_models::net::is_loopback_url(&url);
         if (url.scheme() != "https" && !(url.scheme() == "http" && local))
             || !url.username().is_empty()
             || url.password().is_some()

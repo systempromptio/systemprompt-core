@@ -201,7 +201,7 @@ pub fn allowed_instance(instance: &str) -> bool {
     if !valid_port_and_path(after) {
         return false;
     }
-    secure || ["127.0.0.1", "localhost", "[::1]"].contains(&host.to_ascii_lowercase().as_str())
+    secure || systemprompt_models::net::is_loopback_host(host)
 }
 
 fn split_host(rest: &str) -> Option<(&str, &str)> {

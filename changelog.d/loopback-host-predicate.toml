@@ -1,0 +1,24 @@
+[root]
+section = "Breaking"
+area = "Networking"
+text = "One loopback rule decides every \"is this host loopback\" check: `systemprompt_models::net::is_loopback_host(&str)` and `is_loopback_url(&Url)` accept an IP literal whose address is loopback (`127.0.0.0/8`, `::1`) or the name `localhost` (any case, one optional trailing dot), and nothing else. Names under `.localhost` no longer count as loopback: plain HTTP to them is refused and `LoopbackPolicy::Allow` no longer exempts them from the block list. Migrate callers of `is_loopback_host(&url::Host)`, `systemprompt_oauth::services::validation::registration_redirect::is_loopback` and `systemprompt_device::protocol::origin::is_loopback` to `is_loopback_url`."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Breaking"
+text = "`net::is_loopback_host` takes a host string (`localhost`, an IPv4 literal, a bare or bracketed IPv6 literal) and is joined by `net::is_loopback_url`; neither counts names under `.localhost`, unspecified addresses or IPv4-mapped IPv6 addresses as loopback. `validate_outbound_url` refuses a name under `.localhost` under either `LoopbackPolicy`, and `pin_resolved` no longer exempts one under `LoopbackPolicy::Allow`."
+
+[[crate]]
+name = "systemprompt-oauth"
+section = "Breaking"
+text = "`services::validation::registration_redirect::is_loopback` is removed; redirect-URI loopback checks use `systemprompt_models::net::is_loopback_url`."
+
+[[crate]]
+name = "systemprompt-device"
+section = "Breaking"
+text = "`protocol::origin::is_loopback` is removed in favour of `systemprompt_models::net::is_loopback_url`; plain HTTP is accepted for any `127.0.0.0/8` address, `localhost` (any case, one trailing dot) and `[::1]`."
+
+[[crate]]
+name = "systemprompt-client"
+section = "Changed"
+text = "A guarded client's first hop keeps `LoopbackPolicy::Allow` for later hops only when it is loopback under `systemprompt_models::net::is_loopback_url`; a name under `.localhost` no longer qualifies."

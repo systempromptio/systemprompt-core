@@ -194,12 +194,7 @@ fn policy_values(
 
 fn validate_gateway(gateway: &str) -> Result<(), MdmError> {
     let url = url::Url::parse(gateway)?;
-    let loopback = match url.host() {
-        Some(url::Host::Domain(host)) => host.eq_ignore_ascii_case("localhost"),
-        Some(url::Host::Ipv4(ip)) => ip.is_loopback(),
-        Some(url::Host::Ipv6(ip)) => ip.is_loopback(),
-        None => false,
-    };
+    let loopback = systemprompt_models::net::is_loopback_url(&url);
     if url.scheme() != "https" && !(url.scheme() == "http" && loopback) {
         return Err(MdmError::InsecureGateway {
             gateway: gateway.to_owned(),

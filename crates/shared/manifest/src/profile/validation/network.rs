@@ -42,9 +42,8 @@ impl Profile {
                 continue;
             };
 
-            let bare_host = host.trim_start_matches('[').trim_end_matches(']');
             let is_loopback_http =
-                parsed.scheme() == "http" && matches!(bare_host, "localhost" | "127.0.0.1" | "::1");
+                parsed.scheme() == "http" && systemprompt_models::net::is_loopback_host(host);
             if parsed.scheme() != "https" && !is_loopback_http {
                 errors.push(format!(
                     "Invalid CORS origin (must be https:// or http://localhost): {origin}"

@@ -1,0 +1,91 @@
+use systemprompt_models::net::{is_loopback_host, is_loopback_url};
+
+const LOOPBACK_HOSTS: [&str; 10] = [
+    "localhost",
+    "LOCALHOST",
+    "LocalHost",
+    "localhost.",
+    "127.0.0.1",
+    "127.0.0.2",
+    "127.255.255.254",
+    "::1",
+    "[::1]",
+    "[0:0:0:0:0:0:0:1]",
+];
+
+const NOT_LOOPBACK_HOSTS: [&str; 26] = [
+    "",
+    "0.0.0.0",
+    "::",
+    "[::]",
+    "[::ffff:127.0.0.1]",
+    "::ffff:127.0.0.1",
+    "127.0.0.1.evil.example",
+    "localhost.evil.example",
+    "evil-localhost",
+    "notlocalhost",
+    "api.localhost",
+    "a.b.localhost.",
+    "localhost..",
+    ".localhost",
+    "localhost:8080",
+    "127.0.0.1:8080",
+    "[::1]:8080",
+    "[127.0.0.1]",
+    "[::1",
+    "::1]",
+    "127.1",
+    "0x7f.0.0.1",
+    "2130706433",
+    "10.0.0.1",
+    "128.0.0.1",
+    "example.com",
+];
+
+#[test]
+fn loopback_hosts_are_loopback() {
+    for host in LOOPBACK_HOSTS {
+        assert!(is_loopback_host(host), "{host} must be loopback");
+    }
+}
+
+#[test]
+fn non_loopback_hosts_are_not_loopback() {
+    for host in NOT_LOOPBACK_HOSTS {
+        assert!(!is_loopback_host(host), "{host} must not be loopback");
+    }
+}
+
+#[test]
+fn loopback_urls_are_loopback() {
+    for raw in [
+        "http://localhost/",
+        "http://LOCALHOST.:8080/",
+        "http://127.0.0.1:8080/cb",
+        "http://127.8.9.10/",
+        "http://[::1]:8080/",
+        "http://2130706433/",
+    ] {
+        let url = url::Url::parse(raw).expect("url");
+        assert!(is_loopback_url(&url), "{raw} must be loopback");
+    }
+}
+
+#[test]
+fn non_loopback_urls_are_not_loopback() {
+    for raw in [
+        "http://0.0.0.0/",
+        "http://[::]/",
+        "http://[::ffff:127.0.0.1]/",
+        "http://127.0.0.1.evil.example/",
+        "http://localhost.evil.example/",
+        "http://api.localhost/",
+        "http://example.com/",
+        "http://user@example.com/",
+        "file:///tmp/x",
+        "mailto:someone@localhost",
+    ] {
+        let url = url::Url::parse(raw).expect("url");
+        assert!(!is_loopback_url(&url), "{raw} must not be loopback");
+    }
+}
