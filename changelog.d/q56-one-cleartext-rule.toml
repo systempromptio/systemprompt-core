@@ -1,0 +1,14 @@
+[root]
+section = "Breaking"
+area = "Phone and device cleartext policy"
+text = "Plain HTTP follows one rule: https, or plain HTTP to loopback (`127.0.0.1`, `localhost`, `[::1]`). A debug app build may declare further hosts (an emulator's `10.0.2.2`) at construction; the same list reaches discovery and the instance client, so a declared host signs in where it was discovered, and a release build that declares any is refused. `CleartextPolicy` in the mobile bindings is `{ build: AppBuild, debug_hosts }` in place of `{ allowed_hosts }`, and `MobileError::CleartextPolicyInvalid { fault }` is added. Loopback is now reachable over plain HTTP in a release build. Migrate by passing `AppBuild::Release` with no hosts in release builds and `AppBuild::Debug` with the emulator host in debug builds."
+
+[[crate]]
+name = "systemprompt-device"
+section = "Breaking"
+text = "`normalize_instance_url` and `instance_origin` take a `&DebugCleartextHosts`; `DebugCleartextHosts`, `BuildKind` and `CleartextHostsError` are added; `HttpClient::with_debug_cleartext` carries the list to every `SpClient` built on it."
+
+[[crate]]
+name = "systemprompt-harness"
+section = "Breaking"
+text = "`AppIdentity` gains `cleartext: DebugCleartextHosts`; sign-in discovery refuses an address outside the cleartext rule as `UnusableAddress` before any request."

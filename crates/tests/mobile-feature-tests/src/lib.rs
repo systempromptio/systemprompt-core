@@ -13,6 +13,8 @@ mod approvals_tests;
 #[cfg(test)]
 mod brain_tests;
 #[cfg(test)]
+mod chat_send_fault_tests;
+#[cfg(test)]
 mod chat_tests;
 #[cfg(test)]
 mod documents_manage_tests;

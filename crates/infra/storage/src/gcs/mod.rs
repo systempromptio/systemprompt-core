@@ -21,8 +21,8 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use systemprompt_traits::{
-    ByteRange, FileByteStream, FileStorage, FileStorageError, FileStorageResult, StoredFileId,
-    StoredFileMetadata, StoredFileRead,
+    BackgroundTasks, ByteRange, FileByteStream, FileStorage, FileStorageError, FileStorageResult,
+    StoredFileId, StoredFileMetadata, StoredFileRead,
 };
 use url::Url;
 
@@ -76,6 +76,7 @@ pub struct GcsFileStorage {
     params: GcsParams,
     tokens: Arc<dyn GcsTokenSource>,
     http: reqwest::Client,
+    tasks: BackgroundTasks,
 }
 
 impl std::fmt::Debug for GcsFileStorage {
@@ -88,11 +89,17 @@ impl std::fmt::Debug for GcsFileStorage {
 
 impl GcsFileStorage {
     #[must_use]
-    pub fn new(params: GcsParams, tokens: Arc<dyn GcsTokenSource>, http: reqwest::Client) -> Self {
+    pub fn new(
+        params: GcsParams,
+        tokens: Arc<dyn GcsTokenSource>,
+        http: reqwest::Client,
+        tasks: BackgroundTasks,
+    ) -> Self {
         Self {
             params,
             tokens,
             http,
+            tasks,
         }
     }
 

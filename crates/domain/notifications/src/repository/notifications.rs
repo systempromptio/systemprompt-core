@@ -68,7 +68,9 @@ impl NotificationRepository {
                       n.attention_reason, n.action AS "action: Json<ActionPrompt>", n.title, n.body,
                       n.coalesce_count, n.first_event_at, n.last_event_at, n.created_at,
                       n.read_at, n.escalated_from, n.escalation_note, n.held_until,
-                      n.delivery_state
+                      n.delivery_state,
+                      (SELECT min(r.at) FROM notification_receipts r
+                        WHERE r.notification_id = n.id AND r.state = 'seen') AS seen_at
                FROM notifications n
                WHERE n.recipient_user_id = $1 AND n.id = ANY($2::text[]::uuid[])
                ORDER BY n.created_at DESC, n.id DESC"#,
@@ -97,7 +99,9 @@ impl NotificationRepository {
                       n.attention_reason, n.action AS "action: Json<ActionPrompt>", n.title, n.body,
                       n.coalesce_count, n.first_event_at, n.last_event_at, n.created_at,
                       n.read_at, n.escalated_from, n.escalation_note, n.held_until,
-                      n.delivery_state
+                      n.delivery_state,
+                      (SELECT min(r.at) FROM notification_receipts r
+                        WHERE r.notification_id = n.id AND r.state = 'seen') AS seen_at
                FROM notifications n
                WHERE n.id = ANY($1::text[]::uuid[])
                ORDER BY n.created_at, n.id"#,
@@ -130,7 +134,9 @@ impl NotificationRepository {
                       n.attention_reason, n.action AS "action: Json<ActionPrompt>", n.title, n.body,
                       n.coalesce_count, n.first_event_at, n.last_event_at, n.created_at,
                       n.read_at, n.escalated_from, n.escalation_note, n.held_until,
-                      n.delivery_state
+                      n.delivery_state,
+                      (SELECT min(r.at) FROM notification_receipts r
+                        WHERE r.notification_id = n.id AND r.state = 'seen') AS seen_at
                FROM notifications n
                WHERE n.recipient_user_id = $1
                  AND ($2::timestamptz IS NULL OR (n.created_at, n.id) < ($2, $3::text::uuid))

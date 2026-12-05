@@ -95,7 +95,8 @@ fn app_in(version: &str, data: &Path) -> Arc<App> {
             product_features: Vec::new(),
             host: systemprompt_identifiers::HostId::new("fixture-host"),
             cleartext: systemprompt_mobile::CleartextPolicy {
-                allowed_hosts: vec!["127.0.0.1".to_owned()],
+                build: systemprompt_mobile::AppBuild::Debug,
+                debug_hosts: Vec::new(),
             },
         },
         data,
@@ -820,8 +821,9 @@ async fn no_snapshot_debug_prints_the_users_email() {
 }
 
 #[tokio::test]
-async fn sign_in_refuses_plain_http_the_policy_does_not_list() {
+async fn sign_in_refuses_plain_http_outside_loopback_without_a_declared_host() {
     let instance = ScriptedInstance::builder().start().await.expect("instance");
+    let address = "http://10.0.2.2:8080".to_owned();
     let app = App::with_data_dir(
         AppFacts {
             app_id: "io.example.app".to_owned(),
@@ -830,7 +832,10 @@ async fn sign_in_refuses_plain_http_the_policy_does_not_list() {
             os_version: "14".to_owned(),
             product_features: Vec::new(),
             host: systemprompt_identifiers::HostId::new("fixture-host"),
-            cleartext: systemprompt_mobile::CleartextPolicy::default(),
+            cleartext: systemprompt_mobile::CleartextPolicy {
+                build: systemprompt_mobile::AppBuild::Release,
+                debug_hosts: Vec::new(),
+            },
         },
         &data_dir(),
     )
@@ -838,20 +843,17 @@ async fn sign_in_refuses_plain_http_the_policy_does_not_list() {
     let sign_in = sign_in(&app, Arc::new(Opened::default()), None);
 
     assert_eq!(
-        sign_in.enter_address(instance.base_url().to_owned()).await,
+        sign_in.enter_address(address.clone()).await,
         Err(MobileError::CleartextRefused)
     );
     assert_eq!(
-        sign_in.restore(instance.base_url().to_owned()).await,
+        sign_in.restore(address.clone()).await,
         Err(MobileError::CleartextRefused)
     );
     assert!(instance.requests().is_empty(), "no connection was made");
     assert_eq!(
-        app.sign_in(
-            options(Some(instance.base_url().to_owned())),
-            Arc::new(Opened::default())
-        )
-        .map(|_| ()),
+        app.sign_in(options(Some(address)), Arc::new(Opened::default()))
+            .map(|_| ()),
         Err(MobileError::CleartextRefused)
     );
 }

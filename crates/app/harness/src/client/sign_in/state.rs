@@ -8,6 +8,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use systemprompt_client::StreamPolicy;
+use systemprompt_device::protocol::origin::DebugCleartextHosts;
 use systemprompt_identifiers::{HostId, PhoneFeatureId};
 use systemprompt_models::bridge::clients::{AttachmentLimits, ClientVersionFloors};
 use systemprompt_models::bridge::instance::HostOffer;
@@ -22,8 +23,10 @@ use crate::client::core::{Clock, Lifecycle, Phase, ProductFeature};
 use crate::client::session::SignOutReason;
 pub use systemprompt_screens::sign_in::{SignInPath, SignInStage, UpdateOffer};
 
-/// The app as the instance's version floor judges it, and the host id its
-/// composition presents (sent only by an app that is not a phone).
+/// The app as the instance's version floor judges it, the host id its
+/// composition presents (sent only by an app that is not a phone), and the
+/// debug hosts its build lets discovery and the instance client reach over
+/// plain HTTP.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AppIdentity {
     pub host: HostId,
@@ -31,6 +34,7 @@ pub struct AppIdentity {
     pub version: semver::Version,
     pub device_name: Option<String>,
     pub device_fingerprint: Option<String>,
+    pub cleartext: DebugCleartextHosts,
 }
 
 /// The capabilities the binding layer supplies.

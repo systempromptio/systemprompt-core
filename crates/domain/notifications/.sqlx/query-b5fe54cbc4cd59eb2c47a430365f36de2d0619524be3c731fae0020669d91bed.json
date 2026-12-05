@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT n.id::text AS \"id!: NotificationId\",\n                      n.recipient_user_id AS \"recipient_user_id: UserId\", n.kind,\n                      n.stream_id AS \"stream_id: NotificationStreamId\",\n                      n.actor_user_id AS \"actor_user_id: UserId\",\n                      n.actor_is_agent, n.via_agent AS \"via_agent: AgentName\",\n                      n.subjects AS \"subjects: Json<Vec<SubjectRef>>\", n.attention,\n                      n.attention_reason, n.action AS \"action: Json<ActionPrompt>\", n.title, n.body,\n                      n.coalesce_count, n.first_event_at, n.last_event_at, n.created_at,\n                      n.read_at, n.escalated_from, n.escalation_note, n.held_until,\n                      n.delivery_state\n               FROM notifications n\n               WHERE n.recipient_user_id = $1\n                 AND ($2::timestamptz IS NULL OR (n.created_at, n.id) < ($2, $3::text::uuid))\n                 AND ($4::text IS NULL OR n.attention = $4)\n                 AND (NOT $5 OR n.read_at IS NULL)\n               ORDER BY n.created_at DESC, n.id DESC\n               LIMIT $6",
+  "query": "SELECT n.id::text AS \"id!: NotificationId\",\n                      n.recipient_user_id AS \"recipient_user_id: UserId\", n.kind,\n                      n.stream_id AS \"stream_id: NotificationStreamId\",\n                      n.actor_user_id AS \"actor_user_id: UserId\",\n                      n.actor_is_agent, n.via_agent AS \"via_agent: AgentName\",\n                      n.subjects AS \"subjects: Json<Vec<SubjectRef>>\", n.attention,\n                      n.attention_reason, n.action AS \"action: Json<ActionPrompt>\", n.title, n.body,\n                      n.coalesce_count, n.first_event_at, n.last_event_at, n.created_at,\n                      n.read_at, n.escalated_from, n.escalation_note, n.held_until,\n                      n.delivery_state,\n                      (SELECT min(r.at) FROM notification_receipts r\n                        WHERE r.notification_id = n.id AND r.state = 'seen') AS seen_at\n               FROM notifications n\n               WHERE n.id = ANY($1::text[]::uuid[])\n               ORDER BY n.created_at, n.id",
   "describe": {
     "columns": [
       {
@@ -239,16 +239,17 @@
             "name": "delivery_state"
           }
         }
+      },
+      {
+        "ordinal": 22,
+        "name": "seen_at",
+        "type_info": "Timestamptz",
+        "origin": "Expression"
       }
     ],
     "parameters": {
       "Left": [
-        "Text",
-        "Timestamptz",
-        "Text",
-        "Text",
-        "Bool",
-        "Int8"
+        "TextArray"
       ]
     },
     "nullable": [
@@ -273,8 +274,9 @@
       true,
       true,
       true,
-      false
+      false,
+      null
     ]
   },
-  "hash": "56e0241d92109168351315faa32b5426ff6e4ded1683b2e30e710495f5cba888"
+  "hash": "b5fe54cbc4cd59eb2c47a430365f36de2d0619524be3c731fae0020669d91bed"
 }

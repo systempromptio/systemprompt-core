@@ -11,7 +11,6 @@
 
 use systemprompt_client::SystempromptClient;
 use systemprompt_device::client::{ClientError, HttpClient, Incompatibility, SpClient};
-use systemprompt_identifiers::HostId;
 use systemprompt_models::bridge::clients::DiscoveryClients;
 use systemprompt_models::bridge::gateway::EXCHANGE_CODE_EXPIRED;
 use systemprompt_models::bridge::instance::{BridgeDiscovery, DISCOVERY_CONTRACT};
@@ -19,7 +18,7 @@ use systemprompt_models::bridge::session::{HOST_NOT_ENABLED_FOR_USER, HOST_WITHH
 use systemprompt_models::devices::DevicePlatform;
 use url::Url;
 
-use super::state::{InstanceFacts, SignInFault, UpdateOffer};
+use super::state::{AppIdentity, InstanceFacts, SignInFault, UpdateOffer};
 use super::{Discovered, USER_AGENT};
 
 pub(super) fn normalized(address: &str) -> Result<Url, SignInFault> {
@@ -33,9 +32,13 @@ pub(super) fn normalized(address: &str) -> Result<Url, SignInFault> {
 
 pub(super) async fn discover(
     base: &Url,
-    host: &HostId,
+    app: &AppIdentity,
     claims: bool,
 ) -> Result<Discovered, SignInFault> {
+    if !app.cleartext.is_transport_secure(base) {
+        return Err(SignInFault::UnusableAddress);
+    }
+    let host = &app.host;
     let address = base.as_str().trim_end_matches('/').to_owned();
     let document: BridgeDiscovery = SystempromptClient::new(&address)
         .map_err(|_unusable| SignInFault::UnusableAddress)?
@@ -59,8 +62,9 @@ pub(super) async fn discover(
     if device_link.origin() != base.origin() {
         return Err(SignInFault::NotAnInstance);
     }
-    let http =
-        HttpClient::new(USER_AGENT, host.clone()).map_err(|_no_client| SignInFault::Unreachable)?;
+    let http = HttpClient::new(USER_AGENT, host.clone())
+        .map_err(|_no_client| SignInFault::Unreachable)?
+        .with_debug_cleartext(app.cleartext.clone());
     let instance =
         SpClient::new(&address, http).map_err(|_refused| SignInFault::UnusableAddress)?;
     let instance = if claims {
@@ -88,11 +92,11 @@ pub(super) async fn discover(
 #[cfg(feature = "client-screens")]
 pub(crate) async fn discover_facts(
     address: &str,
-    host: &HostId,
+    app: &AppIdentity,
     claims: bool,
 ) -> Result<InstanceFacts, SignInFault> {
     let base = normalized(address)?;
-    discover(&base, host, claims)
+    discover(&base, app, claims)
         .await
         .map(|discovered| discovered.facts)
 }

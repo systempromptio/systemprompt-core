@@ -3,21 +3,34 @@
 //! A refusal is a tool result with `isError: true`, never a JSON-RPC error.
 //! Its `structuredContent` is the `Refusal`; the retry prose stays in
 //! `content[0].text`. Handlers raise a refusal as an [`McpError`] whose
-//! `data` is the serialised `Refusal`; [`refusal_result`] turns it back
-//! into the tool result at the dispatch boundary.
+//! `data` is the serialised `Refusal` with its code's shared `class`;
+//! [`refusal_result`] turns it back into the tool result at the dispatch
+//! boundary.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 use rmcp::ErrorData as McpError;
 use rmcp::model::{CallToolResult, ContentBlock, ErrorCode};
+use systemprompt_extension::mcp::REFUSAL_CLASS_KEY;
 
 use crate::refusal::{Refusal, RefusalCode, Refused};
+
+fn structured(refusal: &Refusal) -> Result<serde_json::Value, serde_json::Error> {
+    let mut value = serde_json::to_value(refusal)?;
+    if let Some(fields) = value.as_object_mut() {
+        fields.insert(
+            REFUSAL_CLASS_KEY.to_owned(),
+            refusal.code.class().as_str().into(),
+        );
+    }
+    Ok(value)
+}
 
 #[must_use]
 pub fn refused_error(refused: Refused) -> McpError {
     let Refused { refusal, message } = refused;
-    let data = match serde_json::to_value(&refusal) {
+    let data = match structured(&refusal) {
         Ok(value) => Some(value),
         Err(error) => {
             tracing::warn!(error = %error, code = refusal.code.as_str(), "refusal detail was not serialised");
@@ -53,7 +66,7 @@ pub fn refusal_result(error: &McpError) -> Option<CallToolResult> {
     let structured = match tagged {
         Some(data) => data.clone(),
         None if error.code == ErrorCode::INVALID_PARAMS => {
-            serde_json::to_value(Refusal::new(RefusalCode::InvalidParams)).ok()?
+            structured(&Refusal::new(RefusalCode::InvalidParams)).ok()?
         },
         None => return None,
     };

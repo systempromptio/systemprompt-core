@@ -87,16 +87,17 @@ impl HostKernel {
             connect_database(profile, &config, systemprompt_database::PoolSeat::Child).await?;
         let instance_id = config.instance_id.clone();
         let log_sink = systemprompt_logging::init_logging(&database, Some(instance_id.clone()));
+        let background_tasks = BackgroundTasks::default();
         let file_storage = crate::storage::init_file_storage(
             &profile.storage,
             &app_paths,
             &instance_id,
             &|name| secrets.get(name).map(str::to_owned),
+            &background_tasks,
         )
         .await?;
         let cache_epochs = CacheEpochs::new();
         let (event_router, _bridge) = event_plane(None, &database, &config, &cache_epochs);
-        let background_tasks = BackgroundTasks::default();
         let admins = crate::admin_bootstrap(
             &admitted,
             Arc::<systemprompt_database::Database>::clone(&database),

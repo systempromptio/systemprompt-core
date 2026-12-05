@@ -11,12 +11,13 @@ use std::fmt;
 use std::sync::Arc;
 
 use systemprompt_device::client::ManifestKey;
+use systemprompt_device::protocol::origin::DebugCleartextHosts;
 use systemprompt_harness::client::sign_in::{
     KeyPins, LockedTo, ManagedConfiguration, PinError, Unmanaged,
 };
 use url::Url;
 
-use crate::address::CleartextPolicy;
+use crate::address::refuse_cleartext;
 use crate::error::MobileError;
 
 /// The managed configuration, as the platform hands it over.
@@ -58,12 +59,12 @@ impl Managed {
 
     pub(crate) fn check(
         config: &ManagedConfig,
-        cleartext: &CleartextPolicy,
+        cleartext: &DebugCleartextHosts,
     ) -> Result<Self, MobileError> {
         let invalid = |fault| MobileError::ManagedConfigurationInvalid { fault };
         let instance = match config.default_instance.as_deref() {
             Some(address) => {
-                cleartext.check(address)?;
+                refuse_cleartext(cleartext, address)?;
                 Some(instance_key(address)?)
             },
             None => None,

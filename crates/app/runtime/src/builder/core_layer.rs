@@ -32,7 +32,7 @@ use systemprompt_manifest::services::root::ActiveServicesRoot;
 use systemprompt_manifest::{Config, Profile};
 
 use systemprompt_security::keys::SigningKeys;
-use systemprompt_traits::{CacheEpochs, FileStorage};
+use systemprompt_traits::{BackgroundTasks, CacheEpochs, FileStorage};
 
 use super::database::connect_database;
 use crate::error::RuntimeResult;
@@ -103,6 +103,7 @@ pub(super) struct CoreOverrides {
 pub(super) async fn init_core(
     boot: &BootContext,
     overrides: CoreOverrides,
+    tasks: &BackgroundTasks,
 ) -> RuntimeResult<CoreLayer> {
     let CoreOverrides {
         authz_hook: authz_hook_override,
@@ -126,11 +127,14 @@ pub(super) async fn init_core(
         None => Arc::clone(boot.config()?),
     };
     let instance_id = config.instance_id.clone();
-    let file_storage =
-        crate::storage::init_file_storage(&profile.storage, &app_paths, &instance_id, &|name| {
-            secrets.get(name).cloned()
-        })
-        .await?;
+    let file_storage = crate::storage::init_file_storage(
+        &profile.storage,
+        &app_paths,
+        &instance_id,
+        &|name| secrets.get(name).cloned(),
+        tasks,
+    )
+    .await?;
 
     let signing_keys = match signing_keys_override {
         Some(keys) => keys,

@@ -1,6 +1,7 @@
 //! Issue tool refusals.
 //!
-//! A refusal is an [`McpError`] whose `data` carries a `code`, turned into an
+//! A refusal is an [`McpError`] whose `data` carries a `code` and its shared
+//! [`RefusalClass`], turned into an
 //! `isError` tool result at the dispatch boundary; [`tool_error`] maps
 //! [`IssuesError`] onto those codes. Infrastructure failures are
 //! logged with their cause and answered with a fixed message.
@@ -11,6 +12,7 @@
 use rmcp::ErrorData as McpError;
 use rmcp::model::{CallToolResult, ContentBlock};
 use serde::Serialize;
+use systemprompt_extension::mcp::{REFUSAL_CLASS_KEY, RefusalClass};
 use systemprompt_files::issues::IssuesError;
 use systemprompt_models::auth::AuthenticatedUser;
 use systemprompt_models::execution::context::RequestContext;
@@ -29,10 +31,25 @@ pub enum IssueRefusalCode {
     UploadsUnavailable,
 }
 
+impl IssueRefusalCode {
+    #[must_use]
+    pub const fn class(self) -> RefusalClass {
+        match self {
+            Self::Forbidden => RefusalClass::Forbidden,
+            Self::Disabled | Self::UploadsUnavailable => RefusalClass::Unavailable,
+            Self::InvalidParams => RefusalClass::InvalidInput,
+            Self::RateLimited | Self::AttachmentsFull => RefusalClass::Limited,
+            Self::NotFound => RefusalClass::NotFound,
+            Self::NotActive | Self::UploadNotReady => RefusalClass::Conflict,
+        }
+    }
+}
+
 #[must_use]
 pub fn refusal(code: IssueRefusalCode, message: impl Into<String>) -> McpError {
     // JSON: a refusal's structuredContent is its free-form contract field.
-    McpError::invalid_params(message.into(), Some(serde_json::json!({ "code": code })))
+    let data = serde_json::json!({ "code": code, REFUSAL_CLASS_KEY: code.class() });
+    McpError::invalid_params(message.into(), Some(data))
 }
 
 #[must_use]

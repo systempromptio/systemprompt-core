@@ -100,6 +100,7 @@ impl AppContextBuilder {
         reason = "the one assembly sequence of the context; splitting it threads a dozen handles through helper signatures"
     )]
     pub async fn build(self) -> RuntimeResult<AppContext> {
+        let background_tasks = self.background_tasks.unwrap_or_default();
         let CoreLayer {
             config,
             app_paths,
@@ -111,7 +112,7 @@ impl AppContextBuilder {
             log_sink,
             services,
             services_root,
-        } = init_core(&self.boot, self.core).await?;
+        } = init_core(&self.boot, self.core, &background_tasks).await?;
         let profile = self.boot.profile();
 
         let schema_install = install_schemas(
@@ -127,7 +128,6 @@ impl AppContextBuilder {
         let seeded = seeded_repositories(&database, &config.instance_id);
         let system_admin = load_identity(&self.boot, &self.admitted, &database).await?;
         let (router, bridge) = event_plane(self.event_router, &database, &config, &cache_epochs);
-        let background_tasks = self.background_tasks.unwrap_or_default();
         database.bind_notifications(&background_tasks);
         let secrets: Arc<dyn SecretStore> =
             Arc::<systemprompt_config::SecretsService>::clone(self.boot.secrets());

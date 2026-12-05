@@ -1,4 +1,5 @@
 use systemprompt_device::client::{ClientError, SpClient};
+use systemprompt_device::protocol::origin::{BuildKind, DebugCleartextHosts};
 use systemprompt_device::view::SignInFailure;
 
 use crate::client::support::{http, jwt};
@@ -13,6 +14,28 @@ fn base_urls_follow_the_origin_rules() {
     ));
     assert!(matches!(
         SpClient::new("https://user:pw@sp.example.com", http()),
+        Err(ClientError::Origin(_))
+    ));
+}
+
+#[test]
+fn the_instance_client_admits_plain_http_only_to_loopback_or_a_declared_debug_host() {
+    assert!(matches!(
+        SpClient::new("http://10.0.2.2:8080", http()),
+        Err(ClientError::Origin(_))
+    ));
+    let declared = DebugCleartextHosts::declare(&["10.0.2.2"], BuildKind::Debug).unwrap();
+    let debug = || http().with_debug_cleartext(declared.clone());
+    let client = SpClient::new("http://10.0.2.2:8080", debug()).unwrap();
+    assert_eq!(client.base(), "http://10.0.2.2:8080");
+    assert_eq!(client.cleartext(), &declared);
+    assert!(SpClient::new("http://localhost:8080", debug()).is_ok());
+    assert!(matches!(
+        SpClient::new("http://sp.example.com", debug()),
+        Err(ClientError::Origin(_))
+    ));
+    assert!(matches!(
+        SpClient::new("http://10.0.2.3:8080", debug()),
         Err(ClientError::Origin(_))
     ));
 }

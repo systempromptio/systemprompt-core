@@ -21,8 +21,8 @@ use std::path::Path;
 use async_trait::async_trait;
 use serde::Deserialize;
 use systemprompt_traits::{
-    ByteRange, FileByteStream, FileStorage, FileStorageError, FileStorageResult, StoredFileId,
-    StoredFileMetadata, StoredFileRead,
+    BackgroundTasks, ByteRange, FileByteStream, FileStorage, FileStorageError, FileStorageResult,
+    StoredFileId, StoredFileMetadata, StoredFileRead,
 };
 use url::Url;
 
@@ -110,6 +110,7 @@ pub struct S3FileStorage {
     params: S3Params,
     credentials: S3Credentials,
     http: reqwest::Client,
+    tasks: BackgroundTasks,
 }
 
 impl std::fmt::Debug for S3FileStorage {
@@ -122,11 +123,17 @@ impl std::fmt::Debug for S3FileStorage {
 
 impl S3FileStorage {
     #[must_use]
-    pub const fn new(params: S3Params, credentials: S3Credentials, http: reqwest::Client) -> Self {
+    pub const fn new(
+        params: S3Params,
+        credentials: S3Credentials,
+        http: reqwest::Client,
+        tasks: BackgroundTasks,
+    ) -> Self {
         Self {
             params,
             credentials,
             http,
+            tasks,
         }
     }
 

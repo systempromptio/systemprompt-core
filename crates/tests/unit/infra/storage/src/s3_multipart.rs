@@ -1,9 +1,10 @@
 use std::path::Path;
 use std::sync::Arc;
+use std::time::Duration;
 
 use bytes::Bytes;
 use systemprompt_storage::{FileStorageBackend, S3Credentials, S3Params, build_file_storage};
-use systemprompt_traits::{FileByteStream, FileStorage, FileStorageError};
+use systemprompt_traits::{BackgroundTasks, FileByteStream, FileStorage, FileStorageError};
 use wiremock::matchers::{body_bytes, body_string_contains, method, path, query_param};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
@@ -13,6 +14,10 @@ const CREATED: &str =
     "<InitiateMultipartUploadResult><UploadId>up-1</UploadId></InitiateMultipartUploadResult>";
 
 fn storage(server: &MockServer) -> Arc<dyn FileStorage> {
+    storage_with(server, BackgroundTasks::new())
+}
+
+fn storage_with(server: &MockServer, tasks: BackgroundTasks) -> Arc<dyn FileStorage> {
     let credentials: S3Credentials = serde_json::from_value(serde_json::json!({
         "access_key_id": "AKIDEXAMPLE",
         "secret_access_key": "secret",
@@ -30,6 +35,7 @@ fn storage(server: &MockServer) -> Arc<dyn FileStorage> {
         params: Box::new(params),
         credentials,
         http: reqwest::Client::new(),
+        tasks,
     })
 }
 
@@ -207,4 +213,39 @@ async fn a_source_error_mid_stream_aborts_and_surfaces_the_source_error() {
         .await
         .unwrap_err();
     assert!(matches!(error, FileStorageError::NotFound(_)), "{error:?}");
+}
+
+#[tokio::test]
+async fn a_cancelled_upload_hands_its_abort_to_the_injected_tasks() {
+    let server = MockServer::start().await;
+    mount_create(&server, CREATED).await;
+    Mock::given(method("PUT"))
+        .and(path(OBJECT))
+        .and(query_param("partNumber", "1"))
+        .respond_with(ResponseTemplate::new(200).set_delay(Duration::from_secs(30)))
+        .mount(&server)
+        .await;
+    mount_abort(&server, 1).await;
+    let tasks = BackgroundTasks::new();
+    let storage = storage_with(&server, tasks.clone());
+
+    let cancelled = tokio::time::timeout(
+        Duration::from_millis(300),
+        storage.store_stream(Path::new("big.bin"), two_chunk_body()),
+    )
+    .await;
+
+    assert!(
+        cancelled.is_err(),
+        "the upload was still sending its first part"
+    );
+    assert!(tasks.drain(Duration::from_secs(5)).await.is_drained());
+    let aborts = server
+        .received_requests()
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|request| request.method == wiremock::http::Method::DELETE)
+        .count();
+    assert_eq!(aborts, 1, "the abort ran on the injected tasks");
 }

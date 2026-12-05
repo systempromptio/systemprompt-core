@@ -1,12 +1,13 @@
 use std::path::Path;
 use std::sync::Arc;
+use std::time::Duration;
 
 use async_trait::async_trait;
 use bytes::Bytes;
 use systemprompt_storage::{
     FileStorageBackend, GcsError, GcsParams, GcsTokenSource, build_file_storage,
 };
-use systemprompt_traits::{FileByteStream, FileStorage, FileStorageError};
+use systemprompt_traits::{BackgroundTasks, FileByteStream, FileStorage, FileStorageError};
 use url::Url;
 use wiremock::matchers::{body_bytes, header, method, path, query_param};
 use wiremock::{Mock, MockServer, ResponseTemplate};
@@ -24,6 +25,10 @@ impl GcsTokenSource for StaticTokens {
 }
 
 fn storage(server: &MockServer) -> Arc<dyn FileStorage> {
+    storage_with(server, BackgroundTasks::new())
+}
+
+fn storage_with(server: &MockServer, tasks: BackgroundTasks) -> Arc<dyn FileStorage> {
     let base = Url::parse(&server.uri()).unwrap();
     let params = GcsParams::new("my-bucket", None, false)
         .unwrap()
@@ -32,6 +37,7 @@ fn storage(server: &MockServer) -> Arc<dyn FileStorage> {
         params: Box::new(params),
         tokens: Arc::new(StaticTokens),
         http: reqwest::Client::new(),
+        tasks,
     })
 }
 
@@ -218,4 +224,38 @@ async fn a_source_error_mid_stream_cancels_and_surfaces_it() {
         matches!(error, FileStorageError::Validation(_)),
         "{error:?}"
     );
+}
+
+#[tokio::test]
+async fn a_cancelled_upload_hands_its_session_cancel_to_the_injected_tasks() {
+    let server = MockServer::start().await;
+    mount_open(&server, session(&server), 200).await;
+    Mock::given(method("PUT"))
+        .and(path(SESSION))
+        .respond_with(ResponseTemplate::new(308).set_delay(Duration::from_secs(30)))
+        .mount(&server)
+        .await;
+    mount_cancel(&server, 1).await;
+    let tasks = BackgroundTasks::new();
+    let storage = storage_with(&server, tasks.clone());
+
+    let cancelled = tokio::time::timeout(
+        Duration::from_millis(300),
+        storage.store_stream(Path::new("big.bin"), two_chunk_body()),
+    )
+    .await;
+
+    assert!(
+        cancelled.is_err(),
+        "the upload was still sending its first chunk"
+    );
+    assert!(tasks.drain(Duration::from_secs(5)).await.is_drained());
+    let cancels = server
+        .received_requests()
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|request| request.method == wiremock::http::Method::DELETE)
+        .count();
+    assert_eq!(cancels, 1, "the cancel ran on the injected tasks");
 }

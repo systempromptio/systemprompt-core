@@ -6,7 +6,8 @@
 //! `Content-Range`; every chunk but the last is a multiple of 256 KiB and
 //! is answered `308`, and the last names the total size. Only the chunk
 //! being sent is in memory. A failure cancels the session with `DELETE`, and
-//! so does a write cancelled mid-way, from a drop guard; a session nobody
+//! so does a write cancelled mid-way, from a drop guard that hands the cancel
+//! to the injected `BackgroundTasks`, so shutdown drains it; a session nobody
 //! cancels expires on its own after a week.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
@@ -14,6 +15,7 @@
 
 use reqwest::StatusCode;
 use reqwest::header::{CONTENT_RANGE, LOCATION};
+use systemprompt_traits::BackgroundTasks;
 use url::Url;
 
 use super::{GcsError, GcsFileStorage};
@@ -37,6 +39,7 @@ impl GcsFileStorage {
         }
         let session = self.open_session(name, content_type).await?;
         let mut guard = CancelGuard {
+            tasks: self.tasks.clone(),
             http: Some(self.http.clone()),
             session: session.clone(),
         };
@@ -140,6 +143,7 @@ impl GcsFileStorage {
 }
 
 struct CancelGuard {
+    tasks: BackgroundTasks,
     http: Option<reqwest::Client>,
     session: Url,
 }
@@ -150,13 +154,15 @@ impl Drop for CancelGuard {
             return;
         };
         let session = self.session.clone();
-        if let Ok(runtime) = tokio::runtime::Handle::try_current() {
-            runtime.spawn(async move {
-                if let Err(cancel) = http.delete(session).send().await {
-                    tracing::warn!(error = %cancel, "Failed to cancel a dropped resumable upload");
-                }
-            });
+        if tokio::runtime::Handle::try_current().is_err() {
+            tracing::warn!("A dropped resumable upload could not be cancelled");
+            return;
         }
+        self.tasks.spawn("gcs-resumable-cancel", async move {
+            if let Err(cancel) = http.delete(session).send().await {
+                tracing::warn!(error = %cancel, "Failed to cancel a dropped resumable upload");
+            }
+        });
     }
 }
 

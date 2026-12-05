@@ -217,6 +217,7 @@ pub(crate) fn notification(kind_name: &str, attention: Attention) -> Notificatio
         last_event_at: at(1_000_000),
         created_at: at(1_000_000),
         read_at: None,
+        seen_at: None,
         escalated_from: None,
         escalation_note: None,
         held_until: None,

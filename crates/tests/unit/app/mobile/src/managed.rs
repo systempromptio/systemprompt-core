@@ -7,8 +7,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use systemprompt_mobile::{
-    App, AppFacts, BrowserLauncher, CleartextPolicy, KeyTrust, ManagedConfig, ManagedConfigFault,
-    MobileError, MobilePlatform, SignIn, SignInOptions, SignInPath, SyncState, SyncStop,
+    App, AppFacts, BrowserLauncher, KeyTrust, ManagedConfig, ManagedConfigFault, MobileError,
+    MobilePlatform, SignIn, SignInOptions, SignInPath, SyncState, SyncStop,
 };
 use systemprompt_models::ApiPaths;
 use systemprompt_scripted_instance::ScriptedInstance;
@@ -53,8 +53,9 @@ fn app() -> Arc<App> {
             os_version: "14".to_owned(),
             product_features: Vec::new(),
             host: systemprompt_identifiers::HostId::new("fixture-host"),
-            cleartext: CleartextPolicy {
-                allowed_hosts: vec!["127.0.0.1".to_owned()],
+            cleartext: systemprompt_mobile::CleartextPolicy {
+                build: systemprompt_mobile::AppBuild::Debug,
+                debug_hosts: Vec::new(),
             },
         },
         &data,

@@ -19,6 +19,7 @@ mod execution;
 mod handler;
 mod recorder;
 mod recorders;
+mod refusal;
 mod schema;
 mod session_store;
 mod toolset;
@@ -35,6 +36,7 @@ pub use execution::{
 pub use handler::{McpToolHandler, declared_output_schema, object_input_schema};
 pub use recorder::{McpAccessEvent, McpAccessOutcome, McpAccessRecorder, SharedMcpAccessRecorder};
 pub use recorders::{AccessRecorderSlot, AccessRecorderSlotBuilder, AccessRecorders};
+pub use refusal::{REFUSAL_CLASS_KEY, RefusalClass};
 pub use schema::McpOutputSchema;
 pub use session_store::{
     DynMcpSessionStore, McpSessionStore, McpSessionStoreError, McpSessionStoreResult,

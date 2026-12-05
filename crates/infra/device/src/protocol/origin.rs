@@ -2,6 +2,10 @@
 //!
 //! A PAT, JWT or hook token travels only over https, or plain HTTP to loopback
 //! (`127.0.0.1`, `localhost`, `[::1]`), and only to the instance's own origin.
+//! This is the one cleartext rule. An app's debug build may widen it for the
+//! instance client alone with [`DebugCleartextHosts`], a list it declares at
+//! construction (an emulator's `10.0.2.2`); a release build declares none, and
+//! a declared host never admits plain HTTP to any other host.
 //! Paths the instance advertises (discovery's device link, a token endpoint)
 //! are resolved on that origin and refused when they would leave it.
 //!
@@ -17,7 +21,7 @@
 
 use url::{Host, Url};
 
-use crate::protocol::error::OriginError;
+use crate::protocol::error::{CleartextHostsError, OriginError};
 use systemprompt_models::ApiPaths;
 
 use crate::protocol::paths;
@@ -41,14 +45,82 @@ pub fn is_transport_secure(url: &Url) -> bool {
     }
 }
 
+/// The build an app declares itself as when it names its debug cleartext hosts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BuildKind {
+    Debug,
+    Release,
+}
+
+/// The hosts beyond loopback a debug build lets the instance client reach over
+/// plain HTTP.
+///
+/// Empty by default and for every release build. Each entry is a bare host
+/// (a name or an address, no scheme, port or path), kept in canonical form.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct DebugCleartextHosts(Vec<String>);
+
+impl DebugCleartextHosts {
+    #[must_use]
+    pub const fn none() -> Self {
+        Self(Vec::new())
+    }
+
+    pub fn declare<S: AsRef<str>>(
+        hosts: &[S],
+        build: BuildKind,
+    ) -> Result<Self, CleartextHostsError> {
+        if build == BuildKind::Release && !hosts.is_empty() {
+            return Err(CleartextHostsError::ReleaseBuild);
+        }
+        let mut declared = Vec::with_capacity(hosts.len());
+        for host in hosts {
+            declared.push(canonical_host(host.as_ref().trim())?);
+        }
+        declared.sort();
+        declared.dedup();
+        Ok(Self(declared))
+    }
+
+    #[must_use]
+    pub fn hosts(&self) -> &[String] {
+        &self.0
+    }
+
+    #[must_use]
+    pub fn admits(&self, url: &Url) -> bool {
+        url.scheme() == "http"
+            && url
+                .host_str()
+                .is_some_and(|host| self.0.iter().any(|declared| declared == host))
+    }
+
+    #[must_use]
+    pub fn is_transport_secure(&self, url: &Url) -> bool {
+        is_transport_secure(url) || self.admits(url)
+    }
+}
+
+fn canonical_host(raw: &str) -> Result<String, CleartextHostsError> {
+    if let Ok(address) = raw.parse::<std::net::Ipv6Addr>() {
+        return Ok(Host::<String>::Ipv6(address).to_string());
+    }
+    Host::parse(raw)
+        .map(|host| host.to_string())
+        .map_err(CleartextHostsError::Host)
+}
+
 #[must_use]
 pub fn same_origin(a: &Url, b: &Url) -> bool {
     a.origin() == b.origin()
 }
 
-pub fn normalize_instance_url(raw: &str) -> Result<String, OriginError> {
+pub fn normalize_instance_url(
+    raw: &str,
+    cleartext: &DebugCleartextHosts,
+) -> Result<String, OriginError> {
     let url = Url::parse(raw.trim()).map_err(OriginError::Parse)?;
-    if !is_transport_secure(&url) {
+    if !cleartext.is_transport_secure(&url) {
         return Err(OriginError::Insecure);
     }
     if !url.username().is_empty() || url.password().is_some() {
@@ -61,9 +133,9 @@ pub fn normalize_instance_url(raw: &str) -> Result<String, OriginError> {
     ))
 }
 
-pub fn instance_origin(base: &str) -> Result<String, OriginError> {
+pub fn instance_origin(base: &str, cleartext: &DebugCleartextHosts) -> Result<String, OriginError> {
     let url = Url::parse(base).map_err(OriginError::Parse)?;
-    if !is_transport_secure(&url) {
+    if !cleartext.is_transport_secure(&url) {
         return Err(OriginError::Insecure);
     }
     Ok(url.origin().ascii_serialization())

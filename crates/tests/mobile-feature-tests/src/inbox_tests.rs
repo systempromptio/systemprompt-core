@@ -45,6 +45,7 @@ fn notification(call: &CallId) -> Notification {
         last_event_at: now,
         created_at: now,
         read_at: None,
+        seen_at: None,
         escalated_from: None,
         escalation_note: None,
         held_until: None,

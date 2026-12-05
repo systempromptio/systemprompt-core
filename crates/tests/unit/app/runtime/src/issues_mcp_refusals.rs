@@ -60,3 +60,18 @@ fn a_database_failure_is_an_internal_error_with_a_fixed_message() {
     assert_eq!(mcp.message, "the issue store failed; try the call again");
     assert!(mcp.data.is_none());
 }
+
+#[test]
+fn a_refusal_carries_its_shared_class() {
+    let report = IssueReportId::generate();
+    for (error, class) in [
+        (IssuesError::NotActive(report.clone()), "conflict"),
+        (IssuesError::TriageForbidden, "forbidden"),
+        (IssuesError::NotFound(report), "not_found"),
+        (IssuesError::RateLimited { limit: 3 }, "limited"),
+    ] {
+        let result = refusal_result(&tool_error(error)).expect("a refusal");
+        let data = result.structured_content.expect("structured refusal");
+        assert_eq!(data["class"], class);
+    }
+}

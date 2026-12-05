@@ -24,7 +24,7 @@ use systemprompt_security::google::{
 use systemprompt_storage::{
     FileStorageBackend, GcsError, GcsParams, GcsTokenSource, S3Credentials, S3Params,
 };
-use systemprompt_traits::FileStorage;
+use systemprompt_traits::{BackgroundTasks, FileStorage};
 
 use crate::error::{RuntimeError, RuntimeResult};
 
@@ -90,11 +90,12 @@ pub(crate) async fn init_file_storage(
     app_paths: &AppPaths,
     instance_id: &InstanceId,
     secret: &(dyn Fn(&str) -> Option<String> + Sync),
+    tasks: &BackgroundTasks,
 ) -> RuntimeResult<Arc<dyn FileStorage>> {
     match storage.backend {
         StorageBackend::Local => init_local(storage, app_paths, instance_id).await,
-        StorageBackend::Gcs => init_gcs(storage, secret),
-        StorageBackend::S3 => init_s3(storage, secret),
+        StorageBackend::Gcs => init_gcs(storage, secret, tasks),
+        StorageBackend::S3 => init_s3(storage, secret, tasks),
     }
 }
 
@@ -139,6 +140,7 @@ async fn init_local(
 fn init_gcs(
     storage: &StorageConfig,
     secret: &(dyn Fn(&str) -> Option<String> + Sync),
+    tasks: &BackgroundTasks,
 ) -> RuntimeResult<Arc<dyn FileStorage>> {
     let http = object_store_http()?;
     let tokens: Arc<dyn GcsTokenSource> = match storage.credentials.clone().unwrap_or_default() {
@@ -170,6 +172,7 @@ fn init_gcs(
             params: Box::new(params),
             tokens,
             http,
+            tasks: tasks.clone(),
         },
     ))
 }
@@ -197,6 +200,7 @@ fn required_bucket(storage: &StorageConfig) -> RuntimeResult<String> {
 fn init_s3(
     storage: &StorageConfig,
     secret: &(dyn Fn(&str) -> Option<String> + Sync),
+    tasks: &BackgroundTasks,
 ) -> RuntimeResult<Arc<dyn FileStorage>> {
     let http = object_store_http()?;
     let Some(GcsCredentials::Secret(name)) = storage.credentials.clone() else {
@@ -227,6 +231,7 @@ fn init_s3(
             params: Box::new(params),
             credentials,
             http,
+            tasks: tasks.clone(),
         },
     ))
 }

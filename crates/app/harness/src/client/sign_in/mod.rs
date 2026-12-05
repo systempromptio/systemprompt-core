@@ -198,7 +198,7 @@ impl SignIn {
             };
         });
         let claims = self.claims_host();
-        let discovered = discover(&base, &self.settings.app.host, claims).await?;
+        let discovered = discover(&base, &self.settings.app, claims).await?;
         let facts = discovered.facts.clone();
         if claims && facts.host_offer == Some(HostOffer::Withheld) {
             // Why: an instance that does not serve this host is named here,
