@@ -19,11 +19,12 @@
 //! turn index, and the stream reads on into the next turn. It ends after the
 //! server's `end` frame, which a server sends once the session is finished
 //! or released and its whole log has been sent, when it is dropped, or with
-//! one error: a refused
-//! credential, a refusal, or a protocol failure is yielded once and never
-//! retried; a transport failure is retried until the [`StreamPolicy`] budget of
-//! consecutive attempts without an event is spent. Dropping the stream cancels
-//! it and closes its connection.
+//! one error: a refused credential, a refusal, or a protocol failure is
+//! yielded once and never retried; a transport failure is retried until the
+//! [`StreamPolicy`] budget of consecutive attempts without an event is spent.
+//! Dropping the stream cancels it and closes its connection. A stream of a
+//! session that is not finished, including an idle or offline device
+//! session, stays open across turns until it is.
 //!
 //! A frame is read by its event name: `session_event` (or no name) is an
 //! event, `end` ends the stream, `error` (the server failed to read the

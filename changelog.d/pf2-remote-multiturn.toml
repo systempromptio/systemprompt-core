@@ -6,7 +6,7 @@ text = "A Remote run of several turns streams every turn live: the client reader
 [[crate]]
 name = "systemprompt-client"
 section = "Changed"
-text = "`SessionStream` no longer ends at a `RUN_FINISHED` or `RUN_ERROR` event: it yields the event and reads on into the session's next turn, and ends at the server's `end` frame, when dropped, or with one error."
+text = "`SessionStream` no longer ends at a `RUN_FINISHED` or `RUN_ERROR` event: it yields the event and reads on into the session's next turn, and ends at the server's `end` frame, when dropped, or with one error. A stream of a session that is not finished, including an idle or offline device session, stays open across turns until it is."
 
 [[crate]]
 name = "systemprompt-client"
