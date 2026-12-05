@@ -11,9 +11,9 @@
 //! and the normaliser wraps the protected router outermost so a refusal from
 //! any inner layer is normalised too.
 //!
-//! The host read the surface takes is the consumer catalogue the
-//! `gateway-http` surface builds: the marketplace candidate a consumer's
-//! bridge manifest resolves to. Without `gateway-http`
+//! The host read the surface takes is the consumer catalogue `gateway-http`
+//! provides conferred on `marketplace-http` (the `consumer-catalog` row): the
+//! marketplace candidate a consumer's bridge manifest resolves to. Without it
 //! there is no bridge manifest and these routes are not mounted (404).
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.

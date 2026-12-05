@@ -127,6 +127,23 @@ impl Contributions<'_> {
         self
     }
 
+    pub fn provide_conferred_after_host_seeds<T, F>(
+        &mut self,
+        row: ConferralName,
+        f: F,
+    ) -> &mut Self
+    where
+        T: Clone + Send + Sync + 'static,
+        F: ProvideFn<T>,
+    {
+        self.sink.provides.push(ProvideEntry::conferred::<T, F>(
+            ProvidePhase::AfterHostSeeds,
+            row,
+            f,
+        ));
+        self
+    }
+
     fn push_provide<T, F>(&mut self, phase: ProvidePhase, sealed: bool, f: F) -> &mut Self
     where
         T: Clone + Send + Sync + 'static,

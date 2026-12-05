@@ -15,7 +15,10 @@
 //! inside the part's rate limit. The parts are merged under the `gateway`
 //! member's access log, which sits outside every limiter so a refused request
 //! is still recorded. The public session routes are a declaration like every
-//! other group.
+//! other group. The managed consumer routes are mounted after the gateway with
+//! the consumer catalogue `gateway-http` provides conferred on
+//! `marketplace-http`, read through that member's route scope; without it they
+//! are not mounted.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -23,6 +26,7 @@
 use axum::Router;
 use systemprompt_extension::router::{DynConsumerCatalog, DynGatewayOperations};
 use systemprompt_extension::{AuthzPolicy, ContextKind, RateBudget, RateLimit, RouteGroup};
+use systemprompt_identifiers::ExtensionId;
 use systemprompt_models::modules::ApiPaths;
 
 use super::RouteMountError;
@@ -35,12 +39,14 @@ use crate::services::middleware::{gateway_protection, place};
 // budget.
 const BRIDGE_RELEASE_PER_SECOND: u64 = 5;
 
+const MARKETPLACE_HTTP: &str = "marketplace-http";
+
 fn mount_gateway(
     mut router: Router,
     mount: &MountCtx<'_>,
     gateway: &DynGatewayOperations,
     identity_bridge_auth: Option<Router>,
-) -> Result<(Router, Option<DynConsumerCatalog>), RouteMountError> {
+) -> Result<Router, RouteMountError> {
     let ctx = mount.ctx;
     let base = ApiPaths::GATEWAY_BASE;
     let GatewayMountParts {
@@ -48,7 +54,6 @@ fn mount_gateway(
         bridge_auth,
         bridge_release,
         public_sessions,
-        consumer_catalog,
         registered,
     } = gateway_mount_parts(
         ctx,
@@ -94,7 +99,17 @@ fn mount_gateway(
         )
         .with_rate_limit(RateLimit::new("oauth_public", RateBudget::OauthPublic)),
     )?;
-    Ok((router, consumer_catalog))
+    Ok(router)
+}
+
+fn conferred_consumer_catalog(mount: &MountCtx<'_>) -> Option<DynConsumerCatalog> {
+    let owner = ExtensionId::new(MARKETPLACE_HTTP);
+    let standing = mount.composed.admitted.built().standing_of(&owner)?;
+    mount
+        .composed
+        .kernel
+        .route_scoped(&owner, standing, &[])
+        .optional::<DynConsumerCatalog>()
 }
 
 pub(super) fn mount_with_features(
@@ -103,9 +118,9 @@ pub(super) fn mount_with_features(
     gateway: Option<&DynGatewayOperations>,
     identity_bridge_auth: Option<Router>,
 ) -> Result<Router, RouteMountError> {
-    let (router, consumer_catalog) = match gateway {
-        Some(gateway) => mount_gateway(router, mount, gateway, identity_bridge_auth)?,
-        None => (router, None),
+    let Some(gateway) = gateway else {
+        return Ok(router);
     };
-    super::feature_mount::mount_feature_routes(router, mount, consumer_catalog)
+    let router = mount_gateway(router, mount, gateway, identity_bridge_auth)?;
+    super::feature_mount::mount_feature_routes(router, mount, conferred_consumer_catalog(mount))
 }
