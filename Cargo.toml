@@ -273,6 +273,13 @@ tempfile = "3.27"
 walkdir = "2.5"
 umya-spreadsheet = { version = "=4.0.0-beta.1", default-features = false }
 loro = { version = "=1.17.1", default-features = false }
+loro-common = { version = "=1.17.0", default-features = false }
+loro-delta = { version = "=1.13.0", default-features = false }
+loro-internal = { version = "=1.17.1", default-features = false }
+loro-kv-store = { version = "=1.17.0", default-features = false }
+loro-rle = { version = "=1.6.0", default-features = false }
+loro-thunderdome = { version = "=0.6.2", default-features = false }
+loro_fractional_index = { version = "=1.13.0", default-features = false }
 flate2 = "1.1"
 pdf-writer = "=0.15.0"
 subsetter = "=0.2.6"

@@ -72,10 +72,20 @@ zip = { workspace = true, optional = true }
 quick-xml = { workspace = true }
 umya-spreadsheet = { workspace = true, optional = true }
 loro = { workspace = true, optional = true }
+loro-common = { workspace = true, optional = true }
+loro-delta = { workspace = true, optional = true }
+loro-internal = { workspace = true, optional = true }
+loro-kv-store = { workspace = true, optional = true }
+loro-rle = { workspace = true, optional = true }
+loro-thunderdome = { workspace = true, optional = true }
+loro_fractional_index = { workspace = true, optional = true }
 ironcalc = { version = "=0.9.1", optional = true, default-features = false }
 
 [features]
 office = ["dep:zip", "dep:umya-spreadsheet", "dep:ironcalc"]
 pdf = ["dep:pdf-writer", "dep:subsetter", "dep:ttf-parser"]
 collab = []
-collab-loro = ["collab", "dep:loro"]
+collab-loro = ["collab", "dep:loro", "dep:loro-common", "dep:loro-delta", "dep:loro-internal", "dep:loro-kv-store", "dep:loro-rle", "dep:loro-thunderdome", "dep:loro_fractional_index"]
+
+[package.metadata.cargo-machete]
+ignored = ["loro-common", "loro-delta", "loro-internal", "loro-kv-store", "loro-rle", "loro-thunderdome", "loro_fractional_index"]

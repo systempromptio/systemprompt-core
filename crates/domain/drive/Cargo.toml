@@ -35,9 +35,16 @@ tracing.workspace = true
 unicode-normalization.workspace = true
 url.workspace = true
 loro = { workspace = true, optional = true }
+loro-common = { workspace = true, optional = true }
+loro-delta = { workspace = true, optional = true }
+loro-internal = { workspace = true, optional = true }
+loro-kv-store = { workspace = true, optional = true }
+loro-rle = { workspace = true, optional = true }
+loro-thunderdome = { workspace = true, optional = true }
+loro_fractional_index = { workspace = true, optional = true }
 
 [features]
-collab = ["dep:loro"]
+collab = ["dep:loro", "dep:loro-common", "dep:loro-delta", "dep:loro-internal", "dep:loro-kv-store", "dep:loro-rle", "dep:loro-thunderdome", "dep:loro_fractional_index"]
 
 [lints]
 workspace = true
@@ -45,3 +52,6 @@ workspace = true
 [package.metadata.docs.rs]
 all-features = true
 rustdoc-args = ["--cfg", "docsrs"]
+
+[package.metadata.cargo-machete]
+ignored = ["loro-common", "loro-delta", "loro-internal", "loro-kv-store", "loro-rle", "loro-thunderdome", "loro_fractional_index"]
