@@ -4,7 +4,7 @@ use std::time::Duration;
 use async_trait::async_trait;
 use chrono::Utc;
 use systemprompt_brain::BrainError;
-use systemprompt_brain::membership::ProjectAdmission;
+use systemprompt_brain::membership::{NAMED_LOOKUP_CONCURRENCY, ProjectAdmission};
 use systemprompt_brain::models::FactFilter;
 use systemprompt_brain::service::{BrainCaller, GraphQuery};
 use systemprompt_extension::LateCell;
@@ -345,5 +345,54 @@ async fn project_membership_fails_closed_and_keeps_reader_order() {
         admission.members(folder.as_str(), &readers, &human).await,
         nobody,
         "a failed check makes nobody a member"
+    );
+}
+
+#[tokio::test]
+async fn a_folder_shaped_key_admits_through_the_folder_or_the_project_subject() {
+    let key = DocumentFolderId::generate();
+    let readers = [UserId::generate(), UserId::generate(), UserId::generate()];
+    let human = RequestActor::Human;
+    let projects = Arc::new(FakeProjects::default());
+    projects.grant(key.as_str(), &readers[0]);
+    projects.hold(&readers[1], key.as_str());
+    let admission = projects.admission();
+
+    assert_eq!(
+        admission.members(key.as_str(), &readers, &human).await,
+        [true, true, false],
+        "a folder grant or a held project subject each suffices"
+    );
+    assert_eq!(
+        admission
+            .admit(&readers[1], &human, Some(key.as_str().to_owned()))
+            .await,
+        Some(key.as_str().to_owned()),
+        "a folder-shaped key held on the subject dimension and not a folder is admitted"
+    );
+    projects.fail(key.as_str());
+    assert_eq!(
+        admission.members(key.as_str(), &readers, &human).await,
+        [false, true, false],
+        "a failed folder check leaves the subject answer standing"
+    );
+}
+
+#[tokio::test]
+async fn named_lookups_past_the_concurrency_cap_keep_reader_order() {
+    let readers: Vec<UserId> = (0..3 * NAMED_LOOKUP_CONCURRENCY)
+        .map(|_| UserId::generate())
+        .collect();
+    let projects = Arc::new(FakeProjects::default());
+    for reader in readers.iter().step_by(3) {
+        projects.hold(reader, NAMED);
+    }
+    let expected: Vec<bool> = (0..readers.len()).map(|index| index % 3 == 0).collect();
+    assert_eq!(
+        projects
+            .admission()
+            .members(NAMED, &readers, &RequestActor::Human)
+            .await,
+        expected
     );
 }

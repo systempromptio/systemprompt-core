@@ -9,8 +9,10 @@
 //! `project` subject dimension holds that value for them; with no provider
 //! for that dimension nobody is. An absent seam, an unbound subject cell, an
 //! error, a timeout or an answer of another length is no membership, and
-//! the named-project lookups run concurrently, one per reader, each under
-//! the timeout.
+//! the named-project lookups run in reader order, at most
+//! [`NAMED_LOOKUP_CONCURRENCY`] at a time, each under the timeout. A key
+//! that parses as a folder id is also checked as a named project: a reader
+//! is a member through either rule.
 //!
 //! [`ProjectAdmission::admit`] is the intake rule: a project the caller is
 //! not a member of becomes `None` before anything reads it, so naming one
@@ -25,13 +27,15 @@ use std::fmt;
 use std::sync::Arc;
 use std::time::Duration;
 
-use futures::future::join_all;
+use futures::stream::{self, StreamExt};
 use systemprompt_extension::brain::{ProjectMembership, RecallRequest};
 use systemprompt_governance::authz::SubjectSourceCell;
 use systemprompt_identifiers::{DocumentFolderId, UserId};
 use systemprompt_models::auth::RequestActor;
 
 pub const PROJECT_DIMENSION: &str = "project";
+
+pub const NAMED_LOOKUP_CONCURRENCY: usize = 16;
 
 /// Decides project membership; the default admits nobody to any project.
 #[derive(Clone, Default)]
@@ -72,7 +76,9 @@ impl ProjectAdmission {
         actor: &RequestActor,
     ) -> Vec<bool> {
         let answer = if DocumentFolderId::try_new(project).is_ok() {
-            self.folder_members(project, readers, actor).await
+            let folders = self.folder_members(project, readers, actor).await;
+            let named = self.named_members(project, readers).await;
+            either_member(folders, named, readers.len())
         } else {
             self.named_members(project, readers).await
         };
@@ -149,10 +155,11 @@ impl ProjectAdmission {
             },
         };
         let provider = set.find(PROJECT_DIMENSION)?;
-        let lookups = readers
-            .iter()
-            .map(|reader| tokio::time::timeout(self.timeout, provider.values_for(reader)));
-        let answers = join_all(lookups).await;
+        let answers: Vec<_> = stream::iter(readers)
+            .map(|reader| tokio::time::timeout(self.timeout, provider.values_for(reader)))
+            .buffered(NAMED_LOOKUP_CONCURRENCY)
+            .collect()
+            .await;
         Some(
             answers
                 .into_iter()
@@ -162,5 +169,25 @@ impl ProjectAdmission {
                 })
                 .collect(),
         )
+    }
+}
+
+fn either_member(
+    folders: Option<Vec<bool>>,
+    named: Option<Vec<bool>>,
+    len: usize,
+) -> Option<Vec<bool>> {
+    let folders = folders.filter(|answer| answer.len() == len);
+    let named = named.filter(|answer| answer.len() == len);
+    match (folders, named) {
+        (Some(folders), Some(named)) => Some(
+            folders
+                .into_iter()
+                .zip(named)
+                .map(|(folder, name)| folder || name)
+                .collect(),
+        ),
+        (Some(answer), None) | (None, Some(answer)) => Some(answer),
+        (None, None) => None,
     }
 }
