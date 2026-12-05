@@ -9,7 +9,7 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use super::PluginOAuthError;
-use crate::config::keystore;
+use crate::config::keystore::{self, KeyringError};
 use std::collections::HashMap;
 use std::sync::{Mutex, MutexGuard, OnceLock};
 use systemprompt_identifiers::ClientId;
@@ -76,7 +76,7 @@ impl SecretStore {
         match self.backend_ref() {
             Backend::Keyring => keyring_entry(client_id)?
                 .set_password(secret)
-                .map_err(PluginOAuthError::Keyring),
+                .map_err(|e| PluginOAuthError::Keyring(KeyringError::from(e))),
             Backend::Memory(map) => {
                 lock(map)?.insert(client_id.clone(), secret.to_owned());
                 Ok(())
@@ -89,7 +89,7 @@ impl SecretStore {
             Backend::Keyring => match keyring_entry(client_id)?.get_password() {
                 Ok(s) => Ok(Some(s)),
                 Err(keyring_core::Error::NoEntry) => Ok(None),
-                Err(e) => Err(PluginOAuthError::Keyring(e)),
+                Err(e) => Err(PluginOAuthError::Keyring(KeyringError::from(e))),
             },
             Backend::Memory(map) => Ok(lock(map)?.get(client_id).cloned()),
         }
@@ -99,7 +99,7 @@ impl SecretStore {
         match self.backend_ref() {
             Backend::Keyring => match keyring_entry(client_id)?.delete_credential() {
                 Ok(()) | Err(keyring_core::Error::NoEntry) => Ok(()),
-                Err(e) => Err(PluginOAuthError::Keyring(e)),
+                Err(e) => Err(PluginOAuthError::Keyring(KeyringError::from(e))),
             },
             Backend::Memory(map) => {
                 lock(map)?.remove(client_id);
@@ -118,5 +118,5 @@ fn lock(
 
 fn keyring_entry(client_id: &ClientId) -> Result<keyring_core::Entry, PluginOAuthError> {
     keyring_core::Entry::new(crate::brand::brand().keyring_service, client_id.as_str())
-        .map_err(PluginOAuthError::Keyring)
+        .map_err(|e| PluginOAuthError::Keyring(KeyringError::from(e)))
 }

@@ -1,0 +1,4 @@
+[root]
+section = "Fixed"
+area = "Bridge"
+text = "A bridge credential-store error no longer carries the stored value it failed to decode: the PAT, plugin OAuth and store-selection errors hold `KeyringError`, which wipes the bytes `keyring_core` keeps in `BadEncoding` and `BadDataFormat` (and prints in `Debug`) before the error is kept."
