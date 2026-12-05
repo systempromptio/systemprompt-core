@@ -5,9 +5,10 @@
 //! reserves for `ContextKind::UserUi`, and a test holds this list to that
 //! reservation. [`PersonRoute::admitting`] reads a request path: one outside
 //! the list, or one that could resolve outside it (a dot segment, an encoded
-//! dot or slash, a backslash, a control or whitespace character a URL parser
-//! drops), is no person route, so the caller refuses it before anything is
-//! sent.
+//! dot or slash, an encoded `%` a second decoding would turn into one, a
+//! backslash, a `;` path parameter, a control or whitespace character a URL
+//! parser drops), is no person route, so the caller refuses it before anything
+//! is sent.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -54,7 +55,8 @@ impl PersonRoute {
             || lowered.contains("%2e")
             || lowered.contains("%2f")
             || lowered.contains("%5c")
-            || path.contains('\\')
+            || lowered.contains("%25")
+            || path.contains(['\\', ';'])
             || path
                 .split('/')
                 .any(|segment| segment == "." || segment == "..");
