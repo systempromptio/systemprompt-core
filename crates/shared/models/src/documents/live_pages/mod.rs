@@ -16,7 +16,7 @@ pub mod policy;
 pub mod refusal;
 pub mod wire;
 
-pub use cache::{CacheOption, CacheTuning, Freshness, input_hash};
+pub use cache::{CacheOption, CacheTuning, Freshness, input_hash, schema_digest};
 pub use manifest::{
     ArtifactDeclaration, CONTRACT_VERSION, Capabilities, DeclarationRefused, McpDeclaration,
     ServerDeclaration, UserDeclaration, UserScope, is_name,

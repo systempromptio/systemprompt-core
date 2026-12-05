@@ -11,8 +11,8 @@ use systemprompt_harness::command::{
 use systemprompt_identifiers::engine::{PermissionId, QuestionId};
 use systemprompt_models::session::run::{Question, QuestionAsk, QuestionOption};
 use systemprompt_models::session::{
-    DiffSummary, JsonMap, Message, Part, PartBody, Session, Todo, TodoPriority, TodoStatus,
-    ToolState, UserMessage,
+    Artifact, ArtifactBody, ArtifactId, DiffSummary, JsonMap, Message, Part, PartBody, Session,
+    Todo, TodoPriority, TodoStatus, ToolState, UserMessage,
 };
 
 const SESSION: &str = "ses_00000000000010000000000001";
@@ -425,4 +425,30 @@ fn the_writer_puts_one_event_on_each_line() {
             .lines()
             .all(|text| serde_json::from_str::<serde_json::Value>(text).is_ok())
     );
+}
+
+#[test]
+fn a_stored_artifact_becomes_an_artifact_line_with_its_body() {
+    let artifact = Artifact {
+        id: ArtifactId::new("art-1"),
+        session_id: session_id(),
+        message_id: None,
+        title: "Notes".to_owned(),
+        version: 1,
+        body: ArtifactBody::Text {
+            markdown: "# Plan".to_owned(),
+        },
+        created: 1_700_000_000_001,
+        updated: 1_700_000_000_001,
+    };
+    let event = RunEvent::of_change(Change::ArtifactUpdated(artifact.clone())).unwrap();
+    assert_eq!(
+        event,
+        RunEvent::Artifact {
+            artifact: Box::new(artifact)
+        }
+    );
+    let encoded = line(&event);
+    assert!(encoded.starts_with(r#"{"type":"artifact""#));
+    assert!(encoded.contains("# Plan"));
 }

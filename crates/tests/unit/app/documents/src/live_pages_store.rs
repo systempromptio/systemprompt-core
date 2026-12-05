@@ -14,8 +14,8 @@ use sqlx::PgPool;
 use sqlx::postgres::PgPoolOptions;
 use systemprompt_database::Database;
 use systemprompt_documents::live_pages::{
-    ApprovalKey, CallKey, ConsentRecord, LivePageRepository, LivePageStore, StoredManifest,
-    ToolCallAudit,
+    ApprovalKey, CallKey, CallPath, ConsentRecord, LivePageRepository, LivePageStore,
+    StoredManifest, ToolCallAudit,
 };
 use systemprompt_identifiers::{DocumentId, McpServerId, McpToolName, UserId};
 use systemprompt_models::documents::live_pages::{CONTRACT_VERSION, Capabilities};
@@ -274,7 +274,12 @@ async fn a_cached_read_answers_until_it_expires_and_goes_with_its_server() {
 async fn every_call_leaves_one_audit_row_without_its_input() {
     let Some(fixture) = open().await else { return };
     let (viewer, document) = (person(), DocumentId::generate());
-    for outcome in ["ok", "cached", "approval_required"] {
+    for (outcome, path) in [
+        ("ok", Some(CallPath::Read)),
+        ("cached", Some(CallPath::Read)),
+        ("approval_required", None),
+        ("ok", Some(CallPath::Approved)),
+    ] {
         let audit = ToolCallAudit {
             user: viewer.clone(),
             document: document.clone(),
@@ -282,6 +287,8 @@ async fn every_call_leaves_one_audit_row_without_its_input() {
             tool: McpToolName::new("lookup"),
             outcome,
             duration_ms: 7,
+            input_hash: Some("hash-1".to_owned()),
+            path,
         };
         fixture.store.insert_tool_call(&audit).await.unwrap();
     }
@@ -292,5 +299,22 @@ async fn every_call_leaves_one_audit_row_without_its_input() {
     .fetch_all(&fixture.pool)
     .await
     .unwrap();
-    assert_eq!(outcomes, ["ok", "cached", "approval_required"]);
+    assert_eq!(outcomes, ["ok", "cached", "approval_required", "ok"]);
+    let paths: Vec<(Option<String>, Option<String>)> = sqlx::query_as(
+        "SELECT path, input_hash FROM live_page_tool_calls WHERE user_id = $1 ORDER BY id",
+    )
+    .bind(viewer.as_str())
+    .fetch_all(&fixture.pool)
+    .await
+    .unwrap();
+    let hash = Some("hash-1".to_owned());
+    assert_eq!(
+        paths,
+        [
+            (Some("read".to_owned()), hash.clone()),
+            (Some("read".to_owned()), hash.clone()),
+            (None, hash.clone()),
+            (Some("approved".to_owned()), hash),
+        ]
+    );
 }

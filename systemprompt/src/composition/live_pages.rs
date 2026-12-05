@@ -8,8 +8,11 @@
 //! and an external server gets the viewer's per-user connector token through
 //! core's `external_auth`; nothing here signs or mints. A call without the
 //! viewer's session is refused (`reauth`), never made as someone else.
-//! The client's listing carries no tool annotations, so every tool is a write
-//! here and each call needs the viewer's one-shot approval: deny by default.
+//! The listing carries each tool's annotations as a hint and the digest of its
+//! input schema; the broker treats a tool as a read only when the operator's
+//! policy lists it pinned to that digest and the server marks it read-only,
+//! within the policy's per-minute bound, so every other call needs the
+//! viewer's one-shot approval: deny by default.
 //! The member provides [`DynLivePageTools`]: this seam when the node holds
 //! what core's client is built from, the refusing seam otherwise. The files
 //! member reads it when it mounts the live-page routes.
@@ -36,7 +39,7 @@ use systemprompt_mcp::services::client::{McpClient, McpClientLimits};
 use systemprompt_mcp::services::registry::RegistryService;
 use systemprompt_models::RequestContext;
 use systemprompt_models::auth::AuthenticatedUser;
-use systemprompt_models::documents::live_pages::LivePageCode;
+use systemprompt_models::documents::live_pages::{LivePageCode, schema_digest};
 use systemprompt_models::mcp::McpServerConfig;
 use systemprompt_security::credential::TokenCache;
 use systemprompt_traits::SecretLookup;
@@ -170,15 +173,16 @@ impl LivePageTools for McpLivePageTools {
         let config = self.server(server)?;
         let tools = self
             .client
-            .list_tools(&config, session)
+            .list_tools_hinted(&config, session)
             .await
             .map_err(|error| refused(server, error))?;
         Ok(tools
             .into_iter()
-            .filter_map(|tool| McpToolName::try_new(tool.name).ok())
-            .map(|name| ListedTool {
-                name,
-                read_only: false,
+            .filter_map(|(tool, hint)| {
+                let schema = tool.input_schema.as_ref().map(schema_digest);
+                McpToolName::try_new(tool.name)
+                    .ok()
+                    .map(|name| ListedTool { name, hint, schema })
             })
             .collect())
     }

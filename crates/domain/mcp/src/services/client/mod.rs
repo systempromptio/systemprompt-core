@@ -25,7 +25,7 @@ use rmcp::transport::streamable_http_client::{
 };
 use systemprompt_identifiers::McpServerId;
 use systemprompt_manifest::Config;
-use systemprompt_models::ai::tools::McpTool;
+use systemprompt_models::ai::tools::{McpTool, McpToolHint};
 use systemprompt_security::credential::TokenCache;
 use systemprompt_traits::SecretLookup;
 
@@ -87,6 +87,16 @@ impl McpClient {
         server_config: &systemprompt_models::mcp::McpServerConfig,
         context: &systemprompt_models::RequestContext,
     ) -> McpDomainResult<Vec<McpTool>> {
+        self.list_tools_hinted(server_config, context)
+            .await
+            .map(|tools| tools.into_iter().map(|(tool, _)| tool).collect())
+    }
+
+    pub async fn list_tools_hinted(
+        &self,
+        server_config: &systemprompt_models::mcp::McpServerConfig,
+        context: &systemprompt_models::RequestContext,
+    ) -> McpDomainResult<Vec<(McpTool, McpToolHint)>> {
         let service_id = McpServerId::try_new(server_config.name.as_str()).map_err(|e| {
             crate::McpDomainError::invalid_configuration("invalid MCP server name", e)
         })?;
@@ -105,6 +115,15 @@ impl McpClient {
 
         let mut tools = Vec::new();
         for tool in all_tools {
+            let hint = tool
+                .annotations
+                .as_ref()
+                .map_or(McpToolHint::Unmarked, |annotations| {
+                    McpToolHint::from_annotations(
+                        annotations.read_only_hint,
+                        annotations.destructive_hint,
+                    )
+                });
             let input_schema = serde_json::to_value(tool.input_schema).map_err(|e| {
                 crate::error::McpDomainError::operation(
                     format!("Failed to serialize input schema for tool '{}'", tool.name),
@@ -131,15 +150,18 @@ impl McpClient {
                 .and_then(|m| m.model_config.clone())
                 .or_else(|| server_config.model_config.clone());
 
-            tools.push(McpTool {
-                name: tool.name.to_string(),
-                description: tool.description.map(|d| d.to_string()),
-                input_schema: Some(input_schema),
-                output_schema,
-                service_id: service_id.clone(),
-                terminal_on_success,
-                model_config,
-            });
+            tools.push((
+                McpTool {
+                    name: tool.name.to_string(),
+                    description: tool.description.map(|d| d.to_string()),
+                    input_schema: Some(input_schema),
+                    output_schema,
+                    service_id: service_id.clone(),
+                    terminal_on_success,
+                    model_config,
+                },
+                hint,
+            ));
         }
 
         client.cancel().await?;

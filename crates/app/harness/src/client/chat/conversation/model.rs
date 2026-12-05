@@ -9,6 +9,7 @@ use chrono::{DateTime, Utc};
 use systemprompt_identifiers::engine::{PartId, QuestionId};
 use systemprompt_identifiers::{AiToolCallId, ArtifactId, CallId, MessageId};
 use systemprompt_models::agui::MessageRole;
+use systemprompt_models::session::ArtifactBody;
 use systemprompt_models::session::run::Question;
 
 use crate::client::chat::composer::AttachmentSpec;
@@ -91,13 +92,15 @@ pub struct Reasoning {
     pub text: String,
 }
 
-/// An artifact the agent built or changed, at its latest version.
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// An artifact the agent built or changed, at its latest version, with its
+/// body when the session carried it.
+#[derive(Debug, Clone, PartialEq)]
 pub struct ArtifactRef {
     pub artifact_id: ArtifactId,
     pub kind: String,
     pub title: String,
     pub version: u32,
+    pub body: Option<ArtifactBody>,
 }
 
 /// One item of the conversation in the order it happened: an index into

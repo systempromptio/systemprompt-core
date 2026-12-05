@@ -35,10 +35,10 @@ pub use control::{
     DeskDecision, DeviceControl, RecordedDecision, ResourceRef,
 };
 pub use custom::{
-    ArtifactUpdatedPayload, ControlAppliedPayload, DeskRequestedPayload, DeskWithdrawnPayload,
-    DevicePresencePayload, PermissionRepliedPayload, QuestionAnsweredPayload, QuestionAskedPayload,
-    ReasoningPayload, SessionCustomEvent, SessionEventName, SessionOpenedPayload,
-    TodosUpdatedPayload, ToolOutputPayload,
+    ARTIFACT_BODY_CAP_BYTES, ArtifactUpdatedPayload, ControlAppliedPayload, DeskRequestedPayload,
+    DeskWithdrawnPayload, DevicePresencePayload, PermissionRepliedPayload, QuestionAnsweredPayload,
+    QuestionAskedPayload, ReasoningPayload, SessionCustomEvent, SessionEventName,
+    SessionOpenedPayload, TodosUpdatedPayload, ToolOutputPayload,
 };
 pub use event::{
     ArgumentRedaction, ClientEvent, ClientSessionEvent, SessionCursor, SessionEvent, TurnIndex,

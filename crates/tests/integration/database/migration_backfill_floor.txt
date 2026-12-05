@@ -12,6 +12,7 @@ analytics=017
 brain=001
 content=005
 database=001
+documents=001
 events=009
 # files 012 numbers each open live-edit session from its stored updates once, after it adds next_seq; a fresh install has no sessions, so its default of 1 is the same state.
 # files 039 queues every existing document whose revisions may name stored images, for the media-admission backfill job; a fresh install has no documents, so its queue is empty either way.
