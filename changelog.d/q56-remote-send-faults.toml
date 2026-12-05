@@ -1,0 +1,4 @@
+[root]
+section = "Breaking"
+area = "Mobile bindings"
+text = "`ChatSendFault` gains `RemoteUserAtLimit` and `RemoteNodeAtLimit` (429 `remote_user_at_limit` / `remote_node_at_limit`), `RemoteNotRunning` (409 `remote_not_running`) and `RemoteOtherNode` (503 `remote_other_node`) in place of a generic `Refused` for those refusals of a `Remote` session. Exhaustive matches in the app add the four arms."

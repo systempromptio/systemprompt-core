@@ -6,11 +6,11 @@
 //! See <https://systemprompt.io> for licensing details.
 
 mod records;
+mod send_fault;
 
 use systemprompt_harness::client::chat::{
     ArtifactRef, AttachmentSpec, AttachmentState, ChatMessage, Composer, ConversationState,
-    DeskRequest, HeldCall, PendingQuestion, SendFault, SentMessage, ToolActivity, ToolOutput,
-    TranscriptEntry,
+    DeskRequest, HeldCall, PendingQuestion, SentMessage, ToolActivity, ToolOutput, TranscriptEntry,
 };
 use systemprompt_identifiers::{AgentName, ContextId, DocumentUploadId};
 use systemprompt_models::sessions::WidenPolicyRequest;
@@ -19,6 +19,7 @@ pub use records::{
     ChatArtifact, ChatContextRef, ChatDeskRequest, ChatQuestion, ChatQuestionItem,
     ChatQuestionOption, ChatReasoning, ChatTodo, ChatToolOutput, ChatWidening,
 };
+pub use send_fault::ChatSendFault;
 
 use crate::error::Limit;
 use crate::features::{self, FeatureFault, FeaturePhase, SessionEvent, StreamPhase};
@@ -63,17 +64,6 @@ pub struct ComposerSnapshot {
     pub attachments: Vec<ComposerAttachment>,
 }
 
-/// Why the last send did not go through: refused before anything was sent,
-/// or the run it started ended in an error.
-#[derive(Debug, Clone, PartialEq, Eq, uniffi::Enum)]
-pub enum ChatSendFault {
-    Empty,
-    AttachmentsUploading,
-    AttachmentsRefused,
-    AttachmentsAfterStart,
-    Refused { fault: FeatureFault },
-    RunFailed { message: String },
-}
 
 /// One item of the conversation in the order it happened: an index into
 /// `sent`, `messages` or `tools` of the same snapshot.
@@ -151,18 +141,7 @@ pub(super) fn snapshot(state: &ConversationState) -> ConversationSnapshot {
         composer: composer(&state.composer),
         sent: state.sent.clone(),
         sending: state.sending,
-        send_fault: state.send_fault.as_ref().map(|refused| match refused {
-            SendFault::Empty => ChatSendFault::Empty,
-            SendFault::AttachmentsUploading => ChatSendFault::AttachmentsUploading,
-            SendFault::AttachmentsRefused => ChatSendFault::AttachmentsRefused,
-            SendFault::AttachmentsAfterStart => ChatSendFault::AttachmentsAfterStart,
-            SendFault::Refused(fault) => ChatSendFault::Refused {
-                fault: features::fault(fault),
-            },
-            SendFault::RunFailed { message } => ChatSendFault::RunFailed {
-                message: message.clone(),
-            },
-        }),
+        send_fault: state.send_fault.as_ref().map(ChatSendFault::from),
         stopping: state.stopping,
         stopped: state.stopped,
         control_fault: state.control_fault.as_ref().map(features::fault),
