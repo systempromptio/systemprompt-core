@@ -18,8 +18,7 @@ use systemprompt_identifiers::ExtensionId;
 use systemprompt_models::modules::ApiPaths;
 use systemprompt_runtime::AppContext;
 use systemprompt_test_fixtures::{
-    ensure_test_bootstrap, fixture_admitted_without, fixture_app_context_with_extensions,
-    fixture_config,
+    ensure_test_bootstrap, fixture_app_context_with_extensions, fixture_config,
 };
 use tower::ServiceExt;
 
@@ -118,11 +117,20 @@ async fn the_consumer_routes_are_not_mounted_without_gateway_http() {
 
 #[tokio::test]
 async fn the_consumer_routes_are_not_mounted_without_the_gateway() {
-    let ctx = context(fixture_admitted_without(&[ExtensionId::new("gateway")])).await;
+    let ctx = context(
+        crate::common::reference_admitted(&[ExtensionId::new("gateway")])
+            .expect("the reference composition admits without the gateway"),
+    )
+    .await;
     assert!(
         !ctx.kernel().state().confers_row("consumer-catalog"),
         "no consumer catalogue is conferred without the gateway's bridge views"
     );
     let app = serve(&ctx);
+    assert_eq!(
+        get(&app, "/.well-known/agent-cards").await,
+        200,
+        "a sibling member's route is served, so the server mounts member route sets"
+    );
     assert_eq!(post(&app, ApiPaths::CONSUMER_RECEIPTS).await, 404);
 }
