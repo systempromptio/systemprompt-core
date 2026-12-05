@@ -71,6 +71,7 @@ pub fn refusal_content(code: &str, class: RefusalClass) -> Value {
     serde_json::json!({ "code": code, REFUSAL_CLASS_KEY: class.as_str() })
 }
 
+// JSON: the refusal content travels as the error's untyped `data`.
 #[must_use]
 pub fn refused(message: impl Into<String>, content: Option<Value>) -> McpError {
     McpError::invalid_params(message.into(), content)
@@ -85,6 +86,7 @@ pub fn tagged_code(error: &McpError) -> Option<&str> {
         .and_then(Value::as_str)
 }
 
+// JSON: the refusal content travels as the error's untyped `data`.
 #[must_use]
 pub fn tagged_content(error: &McpError) -> Option<&Value> {
     error
@@ -93,6 +95,7 @@ pub fn tagged_content(error: &McpError) -> Option<&Value> {
         .filter(|data| data.get("code").is_some_and(Value::is_string))
 }
 
+// JSON: MCP structured refusal content, untyped by the protocol.
 #[must_use]
 pub fn refusal_tool_result(error: &McpError, content: Value) -> CallToolResult {
     let mut result = CallToolResult::error(vec![ContentBlock::text(error.message.to_string())]);
