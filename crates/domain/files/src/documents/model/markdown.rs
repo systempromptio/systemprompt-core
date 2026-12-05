@@ -3,14 +3,18 @@
 //! [`import`] parses GitHub-flavoured Markdown (tables, strikethrough, task
 //! lists, footnotes, alerts and YAML front matter) into blocks with
 //! deterministic ids (`b1`, `b2`, …), so every replica seeding the same
-//! revision builds the same model. A fenced code block keeps its language,
-//! an image its title as the caption, an alert (`> [!NOTE]`) becomes a
-//! callout, and the inline HTML tags `u`, `sup` and `sub` become marks.
-//! [`materialise`] (in `markdown_write`) writes the model back and refuses
-//! what Markdown cannot hold rather than dropping it.
+//! revision builds the same model. [`import_spans`] also answers the source
+//! byte range of each root block, in block order, so the Markdown codec
+//! projects exactly the blocks a live session seeds. A fenced code block keeps
+//! its language, an image its title as the caption, an alert (`> [!NOTE]`)
+//! becomes a callout, and the inline HTML tags `u`, `sup` and `sub` become
+//! marks. [`materialise`] (in `markdown_write`) writes the model back and
+//! refuses what Markdown cannot hold rather than dropping it.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
+
+use std::ops::Range;
 
 use pulldown_cmark::{CodeBlockKind, Event, Options, Parser, Tag, TagEnd};
 
@@ -18,7 +22,7 @@ use super::document::DocumentSettings;
 use super::ids::IdSeq;
 use super::inline::InlineBuf;
 use super::layout::CalloutTone;
-use super::markdown_tags::{INLINE_TAGS, heading, tone};
+use super::markdown_tags::{INLINE_TAGS, heading, link_mark, tone};
 use super::rich_text::{Block, BlockKind, MarkKind, RichText};
 
 pub use super::markdown_degrade::degrade;
@@ -33,8 +37,14 @@ const OPTIONS: Options = Options::ENABLE_TABLES
 
 #[must_use]
 pub fn import(markdown: &str) -> RichText {
+    import_spans(markdown).0
+}
+
+#[must_use]
+pub fn import_spans(markdown: &str) -> (RichText, Vec<Range<usize>>) {
     let mut builder = Builder::default();
-    for event in Parser::new_ext(markdown, OPTIONS) {
+    for (event, range) in Parser::new_ext(markdown, OPTIONS).into_offset_iter() {
+        builder.locate(&event, &range);
         builder.event(event);
     }
     let mut model = RichText::of(builder.blocks);
@@ -44,7 +54,7 @@ pub fn import(markdown: &str) -> RichText {
             ..DocumentSettings::default()
         }));
     }
-    model
+    (model, builder.spans)
 }
 
 #[derive(Default)]
@@ -62,9 +72,41 @@ struct Builder {
     caption: Option<String>,
     metadata: bool,
     front_matter: Option<String>,
+    spans: Vec<Range<usize>>,
+    open: Option<usize>,
+    at: (usize, usize),
 }
 
 impl Builder {
+    fn locate(&mut self, event: &Event<'_>, range: &Range<usize>) {
+        let starts = matches!(event, Event::Start(_));
+        let opens = matches!(
+            event,
+            Event::Rule
+                | Event::Start(
+                    Tag::Heading { .. }
+                        | Tag::Paragraph
+                        | Tag::CodeBlock(_)
+                        | Tag::BlockQuote(_)
+                        | Tag::Item
+                        | Tag::List(_)
+                        | Tag::Table(_)
+                        | Tag::Image { .. }
+                        | Tag::FootnoteDefinition(_)
+                )
+        );
+        if self.open.is_none() && opens {
+            self.open = Some(range.start);
+        }
+        self.at = (range.start, if starts { range.start } else { range.end });
+    }
+
+    fn span(&mut self) {
+        let (from, end) = self.at;
+        let start = self.open.take().unwrap_or(from).min(end);
+        self.spans.push(start..end);
+    }
+
     fn event(&mut self, event: Event<'_>) {
         match event {
             Event::Start(tag) => self.start(tag),
@@ -245,22 +287,12 @@ impl Builder {
         let mut block = Block::new(self.ids.next_id(), kind, text);
         block.marks = marks;
         self.blocks.push(block);
+        self.span();
     }
 
     fn emit(&mut self, kind: BlockKind) {
         self.blocks
             .push(Block::new(self.ids.next_id(), kind, String::new()));
+        self.span();
     }
-}
-
-fn link_mark(dest: &str) -> MarkKind {
-    let mention = dest
-        .strip_prefix(super::inline::MENTION_SCHEME)
-        .map(|subject| MarkKind::Mention {
-            subject: subject.to_owned(),
-        })
-        .filter(|kind| kind.mention_subject().is_some_and(|parsed| parsed.is_ok()));
-    mention.unwrap_or_else(|| MarkKind::Link {
-        href: dest.to_owned(),
-    })
 }

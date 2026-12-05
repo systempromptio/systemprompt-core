@@ -65,10 +65,10 @@ impl CollabService {
         } else {
             None
         };
-        let ops = base_ids.as_ref().map_or_else(
-            || request.ops.clone(),
-            |ids| to_paths(request.ops.clone(), ids),
-        );
+        let ops = match base_ids.as_ref() {
+            Some(ids) => to_paths(request.ops.clone(), ids)?,
+            None => request.ops.clone(),
+        };
         let applied = ops.len();
         let translated = tokio::task::spawn_blocking(move || fork.update_from_ops(&ops, peer))
             .await

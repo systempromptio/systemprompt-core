@@ -34,6 +34,8 @@ mod documents_brain_facts;
 #[cfg(test)]
 mod documents_collab;
 #[cfg(test)]
+mod documents_collab_anchor_views;
+#[cfg(test)]
 mod documents_collab_awareness;
 #[cfg(test)]
 mod documents_collab_follow_structured;
@@ -109,6 +111,10 @@ mod documents_listing;
 mod documents_listing_context;
 #[cfg(test)]
 mod documents_listing_scale;
+#[cfg(test)]
+mod documents_markdown_block_ids;
+#[cfg(test)]
+mod documents_markdown_parity;
 #[cfg(test)]
 mod documents_media_admit;
 #[cfg(test)]

@@ -1,0 +1,9 @@
+[root]
+section = "Added"
+area = "Documents"
+text = "Native clients drive a live editing session with core's pure state machine, `systemprompt_drive::collab::session`, and show a live text document as the Markdown its checkpoint lands with `systemprompt_drive::collab::markdown::write`, pinned to core's writer by a parity test."
+
+[[crate]]
+name = "systemprompt-drive"
+section = "Added"
+text = "`collab::session`: `CollabSession`, `CollabEvent`, `CollabEffect`, `CollabLink`, `CollabJoinAnswer`, `CollabPushRefusal`, `CollabLiveSignal`, `CollabStatus`, `CollabAccess`, `CollabMode`, `PresenceMode`, `FLUSH_MS`, `RETRY_MS`, `FIRST_BACKOFF_MS`, `MAX_BACKOFF_MS` and `backoff`; `collab::markdown::{write, MarkdownRefusal}`. Both sit behind the `collab` feature."

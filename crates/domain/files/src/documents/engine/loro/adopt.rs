@@ -8,8 +8,9 @@
 //! `Cell` children, and a cell's blocks with the cell node's children. The
 //! ids are written only when the whole tree aligns, count for count and
 //! kind for kind; otherwise the seed keeps its own ids and nothing is
-//! written, so a format whose projection is not block-shaped (Markdown
-//! lines) is left as it was.
+//! written. A top-level `Markdown` root carrying `MODEL_BLOCKS_ATTR` (a
+//! Markdown document's `outline`, one node per model block) is the only
+//! list aligned, so a Markdown document's source lines never take part.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -19,9 +20,11 @@ use systemprompt_provider_contracts::documents::{NodeKind, ProjectionNode};
 
 use super::rich::{WriteError, block_map, blocks, list_of};
 use super::table::is_table_map;
+use crate::documents::codecs::model_block_root;
 
 pub fn adopt(doc: &LoroDoc, nodes: &[ProjectionNode]) -> Result<bool, WriteError> {
-    let flat = block_nodes(nodes);
+    let flat = model_block_root(nodes)
+        .map_or_else(|| block_nodes(nodes), |root| root.children.iter().collect());
     let list = blocks(doc);
     if !aligns(&list, &flat) {
         return Ok(false);
