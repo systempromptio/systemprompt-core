@@ -184,3 +184,28 @@ async fn an_edit_that_changes_identity_or_comes_from_a_stranger_is_refused() {
     assert_eq!(unchanged.fields, fact.fields);
     h.finish().await;
 }
+
+#[tokio::test]
+async fn a_strangers_overview_counts_none_of_another_persons_private_facts() {
+    let h = Harness::new("brain_reads_overview_scope").await;
+    let (owner, _fact) = captured(&h, "acme").await;
+    let stranger = h.user("stranger", &[]).await;
+
+    let theirs = h
+        .service
+        .overview(&Harness::caller(&stranger, &[]))
+        .await
+        .expect("stranger overview");
+    assert_eq!(theirs.totals.live(), 0, "{theirs:?}");
+    assert!(theirs.kinds.is_empty(), "{theirs:?}");
+    assert_eq!(theirs.open_disputes, 0);
+
+    let mine = h
+        .service
+        .overview(&Harness::caller(&owner, &[]))
+        .await
+        .expect("owner overview");
+    assert_eq!(mine.totals.live(), 1, "{mine:?}");
+    assert_eq!(mine.kinds.len(), 1, "{mine:?}");
+    h.finish().await;
+}
