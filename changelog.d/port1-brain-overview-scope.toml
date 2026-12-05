@@ -1,0 +1,9 @@
+[root]
+section = "Fixed"
+area = "Brain"
+text = "A non-admin brain overview counts only the facts the caller can see, and no longer reports another person's private facts or store-wide recall usage per kind."
+
+[[crate]]
+name = "systemprompt-brain"
+section = "Fixed"
+text = "`BrainService::overview` counts kind health for a non-admin over the facts `search` returns to them."

@@ -59,6 +59,9 @@ impl SessionProjection {
     }
 
     fn text(&mut self, part: &PartId, text: &str) -> Vec<RemoteRoleLine> {
+        if self.ended.contains(part) {
+            return Vec::new();
+        }
         let mut lines = Vec::new();
         let sent = self.open.get(part).copied().unwrap_or_else(|| {
             lines.push(event(AgUiEvent::TextMessageStart {
@@ -79,8 +82,19 @@ impl SessionProjection {
                 },
             }));
         }
-        self.open.insert(part.clone(), text.len().max(sent));
+        let reached = if text.is_char_boundary(sent) {
+            text.len().max(sent)
+        } else {
+            sent
+        };
+        self.open.insert(part.clone(), reached);
         lines
+    }
+
+    pub fn open_text(&self) -> Vec<PartId> {
+        let mut parts: Vec<PartId> = self.open.keys().cloned().collect();
+        parts.sort();
+        parts
     }
 
     fn reasoning(&mut self, part: &PartId, text: &str) -> Vec<RemoteRoleLine> {
@@ -98,6 +112,7 @@ impl SessionProjection {
     pub(super) fn close(&mut self) -> Vec<RemoteRoleLine> {
         let mut parts: Vec<PartId> = self.open.drain().map(|(part, _)| part).collect();
         parts.sort();
+        self.ended.extend(parts.iter().cloned());
         parts
             .iter()
             .map(|part| {

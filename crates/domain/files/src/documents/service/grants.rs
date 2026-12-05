@@ -167,12 +167,11 @@ impl DocumentService {
                 owner: owner_of(&granted),
             });
         }
-        let recipients = match &granted.document {
-            Some(_) => {
-                self.share_recipients(who, &request.subject_kind, &request.subject_value)
-                    .await?
-            },
-            None => Vec::new(),
+        let recipients = if granted.document.is_some() || granted.folder.is_some() {
+            self.share_recipients(who, &request.subject_kind, &request.subject_value)
+                .await?
+        } else {
+            Vec::new()
         };
         Ok(CheckedShare {
             grant: NewGrant {

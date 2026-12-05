@@ -1,45 +1,36 @@
-//! [`ScheduleService`]: an owner's schedules, and firing them.
+//! [`ScheduleService`]: an owner's schedules; firing them is in `fire`.
 //!
-//! A schedule fires as its owner through [`RemoteRunHandler::start`], the
-//! one way a `Remote` session begins, so a fire is refused for the reasons
-//! any start is; a job fire starts with [`SessionGrants::OwnerDecides`].
-//! [`ScheduleService::fire_due`] is the fire job's pass: it claims each due
-//! schedule by moving its next instant on before starting the session,
-//! records what the fire did, and pauses a schedule whose
-//! [`MAX_CONSECUTIVE_FAILURES`]th consecutive fire started nothing.
+//! With [`ScheduleAgents`] set, create and edit refuse an agent the registry
+//! does not hold enabled or the owner may not run.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use chrono::{DateTime, Utc};
-use systemprompt_identifiers::{ScheduledJobId, UserId};
+use chrono::Utc;
+use systemprompt_identifiers::{AgentName, ScheduledJobId, UserId};
 use systemprompt_models::api::KeysetCursor;
 use systemprompt_models::sessions::{
     CreateScheduleRequest, ScheduleDetail, ScheduleListQuery, SchedulePage, SchedulePauseReason,
     ScheduleSummary, StartRemoteSessionResponse, UpdateScheduleRequest,
 };
 
-use super::convert::{detail_of, next_fire, reason_str, start_request, summary_of, vet};
+use super::agents::ScheduleAgents;
+use super::convert::{detail_of, next_fire, reason_str, summary_of, vet};
 use super::error::{ScheduleError, ScheduleResult};
+use super::notify::ScheduleNotices;
 use super::repository::ScheduleRepository;
 use super::rows::{FireRecord, ScheduleDefinition, ScheduleRow};
-use crate::remote::{RemoteRunHandler, RemoteStartError, SessionGrants, StartOrigin};
+use crate::remote::{RemoteRunHandler, SessionGrants};
 
 const DEFAULT_LIST_LIMIT: u32 = 50;
 const MAX_LIST_LIMIT: u32 = 200;
-pub const MAX_CONSECUTIVE_FAILURES: i32 = 3;
-
-/// What one pass of the fire job did.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub struct FirePass {
-    pub fired: u64,
-    pub failed: u64,
-}
 
 #[derive(Debug, Clone)]
 pub struct ScheduleService {
-    repo: ScheduleRepository,
-    remote: Option<RemoteRunHandler>,
+    pub(super) repo: ScheduleRepository,
+    pub(super) remote: Option<RemoteRunHandler>,
+    agents: Option<ScheduleAgents>,
+    pub(super) notices: Option<ScheduleNotices>,
 }
 
 fn found(id: &ScheduledJobId, changed: bool) -> ScheduleResult<()> {
@@ -51,7 +42,31 @@ fn found(id: &ScheduledJobId, changed: bool) -> ScheduleResult<()> {
 impl ScheduleService {
     #[must_use]
     pub const fn new(repo: ScheduleRepository, remote: Option<RemoteRunHandler>) -> Self {
-        Self { repo, remote }
+        Self {
+            repo,
+            remote,
+            agents: None,
+            notices: None,
+        }
+    }
+
+    #[must_use]
+    pub fn checking_agents(mut self, agents: ScheduleAgents) -> Self {
+        self.agents = Some(agents);
+        self
+    }
+
+    #[must_use]
+    pub fn notifying(mut self, notices: ScheduleNotices) -> Self {
+        self.notices = Some(notices);
+        self
+    }
+
+    async fn admit_agent(&self, owner: &UserId, agent: &AgentName) -> ScheduleResult<()> {
+        match &self.agents {
+            Some(agents) => agents.admit(owner, agent).await,
+            None => Ok(()),
+        }
     }
 
     async fn owned(&self, owner: &UserId, id: &ScheduledJobId) -> ScheduleResult<ScheduleRow> {
@@ -67,6 +82,7 @@ impl ScheduleService {
         request: &CreateScheduleRequest,
     ) -> ScheduleResult<ScheduleSummary> {
         vet(request)?;
+        self.admit_agent(owner, &request.agent).await?;
         let id = ScheduledJobId::generate();
         let workspace = serde_json::to_value(&request.workspace)?;
         let cron = request.cadence.cron.trim();
@@ -176,6 +192,7 @@ impl ScheduleService {
     ) -> ScheduleResult<ScheduleSummary> {
         vet(request)?;
         let row = self.owned(owner, id).await?;
+        self.admit_agent(owner, &request.agent).await?;
         let workspace = serde_json::to_value(&request.workspace)?;
         let cron = request.cadence.cron.trim();
         let next_fire_at = if row.pause_reason.is_some() {
@@ -225,76 +242,5 @@ impl ScheduleService {
             )
             .await?;
         Ok(started)
-    }
-
-    async fn start(
-        &self,
-        row: &ScheduleRow,
-        grants: SessionGrants,
-    ) -> ScheduleResult<StartRemoteSessionResponse> {
-        let handler = self
-            .remote
-            .as_ref()
-            .ok_or(RemoteStartError::RuntimeUnavailable)?;
-        let origin = StartOrigin::Schedule(row.id.clone());
-        Ok(handler
-            .start(&row.user_id, start_request(row)?, grants, origin)
-            .await?)
-    }
-
-    pub async fn fire_due(&self, now: DateTime<Utc>, limit: i64) -> ScheduleResult<FirePass> {
-        let mut pass = FirePass::default();
-        for row in self.repo.list_due_schedules(now, limit).await? {
-            let Some(due) = row.next_fire_at else {
-                continue;
-            };
-            let following = match next_fire(&row.cron, now) {
-                Ok(next) => Some(next),
-                Err(error) => {
-                    tracing::warn!(schedule = %row.id, %error, "a stored cadence no longer fires");
-                    None
-                },
-            };
-            if !self
-                .repo
-                .update_claimed_fire(&row.id, due, following)
-                .await?
-            {
-                continue;
-            }
-            let fire = self.fire(&row, now, &mut pass).await;
-            self.repo.update_fired(&row.id, fire).await?;
-        }
-        Ok(pass)
-    }
-
-    async fn fire(
-        &self,
-        row: &ScheduleRow,
-        now: DateTime<Utc>,
-        pass: &mut FirePass,
-    ) -> FireRecord<'static> {
-        match self.start(row, SessionGrants::OwnerDecides).await {
-            Ok(started) => {
-                tracing::info!(schedule = %row.id, context_id = %started.context_id, "a schedule fired");
-                pass.fired += 1;
-                FireRecord {
-                    fired_at: now,
-                    failures: 0,
-                    pause_reason: None,
-                }
-            },
-            Err(error) => {
-                let failures = row.failures.saturating_add(1);
-                tracing::warn!(schedule = %row.id, %error, failures, "a schedule's fire started nothing");
-                pass.failed += 1;
-                FireRecord {
-                    fired_at: now,
-                    failures,
-                    pause_reason: (failures >= MAX_CONSECUTIVE_FAILURES)
-                        .then_some(reason_str(SchedulePauseReason::RepeatedFailure)),
-                }
-            },
-        }
     }
 }

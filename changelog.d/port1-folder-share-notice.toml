@@ -1,0 +1,9 @@
+[root]
+section = "Fixed"
+area = "Documents"
+text = "Sharing a folder notifies its grantees once, naming the folder with the sharer's message, and a folder notification is visible to a reader by their level on the folder instead of hidden from everyone."
+
+[[crate]]
+name = "systemprompt-files"
+section = "Fixed"
+text = "`DocumentAccessService::folder_levels_of` resolves folder levels for many readers; `DocumentVisibility` answers `folder` subjects; one share notice path serves documents and folders."

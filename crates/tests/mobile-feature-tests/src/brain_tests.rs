@@ -137,6 +137,25 @@ async fn a_brain_the_instance_disables_reports_disabled() {
     );
 }
 
+#[tokio::test]
+async fn a_person_who_may_not_list_proposals_sees_an_empty_inbox_asked_once() {
+    let instance = ScriptedInstance::builder()
+        .brain_proposals_forbidden()
+        .start()
+        .await
+        .unwrap();
+    let phone = signed_in(&instance).await;
+    let brain = phone.app.brain().unwrap();
+
+    brain.act(BrainAction::Refresh).await.unwrap();
+    brain.act(BrainAction::Refresh).await.unwrap();
+
+    let state = brain.state();
+    assert_eq!(state.proposals.proposals.failure(), None);
+    assert_eq!(state.proposals.proposals.ready().map(Vec::len), Some(0));
+    assert_eq!(instance.brain_proposal_lists(), 1);
+}
+
 #[test]
 fn the_brain_is_not_handed_out_before_anyone_signs_in() {
     assert_eq!(app().brain().map(|_| ()), Err(MobileError::NotSignedIn));

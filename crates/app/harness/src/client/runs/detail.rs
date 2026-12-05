@@ -14,9 +14,12 @@ use std::sync::Arc;
 use parking_lot::Mutex;
 use systemprompt_identifiers::{ContextId, PhoneFeatureId};
 use systemprompt_models::agui::AgUiEvent;
-use systemprompt_models::sessions::{ClientControl, SessionCursor, SessionSummary};
+use systemprompt_models::sessions::{
+    ClientControl, ExecutionMode, SessionCursor, SessionDetail, SessionSummary, TurnIndex,
+};
 use systemprompt_traits::OwnedTask;
 
+use super::transcript::{Placement, Told, transcript_events};
 use crate::client::core::{
     ClientContext, Fault, FollowUpdate, Follower, NotAdmitted, ObservedEvent, Phase, StateCell,
     StreamEnd, StreamPhase, features, follow,
@@ -167,6 +170,7 @@ async fn reread(context: &ClientContext, cell: &StateCell<RunState>) {
     let context_id = cell.get().context_id;
     match context.phone().read_session(&context_id).await {
         Ok(detail) => cell.update(|state| {
+            fill_transcript(state, &detail);
             state.summary = Some(detail.summary);
             state.phase = Phase::Content;
         }),
@@ -181,6 +185,28 @@ async fn reread(context: &ClientContext, cell: &StateCell<RunState>) {
             });
         },
     }
+}
+
+fn fill_transcript(state: &mut RunState, detail: &SessionDetail) {
+    if detail.summary.mode != ExecutionMode::Remote
+        || state.stream != StreamPhase::Ended(StreamEnd::Finished)
+    {
+        return;
+    }
+    let finished = state
+        .events
+        .iter()
+        .rposition(|event| matches!(event.agui(), AgUiEvent::RunFinished { .. }));
+    let at = Placement {
+        seq: detail.cursor.unwrap_or_default(),
+        turn: finished.map_or_else(TurnIndex::default, |index| state.events[index].turn),
+    };
+    let transcript = transcript_events(&detail.messages, &Told::of(&state.events), at);
+    if transcript.is_empty() {
+        return;
+    }
+    let index = finished.unwrap_or(state.events.len());
+    state.events.splice(index..index, transcript);
 }
 
 fn apply(cell: &StateCell<RunState>, update: &FollowUpdate) {

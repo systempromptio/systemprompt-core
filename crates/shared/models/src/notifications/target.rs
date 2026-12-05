@@ -19,6 +19,7 @@ use super::subject::SubjectRef;
 
 pub const APPROVAL_SUBJECT: &str = "approval";
 pub const SESSION_SUBJECT: &str = "session";
+pub const SCHEDULE_SUBJECT: &str = "schedule";
 pub const DOCUMENT_SUBJECT: &str = "document";
 pub const NO_TARGET_ERROR_KEY: &str = "notification_has_no_target";
 

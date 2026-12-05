@@ -1,5 +1,9 @@
 //! Persists rejected gateway requests for audit.
 //!
+//! The rejection row is inserted and marked rejected through
+//! `retry_transaction_conflicts`, as an admission is, so a refusal whose write
+//! loses a rollup deadlock or serialization conflict still leaves its row.
+//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
@@ -10,6 +14,7 @@ use systemprompt_ai::repository::{
     AiRequestClientEvidenceRepository, AiRequestPayloadRepository, AiRequestRepository,
     UpsertPayloadParams,
 };
+use systemprompt_database::retry_transaction_conflicts;
 use systemprompt_identifiers::{AiRequestId, InstanceId};
 use systemprompt_models::origin::ClientEvidence;
 
@@ -96,15 +101,20 @@ async fn write_rejection_record(
     status: StatusCode,
     message: &str,
 ) {
-    if let Err(e) = repo.insert_with_id(ai_request_id, record).await {
+    let inserted = retry_transaction_conflicts("rejection audit insert", || {
+        repo.insert_with_id(ai_request_id, record)
+    })
+    .await;
+    if let Err(e) = inserted {
         tracing::warn!(error = %e, ai_request_id = %ai_request_id, "rejection audit: insert failed");
         return;
     }
     let err_msg = format!("HTTP {}: {message}", status.as_u16());
-    if let Err(e) = repo
-        .update_error(ai_request_id, RequestStatus::Rejected, &err_msg)
-        .await
-    {
+    let marked = retry_transaction_conflicts("rejection audit status", || {
+        repo.update_error(ai_request_id, RequestStatus::Rejected, &err_msg)
+    })
+    .await;
+    if let Err(e) = marked {
         tracing::warn!(error = %e, ai_request_id = %ai_request_id, "rejection audit: update_error failed");
     }
 }

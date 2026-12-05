@@ -1,34 +1,37 @@
 //! The overview and the declarations. An admin reads the store-wide kind
-//! health and recall totals; anyone else reads the health of the kinds they
-//! can see at least one fact of, their own recall totals and no proposal
-//! count. The declared kinds and topics are readable by every caller.
+//! health and recall totals; anyone else reads kind health counted over the
+//! facts they can see (status counts, review due and open disputes, read in
+//! visible pages up to `VISIBLE_SCAN` facts, with no store-wide recall usage
+//! per kind), their own recall totals and no proposal count. The declared
+//! kinds and topics are readable by every caller.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use chrono::{Duration, Utc};
+use chrono::{DateTime, Duration, Utc};
 use systemprompt_models::brain::views::{
     BrainOverview, KindFieldView, KindHealth, KindView, OverviewScope, StatusCounts, TopicView,
 };
+use systemprompt_models::brain::{BrainFact, FactStatus};
 
 use super::{BrainCaller, BrainService};
 use crate::error::BrainResult;
 use crate::models::FactFilter;
-use crate::repository::KindHealthRow;
+use crate::repository::{DisputeRepository, KindHealthRow};
 
 const RECENT_DAYS: i64 = 30;
+const VISIBLE_SCAN: usize = 10_000;
 
 impl BrainService {
     pub async fn overview(&self, caller: &BrainCaller) -> BrainResult<BrainOverview> {
         let declared = self.declared.load().await?;
-        let rows = self.repos.facts.list_kind_health().await?;
         let since = Utc::now() - Duration::days(RECENT_DAYS);
         let personal_facts = self.repos.facts.count_personal(&caller.user_id).await?;
         let admin = caller.is_admin();
         let rows = if admin {
-            rows
+            self.repos.facts.list_kind_health().await?
         } else {
-            self.kinds_seen(caller, rows).await?
+            self.visible_health(caller).await?
         };
         let recalls = self
             .repos
@@ -79,19 +82,32 @@ impl BrainService {
         })
     }
 
-    async fn kinds_seen(
-        &self,
-        caller: &BrainCaller,
-        rows: Vec<KindHealthRow>,
-    ) -> BrainResult<Vec<KindHealthRow>> {
-        let mut seen = Vec::with_capacity(rows.len());
-        for row in rows {
-            let filter = FactFilter::new().with_kind(row.kind.clone()).with_limit(1);
-            if !self.search(caller, &filter).await?.facts.is_empty() {
-                seen.push(row);
+    async fn visible_health(&self, caller: &BrainCaller) -> BrainResult<Vec<KindHealthRow>> {
+        let now = Utc::now();
+        let mut rows: Vec<KindHealthRow> = Vec::new();
+        let mut filter = FactFilter::new();
+        let mut read = 0;
+        loop {
+            let page = self.search(caller, &filter).await?;
+            read += page.facts.len();
+            for fact in &page.facts {
+                let open_disputes = if fact.status == FactStatus::Disputed {
+                    DisputeRepository::open_for_fact(self.repos.read_pool(), &fact.id)
+                        .await?
+                        .len()
+                } else {
+                    0
+                };
+                let open_disputes = i64::try_from(open_disputes).unwrap_or(i64::MAX);
+                count_fact(&mut rows, fact, now, open_disputes);
+            }
+            match page.next {
+                Some(next) if read < VISIBLE_SCAN => filter.after = Some(next),
+                _ => break,
             }
         }
-        Ok(seen)
+        rows.sort_by(|a, b| a.kind.as_str().cmp(b.kind.as_str()));
+        Ok(rows)
     }
 
     pub async fn kinds(&self) -> BrainResult<Vec<KindView>> {
@@ -131,4 +147,33 @@ impl BrainService {
             })
             .collect())
     }
+}
+
+fn count_fact(
+    rows: &mut Vec<KindHealthRow>,
+    fact: &BrainFact,
+    now: DateTime<Utc>,
+    open_disputes: i64,
+) {
+    let found = rows.iter().position(|row| row.kind == fact.kind);
+    let index = found.unwrap_or_else(|| {
+        rows.push(KindHealthRow {
+            kind: fact.kind.clone(),
+            counts: StatusCounts::default(),
+            review_due: 0,
+            injected: 0,
+            cited: 0,
+            corrected: 0,
+            cited_rate: None,
+            corrected_rate: None,
+            open_disputes: 0,
+        });
+        rows.len() - 1
+    });
+    let row = &mut rows[index];
+    row.counts.add(fact.status, 1);
+    if fact.status == FactStatus::Confirmed && fact.is_review_due(now) {
+        row.review_due += 1;
+    }
+    row.open_disputes += open_disputes;
 }

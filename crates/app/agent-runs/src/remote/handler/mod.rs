@@ -27,6 +27,7 @@ use super::pump::FIRST_TURN;
 use super::runtime::RemoteSessions;
 use super::targets::HeldTargets;
 use crate::approvals::ApprovalService;
+use crate::schedules::ScheduledSessionNotices;
 use crate::sessions::SessionService;
 
 mod launch;
@@ -55,6 +56,7 @@ pub struct RemoteRunParts {
     pub launcher: Option<DynRoleLauncher>,
     pub targets: HeldTargets,
     pub tasks: BackgroundTasks,
+    pub schedule_notices: Option<ScheduledSessionNotices>,
 }
 
 impl std::fmt::Debug for RemoteRunParts {
@@ -188,6 +190,10 @@ impl RemoteRunHandler {
                 held,
                 turn: FIRST_TURN,
                 release_on_turn_end: origin == StartOrigin::Route,
+                schedule: match &origin {
+                    StartOrigin::Schedule(schedule) => Some(schedule.clone()),
+                    StartOrigin::Route => None,
+                },
             },
             control,
         );

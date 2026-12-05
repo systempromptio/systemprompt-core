@@ -3,9 +3,9 @@
 //!
 //! A core default that reads one domain and serves another (the user-role
 //! audience resolver users owns, the document and issue visibilities and the
-//! document source access and content files owns, the held-call visibility
-//! agent runs owns) is provided by its owning
-//! member into the extension state as a `CoreSeam<dyn Trait, Kind>`. The
+//! document source access and content files owns, the held-call and
+//! schedule visibilities agent runs owns) is provided by its owning member
+//! into the extension state as a `CoreSeam<dyn Trait, Kind>`. The
 //! consuming member's slot reads it with `r.optional` and appends it after
 //! the contributed seams, so a disabled owner leaves the default absent and
 //! neither domain names the other. The kind marker keeps two defaults of one
@@ -88,6 +88,14 @@ impl CoreSeamKind for IssueVisibility {
 pub enum HeldCallVisibility {}
 
 impl CoreSeamKind for HeldCallVisibility {
+    const OWNER: &'static str = "agent_runs";
+}
+
+/// The schedule visibility the `agent_runs` member provides.
+#[derive(Debug, Clone, Copy)]
+pub enum ScheduleVisibility {}
+
+impl CoreSeamKind for ScheduleVisibility {
     const OWNER: &'static str = "agent_runs";
 }
 

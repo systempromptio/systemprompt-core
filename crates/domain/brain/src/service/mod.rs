@@ -2,7 +2,8 @@
 //!
 //! Entering a fact emits a `brain.fact.entered` event on its own
 //! transaction for the consumer to build. Every lifecycle action loads the
-//! fact, checks [`authority`] fail-closed, and changes it through
+//! fact under a row lock, so two actions on one fact run one after the other,
+//! checks [`authority`] fail-closed, and changes it through
 //! `FactRepository::apply` on one transaction, so each action is a
 //! revision row attributed to the caller. Proposals are only decided here;
 //! applying one is a separate step.
@@ -211,7 +212,7 @@ impl BrainService {
     }
 
     async fn fact_on(conn: &mut PgConnection, id: &BrainFactId) -> BrainResult<BrainFact> {
-        FactRepository::find_on(conn, id)
+        FactRepository::lock_on(conn, id)
             .await?
             .ok_or_else(|| BrainError::NotFound(id.clone()))
     }

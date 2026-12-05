@@ -39,11 +39,19 @@ use systemprompt_users::{UserRepository, UserRoleAudienceResolver};
 #[derive(Default)]
 pub(crate) struct Hidden {
     readers: Mutex<HashSet<UserId>>,
+    documents: Mutex<HashSet<String>>,
 }
 
 impl Hidden {
     pub(crate) fn hide_from(&self, reader: &UserId) {
         self.readers.lock().expect("lock").insert(reader.clone());
+    }
+
+    pub(crate) fn hide_document(&self, document: &DocumentId) {
+        self.documents
+            .lock()
+            .expect("lock")
+            .insert(document.as_str().to_owned());
     }
 }
 
@@ -55,10 +63,12 @@ impl ResourceVisibility for Hidden {
 
     async fn visible(
         &self,
-        _subject: &SubjectRef,
+        subject: &SubjectRef,
         reader: &UserId,
     ) -> Result<Visibility, VisibilityError> {
-        if self.readers.lock().expect("lock").contains(reader) {
+        let hidden_document = subject.kind == "document"
+            && self.documents.lock().expect("lock").contains(&subject.id);
+        if hidden_document || self.readers.lock().expect("lock").contains(reader) {
             Ok(Visibility::Hidden)
         } else {
             Ok(Visibility::Visible {

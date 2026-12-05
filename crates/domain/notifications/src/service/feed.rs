@@ -1,25 +1,35 @@
 //! The feed: pages, capped unread counts, seen and read state, and
-//! escalation. Reading a page writes nothing; a surface records what it
-//! showed through [`NotificationsService::seen`].
+//! escalation. A surface records what it showed through
+//! [`NotificationsService::seen`].
+//!
+//! Every row is re-checked against the visibility providers when read, so a
+//! reader who lost access to a subject stops seeing its row. A page reads on
+//! past hidden rows, at most `SCAN_PAGES` reads, and its cursor is the last
+//! row scanned, so keyset paging never revisits or skips a row; a page cut
+//! short by that bound still carries a cursor. A hidden unread row is
+//! withheld durably by closing it (`read_at`, no receipt, no event), so the
+//! capped unread count stays one indexed count of visible rows; computing an
+//! unread count first sweeps the unread rows, up to the cap, the same way.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 use systemprompt_identifiers::{NotificationId, UserId};
-use systemprompt_models::api::KeysetCursor;
 use systemprompt_models::notifications::{
     Attention, Escalate, FeedQuery, MarkRead, MarkReadOutcome, NOTIFICATION_ESCALATED,
     NOTIFICATION_READ, Notification, NotificationEscalatedPayload, NotificationPage,
     NotificationReadPayload, NotificationTarget, ReceiptState,
 };
 
-use systemprompt_traits::{EscalationDelivery, RepositoryError};
+use systemprompt_traits::EscalationDelivery;
 
 use super::NotificationsService;
 use crate::error::{NotificationsError, NotificationsResult};
 use crate::models::FeedFilter;
+use crate::pipeline::visibility::cursor_of;
 
 const MAX_PAGE: u32 = 100;
+const SCAN_PAGES: u32 = 4;
 
 impl NotificationsService {
     pub async fn feed(
@@ -28,27 +38,52 @@ impl NotificationsService {
         query: FeedQuery,
     ) -> NotificationsResult<NotificationPage> {
         let limit = query.limit.clamp(1, MAX_PAGE);
-        let notifications = self
-            .repos
-            .notifications
-            .list_feed(
-                user,
-                FeedFilter {
-                    since: query.since,
-                    limit: i64::from(limit),
-                    attention: query.attention,
-                    unread_only: query.unread_only,
-                },
-            )
-            .await?;
-        let full_page = u32::try_from(notifications.len()).is_ok_and(|len| len == limit);
-        let next_cursor = notifications
-            .last()
-            .filter(|_| full_page)
-            .map(|n| n.id.to_uuid().map(|id| KeysetCursor::new(n.created_at, id)))
-            .transpose()
-            .map_err(|source| RepositoryError::decode("notifications.id", source))?;
-        let (unread, unread_capped) = self.repos.notifications.unread_count(user).await?;
+        let mut notifications: Vec<Notification> = Vec::new();
+        let mut hidden_unread: Vec<NotificationId> = Vec::new();
+        let mut since = query.since;
+        let mut next_cursor = None;
+        for _ in 0..SCAN_PAGES {
+            let want = limit.saturating_sub(u32::try_from(notifications.len()).unwrap_or(limit));
+            let rows = self
+                .repos
+                .notifications
+                .list_feed(
+                    user,
+                    FeedFilter {
+                        since,
+                        limit: i64::from(want),
+                        attention: query.attention,
+                        unread_only: query.unread_only,
+                    },
+                )
+                .await?;
+            let exhausted = u32::try_from(rows.len()).is_ok_and(|len| len < want);
+            let last = rows.last().map(cursor_of).transpose()?;
+            let verdicts = self.pipeline.still_visible(user, &rows).await;
+            for (row, visible) in rows.into_iter().zip(verdicts) {
+                if visible {
+                    notifications.push(row);
+                } else if row.read_at.is_none() {
+                    hidden_unread.push(row.id);
+                }
+            }
+            if exhausted {
+                next_cursor = None;
+                break;
+            }
+            since = last;
+            next_cursor = last;
+            if u32::try_from(notifications.len()).is_ok_and(|len| len >= limit) {
+                break;
+            }
+        }
+        if !hidden_unread.is_empty() {
+            self.repos
+                .notifications
+                .mark_read(user, &hidden_unread)
+                .await?;
+        }
+        let (unread, unread_capped) = self.unread_state(user).await?;
         Ok(NotificationPage {
             notifications,
             next_cursor,
@@ -62,6 +97,7 @@ impl NotificationsService {
     }
 
     pub async fn unread_state(&self, user: &UserId) -> NotificationsResult<(i64, bool)> {
+        self.pipeline.withhold_hidden_unread(user).await?;
         Ok(self.repos.notifications.unread_count(user).await?)
     }
 
@@ -119,6 +155,13 @@ impl NotificationsService {
             .find_pooled(user, id)
             .await?
             .ok_or_else(|| NotificationsError::NotFound { id: id.clone() })?;
+        let visible = self
+            .pipeline
+            .still_visible(user, std::slice::from_ref(&notification))
+            .await;
+        if !visible.first().copied().unwrap_or(false) {
+            return Err(NotificationsError::NotFound { id: id.clone() });
+        }
         NotificationTarget::of(&notification.subjects)
             .ok_or_else(|| NotificationsError::NoTarget { id: id.clone() })
     }

@@ -2,19 +2,21 @@
 //!
 //! Each enabled server is projected with the endpoint synthesised from its
 //! name; the configured remote endpoint of an external server is never
-//! listed. A registry that cannot be read answers the fixed 5xx body with its
-//! cause logged, never an empty list.
+//! listed. An anonymous caller gets each enabled server's name, description
+//! and endpoint only ([`McpPublicServer`]); a caller who presented a
+//! credential gets the full entry. A registry that cannot be read answers
+//! the fixed 5xx body with its cause logged, never an empty list.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use axum::Json;
 use axum::extract::State;
 use axum::response::{IntoResponse, Response};
+use axum::{Extension, Json};
 use serde::{Deserialize, Serialize};
 use systemprompt_extension::router::ApiHttpError;
-use systemprompt_models::CollectionResponse;
 use systemprompt_models::modules::ApiPaths;
+use systemprompt_models::{CollectionResponse, RequestContext};
 use systemprompt_traits::McpServerInfo;
 
 use super::McpRegistryState;
@@ -56,15 +58,42 @@ impl From<McpServerInfo> for McpRegistryServer {
     }
 }
 
-pub async fn handle_mcp_registry(State(state): State<McpRegistryState>) -> Response {
-    match state.registry.list_enabled_servers().await {
-        Ok(servers) => Json(CollectionResponse::new(
-            servers
-                .into_iter()
-                .map(McpRegistryServer::from)
-                .collect::<Vec<_>>(),
-        ))
-        .into_response(),
-        Err(e) => ApiHttpError::internal("Failed to retrieve MCP registry", e).into_response(),
+/// The registry entry an anonymous caller sees: identity and endpoint only.
+#[derive(Debug, Serialize, Deserialize)]
+pub struct McpPublicServer {
+    pub name: String,
+    pub description: String,
+    pub endpoint: String,
+}
+
+impl From<McpServerInfo> for McpPublicServer {
+    fn from(server: McpServerInfo) -> Self {
+        Self {
+            endpoint: ApiPaths::mcp_server_endpoint(&server.name),
+            name: server.name,
+            description: server.description,
+        }
     }
+}
+
+pub async fn handle_mcp_registry(
+    Extension(req_ctx): Extension<RequestContext>,
+    State(state): State<McpRegistryState>,
+) -> Response {
+    let servers = match state.registry.list_enabled_servers().await {
+        Ok(servers) => servers,
+        Err(e) => {
+            return ApiHttpError::internal("Failed to retrieve MCP registry", e).into_response();
+        },
+    };
+    if req_ctx.is_anonymous() {
+        let public: Vec<McpPublicServer> = servers
+            .into_iter()
+            .filter(|server| server.enabled)
+            .map(McpPublicServer::from)
+            .collect();
+        return Json(CollectionResponse::new(public)).into_response();
+    }
+    let listed: Vec<McpRegistryServer> = servers.into_iter().map(McpRegistryServer::from).collect();
+    Json(CollectionResponse::new(listed)).into_response()
 }

@@ -8,7 +8,8 @@
 //! user owns is not found. A cadence is a cron expression in UTC ([`Cadence`]).
 //! [`SessionScheduleJob`] fires what is due once a minute; a schedule whose
 //! fires keep starting nothing is paused with `RepeatedFailure` until its owner
-//! resumes it.
+//! resumes it, and the owner is told of each failed fire and of the pause.
+//! A schedule names an agent its owner may run, checked at create and edit.
 //!
 //! A schedule is the instance's: it does not depend on a device being on,
 //! so it only ever starts `Remote` sessions.
@@ -18,17 +19,26 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+mod agents;
 mod cadence;
 mod convert;
 mod error;
+mod fire;
 mod job;
+mod notify;
 mod repository;
 mod rows;
 mod service;
 
+pub use agents::{ScheduleAgents, may_run};
 pub use cadence::Cadence;
 pub use error::{MAX_SCHEDULE_NAME_LEN, ScheduleError, ScheduleResult};
+pub use fire::{FirePass, MAX_CONSECUTIVE_FAILURES};
 pub use job::SessionScheduleJob;
+pub use notify::{
+    FailedFire, SCHEDULE_FAILED_KIND, SCHEDULE_PAUSED_KIND, ScheduleNotices, ScheduleVisibility,
+    ScheduledSessionNotices, failure_event,
+};
 pub use repository::ScheduleRepository;
 pub use rows::{FireRecord, ScheduleDefinition, ScheduleRow};
-pub use service::{FirePass, MAX_CONSECUTIVE_FAILURES, ScheduleService};
+pub use service::ScheduleService;

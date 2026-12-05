@@ -4,11 +4,15 @@
 //! The store's change feed and the engine's event feed are read together until
 //! the session is idle again; the store feed is then drained, so every write
 //! of the turn is on the stream before its outcome is read. A feed that lagged
-//! is reported, and after a lag on the engine's feed the requests still
-//! waiting are answered and the run status is read directly, so a dropped
-//! event cannot leave the run waiting. Under a control feed a permission
-//! request or a question is written and held until the feed answers it, and
-//! a request a chat tool puts on the desk is written as it arrives.
+//! is reported; after a lag on the store's feed, and before the session goes
+//! idle (seen as an event or read after a lag on the engine's feed), each
+//! text part still open is read again from the store so its missed tail is
+//! written before its end; after a lag on the engine's feed the requests
+//! still waiting are answered and the run status is read directly, so a
+//! dropped event cannot leave the run waiting. Under a control feed a
+//! permission request or a question is written and held until the feed
+//! answers it, and a request a chat tool puts on the desk is written as it
+//! arrives.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -24,7 +28,7 @@ use systemprompt_engine::run::{
     Engine, EngineError, EngineEvent, PromptInput, RunStatus, SessionFailure,
 };
 use systemprompt_engine::store::{Change, SessionId};
-use systemprompt_models::session::{Message, MessageWithParts};
+use systemprompt_models::session::{Message, MessagePage, MessageWithParts};
 use systemprompt_routines::proposals::{DeskEvent, ProposalDesk};
 use systemprompt_traits::CancellationToken;
 use tokio::sync::broadcast::error::{RecvError, TryRecvError};
@@ -163,6 +167,39 @@ impl<W: Write + Send> Pump<'_, W> {
             })
     }
 
+    fn resync_text(&mut self) -> Result<(), PumpError> {
+        let open = self.out.open_text();
+        if open.is_empty() {
+            return Ok(());
+        }
+        let messages = match self
+            .engine
+            .store()
+            .messages(&self.root, &MessagePage::all())
+        {
+            Ok(messages) => messages,
+            Err(error) => {
+                tracing::warn!(
+                    session = %self.root,
+                    %error,
+                    "the open text could not be read again from the store"
+                );
+                return Ok(());
+            },
+        };
+        let parts: Vec<_> = messages
+            .into_iter()
+            .flat_map(|entry| entry.parts)
+            .filter(|part| open.contains(&part.id))
+            .collect();
+        for part in parts {
+            self.emit(&RunEvent::Part {
+                part: Box::new(part),
+            })?;
+        }
+        Ok(())
+    }
+
     pub(crate) fn interrupt(&mut self, status: ExitStatus) {
         self.interrupted = Some(status);
         let running = self.engine.abort(&self.root);
@@ -189,10 +226,13 @@ impl<W: Write + Send> Pump<'_, W> {
                 }
                 RunEvent::of_change(change).map_or(Ok(()), |event| self.emit(&event))
             },
-            Err(RecvError::Lagged(missed)) => self.emit(&RunEvent::Lagged {
-                feed: Feed::Store,
-                missed,
-            }),
+            Err(RecvError::Lagged(missed)) => {
+                self.emit(&RunEvent::Lagged {
+                    feed: Feed::Store,
+                    missed,
+                })?;
+                self.resync_text()
+            },
             Err(RecvError::Closed) => Err(PumpError::Closed),
         }
     }
@@ -222,7 +262,11 @@ impl<W: Write + Send> Pump<'_, W> {
                 for ask in self.engine.pending_questions() {
                     self.question(&ask)?;
                 }
-                Ok(self.engine.status(&self.root) == RunStatus::Idle)
+                let idle = self.engine.status(&self.root) == RunStatus::Idle;
+                if idle {
+                    self.resync_text()?;
+                }
+                Ok(idle)
             },
             Err(RecvError::Closed) => Err(PumpError::Closed),
         }
@@ -237,6 +281,9 @@ impl<W: Write + Send> Pump<'_, W> {
             && session == &self.root
         {
             self.failure = Some(error.clone());
+        }
+        if idle {
+            self.resync_text()?;
         }
         if let Some(event) = RunEvent::of_engine(event) {
             self.emit(&event)?;

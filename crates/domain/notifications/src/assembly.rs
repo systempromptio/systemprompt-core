@@ -3,8 +3,9 @@
 //!
 //! After the contributed seams, the slot build appends the core defaults:
 //! the [`DefaultRouter`], the document and issue visibilities the `files`
-//! member provides, the held-call and session visibility the `agent_runs`
-//! member provides, the [`AguiChannel`] over the kernel's event router and the
+//! member provides, the held-call and session visibility and the schedule
+//! visibility the `agent_runs` member provides, the [`AguiChannel`] over the
+//! kernel's event router and the
 //! [`DefaultPublishPolicy`] over every audience resolver. After the AG-UI
 //! channel come the push channels `services/notifications/push.yaml`
 //! declares and the secret store holds a credential for; they need the
@@ -33,7 +34,9 @@ use systemprompt_extension::{
 };
 use systemprompt_manifest::profile::NotificationsProfile;
 use systemprompt_manifest::services::root::ActiveServicesRoot;
-use systemprompt_traits::core_seam::{DocumentVisibility, HeldCallVisibility, IssueVisibility};
+use systemprompt_traits::core_seam::{
+    DocumentVisibility, HeldCallVisibility, IssueVisibility, ScheduleVisibility,
+};
 use systemprompt_traits::{CoreSeam, SecretStore};
 
 use crate::channels::AguiChannel;
@@ -63,6 +66,9 @@ pub(crate) fn append_core_defaults(
     }
     if let Some(held) = r.optional::<CoreSeam<dyn ResourceVisibility, HeldCallVisibility>>() {
         seams.visibilities.push(held.seam());
+    }
+    if let Some(schedules) = r.optional::<CoreSeam<dyn ResourceVisibility, ScheduleVisibility>>() {
+        seams.visibilities.push(schedules.seam());
     }
     seams
         .channels

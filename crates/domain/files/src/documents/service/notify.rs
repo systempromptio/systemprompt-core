@@ -2,7 +2,8 @@
 //! the write that causes them.
 //!
 //! A mention (`document.comment.mentioned`) with the comment insert or edit, a
-//! share (`document.shared`) with the grant. Each write records exactly one
+//! share (`document.shared`) with the grant, one event for a shared folder
+//! and never one per document beneath it. Each write records exactly one
 //! event carrying every direct recipient with its attention; the event goes to
 //! the outbox through the injected sink on the write's own connection, so a
 //! sink failure rolls the write back: a comment or grant never commits
@@ -36,7 +37,7 @@ use systemprompt_models::notifications::{
 
 use super::DocumentService;
 use crate::documents::error::DocumentsError;
-use crate::documents::models::Document;
+use crate::documents::models::{Document, DocumentFolder};
 
 const EXCERPT_CHARS: usize = 280;
 
@@ -105,9 +106,38 @@ pub(super) struct MentionNotice<'a> {
     pub(super) occurred_at: DateTime<Utc>,
 }
 
+#[derive(Clone, Copy)]
+pub(super) enum ShareTarget<'a> {
+    Document(&'a Document),
+    Folder(&'a DocumentFolder),
+}
+
+impl ShareTarget<'_> {
+    fn subject(self) -> SubjectRef {
+        match self {
+            Self::Document(document) => SubjectRef::new("document", document.id.as_str()),
+            Self::Folder(folder) => SubjectRef::new("folder", folder.id.as_str()),
+        }
+    }
+
+    fn name_field(self) -> (&'static str, String) {
+        match self {
+            Self::Document(document) => ("document_name", document.name.clone()),
+            Self::Folder(folder) => ("folder_name", folder.name.clone()),
+        }
+    }
+
+    fn title(self, sharer: &str) -> String {
+        match self {
+            Self::Document(document) => format!("{sharer} shared {}", document.name),
+            Self::Folder(folder) => format!("{sharer} shared the folder {}", folder.name),
+        }
+    }
+}
+
 pub(super) struct ShareNotice<'a> {
     pub(super) who: &'a AuthenticatedUser,
-    pub(super) document: &'a Document,
+    pub(super) target: ShareTarget<'a>,
     pub(super) recipients: &'a [UserId],
     pub(super) level: AccessLevel,
     pub(super) subject_kind: &'a str,
@@ -183,36 +213,36 @@ impl DocumentService {
         conn: &mut PgConnection,
         notice: ShareNotice<'_>,
     ) -> Result<(), DocumentsError> {
+        let subject = notice.target.subject();
         if !self.notifications.is_available() {
             tracing::debug!(
-                document_id = %notice.document.id,
+                subject_kind = %subject.kind,
+                subject_id = %subject.id,
                 "Notifications unavailable; share not recorded"
             );
             return Ok(());
         }
+        if notice.recipients.is_empty() {
+            return Ok(());
+        }
         let kind = NotificationKind::new(NotificationKind::SHARED)?;
+        let (name_key, name) = notice.target.name_field();
         // JSON: the notification event's payload is its free-form contract field.
-        let payload = serde_json::json!({
-            "document_name": notice.document.name,
+        let mut payload = serde_json::json!({
             "level": notice.level,
             "subject_kind": notice.subject_kind,
             "subject_value": notice.subject_value,
             "message": notice.message,
             "shared_by": notice.who.username,
         });
-        if notice.recipients.is_empty() {
-            return Ok(());
-        }
+        payload[name_key] = serde_json::Value::String(name);
         let event = NotificationEvent::new(kind, notice.who.id.clone(), notice.occurred_at)
-            .with_subject(SubjectRef::new("document", notice.document.id.as_str()))
+            .with_subject(subject)
             .with_direct_recipients(notice.recipients.iter().map(|user| DirectRecipient {
                 user: user.clone(),
                 attention: None,
             }))
-            .with_title(format!(
-                "{} shared {}",
-                notice.who.username, notice.document.name
-            ))
+            .with_title(notice.target.title(&notice.who.username))
             .with_payload(payload);
         let event = match notice.message {
             Some(message) => event.with_body(message),

@@ -121,6 +121,8 @@ mod routes_remote_release;
 mod routes_remote_sessions;
 #[cfg(test)]
 mod routes_session_widenings;
+#[cfg(test)]
+mod session_schedule_agents;
 
 #[cfg(test)]
 mod routes_admin_keys;

@@ -4,10 +4,12 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+use std::sync::atomic::Ordering;
+
 use systemprompt_identifiers::BrainFactId;
 
 use super::Brain;
-use crate::client::screen::brain::{FactDetail, Load};
+use crate::client::screen::brain::{BrainFailure, FactDetail, Load};
 
 impl Brain {
     pub(super) async fn load(&self, more: bool) {
@@ -68,6 +70,11 @@ impl Brain {
     }
 
     pub(super) async fn load_proposals(&self) {
+        if self.proposals_refused.load(Ordering::Acquire) {
+            self.cell
+                .update(|state| state.proposals.proposals = Load::Ready(Vec::new()));
+            return;
+        }
         self.cell.update(|state| {
             if state.proposals.proposals.ready().is_none() {
                 state.proposals.proposals = Load::Loading;
@@ -79,6 +86,13 @@ impl Brain {
             .list_brain_proposals()
             .await
             .map_err(|error| self.failure(&error));
+        let proposals = match proposals {
+            Err(BrainFailure::Forbidden) => {
+                self.proposals_refused.store(true, Ordering::Release);
+                Ok(Vec::new())
+            },
+            other => other,
+        };
         self.cell
             .update(|state| state.proposals.proposals = Load::settle(proposals));
     }

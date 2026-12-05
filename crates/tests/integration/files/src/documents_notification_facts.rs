@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use systemprompt_files::DocumentsConfig;
 use systemprompt_files::documents::models::{CommentAnchor, GrantTarget};
-use systemprompt_files::documents::service::{CommentRequest, ShareRequest};
+use systemprompt_files::documents::service::{CommentRequest, NewFolderRequest, ShareRequest};
 use systemprompt_identifiers::{DocumentId, UserId};
 use systemprompt_models::auth::AuthenticatedUser;
 use systemprompt_models::documents::{AccessLevel, EditOp};
@@ -211,4 +211,76 @@ async fn a_share_fact_carries_a_title_and_the_sharers_message() {
         Some(note.as_str()),
         "body is the sharer's message"
     );
+}
+
+#[tokio::test]
+async fn a_folder_share_appends_one_fact_naming_the_folder() {
+    let h = harness_configured(
+        allow(),
+        GroupSource::new(&[]),
+        Arc::new(TempDir::new().expect("tempdir")),
+        RoleDirectory::default(),
+        DocumentsConfig::default(),
+    )
+    .await;
+    let owner = person("facts-folder-owner");
+    let recipient = person("facts-folder-recipient");
+    let folder = h
+        .service
+        .create_folder(
+            &owner,
+            NewFolderRequest {
+                parent: None,
+                name: unique("Shared folder"),
+            },
+            &trace(),
+        )
+        .await
+        .expect("folder");
+    for _ in 0..3 {
+        let mut request = create("blank-text", Some(&folder.id));
+        request.ops = vec![EditOp::SetText {
+            text: "inside\n".to_owned(),
+        }];
+        h.service
+            .create_from_template(&owner, request, &trace())
+            .await
+            .expect("create in folder");
+    }
+    let note = unique("facts-folder-note");
+    h.service
+        .share(
+            &owner,
+            ShareRequest {
+                target: GrantTarget::Folder(folder.id.clone()),
+                subject_kind: "user".to_owned(),
+                subject_value: recipient.id.as_str().to_owned(),
+                subject_display: None,
+                level: AccessLevel::View,
+                valid_until: None,
+                message: Some(note.clone()),
+                via_agent: None,
+            },
+            &trace(),
+        )
+        .await
+        .expect("share folder");
+
+    assert_eq!(
+        facts_naming(&note, NotificationKind::SHARED).await,
+        vec![1],
+        "one share fact for the folder, not one per document"
+    );
+    let facts = share_fact_text(&note).await;
+    let (title, body) = &facts[0];
+    let title = title.as_deref().unwrap_or_default();
+    assert!(
+        title.contains(&owner.username),
+        "title names the sharer: {title}"
+    );
+    assert!(
+        title.contains(&folder.name),
+        "title names the folder: {title}"
+    );
+    assert_eq!(body.as_deref(), Some(note.as_str()));
 }

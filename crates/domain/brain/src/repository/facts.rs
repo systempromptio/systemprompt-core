@@ -82,6 +82,22 @@ impl FactRepository {
         Ok(Self::load(executor, std::slice::from_ref(id)).await?.pop())
     }
 
+    pub async fn lock_on(
+        conn: &mut PgConnection,
+        id: &BrainFactId,
+    ) -> Result<Option<BrainFact>, RepositoryError> {
+        let locked = sqlx::query_scalar!(
+            r#"SELECT id AS "id: BrainFactId" FROM brain_facts WHERE id = $1 FOR UPDATE"#,
+            id as _,
+        )
+        .fetch_optional(&mut *conn)
+        .await?;
+        match locked {
+            Some(id) => Self::find_on(conn, &id).await,
+            None => Ok(None),
+        }
+    }
+
     pub async fn by_identity(
         conn: &mut PgConnection,
         kind: &FactKindId,

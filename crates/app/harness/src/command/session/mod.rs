@@ -36,12 +36,17 @@ use crate::command::exit::ExitStatus;
 
 /// What the projection remembers between lines.
 ///
-/// Each message's role, each open text part and how much of it was sent, and
-/// the tool parts already projected.
+/// Each message's role, each open text part and how many bytes of it were
+/// sent (always a character boundary, so a part read again from the store
+/// after a lag yields exactly its missing tail), the text parts already
+/// ended (a later write of one is not projected again, so a part read again
+/// after its end is never projected twice), and the tool parts already
+/// projected.
 #[derive(Debug, Default)]
 pub struct SessionProjection {
     roles: HashMap<systemprompt_identifiers::engine::MessageId, Role>,
     open: HashMap<PartId, usize>,
+    ended: HashSet<PartId>,
     tools: HashSet<PartId>,
     reasoning: HashMap<PartId, usize>,
     artifacts: HashSet<(ArtifactId, u32)>,

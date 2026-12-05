@@ -8,9 +8,9 @@ use systemprompt_models::auth::AuthenticatedUser;
 use systemprompt_models::documents::AccessLevel;
 
 use super::resolve::granted_ceiling;
-use super::service::DocumentAccessService;
+use super::service::{DocumentAccessService, no_document};
 use crate::documents::error::DocumentsError;
-use crate::documents::models::{Document, SubjectPairs};
+use crate::documents::models::{Document, DocumentFolder, SubjectPairs};
 
 pub(crate) const MAX_SUBJECT_MEMBERS: usize = 500;
 
@@ -108,6 +108,37 @@ impl DocumentAccessService {
             .zip(levels)
             .map(|(user, level)| {
                 if document.owner_user_id == *user {
+                    Some(AccessLevel::Own)
+                } else {
+                    level.map(granted_ceiling)
+                }
+            })
+            .collect())
+    }
+
+    pub async fn folder_levels_of(
+        &self,
+        folder: &DocumentFolder,
+        users: &[UserId],
+    ) -> Result<Vec<Option<AccessLevel>>, DocumentsError> {
+        let roles = self.directory.roles_of_many(users).await?;
+        let mut pairs = Vec::with_capacity(users.len());
+        for (user, roles) in users.iter().zip(roles) {
+            pairs.push(match roles {
+                Some(roles) => self.pairs_with_roles(user, &roles).await?,
+                None => SubjectPairs::default(),
+            });
+        }
+        let chain = self.folders.grant_chain(&folder.id).await?;
+        let levels = self
+            .grants
+            .effective_levels(&no_document(), &chain, &pairs)
+            .await?;
+        Ok(users
+            .iter()
+            .zip(levels)
+            .map(|(user, level)| {
+                if folder.owner_user_id == *user {
                     Some(AccessLevel::Own)
                 } else {
                     level.map(granted_ceiling)

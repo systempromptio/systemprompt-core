@@ -16,7 +16,10 @@
 //! their timeout job, the held-call and session visibility the notifications
 //! slot appends for the owner notice
 //! ([`HeldCallVisibility`](crate::approvals::HeldCallVisibility)),
-//! scheduled sessions ([`ScheduleService`]) and their fire job, and the
+//! scheduled sessions ([`ScheduleService`](crate::schedules::ScheduleService)),
+//! their fire job and the schedule visibility the notifications slot appends
+//! for a failed fire's notice
+//! ([`ScheduleVisibility`](crate::schedules::ScheduleVisibility)), and the
 //! `Remote` runtime ([`RemoteRunHandler`], [`RemoteSessions`] as the node's
 //! [`DynSessionRuntime`]). The `Remote` launcher is the composition's
 //! [`DynRoleLauncher`]; a node provided none refuses `Remote` starts.
@@ -66,7 +69,7 @@ use crate::remote::{
 use crate::repository::AgentRunRepository;
 use crate::retention::{AgentRunDirsCleanupJob, AgentRunRetention};
 use crate::runner::{AgentRunnerService, AgentRunnerSources, a2a_origin};
-use crate::schedules::{ScheduleRepository, ScheduleService, SessionScheduleJob};
+use crate::schedules::SessionScheduleJob;
 use crate::sessions::{DynSessionRuntime, SessionRepository, SessionService};
 
 #[derive(Debug, Clone, Copy, Default)]
@@ -103,6 +106,7 @@ impl Extension for AgentRunsExtension {
             })
             .provide(crate::provides::approval_service)
             .provide(crate::provides::held_call_visibility)
+            .provide(crate::provides::schedule_visibility)
             .provide_conferred(ConferralRow::HeldCallLedger, HeldCalls::provide)
             .provide_conferred(
                 ConferralRow::DriveHeldWrites,
@@ -268,15 +272,9 @@ fn remote_handler(c: &mut Contributions<'_>) {
                 launcher: r.optional::<DynRoleLauncher>(),
                 targets: crate::remote::HeldTargets::provide(r)?,
                 tasks: r.tasks().clone(),
+                schedule_notices: crate::provides::scheduled_session_notices(r)?,
             }))
         },
     )
-    .provide_after_governance(
-        |r: &Resolved<'_>| -> Result<ScheduleService, ProvideError> {
-            Ok(ScheduleService::new(
-                ScheduleRepository::new(&r.get::<DbPool>()?),
-                r.optional::<RemoteRunHandler>(),
-            ))
-        },
-    );
+    .provide_after_governance(crate::provides::schedule_service);
 }

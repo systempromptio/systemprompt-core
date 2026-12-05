@@ -222,6 +222,12 @@ impl<W: Write> EventWriter<W> {
         Ok(())
     }
 
+    pub fn open_text(&self) -> Vec<PartId> {
+        self.projection
+            .as_ref()
+            .map_or_else(Vec::new, SessionProjection::open_text)
+    }
+
     // JSON: a line a confined runtime wrote, relayed by its launcher as it was.
     pub fn emit_relayed(&mut self, line: &serde_json::Value) -> io::Result<()> {
         let line = serde_json::to_vec(line).map_err(io::Error::other)?;

@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use systemprompt_documents::mcp::{ShareHandler, ShareInput};
+use systemprompt_documents::mcp::{FolderHandler, FolderInput, ShareHandler, ShareInput};
 use systemprompt_extension::mcp::McpToolHandler;
 use systemprompt_extension::{ResourceVisibility, Visibility};
 use systemprompt_files::documents::DocumentVisibility;
@@ -112,4 +112,55 @@ async fn missing_documents_folders_and_unknown_comments_are_hidden() {
             "{subject:?}"
         );
     }
+}
+
+#[tokio::test]
+async fn a_shared_folder_is_visible_to_its_grantee_and_hidden_from_a_stranger() {
+    let r = rig(false).await;
+    let owner = registered("vis-folder-owner").await;
+    let grantee = registered("vis-folder-grantee").await;
+    let stranger = registered("vis-folder-stranger").await;
+    let ctx = ctx_for(Some(&owner));
+    let folder_input: FolderInput = serde_json::from_value(serde_json::json!({
+        "action": "create",
+        "name": format!("Shared-{}", uuid::Uuid::new_v4().simple()),
+    }))
+    .expect("folder input");
+    let (folder, _) = FolderHandler { tools: &r.tools }
+        .handle(folder_input, &ctx, &exec())
+        .await
+        .expect("folder");
+    ShareHandler { tools: &r.tools }
+        .handle(
+            ShareInput {
+                document_id: None,
+                folder_id: Some(folder.folder_id.clone()),
+                subject_kind: Some("user".to_owned()),
+                subject_value: Some(grantee.id.as_str().to_owned()),
+                level: Some(AccessLevel::View),
+                valid_until: None,
+                transfer_to: None,
+                revoke_all: false,
+                message: None,
+            },
+            &ctx,
+            &exec(),
+        )
+        .await
+        .expect("share folder");
+    let visibility = DocumentVisibility::new(
+        Arc::clone(r.runtime.access()),
+        Arc::clone(r.runtime.repositories()),
+    );
+    let subject = SubjectRef::new("folder", folder.folder_id.as_str());
+
+    assert_eq!(
+        visibility.visible(&subject, &grantee.id).await.unwrap(),
+        visible(false)
+    );
+    let readers = [owner.id.clone(), grantee.id.clone(), stranger.id.clone()];
+    assert_eq!(
+        visibility.visible_many(&subject, &readers).await.unwrap(),
+        vec![visible(true), visible(false), Visibility::Hidden]
+    );
 }

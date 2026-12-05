@@ -2,7 +2,9 @@
 //! open while channels run. One statement claims the rows under a
 //! [`DeliveryLease`] (a row another pass holds a live lease on is left to
 //! it); the receipts, failure history and unread counts are read on the
-//! pool; then each row is handed to every channel that delivers its
+//! pool, after each recipient's unread rows whose subject they can no
+//! longer see are closed, so a push badge counts only visible rows; then
+//! each row is handed to every channel that delivers its
 //! attention and has neither a `delivered` receipt nor a permanent failure
 //! for it, eight rows at a time, each channel call under the profile's
 //! channel timeout. Each row's outcome is then written in its own short
@@ -185,6 +187,9 @@ impl NotificationPipeline {
             .collect::<HashSet<_>>()
             .into_iter()
             .collect();
+        for recipient in &recipients {
+            self.withhold_hidden_unread(recipient).await?;
+        }
         let unread = repos
             .notifications
             .unread_counts(&recipients)

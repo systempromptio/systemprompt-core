@@ -6,8 +6,9 @@
 //! and `documents_create` lists its ops as a plain array. An id property
 //! (`*_id`, `*_revision`) with no `type` is a string: every id is one, so
 //! the schema leaves that type implied; every other string keeps it.
-//! A tool advertises no output schema and no `_meta`, since results arrive as
-//! summary text and untagged structured content.
+//! A tool advertises no `_meta` and an output schema holding only its
+//! declared artifact type, since results arrive as summary text and untagged
+//! structured content.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -17,7 +18,7 @@ use std::sync::Arc;
 
 use rmcp::model::Tool;
 use serde_json::{Map, Value as JsonValue, json};
-use systemprompt_extension::mcp::McpToolHandler;
+use systemprompt_extension::mcp::{McpToolHandler, declared_output_schema};
 
 use super::{
     AccessHandler, CommentHandler, CopyHandler, CreateHandler, DocumentsMcpTools, EditHandler,
@@ -186,7 +187,7 @@ fn plain_ops(mut tool: Tool) -> Tool {
 
 fn compact(mut tool: Tool) -> Tool {
     tool.input_schema = Arc::new(compact_input(&tool.input_schema));
-    tool.output_schema = None;
+    tool.output_schema = declared_output_schema(&tool);
     tool.meta = None;
     tool
 }

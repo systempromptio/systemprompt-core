@@ -2,9 +2,10 @@
 //!
 //! A document is visible to a reader who holds any level on it, with its
 //! excerpt only from `comment` up; a comment follows its document, and a
-//! deleted comment or trashed document is hidden. A folder is hidden: the
-//! access service decides folder levels only for the calling user, so no
-//! folder notification is shown to a reader it cannot vouch for. The files
+//! deleted comment or trashed document is hidden. A folder is visible the same
+//! way, by the level each reader holds on it (its owner, or a grant on it or
+//! on a folder above it that it inherits); a missing or trashed folder, or an
+//! id that is no folder id, is hidden. The files
 //! member provides it as the `CoreSeam<dyn ResourceVisibility,
 //! DocumentVisibility>` the notifications slot appends.
 //!
@@ -17,7 +18,7 @@ use super::repository::DocumentRepositories;
 use super::{DocumentAccessService, DocumentsError};
 use async_trait::async_trait;
 use systemprompt_extension::{ResourceVisibility, Visibility, VisibilityError};
-use systemprompt_identifiers::{DocumentCommentId, DocumentId, UserId};
+use systemprompt_identifiers::{DocumentCommentId, DocumentFolderId, DocumentId, UserId};
 use systemprompt_models::documents::AccessLevel;
 use systemprompt_models::notifications::SubjectRef;
 
@@ -82,6 +83,32 @@ impl DocumentVisibility {
         Ok(levels.into_iter().map(verdict).collect())
     }
 
+    async fn folders(
+        &self,
+        folder: &str,
+        readers: &[UserId],
+    ) -> Result<Vec<Visibility>, VisibilityError> {
+        let Ok(id) = DocumentFolderId::try_new(folder) else {
+            return Ok(vec![Visibility::Hidden; readers.len()]);
+        };
+        let found = self
+            .repos
+            .folders
+            .find(&id)
+            .await
+            .map_err(VisibilityError::from)?
+            .filter(|folder| folder.trashed_at.is_none());
+        let Some(folder) = found else {
+            return Ok(vec![Visibility::Hidden; readers.len()]);
+        };
+        let levels = self
+            .access
+            .folder_levels_of(&folder, readers)
+            .await
+            .map_err(|error| failed(FOLDER, error))?;
+        Ok(levels.into_iter().map(verdict).collect())
+    }
+
     async fn live_document_of(&self, comment: &str) -> Result<Option<DocumentId>, VisibilityError> {
         self.repos
             .comments
@@ -124,6 +151,11 @@ impl ResourceVisibility for DocumentVisibility {
                 Some(document) => self.document(&document, reader).await,
                 None => Ok(Visibility::Hidden),
             },
+            FOLDER => Ok(self
+                .folders(subject.id.as_str(), std::slice::from_ref(reader))
+                .await?
+                .pop()
+                .unwrap_or(Visibility::Hidden)),
             _ => Ok(Visibility::Hidden),
         }
     }
@@ -142,6 +174,7 @@ impl ResourceVisibility for DocumentVisibility {
                 Some(document) => self.documents(&document, readers).await,
                 None => Ok(vec![Visibility::Hidden; readers.len()]),
             },
+            FOLDER => self.folders(subject.id.as_str(), readers).await,
             _ => Ok(vec![Visibility::Hidden; readers.len()]),
         }
     }

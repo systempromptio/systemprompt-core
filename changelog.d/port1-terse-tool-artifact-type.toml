@@ -1,0 +1,24 @@
+[root]
+section = "Fixed"
+area = "Agent artifacts"
+text = "A documents or brain tool call in an agent turn no longer ends the request in an internal error: terse tools declare their artifact type in a minimal output schema, and a result whose tool declares no type is left out of the A2A artifacts."
+
+[[crate]]
+name = "systemprompt-extension"
+section = "Fixed"
+text = "`mcp::declared_output_schema` keeps only the `type` and `x-artifact-type` of a tool's output schema for a terse listing."
+
+[[crate]]
+name = "systemprompt-agent"
+section = "Fixed"
+text = "`ArtifactBuilder` skips a result whose tool declares no artifact type instead of failing the turn."
+
+[[crate]]
+name = "systemprompt-documents"
+section = "Fixed"
+text = "Listed document tools carry an output schema naming only their artifact type."
+
+[[crate]]
+name = "systemprompt-brain"
+section = "Fixed"
+text = "Listed brain tools carry an output schema naming only their artifact type."

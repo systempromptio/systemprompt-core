@@ -11,7 +11,8 @@
 use std::sync::Arc;
 
 use chrono::{DateTime, Utc};
-use sqlx::PgPool;
+use sqlx::pool::PoolConnection;
+use sqlx::{PgPool, Postgres};
 use systemprompt_database::DbPool;
 use systemprompt_identifiers::{AgentName, ScheduledJobId, UserId};
 
@@ -49,6 +50,10 @@ impl ScheduleRepository {
         Self {
             pool: db.write_pool(),
         }
+    }
+
+    pub(super) async fn connection(&self) -> ScheduleResult<PoolConnection<Postgres>> {
+        Ok(self.pool.acquire().await?)
     }
 
     pub async fn insert_schedule(

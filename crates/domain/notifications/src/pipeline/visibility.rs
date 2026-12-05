@@ -11,6 +11,12 @@
 //! the reader passed the stream's audience gate. A provider answering fewer
 //! verdicts than readers hides the subject from the unanswered readers.
 //!
+//! [`NotificationPipeline::still_visible`] asks the same providers again when
+//! a reader lists their feed, so a row whose subject the reader can no
+//! longer see (left the channel, share revoked) is not served. A row with no
+//! subjects passed its stream's audience gate at fan-out and stays visible;
+//! a provider error or timeout hides the row.
+//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
@@ -18,10 +24,85 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use systemprompt_extension::notifications::{ResourceVisibility, Visibility};
-use systemprompt_identifiers::UserId;
-use systemprompt_models::notifications::SubjectRef;
+use systemprompt_identifiers::{NotificationId, UserId};
+use systemprompt_models::api::KeysetCursor;
+use systemprompt_models::notifications::{Notification, SubjectRef};
+use systemprompt_traits::RepositoryError;
 
+use super::NotificationPipeline;
 use super::withheld::Withheld;
+use crate::error::NotificationsResult;
+use crate::models::FeedFilter;
+use crate::repository::UNREAD_CAP;
+
+const SWEEP_PAGE: u32 = 100;
+
+pub(crate) fn cursor_of(notification: &Notification) -> Result<KeysetCursor, RepositoryError> {
+    notification
+        .id
+        .to_uuid()
+        .map(|id| KeysetCursor::new(notification.created_at, id))
+        .map_err(|source| RepositoryError::decode("notifications.id", source))
+}
+
+impl NotificationPipeline {
+    pub async fn still_visible(&self, reader: &UserId, rows: &[Notification]) -> Vec<bool> {
+        let readers = [(reader.clone(), true)];
+        let timeout = self.members().timeout;
+        let mut verdicts = Vec::with_capacity(rows.len());
+        for row in rows {
+            if row.subjects.is_empty() {
+                verdicts.push(true);
+                continue;
+            }
+            let verdict =
+                check_many(&self.parts.visibilities, &row.subjects, &readers, timeout).await;
+            verdicts.push(verdict.first().is_some_and(Result::is_ok));
+        }
+        verdicts
+    }
+
+    pub async fn withhold_hidden_unread(&self, user: &UserId) -> NotificationsResult<()> {
+        let mut since = None;
+        let mut scanned: i64 = 0;
+        loop {
+            let rows = self
+                .parts
+                .repos
+                .notifications
+                .list_feed(
+                    user,
+                    FeedFilter {
+                        since,
+                        limit: i64::from(SWEEP_PAGE),
+                        attention: None,
+                        unread_only: true,
+                    },
+                )
+                .await?;
+            let read = rows.len();
+            since = rows.last().map(cursor_of).transpose()?;
+            let verdicts = self.still_visible(user, &rows).await;
+            let hidden: Vec<NotificationId> = rows
+                .into_iter()
+                .zip(verdicts)
+                .filter(|(_, visible)| !visible)
+                .map(|(row, _)| row.id)
+                .collect();
+            if !hidden.is_empty() {
+                self.parts
+                    .repos
+                    .notifications
+                    .mark_read(user, &hidden)
+                    .await?;
+            }
+            scanned += i64::try_from(read).unwrap_or(i64::MAX);
+            if u32::try_from(read).is_ok_and(|len| len < SWEEP_PAGE) || scanned > UNREAD_CAP {
+                return Ok(());
+            }
+        }
+    }
+}
 
 #[must_use]
 pub fn has_provider(providers: &[Arc<dyn ResourceVisibility>], kind: &str) -> bool {

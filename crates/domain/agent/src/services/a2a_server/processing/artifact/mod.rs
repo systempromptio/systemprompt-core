@@ -2,11 +2,15 @@
 //!
 //! [`ArtifactBuilder`] pairs each tool call with its structured result and
 //! transforms it into an A2A artifact via [`McpToA2aTransformer`], skipping
-//! results without structured content.
+//! results without structured content and results whose tool declares no
+//! artifact type (a terse tool advertises no output schema and sends its
+//! output untagged; its artifact is stored by the tool server already, so
+//! the turn goes on without an A2A copy instead of failing).
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+use crate::error::ArtifactError;
 use crate::services::shared::{AgentServiceError, Result};
 use systemprompt_identifiers::{ContextId, McpToolName, TaskId};
 use systemprompt_models::{CallToolResult, McpTool, ToolCall};
@@ -69,7 +73,7 @@ impl ArtifactBuilder {
                 })?;
                 let output_schema = self.get_output_schema(&tool_name);
 
-                let mut artifact = McpToA2aTransformer::transform(
+                let transformed = McpToA2aTransformer::transform(
                     &crate::services::mcp::artifact_transformer::TransformParams {
                         tool_name: &tool_name,
                         tool_result: result,
@@ -78,13 +82,23 @@ impl ArtifactBuilder {
                         task_id: &self.task_id,
                         tool_arguments: Some(&tool_call.arguments),
                     },
-                )
-                .map_err(|e| {
-                    AgentServiceError::operation(
-                        format!("Tool '{}' artifact transform failed", tool_call.name),
-                        e,
-                    )
-                })?;
+                );
+                let mut artifact = match transformed {
+                    Ok(artifact) => artifact,
+                    Err(ArtifactError::MissingArtifactType { .. }) => {
+                        tracing::debug!(
+                            tool = %tool_name,
+                            "tool declares no artifact type; no A2A artifact for its result"
+                        );
+                        continue;
+                    },
+                    Err(e) => {
+                        return Err(AgentServiceError::operation(
+                            format!("Tool '{}' artifact transform failed", tool_call.name),
+                            e,
+                        ));
+                    },
+                };
 
                 artifact.metadata = artifact.metadata.with_execution_index(index);
 

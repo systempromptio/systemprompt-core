@@ -32,7 +32,7 @@ pub use execution::{
     DynToolExecution, DynToolExecutions, ToolExecution, ToolExecutions, ToolOutput, ToolRun,
     execute,
 };
-pub use handler::{McpToolHandler, object_input_schema};
+pub use handler::{McpToolHandler, declared_output_schema, object_input_schema};
 pub use recorder::{McpAccessEvent, McpAccessOutcome, McpAccessRecorder, SharedMcpAccessRecorder};
 pub use recorders::{AccessRecorderSlot, AccessRecorderSlotBuilder, AccessRecorders};
 pub use schema::McpOutputSchema;

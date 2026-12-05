@@ -33,6 +33,7 @@ use super::{refuse_as, session};
 use crate::state::{InstanceState, lock};
 
 const DISABLED_KEY: &str = "brain_disabled";
+const FORBIDDEN_KEY: &str = "brain_forbidden";
 const NOT_FOUND_KEY: &str = "proposal_not_found";
 const DECIDED_KEY: &str = "proposal_decided";
 const APPROVE: &str = "approve";
@@ -44,12 +45,16 @@ const STATEMENT_FIELD: &str = "statement";
 const SCRIPTED_IMPORTANCE: f64 = 0.5;
 const DEFAULT_PAGE: usize = 100;
 
-/// The brain as this instance holds it: on or off, and its proposals.
+/// The brain as this instance holds it: on or off, its proposals, whether
+/// listing them is refused as it is for a person who is not an admin, and how
+/// many times they were listed.
 #[derive(Debug, Clone)]
 pub(crate) struct BrainStore {
     pub(crate) enabled: bool,
     pub(crate) proposals: Vec<BrainProposal>,
     pub(crate) facts: Vec<BrainFact>,
+    pub(crate) proposals_forbidden: bool,
+    pub(crate) proposal_lists: usize,
 }
 
 impl Default for BrainStore {
@@ -58,6 +63,8 @@ impl Default for BrainStore {
             enabled: true,
             proposals: Vec::new(),
             facts: Vec::new(),
+            proposals_forbidden: false,
+            proposal_lists: 0,
         }
     }
 }
@@ -351,12 +358,23 @@ pub(crate) async fn proposals(
     if let Err(refused) = open(&state, &headers) {
         return refused;
     }
-    let pending: Vec<BrainProposal> = lock(&state.brain)
+    let mut brain = lock(&state.brain);
+    brain.proposal_lists += 1;
+    if brain.proposals_forbidden {
+        drop(brain);
+        return refuse_as(
+            StatusCode::FORBIDDEN,
+            Some(FORBIDDEN_KEY),
+            "brain action refused: only an admin may decide a proposal",
+        );
+    }
+    let pending: Vec<BrainProposal> = brain
         .proposals
         .iter()
         .filter(|p| p.status == ProposalStatus::Open)
         .cloned()
         .collect();
+    drop(brain);
     Json(pending).into_response()
 }
 

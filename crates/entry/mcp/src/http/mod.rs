@@ -9,8 +9,9 @@
 //! `GET /api/v1/mcp/registry` lists the enabled MCP servers with the endpoint
 //! a client connects to, behind the public gate with a public request
 //! context, under the `mcp_registry` rate-limit scope and budget with the
-//! default body limit, in the MCP-and-stream role group. The handler reads the
-//! MCP server registry the `mcp` member provides
+//! default body limit, in the MCP-and-stream role group; an anonymous caller
+//! sees each server's name, description and endpoint only. The handler
+//! reads the MCP server registry the `mcp` member provides
 //! (`Arc<dyn McpRegistryProvider>`).
 //!
 //! The base is nested in the kernel's `/api/v1/mcp` namespace, where the MCP
@@ -40,7 +41,7 @@ use systemprompt_mcp::repository::ToolUsageRepository;
 use systemprompt_traits::McpRegistryProvider;
 
 pub use executions::{ExecutionsState, ToolExecutionResponse, executions_router};
-pub use registry::{McpRegistryServer, handle_mcp_registry};
+pub use registry::{McpPublicServer, McpRegistryServer, handle_mcp_registry};
 
 const SPEC: RouteSpec = RouteSpec::new(
     AuthzPolicy::public(),

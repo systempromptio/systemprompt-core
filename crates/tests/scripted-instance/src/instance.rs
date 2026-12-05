@@ -96,6 +96,14 @@ impl ScriptedInstanceBuilder {
         self
     }
 
+    /// The signed-in person is not an admin: listing the proposals answers
+    /// 403 `brain_forbidden`, as the instance does for such a person.
+    #[must_use]
+    pub fn brain_proposals_forbidden(mut self) -> Self {
+        self.brain.proposals_forbidden = true;
+        self
+    }
+
     /// A fact the brain holds from the start, as a person entered it: it is
     /// listed as proposed, owned by the scripted user as that user stands
     /// when this is called.
@@ -537,6 +545,11 @@ impl ScriptedInstance {
     /// Every proposal the brain holds, decided ones included.
     pub fn brain_proposals(&self) -> Vec<BrainProposal> {
         lock(&self.state.brain).proposals.clone()
+    }
+
+    /// How many times a client listed the proposals.
+    pub fn brain_proposal_lists(&self) -> usize {
+        lock(&self.state.brain).proposal_lists
     }
 
     /// The origin the instance names itself by: the public origin when one

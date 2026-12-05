@@ -37,6 +37,24 @@ async fn the_tool_list_stays_under_its_documented_budget() {
 }
 
 #[tokio::test]
+async fn every_tool_declares_its_artifact_type_and_nothing_more() {
+    let h = harness().await;
+    for tool in h.tools.list_tools() {
+        let output = tool.output_schema.as_ref().expect("declared output type");
+        assert_eq!(output.len(), 2, "{} output schema is terse", tool.name);
+        assert_eq!(output.get("type").and_then(|t| t.as_str()), Some("object"));
+        assert!(
+            output
+                .get("x-artifact-type")
+                .and_then(|t| t.as_str())
+                .is_some_and(|t| !t.is_empty()),
+            "{} declares its artifact type",
+            tool.name
+        );
+    }
+}
+
+#[tokio::test]
 async fn every_input_schema_is_an_object() {
     let h = harness().await;
     for tool in h.tools.list_tools() {

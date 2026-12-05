@@ -42,7 +42,7 @@ use systemprompt_models::notifications::{AudienceSubject, SubjectRef};
 use systemprompt_provider_contracts::Dependencies;
 use systemprompt_traits::core_seam::{
     DocumentSourceAccess, DocumentSourceContent, DocumentVisibility, HeldCallVisibility,
-    IssueVisibility, RoleAudience,
+    IssueVisibility, RoleAudience, ScheduleVisibility,
 };
 use systemprompt_traits::{CoreSeam, DynSessionTelemetry};
 
@@ -561,6 +561,13 @@ fn the_owning_members_provide_the_core_seams() {
     ] {
         assert_eq!(provider_of(ty), ["files"]);
     }
+    assert_eq!(
+        provider_of(TypeId::of::<
+            CoreSeam<dyn ResourceVisibility, ScheduleVisibility>,
+        >()),
+        ["agent_runs"],
+        "a failed fire's notice is about a schedule, so its visibility has a provider"
+    );
     assert!(
         provider_of(TypeId::of::<CoreSeam<dyn ResourceVisibility, RoleAudience>>()).is_empty(),
         "negative control: a kind nobody provides has no provider"

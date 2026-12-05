@@ -155,3 +155,39 @@ async fn an_upheld_dispute_retires_the_fact() {
     );
     h.finish().await;
 }
+
+#[tokio::test]
+async fn a_confirm_waiting_on_a_dispute_in_flight_is_refused_once_it_lands() {
+    let h = Harness::new("brain_lifecycle_confirm_race").await;
+    let (owner, fact) = captured(&h, "acme").await;
+    let mut holder = h.pg.begin().await.expect("begin");
+    sqlx::query("SELECT id FROM brain_facts WHERE id = $1 FOR UPDATE")
+        .bind(fact.id.as_str())
+        .execute(&mut *holder)
+        .await
+        .expect("hold the fact row");
+
+    let service = h.service.clone();
+    let caller = Harness::caller(&owner, &[]);
+    let id = fact.id.clone();
+    let confirm = tokio::spawn(async move { service.confirm(&caller, &id).await });
+    tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+    assert!(!confirm.is_finished(), "the confirm waits on the row lock");
+    sqlx::query("UPDATE brain_facts SET status = 'disputed' WHERE id = $1")
+        .bind(fact.id.as_str())
+        .execute(&mut *holder)
+        .await
+        .expect("dispute in flight");
+    holder.commit().await.expect("commit");
+
+    let refused = confirm
+        .await
+        .expect("join")
+        .expect_err("a confirm that lands after a dispute is refused");
+    assert!(
+        matches!(refused, BrainError::Conflict { .. }),
+        "conflict: {refused:?}"
+    );
+    assert_eq!(h.fact(&fact.id).await.status, FactStatus::Disputed);
+    h.finish().await;
+}

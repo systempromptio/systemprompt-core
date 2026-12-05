@@ -81,6 +81,10 @@ mod runner_hooks;
 #[cfg(test)]
 mod runner_marks;
 #[cfg(test)]
+mod schedules_agents;
+#[cfg(test)]
+mod schedules_notify;
+#[cfg(test)]
 mod sessions_ingest;
 #[cfg(test)]
 mod task_link;

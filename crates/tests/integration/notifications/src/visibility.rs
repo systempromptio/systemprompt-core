@@ -6,7 +6,7 @@ use systemprompt_extension::notifications::{ResourceVisibility, Visibility, Visi
 use systemprompt_identifiers::{DocumentId, UserId};
 use systemprompt_manifest::profile::NotificationsProfile;
 use systemprompt_models::notifications::{
-    AudienceSubject, NotificationEvent, SubjectRef, SubscriptionDecl, SubscriptionTarget,
+    AudienceSubject, FeedQuery, NotificationEvent, SubjectRef, SubscriptionDecl, SubscriptionTarget,
 };
 use systemprompt_notifications::NotificationsError;
 
@@ -35,6 +35,77 @@ async fn a_reader_who_cannot_see_the_document_is_withheld_and_recorded() {
         )
         .await,
         1
+    );
+    h.finish().await;
+}
+
+#[tokio::test]
+async fn a_reader_who_loses_sight_of_the_subject_no_longer_reads_its_row() {
+    let h = Harness::new("notif_reread").await;
+    let author = h.user("author", &[]).await;
+    let reader = h.user("reader", &[]).await;
+    for _ in 0..3 {
+        let (event, _) = mention(&author, &reader, &DocumentId::generate(), Utc::now());
+        h.emit(&event).await;
+    }
+    h.drain().await;
+    let before = h
+        .service
+        .feed(&reader, FeedQuery::default())
+        .await
+        .expect("feed");
+    assert_eq!(before.notifications.len(), 3);
+    assert_eq!(before.unread, 3);
+    let id = before.notifications[0].id.clone();
+
+    h.hidden.hide_from(&reader);
+
+    assert_eq!(h.service.unread_count(&reader).await.expect("count"), 0);
+    let page = h
+        .service
+        .feed(
+            &reader,
+            FeedQuery {
+                limit: 1,
+                ..FeedQuery::default()
+            },
+        )
+        .await
+        .expect("feed");
+    assert!(page.notifications.is_empty(), "hidden rows are not served");
+    assert_eq!(page.unread, 0, "hidden rows are not counted");
+    assert!(
+        page.next_cursor.is_none(),
+        "the scan read past every hidden row"
+    );
+    assert!(matches!(
+        h.service.target(&reader, &id).await,
+        Err(NotificationsError::NotFound { .. })
+    ));
+    h.finish().await;
+}
+
+#[tokio::test]
+async fn a_push_badge_does_not_count_a_row_the_reader_can_no_longer_see() {
+    let h = Harness::new("notif_badge").await;
+    let author = h.user("author", &[]).await;
+    let reader = h.user("reader", &[]).await;
+    let revoked = DocumentId::generate();
+    let (first, _) = mention(&author, &reader, &revoked, Utc::now());
+    h.emit(&first).await;
+    h.drain().await;
+
+    h.hidden.hide_document(&revoked);
+    let (second, _) = mention(&author, &reader, &DocumentId::generate(), Utc::now());
+    h.emit(&second).await;
+    h.drain().await;
+
+    let deliveries = h.channel.deliveries();
+    assert_eq!(deliveries.len(), 2);
+    assert_eq!(deliveries[1].1, reader);
+    assert_eq!(
+        deliveries[1].2, 1,
+        "the badge counts only the visible unread row"
     );
     h.finish().await;
 }

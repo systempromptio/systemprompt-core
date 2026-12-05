@@ -1,5 +1,10 @@
 //! Agent-card listing endpoints with default-first ordering.
 //!
+//! The listing is public. An anonymous caller gets each card with its agent
+//! identity extension only: the system instructions, the runtime status
+//! (process id and port) and the MCP server list are kept for a caller who
+//! presented a credential.
+//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
@@ -8,6 +13,7 @@ use axum::response::IntoResponse;
 use axum::{Extension, Json};
 use systemprompt_database::ServiceRepository;
 use systemprompt_identifiers::ServiceName;
+use systemprompt_models::a2a::AGENT_IDENTITY_URI;
 use systemprompt_models::{CollectionResponse, RequestContext};
 
 use systemprompt_agent::models::a2a::{AgentCard, AgentExtension, McpServerMetadata};
@@ -17,7 +23,7 @@ use systemprompt_manifest::AgentConfig;
 use super::AgentRegistryState;
 
 pub async fn handle_agent_registry(
-    Extension(_req_ctx): Extension<RequestContext>,
+    Extension(req_ctx): Extension<RequestContext>,
     State(state): State<AgentRegistryState>,
 ) -> impl IntoResponse {
     let registry = AgentRegistry::new(&state.services);
@@ -26,6 +32,9 @@ pub async fn handle_agent_registry(
     let agents = registry.list_agents();
     let mut agent_cards = build_agent_cards(&registry, &state.service_table, site, agents).await;
     sort_default_first(&mut agent_cards);
+    if req_ctx.is_anonymous() {
+        agent_cards.iter_mut().for_each(trim_for_anonymous);
+    }
     Json(CollectionResponse::new(agent_cards)).into_response()
 }
 
@@ -81,6 +90,12 @@ fn is_default_card(card: &AgentCard) -> bool {
         .and_then(|p| p.get("default"))
         .and_then(serde_json::Value::as_bool)
         .unwrap_or(false)
+}
+
+fn trim_for_anonymous(card: &mut AgentCard) {
+    if let Some(extensions) = card.capabilities.extensions.as_mut() {
+        extensions.retain(|extension| extension.uri == AGENT_IDENTITY_URI);
+    }
 }
 
 fn sort_default_first(agent_cards: &mut [AgentCard]) {
