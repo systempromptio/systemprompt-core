@@ -1,0 +1,14 @@
+[root]
+section = "Added"
+area = "Chat"
+text = "A chat conversation chooses the model its Remote session starts on: the harness `ConversationAction::Model` and the mobile `ChatConversation::set_model` set it, the conversation's snapshot reports it, and the session's start carries it."
+
+[[crate]]
+name = "systemprompt-harness"
+section = "Breaking"
+text = "`ConversationState` gains `model: Option<ModelId>` and `ConversationAction` gains `Model(Option<ModelId>)`; a struct literal names the field and an exhaustive match handles the variant. The model goes on the session's start only."
+
+[[crate]]
+name = "systemprompt-mobile"
+section = "Breaking"
+text = "`ChatConversation::set_model(model: Option<ModelId>)` is added and the `ConversationSnapshot` record gains `model: Option<ModelId>`. A phone app regenerates its bindings."
