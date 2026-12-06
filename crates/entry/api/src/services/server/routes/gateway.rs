@@ -24,7 +24,7 @@ use systemprompt_models::auth::DynRequestAuthenticator;
 use systemprompt_models::modules::ApiPaths;
 
 use super::RouteMountError;
-use super::protocol::{Composed, MountCtx};
+use super::mount_ctx::{Composed, MountCtx};
 use crate::routes::gateway::registered::admitted_gateway_routes;
 use crate::services::middleware::{MountLayers, place, protect, role_gateway_gate};
 

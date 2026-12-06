@@ -17,6 +17,11 @@
 //! download. A restart is honoured only when the caller asks for it and the
 //! composition changed.
 //!
+//! Both operations answer over HTTP through one mapping
+//! ([`IntoApiError`] for [`ServicesRefreshError`]): a refused concurrent
+//! refresh is `409`, a source that does not resolve is the bundle failure's
+//! own status ([`bundle_api_error`]), anything else is `500`.
+//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
@@ -26,8 +31,10 @@ mod views;
 use std::sync::Arc;
 
 use systemprompt_database::DbPool;
+use systemprompt_extension::router::IntoApiError;
 use systemprompt_identifiers::UserId;
 use systemprompt_loader::{BootContext, BundleError, ConfigLoadError};
+use systemprompt_models::api::ApiError;
 use systemprompt_provider_contracts::Dependencies;
 use systemprompt_traits::{BackgroundTasks, CacheEpochs, DynInventoryPublisher};
 
@@ -69,6 +76,36 @@ pub enum ServicesRefreshError {
     RecomposedConfig(#[source] ConfigLoadError),
     #[error("services reconcile failed")]
     Reconcile(#[source] RuntimeError),
+}
+
+impl IntoApiError for ServicesRefreshError {
+    fn into_api_error(self) -> ApiError {
+        match self {
+            Self::Busy => ApiError::conflict("a services refresh is already running"),
+            Self::Resolve(source) | Self::Refusals(source) => bundle_api_error(source),
+            Self::RecomposedConfig(_) => {
+                ApiError::internal("Recomposed services config is invalid", self)
+            },
+            Self::Reconcile(_) => ApiError::internal("Services reconcile failed", self),
+        }
+    }
+}
+
+#[must_use]
+pub fn bundle_api_error(err: BundleError) -> ApiError {
+    match err {
+        e @ BundleError::Auth { .. } => ApiError::forbidden(e.to_string()),
+        e @ (BundleError::Verify(_)
+        | BundleError::Ownership { .. }
+        | BundleError::FileCollision { .. }
+        | BundleError::Policy { .. }
+        | BundleError::TooLarge { .. }) => ApiError::bad_request(e.to_string()),
+        e @ BundleError::SourceMissing { .. } => ApiError::not_found(e.to_string()),
+        e @ BundleError::NoSharedComposition { .. } => ApiError::conflict(e.to_string()),
+        e @ (BundleError::Fetch { .. } | BundleError::Extract { .. } | BundleError::Io(_)) => {
+            ApiError::internal("Services bundle operation failed", e)
+        },
+    }
 }
 
 /// The sealed services-bundle operation: refresh and status, over values its

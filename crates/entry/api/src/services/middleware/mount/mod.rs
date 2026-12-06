@@ -38,7 +38,8 @@
 //! window or protection layer the server has no primitive for, is refused
 //! with a typed [`MountError`] at boot. A body limit above
 //! [`DEFAULT_BODY_LIMIT_BYTES`] mounts only at the base and with the limit of
-//! the kernel's body-limit privileged shape (the agent proxy); a member
+//! a body-limit privileged shape of the reservation table (`agent-http`'s
+//! agent proxy); a member
 //! route's own byte limit, core or install, is governed instead by
 //! [`MountLayers::body_ceiling`] (the profile's `server.max_route_body_bytes`)
 //! in the enumerating mount.
@@ -85,7 +86,7 @@ pub use site_fallback::{
 use std::sync::Arc;
 
 use axum::Router;
-use systemprompt_extension::reserved::{KERNEL_SHAPES, Reservations, WEB_ROOT_BASE_PATH};
+use systemprompt_extension::reserved::{Reservations, WEB_ROOT_BASE_PATH};
 use systemprompt_extension::router::{Allowance, BaseRef, BodyLimit};
 use systemprompt_extension::{ContextKind, RouteGroup, RouteProtection};
 use systemprompt_manifest::profile::UiSessionConfig;
@@ -132,7 +133,7 @@ pub fn protect(
     layers: &MountLayers,
     base_path: &'static str,
 ) -> Result<Router, MountError> {
-    check_body_limit(protection, base_path)?;
+    check_body_limit(protection, layers.reservations, base_path)?;
     protect_layered(router, protection, layers, base_path)
 }
 
@@ -169,7 +170,7 @@ pub fn protect_root_fallback(
     group: RouteGroup,
 ) -> Result<RootFallback, MountError> {
     check_coherence(protection, WEB_ROOT_BASE_PATH)?;
-    check_body_limit(protection, WEB_ROOT_BASE_PATH)?;
+    check_body_limit(protection, layers.reservations, WEB_ROOT_BASE_PATH)?;
     let router = apply(
         router,
         protection,
@@ -230,11 +231,13 @@ fn check_coherence(
 
 fn check_body_limit(
     protection: &RouteProtection,
+    reservations: Reservations,
     base_path: &'static str,
 ) -> Result<(), MountError> {
     match protection.body_limit {
         Some(declared)
-            if declared > DEFAULT_BODY_LIMIT_BYTES && !admits_body_limit(base_path, declared) =>
+            if declared > DEFAULT_BODY_LIMIT_BYTES
+                && !admits_body_limit(reservations, base_path, declared) =>
         {
             Err(MountError::UnlistedBodyExemption {
                 base_path,
@@ -245,8 +248,8 @@ fn check_body_limit(
     }
 }
 
-fn admits_body_limit(base_path: &str, declared: usize) -> bool {
-    KERNEL_SHAPES.iter().any(|entry| {
+fn admits_body_limit(reservations: Reservations, base_path: &str, declared: usize) -> bool {
+    reservations.shapes().any(|entry| {
         entry.allowance == Allowance::BodyLimit
             && entry.shape.limits.body == BodyLimit::Agent
             && matches!(entry.base, BaseRef::Path(base) if base.path() == base_path)

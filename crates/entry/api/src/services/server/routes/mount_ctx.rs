@@ -1,28 +1,20 @@
-//! Protocol-surface route mounting.
+//! What every route mount in this module tree shares.
 //!
-//! Mounts the kernel's agent (the A2A proxy), MCP proxy,
-//! and content/admin route groups onto the server router. Each group is
-//! an [`KernelRoutes`] declaration — base path, `AuthzPolicy`, context kind,
-//! rate limit, body limit — mounted through the one declaration mount in
-//! `services::middleware::mount`. [`MountCtx`] carries the enforcement
-//! primitives every route mount in this module tree shares.
+//! [`MountCtx`] carries the built context, the server's enforcement
+//! primitives, the role's group filter and the admitted composition. The
+//! kernel's own routes (the probes, the health and discovery documents and the
+//! detailed health surface) are [`KernelRoutes`] declarations built with
+//! [`declare`] and mounted through the one declaration mount in
+//! `services::middleware::mount`.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 use axum::Router;
-use systemprompt_extension::{AuthzPolicy, ContextKind, RouteGroup, RouteProtection};
+use systemprompt_extension::{AuthzPolicy, ContextKind, RouteGroup};
 use systemprompt_runtime::AppContext;
 
-use crate::services::middleware::{KernelRoutes, MountError, MountLayers, mount, protect};
-
-mod agent;
-mod content;
-mod mcp;
-
-pub(super) use agent::mount_agent;
-pub(super) use content::mount_content_and_misc;
-pub(super) use mcp::mount_mcp;
+use crate::services::middleware::{KernelRoutes, MountError, MountLayers, mount};
 
 pub(super) struct MountCtx<'a> {
     pub ctx: &'a AppContext,
@@ -41,15 +33,6 @@ pub struct Composed<'a> {
 impl MountCtx<'_> {
     pub(super) fn mount(&self, tree: Router, declared: KernelRoutes) -> Result<Router, MountError> {
         mount(tree, declared, self.layers, self.serves)
-    }
-
-    pub(super) fn protect(
-        &self,
-        router: Router,
-        protection: &RouteProtection,
-        base_path: &'static str,
-    ) -> Result<Router, MountError> {
-        protect(router, protection, self.layers, base_path)
     }
 }
 

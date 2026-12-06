@@ -37,17 +37,6 @@ impl ProxyService {
         }
     }
 
-    pub async fn handle_agent_request(
-        &self,
-        path_params: Path<(String,)>,
-        State(ctx): State<AppContext>,
-        request: Request<Body>,
-    ) -> Response<Body> {
-        let Path((raw_service_name,)) = path_params;
-        self.agent_request(&raw_service_name, "", ctx, request)
-            .await
-    }
-
     pub async fn handle_agent_request_with_path(
         &self,
         path_params: Path<(String, String)>,

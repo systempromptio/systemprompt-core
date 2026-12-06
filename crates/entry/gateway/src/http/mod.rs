@@ -8,7 +8,9 @@
 //! `/me/provider-credentials` routes, the bridge routes ([`bridge`]: profile,
 //! manifest, plugin files, device enrolment, host preferences, usage,
 //! heartbeat, event stream, release feeds) and the API-key session mint
-//! ([`sessions`]) at the public gateway base. The API mount places them: the
+//! ([`sessions`]) at the public gateway base, and the bridge discovery
+//! document at `/.well-known/systemprompt-bridge` ([`wellknown_bridge`]). The
+//! API mount places them: the
 //! rate scopes, the role gate, the kernel's gateway verifier for the
 //! principal-bound routes and the access log are the kernel's.
 //!
@@ -31,6 +33,7 @@ pub mod provider_credentials;
 pub mod sessions;
 pub mod sets;
 pub mod state;
+pub mod wellknown_bridge;
 
 use std::sync::Arc;
 

@@ -1,8 +1,9 @@
 //! [`GatewayHttpExtension`] (`gateway-http`): the gateway's handler surface.
 //!
 //! With the `http` feature the member contributes its route sets (the
-//! gateway declarations at its own built-in prefixes and the public session
-//! mint, [`crate::http::sets`]), provides the caller purpose its API keys
+//! gateway declarations at its own built-in prefixes, the public session
+//! mint, [`crate::http::sets`], and the bridge discovery document at the web
+//! root, [`crate::http::wellknown_bridge`]), provides the caller purpose its API keys
 //! bind ([`DynGatewayKeyPurposes`](systemprompt_extension::router::DynGatewayKeyPurposes),
 //! read by the kernel's gateway role gate only from this member, the holder
 //! of the gateway root prefix) and, sealed, the
@@ -85,6 +86,7 @@ mod surface {
         public_session_routes, release_routes, traffic_routes,
     };
     use crate::http::state::{GatewayApiKeys, GatewayHttpRepositories};
+    use crate::http::wellknown_bridge::bridge_discovery_routes;
     use systemprompt_oauth::repository::{BridgeHostPrefsRepository, BridgeSessionRepository};
 
     pub(super) fn contribute(c: &mut Contributions<'_>) {
@@ -94,6 +96,7 @@ mod surface {
             .provide_conferred_after_host_seeds(CONSUMER_CATALOG_ROW, consumer_catalog)
             .provide_sealed(AdmittedModelsIssuer::provide)
             .routes(public_session_routes())
+            .routes(bridge_discovery_routes())
             .gateway_route(GatewayRouteDecl::new(traffic_routes()).verified_by_handler())
             .gateway_route(GatewayRouteDecl::new(catalogue_routes()).verified_by_handler())
             .gateway_route(GatewayRouteDecl::new(bridge_routes()).verified_by_handler())

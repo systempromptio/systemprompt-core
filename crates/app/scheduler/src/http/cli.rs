@@ -1,7 +1,8 @@
-//! Admin CLI gateway route: streams `systemprompt` subprocess output over SSE.
+//! The admin CLI gateway route: streams `systemprompt` subprocess output over
+//! SSE.
 //!
-//! Exposes a single authenticated endpoint that validates and forwards an argv
-//! to the CLI binary, propagating the caller's session/context/auth into the
+//! [`cli_routes_with`] declares `POST /api/v1/admin/cli`, which validates and
+//! forwards an argv to the CLI binary it was given, propagating the caller's session/context/auth into the
 //! child's environment and relaying stdout/stderr as [`CliOutputEvent`] frames.
 //! The child runs in its own process group and is killed, with its output
 //! forwarders aborted, when the SSE stream is dropped — a client that
@@ -10,24 +11,26 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use crate::kernel::ApiHttpError;
-use axum::extract::Extension;
-use axum::response::IntoResponse;
-use axum::response::sse::{Event, KeepAlive, Sse};
-use axum::routing::post;
-use axum::{Json, Router};
-use futures_util::stream::Stream;
 use std::convert::Infallible;
 use std::sync::Arc;
 use std::time::Duration;
+
+use axum::Json;
+use axum::extract::Extension;
+use axum::http::Method;
+use axum::response::sse::{Event, KeepAlive, Sse};
+use futures::stream::Stream;
 use systemprompt_events::ToSse;
+use systemprompt_extension::router::{ApiBase, ApiHttpError, BasePath, RouteSet};
+use systemprompt_extension::{FromState, MissingDependency, Resolved, RouteGroup};
 use systemprompt_logging::sanitize::redact_argv;
 use systemprompt_models::RequestContext;
 use systemprompt_models::api::{ApiError, CliExecuteRequest, CliOutputEvent};
-use systemprompt_runtime::AppContext;
 use systemprompt_traits::OwnedTask;
 use tokio::io::{AsyncBufReadExt, BufReader};
 use tokio::process::Command;
+
+use super::ADMIN;
 
 fn cli_event_to_sse(event: &CliOutputEvent) -> Event {
     event
@@ -98,23 +101,39 @@ fn validate_cli_args(args: &[String]) -> Result<(), Box<ApiError>> {
     Ok(())
 }
 
-pub(super) fn router() -> Router<AppContext> {
-    router_with_binary(CliBinaryPath::default())
+/// Router-scoped state of the CLI route, which reads none.
+#[derive(Debug, Clone, Copy)]
+pub struct AdminCliState;
+
+impl FromState for AdminCliState {
+    fn from_state(_r: &Resolved<'_>) -> Result<Self, MissingDependency> {
+        Ok(Self)
+    }
 }
 
-pub fn router_with_binary(binary: CliBinaryPath) -> Router<AppContext> {
-    Router::new()
-        .route("/", post(execute_cli))
-        .layer(Extension(binary))
+#[must_use]
+pub fn cli_routes_with(binary: CliBinaryPath) -> RouteSet {
+    RouteSet::at::<AdminCliState>(BasePath::Api(ApiBase::AdminCli), RouteGroup::ContentAndMisc)
+        .route(
+            Method::POST,
+            "/",
+            move |Extension(req_ctx): Extension<RequestContext>,
+                  Json(request): Json<CliExecuteRequest>| {
+                let binary = binary.clone();
+                async move { execute_cli(binary, &req_ctx, request) }
+            },
+            ADMIN,
+        )
+        .build()
 }
 
-async fn execute_cli(
-    Extension(req_ctx): Extension<RequestContext>,
-    Extension(binary): Extension<CliBinaryPath>,
-    Json(request): Json<CliExecuteRequest>,
-) -> Result<impl IntoResponse, ApiHttpError> {
+fn execute_cli(
+    binary: CliBinaryPath,
+    req_ctx: &RequestContext,
+    request: CliExecuteRequest,
+) -> Result<Sse<impl Stream<Item = Result<Event, Infallible>>>, ApiHttpError> {
     let args = request.args;
-    validate_cli_args(&args).map_err(|e| *e)?;
+    validate_cli_args(&args).map_err(|e| ApiHttpError::from(*e))?;
     let timeout_secs = request.timeout_secs.min(MAX_TIMEOUT_SECS);
     let timeout = Duration::from_secs(timeout_secs);
 

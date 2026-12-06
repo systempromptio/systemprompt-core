@@ -9,11 +9,10 @@
 //! passkey-link, admin API-key and well-known document routes as route sets
 //! ([`oauth::public_routes`] and the sets beside it, [`sso::sso_routes`],
 //! [`users::sessions_routes`], [`passkey_page_routes`],
-//! [`admin_keys::api_keys_routes`] and
-//! [`wellknown::wellknown_document_routes`]), and the bridge credential
-//! exchange as its gateway declaration ([`bridge::bridge_auth_routes`]).
-//! [`IdentityHttpSurface`] builds the router the API still mounts with its own
-//! layering: the OAuth discovery documents.
+//! [`admin_keys::api_keys_routes`], [`wellknown::wellknown_document_routes`]
+//! and [`oauth::oauth_metadata_routes`], the OAuth and OIDC metadata
+//! documents), and the bridge credential exchange as its gateway declaration
+//! ([`bridge::bridge_auth_routes`]).
 //!
 //! Every route reads, scoped to `identity-http`: the token authority and the
 //! signing keys (both host seeds conferred on `identity-http`, the issuer),
@@ -36,7 +35,6 @@ pub mod wellknown;
 
 use std::sync::Arc;
 
-use axum::Router;
 use axum::http::Method;
 use systemprompt_extension::router::{
     BasePath, BodyLimit, RouteLimits, RouteSet, RouteSpec, WebBase,
@@ -51,16 +49,12 @@ use systemprompt_oauth::repository::OAuthRepositories;
 use systemprompt_oauth::services::WebAuthnService;
 use systemprompt_oauth::{OAuthSigning, OAuthState};
 use systemprompt_oauth_issuance::contract::SsoProviders;
-use systemprompt_oauth_issuance::surface::{
-    IdentityConfigView, IdentitySurface, IdentitySurfaceError,
-};
+use systemprompt_oauth_issuance::surface::IdentityConfigView;
 use systemprompt_security::keys::SigningKeys;
 use systemprompt_traits::{
     AnalyticsProvider, DynSignInSessions, McpRegistryProvider, UserProvider,
 };
 use systemprompt_users::{ApiKeyLifetime, ApiKeyService, UserRepository};
-
-use oauth::discovery::DiscoveryState;
 
 const PASSKEY_PAGE: RouteSpec = RouteSpec::new(
     AuthzPolicy::public(),
@@ -158,20 +152,4 @@ pub fn passkey_page_routes() -> RouteSet {
             PASSKEY_PAGE,
         )
         .build()
-}
-
-/// The `identity-http` member's [`IdentitySurface`].
-#[derive(Debug, Clone, Copy, Default)]
-pub struct IdentityHttpSurface;
-
-impl IdentitySurface for IdentityHttpSurface {
-    fn wellknown(&self, r: &Resolved<'_>) -> Result<Router, IdentitySurfaceError> {
-        let host = r.get::<Arc<IdentityHttpHost>>()?;
-        let discovery = DiscoveryState::from_config(
-            &host.config,
-            &r.get::<SigningKeys>()?,
-            r.optional::<Arc<dyn McpRegistryProvider>>(),
-        );
-        Ok(oauth::wellknown_routes(discovery))
-    }
 }

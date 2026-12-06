@@ -1,11 +1,11 @@
 //! RFC 9728 protected-resource and authorization-server metadata per MCP
-//! service, including the RFC 8693 token-type and EMA advertisements.
+//! service, including the RFC 8693 token-type and EMA advertisements, answered
+//! by the MCP proxy engine for the `mcp-http` member's two discovery routes.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 use axum::Json;
-use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use serde::Serialize;
@@ -16,9 +16,9 @@ use systemprompt_models::ApiError;
 use systemprompt_models::mcp::McpExtensionId;
 use systemprompt_models::oauth::ProtectedResourceMetadata;
 use systemprompt_oauth_issuance::AuthorizationServerVocabulary;
+use systemprompt_runtime::AppContext;
 use systemprompt_traits::McpRegistryProvider;
 
-use super::McpState;
 use crate::kernel::ApiHttpError;
 
 #[derive(Debug, Serialize)]
@@ -39,20 +39,19 @@ struct McpAuthorizationServerMetadata {
     authorization_grant_profiles_supported: Vec<String>,
 }
 
-pub(super) async fn handle_mcp_protected_resource(
-    State(state): State<McpState>,
-    Path(raw_server): Path<String>,
+pub(super) async fn protected_resource(
+    ctx: &AppContext,
+    raw_server: String,
 ) -> Result<Response, ApiHttpError> {
     let server = McpServerId::try_new(raw_server).map_err(ApiError::from)?;
-    let base_url = state
-        .ctx
+    let base_url = ctx
         .kernel()
         .state()
         .get::<Arc<Config>>()?
         .api_external_url
         .clone();
 
-    let registry = match crate::services::proxy::mcp_registry(&state.ctx) {
+    let registry = match crate::services::proxy::mcp_registry(ctx) {
         Ok(registry) => Some(registry),
         Err(absent) => {
             tracing::debug!(error = %absent, "No MCP registry; advertising the default scope");
@@ -89,10 +88,8 @@ pub(super) async fn handle_mcp_protected_resource(
     Ok((StatusCode::OK, Json(metadata)).into_response())
 }
 
-pub(super) async fn handle_mcp_authorization_server(
-    State(state): State<McpState>,
-) -> Result<Response, ApiHttpError> {
-    let config = state.ctx.kernel().state().get::<Arc<Config>>()?;
+pub(super) fn authorization_server(ctx: &AppContext) -> Result<Response, ApiHttpError> {
+    let config = ctx.kernel().state().get::<Arc<Config>>()?;
     let (base_url, allow_dcr) = (
         config.api_external_url.clone(),
         config.allow_dynamic_client_registration,

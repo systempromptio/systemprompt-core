@@ -11,41 +11,78 @@
 //! served, and which extensions are admitted for it, from its entry in the
 //! separate `host_offers` section an older bridge never reads.
 //!
+//! `gateway-http` serves it as a route set ([`bridge_discovery_routes`]) at
+//! the web root: public with the public context under its own
+//! `wellknown_bridge` rate scope, in the well-known role group, reading the
+//! open services view on every request.
+//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use axum::extract::State;
-use axum::response::IntoResponse;
-use axum::routing::get;
-use axum::{Json, Router};
 use std::collections::BTreeMap;
-use systemprompt_loader::ServicesState;
-use systemprompt_manifest::services::ServicesConfig;
-use systemprompt_models::api::ApiError;
 
+use axum::Json;
+use axum::extract::State;
+use axum::http::Method;
+use axum::response::IntoResponse;
+use systemprompt_extension::router::{
+    ApiHttpError, BasePath, BodyLimit, RouteLimits, RouteSet, RouteSpec, WebBase,
+};
+use systemprompt_extension::{
+    AuthzPolicy, ContextKind, FromState, MissingDependency, RateBudget, RateLimit, Resolved,
+    RouteGroup,
+};
 use systemprompt_identifiers::HostId;
+use systemprompt_manifest::services::{ServicesConfig, ServicesView};
+use systemprompt_models::api::ApiError;
 use systemprompt_models::bridge::host::HostKind;
 use systemprompt_models::bridge::instance::{BridgeDiscovery, DISCOVERY_CONTRACT, HostOffer};
 use systemprompt_models::modules::ApiPaths;
-use systemprompt_runtime::AppContext;
 
-use crate::kernel::{ApiHttpError, RateLimitState, RouterExt};
-use systemprompt_extension::LoaderError;
+const DISCOVERY: RouteSpec = RouteSpec::new(
+    AuthzPolicy::public(),
+    ContextKind::Public,
+    RouteLimits {
+        rate: RateLimit::new("wellknown_bridge", RateBudget::PerSecond(5)),
+        body: BodyLimit::Default,
+    },
+);
 
-const DISCOVERY_RATE_LIMIT_PER_SECOND: u64 = 5;
+/// Router-scoped state of the bridge discovery document: the services view.
+#[derive(Clone)]
+pub struct BridgeDiscoveryState {
+    services: ServicesView,
+}
 
-pub fn bridge_discovery_router(ctx: &AppContext) -> Result<Router, LoaderError> {
-    let limits = RateLimitState::from_context(ctx)?;
-    Router::new()
-        .route(ApiPaths::WELLKNOWN_BRIDGE, get(handle_discovery))
-        .with_state(ctx.clone())
-        .with_rate_limit(&limits, DISCOVERY_RATE_LIMIT_PER_SECOND, "wellknown_bridge")
+impl std::fmt::Debug for BridgeDiscoveryState {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("BridgeDiscoveryState")
+            .finish_non_exhaustive()
+    }
+}
+
+impl FromState for BridgeDiscoveryState {
+    fn from_state(r: &Resolved<'_>) -> Result<Self, MissingDependency> {
+        Ok(Self { services: r.get()? })
+    }
+}
+
+#[must_use]
+pub fn bridge_discovery_routes() -> RouteSet {
+    RouteSet::at::<BridgeDiscoveryState>(BasePath::Web(WebBase::Root), RouteGroup::WellKnown)
+        .route(
+            Method::GET,
+            ApiPaths::WELLKNOWN_BRIDGE,
+            handle_discovery,
+            DISCOVERY,
+        )
+        .build()
 }
 
 async fn handle_discovery(
-    State(ctx): State<AppContext>,
+    State(state): State<BridgeDiscoveryState>,
 ) -> Result<impl IntoResponse, ApiHttpError> {
-    discovery_document(&ctx.kernel().state().get::<ServicesState>()?.config())
+    discovery_document(&state.services.config())
         .map(Json)
         .ok_or_else(|| {
             ApiError::not_found("bridge discovery is not configured on this instance")

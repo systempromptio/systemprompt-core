@@ -1,12 +1,16 @@
 //! [`McpHttpExtension`] (`mcp-http`): the MCP registry route set and the
 //! `plugins mcp` commands.
 //!
-//! With `http` it contributes two route sets in the MCP-and-stream role
-//! group: `GET /api/v1/mcp/registry`, behind the public gate with a public
+//! With `http` it contributes three route sets in the MCP-and-stream role
+//! group and one in the discovery group: `GET /api/v1/mcp/registry`, behind the public gate with a public
 //! request context under the `mcp_registry` rate-limit scope and budget,
 //! whose conferral pins the set to that one route; and the tool-execution
 //! lookup `GET /api/v1/mcp/executions/{id}`, authenticated with a user
-//! context under the `mcp` rate scope and budget. Each set's shape equals the
+//! context under the `mcp` rate scope and budget; the MCP proxy at
+//! `/api/v1/mcp/{server}/…`, deferred to its handler with the MCP context under
+//! the shared `mcp` proxy scope and mounted only while the backends are
+//! provided; and the public, unthrottled `GET /api/v1/mcp` discovery document.
+//! Each set's shape equals the
 //! reference composition's conferral for `mcp-http` at its base. The
 //! registry handler reads the MCP server registry the `mcp` member provides.
 //!
@@ -29,13 +33,14 @@
 //! lookup, so only the kernel reads it). With `mcp-http` disabled the lookup
 //! and the MCP proxy are not mounted (404).
 //!
-//! The MCP proxy engine and routes under `/api/v1/mcp/{server}/…`, the MCP
-//! OAuth discovery documents, the MCP child host and `admin mcp` are the
+//! The proxy routes hand each request to the kernel's engine through the
+//! conferred `McpProxyEngine`; the engine, which also answers a service's MCP
+//! OAuth metadata documents, the MCP child host and `admin mcp` are the
 //! kernel's.
 //!
 //! | profile disables | registry route | `plugins mcp` |
 //! |---|---|---|
-//! | `mcp-http` | 404 (executions lookup and proxy too) | refused at dispatch |
+//! | `mcp-http` | 404 (executions lookup, proxy and discovery too) | refused at dispatch |
 //! | `mcp` | boot refused (unmet requirements) | boot refused |
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
@@ -93,11 +98,14 @@ mod surface {
     use systemprompt_traits::{DynToolCallIntentClaims, SecretLookup};
 
     use crate::http::proxy::{AuditSinks, McpProxyBackends};
+    use crate::http::proxy_routes::{discovery_routes, proxy_routes};
     use crate::http::{McpHttpRepositories, executions_routes, registry_routes};
 
     pub(super) fn contribute(c: &mut Contributions<'_>) {
         c.routes(registry_routes())
             .routes(executions_routes())
+            .routes(proxy_routes())
+            .routes(discovery_routes())
             .provide_sealed(repositories)
             .provide_sealed_after_governance(proxy_backends);
     }

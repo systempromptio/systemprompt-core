@@ -7,13 +7,15 @@
 //! | `/api/v1/core/tasks` | user | user | `tasks` | the caller's tasks, their messages and artifacts |
 //! | `/api/v1/core/artifacts` | user | user | `artifacts` | the caller's artifacts and their MCP App UI |
 //! | `/api/v1/agents/registry` | public | public | `agent_registry` | `GET /` only: the agent cards |
+//! | `/api/v1/agents` | authenticated | A2A | shared `agents` | every method at `/{service_name}` and `/{service_name}/{*path}`: the A2A proxy, agent body limit |
+//! | `/api/v1/agents` | public | public | none | `GET /` only: the agents discovery document (discovery role group) |
 //!
-//! Every set has the default body limit and is in the agent role group. The
-//! three `/api/v1/core` bases are nested in the kernel's `/api/v1/core`
-//! namespace and held segment by segment; the registry is nested in the
-//! kernel's `/api/v1/agents` proxy namespace, so its conferral pins the set
-//! to `GET /` and the reserved entry holds `/api/v1/agents/registry`
-//! exactly. Every accessor checks ownership against the authenticated caller
+//! Every set but the proxy has the default body limit, and every set but the
+//! discovery document is in the agent role group. The three `/api/v1/core`
+//! bases are nested in the kernel's `/api/v1/core` namespace and held segment
+//! by segment; the member holds `/api/v1/agents` and, nested in it,
+//! `/api/v1/agents/registry` exactly, whose conferral pins the set to `GET /`.
+//! The proxy ([`proxy`]) forwards through the kernel's engine. Every accessor checks ownership against the authenticated caller
 //! before it returns data.
 //!
 //! The member also contributes [`webhook::webhook_routes`] at
@@ -38,6 +40,7 @@ pub mod artifacts;
 pub mod contexts;
 mod error;
 pub mod events;
+pub mod proxy;
 pub mod registry;
 pub mod responses;
 pub mod stream;

@@ -1,15 +1,21 @@
-//! The scheduler member: schemas, migrations and the kernel's built-in jobs.
+//! The scheduler member: schemas, migrations, the kernel's built-in jobs and
+//! the admin CLI and services-bundle routes.
 //!
 //! It owns the `scheduled_jobs` and `scheduled_job_runs`, config-plane and
 //! licence check-in schemas and migrations, and the built-in jobs (config
 //! reconcile, licence check-in, the drainers of kernel-owned projections,
-//! database cleanup and Vertex discovery).
+//! database cleanup and Vertex discovery). It contributes the admin CLI set at
+//! `/api/v1/admin/cli` and the services status and refresh set at
+//! `/api/v1/admin/services` (see [`crate::http`]); their shapes and paths are
+//! the reference composition's rows for `scheduler`, a required member, so a
+//! profile cannot disable it.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 use systemprompt_extension::prelude::*;
 
+use crate::http::{cli_routes, services_routes};
 use crate::jobs::{
     BackfillRollupsJob, ConfigReconcileJob, DatabaseCleanupJob, LicenceCheckinJob,
     LogSummaryRollupJob, OutboxBacklogRollupJob, SessionBotTypeRollupJob, TraceFactsRollupJob,
@@ -43,7 +49,9 @@ impl Extension for SchedulerExtension {
             .job(SessionBotTypeRollupJob)
             .job(TraceFactsRollupJob)
             .job(DatabaseCleanupJob)
-            .job(VertexDiscoveryJob);
+            .job(VertexDiscoveryJob)
+            .routes(cli_routes())
+            .routes(services_routes());
         crate::jobs::database_cleanup::kernel_purges::contribute(c);
         Ok(())
     }

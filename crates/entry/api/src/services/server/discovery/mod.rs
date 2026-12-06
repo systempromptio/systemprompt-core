@@ -1,12 +1,13 @@
 //! Hypermedia discovery and health-routing endpoints.
 //!
-//! Serves the root, core, agents, and MCP discovery documents that advertise
-//! the gateway's endpoint topology (URLs derived from the configured external
-//! base). Each document advertises a member's surface only while that member
-//! is admitted (`identity-http` for OAuth, `agent-http` for the core
-//! conversation routes, the agent registry, the event streams and the agent
-//! card, `mcp-http` for the MCP registry), and the MCP proxy only while its
-//! backends are provided; the kernel's agent proxy is always listed. It
+//! Serves the root and core discovery documents that advertise the gateway's
+//! endpoint topology (URLs derived from the configured external base). Each
+//! document advertises a member's surface only while that member is admitted
+//! (`identity-http` for OAuth, `agent-http` for the core conversation routes,
+//! the agent proxy and registry, the event streams and the agent card,
+//! `mcp-http` for the MCP registry), and the MCP proxy only while its backends
+//! are provided. The agents and MCP discovery documents are the `agent-http`
+//! and `mcp-http` members' own routes. It
 //! assembles the public [`discovery_router`] and the
 //! [`authenticated_discovery_router`] for the detailed health surface.
 //!
@@ -33,7 +34,7 @@ use super::probes::{handle_livez, handle_readyz, seed_error};
 
 mod blocks;
 
-use blocks::{AGENT_HTTP, IDENTITY_HTTP, MCP_HTTP, admits, config_of, proxies_mcp, root_endpoints};
+use blocks::{AGENT_HTTP, IDENTITY_HTTP, admits, config_of, root_endpoints};
 
 // JSON: an outgoing probe/discovery body is an open JSON document.
 pub async fn handle_root_discovery(
@@ -116,74 +117,6 @@ pub async fn handle_core_discovery(
     Ok(Json(SingleResponse::new(data)))
 }
 
-// JSON: an outgoing probe/discovery body is an open JSON document.
-pub async fn handle_agents_discovery(
-    axum::extract::State(ctx): axum::extract::State<AppContext>,
-) -> Result<Json<SingleResponse<serde_json::Value>>, ApiHttpError> {
-    let config = config_of(&ctx)?;
-    let base = &config.api_external_url;
-    let mut endpoints = serde_json::Map::new();
-    if admits(&ctx, AGENT_HTTP) {
-        endpoints.insert(
-            "registry".to_owned(),
-            json!({
-                "href": format!("{}{}", base, ApiPaths::AGENTS_REGISTRY),
-                "description": "List and discover available agents",
-                "methods": ["GET"]
-            }),
-        );
-    }
-    endpoints.insert(
-        "proxy".to_owned(),
-        json!({
-            "href": format!("{}{}/<agent_id>/", base, ApiPaths::AGENTS_BASE),
-            "description": "Proxy requests to specific agents",
-            "methods": ["GET", "POST"]
-        }),
-    );
-    let data = json!({
-        "name": "Agent Services",
-        "description": "A2A protocol agent registry and proxy",
-        "endpoints": endpoints
-    });
-    Ok(Json(SingleResponse::new(data)))
-}
-
-// JSON: an outgoing probe/discovery body is an open JSON document.
-pub async fn handle_mcp_discovery(
-    axum::extract::State(ctx): axum::extract::State<AppContext>,
-) -> Result<Json<SingleResponse<serde_json::Value>>, ApiHttpError> {
-    let config = config_of(&ctx)?;
-    let base = &config.api_external_url;
-    let mut endpoints = serde_json::Map::new();
-    if admits(&ctx, MCP_HTTP) {
-        endpoints.insert(
-            "registry".to_owned(),
-            json!({
-                "href": format!("{}{}", base, ApiPaths::MCP_REGISTRY),
-                "description": "List and discover available MCP servers",
-                "methods": ["GET"]
-            }),
-        );
-    }
-    if proxies_mcp(&ctx) {
-        endpoints.insert(
-            "proxy".to_owned(),
-            json!({
-                "href": format!("{}{}/<server_name>/mcp", base, ApiPaths::MCP_BASE),
-                "description": "Proxy requests to specific MCP servers",
-                "methods": ["GET", "POST"]
-            }),
-        );
-    }
-    let data = json!({
-        "name": "MCP Services",
-        "description": "Model Context Protocol server registry and proxy",
-        "endpoints": endpoints
-    });
-    Ok(Json(SingleResponse::new(data)))
-}
-
 pub fn discovery_router(ctx: &AppContext) -> Result<Router, SlotError> {
     Ok(Router::new()
         .route(ApiPaths::DISCOVERY, get(handle_root_discovery))
@@ -192,8 +125,6 @@ pub fn discovery_router(ctx: &AppContext) -> Result<Router, SlotError> {
         .route(ApiPaths::LIVEZ, get(handle_livez))
         .route(ApiPaths::READYZ, get(handle_readyz))
         .route(ApiPaths::CORE_BASE, get(handle_core_discovery))
-        .route(ApiPaths::AGENTS_BASE, get(handle_agents_discovery))
-        .route(ApiPaths::MCP_BASE, get(handle_mcp_discovery))
         .layer(config_state_layer(ctx)?)
         .layer(readiness_layer(ctx)?)
         .with_state(ctx.clone()))

@@ -33,7 +33,7 @@ fn documents_block(ctx: &AppContext, base: &str) -> Result<serde_json::Value, Ap
 }
 
 pub(super) const AGENT_HTTP: &str = "agent-http";
-pub(super) const MCP_HTTP: &str = "mcp-http";
+const MCP_HTTP: &str = "mcp-http";
 pub(super) const IDENTITY_HTTP: &str = "identity-http";
 
 pub(super) fn admits(ctx: &AppContext, member: &str) -> bool {
@@ -43,7 +43,7 @@ pub(super) fn admits(ctx: &AppContext, member: &str) -> bool {
         .is_some()
 }
 
-pub(super) fn proxies_mcp(ctx: &AppContext) -> bool {
+fn proxies_mcp(ctx: &AppContext) -> bool {
     ctx.kernel()
         .state()
         .find::<DynProxyBackendResolver>()
@@ -79,24 +79,15 @@ fn oauth_block(config: &Config, base: &str) -> serde_json::Value {
 }
 
 // JSON: one block of the open root discovery document.
-fn agents_block(ctx: &AppContext, base: &str) -> serde_json::Value {
-    let mut endpoints = serde_json::Map::new();
-    let registry =
-        admits(ctx, AGENT_HTTP).then(|| format!("{}{}", base, ApiPaths::AGENTS_REGISTRY));
-    let href = registry
-        .clone()
-        .unwrap_or_else(|| format!("{}{}", base, ApiPaths::AGENTS_BASE));
-    if let Some(registry) = registry {
-        endpoints.insert("registry".to_owned(), json!(registry));
-    }
-    endpoints.insert(
-        "proxy".to_owned(),
-        json!(format!("{}{}{{agent_id}}", base, ApiPaths::AGENTS_BASE)),
-    );
+fn agents_block(base: &str) -> serde_json::Value {
+    let registry = format!("{}{}", base, ApiPaths::AGENTS_REGISTRY);
     json!({
-        "href": href,
+        "href": registry,
         "description": "A2A protocol agent registry and proxy",
-        "endpoints": endpoints
+        "endpoints": {
+            "registry": registry,
+            "proxy": format!("{}{}{{agent_id}}", base, ApiPaths::AGENTS_BASE)
+        }
     })
 }
 
@@ -156,7 +147,9 @@ pub(super) fn root_endpoints(
             }),
         );
     }
-    endpoints.insert("agents".to_owned(), agents_block(ctx, base));
+    if agent {
+        endpoints.insert("agents".to_owned(), agents_block(base));
+    }
     if let Some(mcp) = mcp_block(ctx, base) {
         endpoints.insert("mcp".to_owned(), mcp);
     }

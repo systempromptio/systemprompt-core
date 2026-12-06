@@ -4,18 +4,26 @@
 //! member its row names;
 //! [`bind_dispatchers`](super::agent_dispatch::bind_dispatchers) binds each to
 //! an [`ApiProxyEngine`] of its kind. The engine builds the proxy service over
-//! the built context for every request, as the hand-mounted proxy routers do,
-//! so the member holding the handle reads none of the values the forwarding
-//! uses.
+//! the built context for every request, so the member holding the handle
+//! reads none of the values the forwarding uses. The MCP engine answers a
+//! service's protected-resource and authorization-server metadata itself
+//! (`mcp_discovery`) when the member hands over [`MCP_PROTECTED_RESOURCE`]
+//! or [`MCP_AUTHORIZATION_SERVER`] as the rest of the path.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+mod mcp_discovery;
+
 use axum::extract::{Path, Request, State};
-use systemprompt_extension::router::{DynProxyBackendResolver, ProxyEngine, ProxyFuture};
+use axum::response::{IntoResponse, Response};
+use systemprompt_extension::router::{
+    DynProxyBackendResolver, MCP_AUTHORIZATION_SERVER, MCP_PROTECTED_RESOURCE, ProxyEngine,
+    ProxyFuture,
+};
 use systemprompt_runtime::AppContext;
 
-use crate::kernel::{ProxyKind, ProxyService};
+use crate::kernel::{ApiHttpError, ProxyKind, ProxyService};
 
 pub(crate) struct ApiProxyEngine {
     ctx: AppContext,
@@ -46,11 +54,21 @@ fn proxy_service(ctx: &AppContext) -> ProxyService {
         })
 }
 
+fn answered(document: Result<Response, ApiHttpError>) -> Response {
+    document.unwrap_or_else(IntoResponse::into_response)
+}
+
 impl ProxyEngine for ApiProxyEngine {
     fn forward(&self, service_segment: String, rest: String, request: Request) -> ProxyFuture {
         let ctx = self.ctx.clone();
         let kind = self.kind;
         Box::pin(async move {
+            if kind == ProxyKind::Mcp && rest == MCP_PROTECTED_RESOURCE {
+                return answered(mcp_discovery::protected_resource(&ctx, service_segment).await);
+            }
+            if kind == ProxyKind::Mcp && rest == MCP_AUTHORIZATION_SERVER {
+                return answered(mcp_discovery::authorization_server(&ctx));
+            }
             let engine = proxy_service(&ctx);
             let target = Path((service_segment, rest));
             match kind {

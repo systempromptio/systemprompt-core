@@ -27,4 +27,4 @@ pub use core::{OAuthRouteState, authenticated_router, public_router, revocation_
 pub use error::{OAuthErrorCode, OAuthHttpError};
 pub use health::*;
 pub use routes::{authenticated_routes, public_routes, revocation_routes};
-pub use wellknown::wellknown_routes;
+pub use wellknown::oauth_metadata_routes;

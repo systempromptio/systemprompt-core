@@ -15,15 +15,16 @@
 //! tool-execution lookup, the services-tree sync, the OAuth, SSO, session,
 //! issue, public-link, document-folder, document, upload, live-page,
 //! internal-link, public gateway session, managed consumer and admin API-key
-//! routes, and the web-root sets of the well-known documents and the
-//! passkey-link page) never carried either extension and are placed without
+//! routes, the admin CLI and services routes, the agent and MCP proxies with
+//! their discovery documents, and the web-root sets of the well-known
+//! documents and the passkey-link page) never carried either extension and are placed without
 //! them; the content routes at the web root keep both.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 use super::RouteMountError;
-use super::protocol::MountCtx;
+use super::mount_ctx::MountCtx;
 use axum::{Extension, Router};
 use systemprompt_extension::RouteGroup;
 use systemprompt_extension::admitted::AdmittedRouteSet;
@@ -31,7 +32,7 @@ use systemprompt_extension::router::{ApiBase, BasePath, BaseRef, WebBase, full_p
 use systemprompt_governance::policy::GovernanceEngine;
 use systemprompt_traits::{ConfigWatch, StartupEvent, StartupEventSender};
 
-use crate::routes::admin::services::ServicesRefresh;
+use crate::routes::services::ServicesRefresh;
 use crate::services::middleware::mount_admitted;
 
 const UNDECORATED_BASES: &[BaseRef] = &[
@@ -53,6 +54,10 @@ const UNDECORATED_BASES: &[BaseRef] = &[
     BaseRef::Path(BasePath::Api(ApiBase::ConsumerDevices)),
     BaseRef::Path(BasePath::Api(ApiBase::GatewayPublic)),
     BaseRef::Path(BasePath::Api(ApiBase::AdminApiKeys)),
+    BaseRef::Path(BasePath::Api(ApiBase::AdminCli)),
+    BaseRef::Path(BasePath::Api(ApiBase::AdminServices)),
+    BaseRef::Path(BasePath::Api(ApiBase::Agents)),
+    BaseRef::Path(BasePath::Api(ApiBase::Mcp)),
 ];
 
 const UNDECORATED_AT: &[(BaseRef, RouteGroup)] = &[

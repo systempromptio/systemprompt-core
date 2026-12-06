@@ -1,11 +1,11 @@
 //! Router assembly for the API server.
 //!
-//! `configure_routes` composes the route tree for this node's role: protocol
-//! surfaces (OAuth, agent, MCP, stream, content, gateway), extension-mounted
-//! routes (each declaration filtered by the role table for its own route
-//! group), discovery and well-known endpoints, static content, and the global
-//! IP-ban and metrics layers. [`role::route_groups`] decides which groups a
-//! role mounts. Each surface is a route declaration applied by
+//! `configure_routes` composes the route tree for this node's role: the
+//! gateway surface, the admitted composition's route sets (each filtered by
+//! the role table for its own route group), the kernel's probes, health and
+//! `/api/v1` and `/api/v1/core` discovery documents, static content, and the
+//! global IP-ban and metrics layers. [`role::route_groups`] decides which
+//! groups a role mounts. Each kernel surface is a route declaration applied by
 //! `services::middleware::mount`: its `AuthzPolicy`, context middleware, rate
 //! limit, body limit and protection layers come from the declaration.
 //!
@@ -25,8 +25,8 @@
 mod error;
 mod extension_mount;
 mod gateway;
-mod oauth_mount;
-mod protocol;
+mod identity_slots;
+mod mount_ctx;
 pub mod role;
 mod static_setup;
 
@@ -39,8 +39,8 @@ use systemprompt_manifest::profile::NodeRole;
 pub(super) use error::RouteMountError;
 pub use extension_mount::carries_composition_extensions;
 pub use gateway::protected_gateway;
-pub use protocol::Composed;
-use protocol::MountCtx;
+pub use mount_ctx::Composed;
+use mount_ctx::MountCtx;
 use systemprompt_extension::router::DynGatewayOperations;
 use systemprompt_runtime::AppContext;
 use systemprompt_traits::{DynIpBanStore, StartupEventSender};
@@ -115,22 +115,13 @@ fn build_routes(
         serves: &serves,
         composed,
     };
-    let identity_wellknown = oauth_mount::identity_wellknown(&mount)?;
-    if serves(RouteGroup::Agent) {
-        router = protocol::mount_agent(router, &mount)?;
-    }
-    if serves(RouteGroup::McpAndStream) {
-        router = protocol::mount_mcp(router, &mount)?;
-    }
-    if serves(RouteGroup::ContentAndMisc) {
-        router = protocol::mount_content_and_misc(router, &mount)?;
-    }
+    identity_slots::check_identity_slots(&mount)?;
     let gateway = gateway.filter(|_| serves(RouteGroup::Gateway));
     router = gateway::mount_gateway_routes(router, &mount, gateway)?;
     crate::services::agent_dispatch::bind_dispatchers(ctx)
         .map_err(|source| RouteMountError::initialization("messaging_dispatcher", source))?;
     router = extension_mount::mount_extension_routes(router, &mount, events)?;
-    router = mount_discovery(router, &mount, identity_wellknown)?;
+    router = mount_discovery(router, &mount)?;
 
     finish_router(router, &mount, events)
 }
