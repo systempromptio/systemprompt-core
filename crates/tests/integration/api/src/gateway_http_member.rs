@@ -1,6 +1,8 @@
 //! The `gateway-http` member's surface as the gateway router mounts it: with
 //! the member admitted its inference, token-count, telemetry and
-//! personal-credential routes answer an unauthenticated caller 401; with it
+//! personal-credential routes answer an unauthenticated caller 401; without
+//! the `ai` member the personal-credential routes still verify the caller
+//! first (401) and answer a verified caller 404; with `gateway-http`
 //! disabled they are not mounted (404) while the bridge routes the API still
 //! serves keep answering, the Drive routes included: they are the `files-http`
 //! member's gateway declaration and read the `documents` member's store and
@@ -15,6 +17,7 @@ use systemprompt_identifiers::ExtensionId;
 use systemprompt_test_fixtures::{
     Probe, ensure_test_bootstrap, fixture_admitted, fixture_admitted_of, fixture_admitted_without,
     fixture_app_context_with_extensions, fixture_config, fixture_core_members,
+    seed_admin_credential, test_db_pool,
 };
 use systemprompt_traits::{
     DriveSyncGrant, DriveSyncPrincipal, DriveTokenError, DriveTokens, DynDriveTokens,
@@ -141,7 +144,19 @@ async fn a_disabled_ai_member_withholds_only_the_personal_credential_routes() {
         &["ai", "mcp", "agent", "mcp-http", "agent-http"].map(ExtensionId::new),
     ))
     .await;
-    assert_eq!(status(&app, "GET", CREDENTIALS, None).await, 404);
+    let caller = seed_admin_credential(&test_db_pool().await, "gateway-http-no-ai")
+        .await
+        .expect("seed a verified caller");
+    assert_eq!(
+        status(&app, "GET", CREDENTIALS, None).await,
+        401,
+        "the gateway verifier refuses an unverified caller before the handler runs"
+    );
+    assert_eq!(
+        status(&app, "GET", CREDENTIALS, Some(caller.jwt.as_str())).await,
+        404,
+        "a verified caller finds the personal credential routes withheld"
+    );
     assert_eq!(status(&app, "POST", OTEL, None).await, 401);
 }
 
