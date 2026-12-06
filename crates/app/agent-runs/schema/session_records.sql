@@ -14,7 +14,8 @@
 -- is kept on the node `node_id` names, and the next message re-launches it.
 -- `released_at` is when its last turn was released; its retention runs from
 -- then. `model` is the model a Remote session's start chose, which every
--- re-launch runs on again, NULL for the agent's own.
+-- re-launch runs on again, NULL for the agent's own; `effort` is the
+-- reasoning effort level it chose, NULL for the session's own.
 CREATE TABLE IF NOT EXISTS session_records (
     context_id TEXT PRIMARY KEY,
     user_id TEXT NOT NULL,
@@ -37,6 +38,7 @@ CREATE TABLE IF NOT EXISTS session_records (
     schedule_id TEXT,
     released_at TIMESTAMPTZ,
     model TEXT,
+    effort TEXT,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     CHECK ((provenance = 'device') = (device_id IS NOT NULL)),

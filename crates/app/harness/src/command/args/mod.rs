@@ -9,6 +9,7 @@
 //! and is started by it, never by a person.
 //! `remote` takes `run`'s arguments but the permission ones, and is always
 //! controlled; its `--resume` names the engine session a relaunch re-opens.
+//! `--effort` names the reasoning effort level every prompt of the run takes.
 //! `--control` leaves every permission request to the control stream, so it is
 //! refused beside `--permission-mode` and `--answers`. [`parse`] is pure;
 //! [`RunArgs::load`] then reads the files a `run` names and checks its
@@ -45,6 +46,7 @@ const PERMISSION_MODE: &str = "--permission-mode";
 const ANSWERS: &str = "--answers";
 const MODEL: &str = "--model";
 const AGENT: &str = "--agent";
+const EFFORT: &str = "--effort";
 const DATA_ROOT: &str = "--data-root";
 const SYNC_TIMEOUT: &str = "--sync-timeout";
 const TIMEOUT: &str = "--timeout";
@@ -54,7 +56,7 @@ const INSTANCE: &str = "--instance";
 const FINGERPRINT: &str = "--fingerprint";
 const RESUME: &str = "--resume";
 
-const RUN_VALUED: [&str; 14] = [
+const RUN_VALUED: [&str; 15] = [
     MODE,
     INSTANCE,
     PRESET,
@@ -66,12 +68,13 @@ const RUN_VALUED: [&str; 14] = [
     ANSWERS,
     MODEL,
     AGENT,
+    EFFORT,
     DATA_ROOT,
     SYNC_TIMEOUT,
     TIMEOUT,
 ];
 const RUN_SWITCHES: [&str; 1] = [CONTROL];
-const REMOTE_VALUED: [&str; 10] = [
+const REMOTE_VALUED: [&str; 11] = [
     INSTANCE,
     RESUME,
     PROMPT,
@@ -79,6 +82,7 @@ const REMOTE_VALUED: [&str; 10] = [
     WORKSPACE,
     MODEL,
     AGENT,
+    EFFORT,
     DATA_ROOT,
     SYNC_TIMEOUT,
     TIMEOUT,
@@ -105,6 +109,7 @@ pub struct RunArgs {
     pub control: bool,
     pub model: Option<String>,
     pub agent: Option<String>,
+    pub effort: Option<String>,
     pub data_root: Option<PathBuf>,
     pub sync_timeout: Duration,
     pub timeout: Option<Duration>,

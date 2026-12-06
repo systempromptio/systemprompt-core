@@ -88,6 +88,7 @@ impl Node {
                 workspace: &WorkspaceSource::None,
                 node_id: Some(&self.config.node_id),
                 model: None,
+                effort: None,
             })
             .await
             .expect("create the session record");

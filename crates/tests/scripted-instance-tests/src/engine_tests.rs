@@ -34,6 +34,7 @@ async fn one_prompt_is_answered_through_the_governed_engine() {
         answers: Answers::parse("{}").unwrap(),
         model: None,
         agent: None,
+        effort: None,
         data_root: Some(signed.root.clone()),
         sync_timeout: Duration::from_secs(30),
         timeout: Some(Duration::from_secs(60)),

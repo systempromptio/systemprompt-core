@@ -8,6 +8,7 @@ use chrono::{DateTime, Utc};
 use systemprompt_identifiers::{
     AgentName, ContextId, DeviceId, InstanceId, ModelId, ScheduledJobId, UserId,
 };
+use systemprompt_models::ai::EffortLevel;
 
 /// A session record to create.
 #[derive(Debug, Clone, Copy)]
@@ -24,6 +25,7 @@ pub struct NewSessionRecord<'a> {
     pub node_id: Option<&'a InstanceId>,
     pub schedule_id: Option<&'a ScheduledJobId>,
     pub model: Option<&'a ModelId>,
+    pub effort: Option<&'a EffortLevel>,
 }
 
 /// A session record with its list fields, as stored.

@@ -53,6 +53,7 @@ use systemprompt_agent_runs::remote::{
     RoleLaunch, RoleLauncher, RoleLimits, RoleProcess, role_cgroup_leaf,
 };
 
+mod argv;
 mod roots;
 mod started;
 use started::{HeadlessGuard, RoleStreams};
@@ -201,26 +202,7 @@ impl HeadlessRoleLauncher {
         let policy = self.policy(&launch)?;
         let prompt = launch.data_root.join(PROMPT_FILE);
         tokio::fs::write(&prompt, launch.prompt.as_bytes()).await?;
-        let mut role: Vec<OsString> = vec![
-            "remote".into(),
-            "--instance".into(),
-            self.instance_url.clone().into(),
-            "--workspace".into(),
-            launch.workspace.as_os_str().to_owned(),
-            "--data-root".into(),
-            launch.data_root.as_os_str().to_owned(),
-            "--agent".into(),
-            launch.agent.as_str().into(),
-            "--timeout".into(),
-            launch.wall_clock.as_secs().max(1).to_string().into(),
-        ];
-        role.extend(["--prompt-file".into(), prompt.into_os_string()]);
-        if let Some(model) = launch.model {
-            role.extend(["--model".into(), model.as_str().into()]);
-        }
-        if let Some(session) = launch.resume {
-            role.extend(["--resume".into(), session.as_str().into()]);
-        }
+        let role = argv::role(&self.instance_url, &launch, prompt);
         let mut process =
             sandbox::launch_in(&policy, &self.spec(&launch, &role), leaf).map_err(launch_error)?;
         let stdout = process.child().stdout.take();

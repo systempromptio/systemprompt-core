@@ -81,6 +81,7 @@ async fn session(state: &Approvals, owner: &UserId, mode: ExecutionMode) -> Resu
             workspace: &WorkspaceSource::None,
             node_id: None,
             model: None,
+            effort: None,
         })
         .await?;
     Ok(context_id)

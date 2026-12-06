@@ -25,6 +25,7 @@ use chrono::{DateTime, Duration, Utc};
 use sqlx::PgConnection;
 use systemprompt_identifiers::{AgentName, ContextId, InstanceId, MessageId, ModelId, UserId};
 use systemprompt_models::agui::AgUiEvent;
+use systemprompt_models::ai::EffortLevel;
 use systemprompt_models::sessions::{
     DeviceControl, ExecutionMode, RemoteIsolation, SessionCursor, SessionCustomEvent, SessionEvent,
     SessionOpenedPayload, SessionProvenance, SessionSummary, TurnIndex, WorkspaceSource,
@@ -68,7 +69,8 @@ const MAX_LIST_LIMIT: u32 = 200;
 pub const CONTROL_TTL: Duration = Duration::minutes(15);
 
 /// A session to create. `node_id` names the node a `Remote` session runs
-/// on, and `model` the model its start chose, which every re-launch runs on.
+/// on, and `model` and `effort` the model and effort level its start chose,
+/// which every re-launch runs on.
 #[derive(Debug, Clone, Copy)]
 pub struct NewSession<'a> {
     pub context_id: &'a ContextId,
@@ -80,6 +82,7 @@ pub struct NewSession<'a> {
     pub workspace: &'a WorkspaceSource,
     pub node_id: Option<&'a InstanceId>,
     pub model: Option<&'a ModelId>,
+    pub effort: Option<&'a EffortLevel>,
 }
 
 /// What a capped start did.
@@ -247,6 +250,7 @@ impl SessionService {
                 node_id: session.node_id,
                 schedule_id,
                 model: session.model,
+                effort: session.effort,
             },
         )
         .await?;

@@ -182,6 +182,7 @@ async fn a_sandboxed_run_is_confined_by_its_launcher_and_its_kernel() {
             answers: Answers::default(),
             model: None,
             agent: None,
+            effort: None,
             data_root: Some(root.clone()),
             sync_timeout: Duration::from_secs(30),
             timeout: Some(Duration::from_secs(120)),

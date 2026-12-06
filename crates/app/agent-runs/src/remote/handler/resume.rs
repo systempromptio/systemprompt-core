@@ -4,16 +4,16 @@
 //! with the data root and workspace that turn left.
 //!
 //! A message a re-launch claimed and the messages waiting when a turn ended
-//! both start their role here, on the model the session's start chose (kept
-//! on its record), never on a default the start did not ask for. The caller's
-//! messages the log does not hold yet are appended as the next turn's, and the
-//! prompt is then every message the log reads as waiting
-//! (`SessionService::waiting_messages`), in log order: a steer the role ended
-//! its turn without taking, a message whose launch failed, one a failed
-//! re-launch recorded, and the ones this append recorded. A message a role
-//! already ran (a retry that raced its first copy) is left out, so a message
-//! enters a prompt once. With nothing waiting the call answers `None` and
-//! launches nothing.
+//! both start their role here, on the model and effort level the session's
+//! start chose (kept on its record), never on a default the start did not
+//! ask for. The caller's messages the log does not hold
+//! yet are appended as the next turn's, and the prompt is then every message
+//! the log reads as waiting (`SessionService::waiting_messages`), in log
+//! order: a steer the role ended its turn without taking, a message whose
+//! launch failed, one a failed re-launch recorded, and the ones this append
+//! recorded. A message a role already ran (a retry that raced its first copy)
+//! is left out, so a message enters a prompt once. With nothing waiting the
+//! call answers `None` and launches nothing.
 //!
 //! A re-launch that fails answers [`Unlaunched`], which says whether the log
 //! holds a message no role ran when it failed.
@@ -31,6 +31,7 @@ use std::time::Duration;
 use systemprompt_identifiers::engine::SessionId as EngineSessionId;
 use systemprompt_identifiers::{AgentName, ContextId, ModelId, UserId};
 use systemprompt_models::agui::AgUiEvent;
+use systemprompt_models::ai::EffortLevel;
 use systemprompt_models::sessions::{
     REMOTE_STATE_LOST, ResourceRef, SessionState, TurnIndex, WorkspaceSource,
 };
@@ -58,6 +59,7 @@ pub(crate) struct Resumed<'a> {
     pub(crate) owner: &'a UserId,
     pub(crate) agent: &'a AgentName,
     pub(crate) model: Option<&'a ModelId>,
+    pub(crate) effort: Option<&'a EffortLevel>,
     pub(crate) dirs: &'a SessionDirs,
     pub(crate) engine_session: &'a EngineSessionId,
     pub(crate) waiting: &'a [Waiting],
@@ -156,6 +158,7 @@ impl RemoteRunHandler {
                 agent: resumed.agent,
                 prompt: &prompt,
                 model: resumed.model,
+                effort: resumed.effort,
                 root: &resumed.dirs.root,
                 workspace: &resumed.dirs.workspace,
                 data_root: &resumed.dirs.data,

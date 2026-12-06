@@ -99,6 +99,7 @@ fn remote_offer(handler: &RemoteRunHandler) -> ModeAvailability {
 fn chat() -> StartRemoteSessionRequest {
     StartRemoteSessionRequest {
         model: None,
+        effort: None,
         message_id: MessageId::generate(),
         agent: AgentName::new("developer_agent"),
         prompt: "hello".to_owned(),

@@ -9,7 +9,8 @@
 //! role; a cancel racing a re-launch ends the session; a released session
 //! whose state is gone fails and is never started blank; session grants
 //! outlive a release and expire when the session ends; a re-launch runs on
-//! the model its start chose; and a start naming a blank model is refused.
+//! the model and effort level its start chose; and a start naming a blank
+//! model is refused.
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -21,6 +22,7 @@ use systemprompt_agent_runs::remote::{SessionDirs, SessionGrants, StartOrigin};
 use systemprompt_database::DbPool;
 use systemprompt_identifiers::engine::SessionId as EngineSessionId;
 use systemprompt_identifiers::{AgentName, ContextId, MessageId, ModelId, ScheduledJobId, UserId};
+use systemprompt_models::ai::EffortLevel;
 use systemprompt_models::sessions::{
     REMOTE_NODE_AT_LIMIT, REMOTE_STATE_LOST, RemoteRoleControl, StartRemoteSessionRequest,
     WorkspaceSource,
@@ -218,7 +220,7 @@ async fn a_released_session_relaunches_with_its_earlier_context() -> Result<()> 
 }
 
 #[tokio::test]
-async fn a_released_session_relaunches_on_the_model_its_start_chose() -> Result<()> {
+async fn a_released_session_relaunches_on_the_model_and_effort_its_start_chose() -> Result<()> {
     let (pool, _ctx) = setup_ctx().await?;
     let owner = seed_admin_credential(&pool, "remote-release-model")
         .await?
@@ -227,6 +229,7 @@ async fn a_released_session_relaunches_on_the_model_its_start_chose() -> Result<
     let mut log = Transcript(Vec::new());
     let mut body = start_body();
     body["model"] = json!("  claude-test-model ");
+    body["effort"] = json!(" high ");
     let (status, started) = send(
         remote.sessions_as(&owner),
         json_post("/remote", body),
@@ -254,6 +257,15 @@ async fn a_released_session_relaunches_on_the_model_its_start_chose() -> Result<
     assert_eq!(
         launches[1].model, chosen,
         "the re-launch runs on the model the start chose"
+    );
+    let level = Some(EffortLevel::new("high"));
+    assert_eq!(
+        launches[0].effort, level,
+        "the start takes the trimmed level"
+    );
+    assert_eq!(
+        launches[1].effort, level,
+        "the re-launch takes the effort level the start chose"
     );
     Ok(())
 }
@@ -293,6 +305,7 @@ async fn a_schedule_started_session_ends_with_its_turn() -> Result<()> {
             &owner,
             StartRemoteSessionRequest {
                 model: None,
+                effort: None,
                 message_id: MessageId::generate(),
                 agent: AgentName::new("developer_agent"),
                 prompt: "Summarise the night".to_owned(),

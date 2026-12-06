@@ -11,16 +11,18 @@
 use chrono::{DateTime, Utc};
 use sqlx::PgConnection;
 use systemprompt_identifiers::{AgentName, ContextId, InstanceId, ModelId, UserId};
+use systemprompt_models::ai::EffortLevel;
 
 use super::SessionRepository;
 use crate::sessions::error::SessionsResult;
 
-/// A released session claimed back for a re-launch: the agent, the model and
-/// the workspace it was started with.
+/// A released session claimed back for a re-launch: the agent, the model, the
+/// effort level and the workspace it was started with.
 #[derive(Debug, Clone)]
 pub struct ClaimedRecord {
     pub agent: AgentName,
     pub model: Option<ModelId>,
+    pub effort: Option<EffortLevel>,
     // JSON: the session's `WorkspaceSource`, stored as written.
     pub workspace: serde_json::Value,
 }
@@ -56,7 +58,7 @@ impl SessionRepository {
             r#"
             UPDATE session_records SET state = 'running', updated_at = NOW()
             WHERE context_id = $1 AND user_id = $2 AND state = 'released' AND node_id = $3
-            RETURNING agent_name, model, workspace
+            RETURNING agent_name, model, effort, workspace
             "#,
             context_id as _,
             user_id as _,
@@ -67,6 +69,7 @@ impl SessionRepository {
         Ok(row.map(|r| ClaimedRecord {
             agent: AgentName::new(r.agent_name),
             model: r.model.map(ModelId::new),
+            effort: r.effort.map(EffortLevel::new),
             workspace: r.workspace,
         }))
     }

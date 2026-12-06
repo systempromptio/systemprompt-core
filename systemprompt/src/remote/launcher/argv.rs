@@ -1,0 +1,36 @@
+//! The arguments a Remote role is started with, after the launcher's own.
+//!
+//! Copyright (c) systemprompt.io — Business Source License 1.1.
+//! See <https://systemprompt.io> for licensing details.
+
+use std::ffi::OsString;
+use std::path::PathBuf;
+
+use systemprompt_agent_runs::remote::RoleLaunch;
+
+pub(super) fn role(instance_url: &str, launch: &RoleLaunch<'_>, prompt: PathBuf) -> Vec<OsString> {
+    let mut role: Vec<OsString> = vec![
+        "remote".into(),
+        "--instance".into(),
+        instance_url.into(),
+        "--workspace".into(),
+        launch.workspace.as_os_str().to_owned(),
+        "--data-root".into(),
+        launch.data_root.as_os_str().to_owned(),
+        "--agent".into(),
+        launch.agent.as_str().into(),
+        "--timeout".into(),
+        launch.wall_clock.as_secs().max(1).to_string().into(),
+    ];
+    role.extend(["--prompt-file".into(), prompt.into_os_string()]);
+    if let Some(model) = launch.model {
+        role.extend(["--model".into(), model.as_str().into()]);
+    }
+    if let Some(effort) = launch.effort {
+        role.extend(["--effort".into(), effort.as_str().into()]);
+    }
+    if let Some(session) = launch.resume {
+        role.extend(["--resume".into(), session.as_str().into()]);
+    }
+    role
+}

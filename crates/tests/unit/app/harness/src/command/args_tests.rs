@@ -36,6 +36,7 @@ fn run_with_the_least_it_needs_takes_the_defaults() {
             control: false,
             model: None,
             agent: None,
+            effort: None,
             data_root: None,
             sync_timeout: DEFAULT_SYNC_TIMEOUT,
             timeout: None,
@@ -406,6 +407,23 @@ fn remote_names_the_engine_session_a_relaunch_resumes() {
     let mut resumed = base.to_vec();
     resumed.extend(["--resume", id.as_str()]);
     assert_eq!(remote(&resumed).resume, Some(id));
+}
+
+#[test]
+fn remote_takes_the_effort_level_its_prompts_run_at() {
+    let base = [
+        "remote",
+        "--instance",
+        "https://demo.example",
+        "--workspace",
+        "/w",
+        "--prompt",
+        "p",
+    ];
+    assert_eq!(remote(&base).run.effort, None);
+    let mut chosen = base.to_vec();
+    chosen.extend(["--effort", "high"]);
+    assert_eq!(remote(&chosen).run.effort.as_deref(), Some("high"));
 }
 
 #[test]

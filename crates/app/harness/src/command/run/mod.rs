@@ -19,6 +19,7 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use systemprompt_engine::store::SessionId;
+use systemprompt_models::session::run::EffortLevel;
 use systemprompt_routines::proposals::ProposalDesk;
 use systemprompt_traits::CancellationToken;
 
@@ -41,7 +42,8 @@ pub const DEFAULT_SYNC_TIMEOUT: Duration = Duration::from_secs(30);
 /// which is then aborted. `resume` names the engine session a remote role
 /// re-opens instead of creating one, and `release_on_idle`, set only on the
 /// remote role's path, ends the run with its first turn once nothing waits
-/// on the person or the control feed.
+/// on the person or the control feed. `effort` is the reasoning effort level
+/// every prompt of the run takes; none keeps the session's.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RunRequest {
     pub prompts: Vec<String>,
@@ -50,6 +52,7 @@ pub struct RunRequest {
     pub answers: Answers,
     pub model: Option<String>,
     pub agent: Option<String>,
+    pub effort: Option<EffortLevel>,
     pub data_root: Option<PathBuf>,
     pub sync_timeout: Duration,
     pub timeout: Option<Duration>,

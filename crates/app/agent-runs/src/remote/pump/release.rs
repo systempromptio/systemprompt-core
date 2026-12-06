@@ -205,6 +205,7 @@ impl Pump {
                 owner: &self.owner,
                 agent: &self.agent,
                 model: self.model.as_ref(),
+                effort: self.effort.as_ref(),
                 dirs: &self.dirs,
                 engine_session,
                 waiting: &pending.waiting,

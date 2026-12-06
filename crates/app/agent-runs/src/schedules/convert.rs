@@ -97,6 +97,7 @@ pub(super) fn detail_of(row: ScheduleRow) -> ScheduleResult<ScheduleDetail> {
 pub(super) fn start_request(row: &ScheduleRow) -> ScheduleResult<StartRemoteSessionRequest> {
     Ok(StartRemoteSessionRequest {
         model: None,
+        effort: None,
         message_id: MessageId::generate(),
         agent: row.agent_name.clone(),
         prompt: row.prompt.clone(),

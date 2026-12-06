@@ -51,7 +51,7 @@ mod targets;
 mod workspace;
 
 pub use availability::mode_report;
-pub use choice::{ChoiceRefused, MAX_CHOICE_LEN, vet_model};
+pub use choice::{ChoiceRefused, MAX_CHOICE_LEN, vet_effort, vet_model};
 pub use config::{CheckoutLimits, OWED_BEFORE_DEFAULT, RemoteRuntimeConfig, RoleLimits};
 pub use error::{RemoteRunError, RemoteStartError, RoleNotRevoked};
 pub use grants::SessionGrants;

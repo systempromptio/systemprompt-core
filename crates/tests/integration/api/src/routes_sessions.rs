@@ -144,6 +144,7 @@ pub(crate) async fn remote_session(state: &Sessions, owner: &UserId) -> Result<C
             workspace: &WorkspaceSource::None,
             node_id: None,
             model: None,
+            effort: None,
         })
         .await?;
     Ok(context_id)
@@ -184,6 +185,7 @@ async fn device_session(state: &Sessions, owner: &UserId) -> Result<ContextId> {
             workspace: &WorkspaceSource::None,
             node_id: None,
             model: None,
+            effort: None,
         })
         .await?;
     Ok(context_id)

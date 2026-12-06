@@ -23,6 +23,7 @@ use systemprompt_harness::client::chat::{AttachmentFile, Conversation, Conversat
 use systemprompt_harness::client::core::ClientContext;
 use systemprompt_identifiers::engine::{PermissionId, QuestionId};
 use systemprompt_identifiers::{AgentName, ContextId, ModelId};
+use systemprompt_models::ai::EffortLevel;
 use systemprompt_models::sessions::{DeskDecision, RemoteReply};
 
 use super::snapshot::{ChatContextRef, ConversationSnapshot, snapshot};
@@ -154,6 +155,10 @@ impl ChatConversation {
 
     pub async fn set_model(&self, model: Option<ModelId>) -> Result<(), MobileError> {
         self.act(ConversationAction::Model(model)).await
+    }
+
+    pub async fn set_effort(&self, effort: Option<EffortLevel>) -> Result<(), MobileError> {
+        self.act(ConversationAction::Effort(effort)).await
     }
 
     pub async fn answer(

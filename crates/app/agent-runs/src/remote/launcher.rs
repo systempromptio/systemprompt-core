@@ -20,6 +20,7 @@ use std::time::Duration;
 use async_trait::async_trait;
 use systemprompt_identifiers::engine::SessionId as EngineSessionId;
 use systemprompt_identifiers::{AgentName, ContextId, ModelId, UserId};
+use systemprompt_models::ai::EffortLevel;
 use systemprompt_models::sessions::{ModeAvailability, RemoteIsolation};
 use tokio::io::{AsyncBufRead, AsyncWrite};
 
@@ -30,7 +31,8 @@ use super::error::{RemoteStartError, RoleNotRevoked};
 ///
 /// Whose session it is, what it is asked, the session's
 /// own directories and bounds, the model the start chose (`model`, absent
-/// for the agent's own), and the engine session a re-launched role re-opens
+/// for the agent's own), the effort level it chose (`effort`, absent for the
+/// session's), and the engine session a re-launched role re-opens
 /// (`resume`, absent for a first start).
 #[derive(Debug, Clone, Copy)]
 pub struct RoleLaunch<'a> {
@@ -39,6 +41,7 @@ pub struct RoleLaunch<'a> {
     pub agent: &'a AgentName,
     pub prompt: &'a str,
     pub model: Option<&'a ModelId>,
+    pub effort: Option<&'a EffortLevel>,
     pub root: &'a Path,
     pub workspace: &'a Path,
     pub data_root: &'a Path,

@@ -9,6 +9,7 @@ use sqlx::PgConnection;
 use systemprompt_identifiers::{
     AgentName, ContextId, DeviceId, InstanceId, ScheduledJobId, UserId,
 };
+use systemprompt_models::ai::EffortLevel;
 
 use super::SessionRepository;
 use crate::sessions::error::SessionsResult;
@@ -28,8 +29,8 @@ impl SessionRepository {
             r#"
             INSERT INTO session_records
                 (context_id, user_id, agent_name, mode, provenance, device_id, isolation, workspace,
-                 node_id, schedule_id, model)
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+                 node_id, schedule_id, model, effort)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
             ON CONFLICT (context_id) DO NOTHING
             RETURNING context_id
             "#,
@@ -44,6 +45,7 @@ impl SessionRepository {
             record.node_id as _,
             record.schedule_id as _,
             record.model as _,
+            record.effort.map(EffortLevel::as_str),
         )
         .fetch_optional(&mut *conn)
         .await?;
