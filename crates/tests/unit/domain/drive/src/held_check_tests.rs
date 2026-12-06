@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use serde_json::{Value, json};
 use systemprompt_device::client::SpClient;
-use systemprompt_drive::{DriveClient, DriveError};
+use systemprompt_drive::{DriveClient, DriveError, NeededCapability};
 use systemprompt_models::sessions::DriveWrite;
 
 use crate::support::{DOC, FakeInstance, FakeResponse, StaticJwt, document_id, http};
@@ -39,7 +39,11 @@ async fn a_refused_check_refuses_the_write() {
     let (_fake, result) = check(refusal).await;
     assert!(matches!(
         result,
-        Err(DriveError::AgentRefused { .. } | DriveError::Forbidden { .. })
+        Err(DriveError::AgentRefused {
+            ref error_key,
+            capability: NeededCapability::Person,
+            ..
+        }) if error_key == "agent_forbidden"
     ));
 }
 
