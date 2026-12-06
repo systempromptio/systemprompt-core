@@ -1,0 +1,4 @@
+[root]
+section = "Fixed"
+area = "Proxy"
+text = "The agent and MCP proxies build their proxy service once, when the API binds the engine, instead of once per request. A request again shares the client pool, the process-owner cache and the hand-over waits, so a request after an unclaimed service's hand-over window is refused at once rather than waiting the window out again."

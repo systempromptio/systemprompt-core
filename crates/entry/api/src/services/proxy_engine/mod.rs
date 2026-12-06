@@ -4,8 +4,9 @@
 //! member its row names;
 //! [`bind_dispatchers`](super::agent_dispatch::bind_dispatchers) binds each to
 //! an [`ApiProxyEngine`] of its kind. The engine builds the proxy service over
-//! the built context for every request, so the member holding the handle
-//! reads none of the values the forwarding uses. The MCP engine answers a
+//! the built context once, when it is bound, so every request shares its
+//! client pool, process-owner cache and hand-over waits, and the member
+//! holding the handle reads none of the values the forwarding uses. The MCP engine answers a
 //! service's protected-resource and authorization-server metadata itself
 //! (`mcp_discovery`) when the member hands over [`MCP_PROTECTED_RESOURCE`]
 //! or [`MCP_AUTHORIZATION_SERVER`] as the rest of the path.
@@ -28,11 +29,13 @@ use crate::kernel::{ApiHttpError, ProxyKind, ProxyService};
 pub(crate) struct ApiProxyEngine {
     ctx: AppContext,
     kind: ProxyKind,
+    service: ProxyService,
 }
 
 impl ApiProxyEngine {
-    pub(crate) const fn new(ctx: AppContext, kind: ProxyKind) -> Self {
-        Self { ctx, kind }
+    pub(crate) fn new(ctx: AppContext, kind: ProxyKind) -> Self {
+        let service = proxy_service(&ctx);
+        Self { ctx, kind, service }
     }
 }
 
@@ -62,6 +65,7 @@ impl ProxyEngine for ApiProxyEngine {
     fn forward(&self, service_segment: String, rest: String, request: Request) -> ProxyFuture {
         let ctx = self.ctx.clone();
         let kind = self.kind;
+        let engine = self.service.clone();
         Box::pin(async move {
             if kind == ProxyKind::Mcp && rest == MCP_PROTECTED_RESOURCE {
                 return answered(mcp_discovery::protected_resource(&ctx, service_segment).await);
@@ -69,7 +73,6 @@ impl ProxyEngine for ApiProxyEngine {
             if kind == ProxyKind::Mcp && rest == MCP_AUTHORIZATION_SERVER {
                 return answered(mcp_discovery::authorization_server(&ctx));
             }
-            let engine = proxy_service(&ctx);
             let target = Path((service_segment, rest));
             match kind {
                 ProxyKind::Agent => {
