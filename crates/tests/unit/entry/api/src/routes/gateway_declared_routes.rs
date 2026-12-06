@@ -1,8 +1,9 @@
 //! The `gateway-http` routes as admitted gateway declarations, served
 //! through the server's own gateway mount. A handler-verified declaration
-//! reaches its handler and a kernel-verified one sits behind the gateway
-//! verifier; the routes of two declarations drawing the shared gateway traffic
-//! scope share one budget per client; a remote role's API key is refused on a
+//! reaches its handler, under a profile that enables the gateway so the
+//! handler's own credential check answers, and a kernel-verified one sits
+//! behind the gateway verifier; the routes of two declarations drawing the
+//! shared gateway traffic scope share one budget per client; a remote role's API key is refused on a
 //! converted route and on the public session mint, and a key-purpose lookup
 //! that no holder of the gateway root prefix provides refuses an API key with
 //! 503 on both.
@@ -13,14 +14,19 @@ use axum::Router;
 use axum::body::Body;
 use axum::http::{Method, Request, StatusCode};
 use systemprompt_api::routes::gateway::gateway_operations;
-use systemprompt_api::services::middleware::{ProtectionGuards, RoleGatewayGate};
+use systemprompt_api::services::middleware::{
+    JwtContextExtractor, ProtectionGuards, RoleGatewayGate,
+};
 use systemprompt_api::services::server::routes::{Composed, protected_gateway};
 use systemprompt_extension::router::{DynGatewayKeyPurposes, GatewayKeyPurposes};
 use systemprompt_manifest::profile::RateLimitsConfig;
 use systemprompt_models::auth::{API_KEY_PREFIX, DynRequestAuthenticator};
 use systemprompt_models::modules::ApiPaths;
 use systemprompt_runtime::AppContext;
-use systemprompt_test_fixtures::{ensure_test_bootstrap, test_app_context, test_database_url};
+use systemprompt_test_fixtures::{
+    ensure_test_bootstrap, fixture_admitted, init_services_bootstrap, test_app_context,
+    test_app_context_on_with, test_database_url,
+};
 use systemprompt_traits::BoxedSource;
 use tower::ServiceExt;
 
@@ -39,6 +45,38 @@ impl GatewayKeyPurposes for RolePurposes {
 async fn context() -> Arc<AppContext> {
     ensure_test_bootstrap();
     test_app_context(&test_database_url()).await
+}
+
+const GATEWAY_ENABLED: &str = r#"
+credentials:
+  anthropic:
+    kind: platform
+    secret: anthropic_api_key
+providers:
+  anthropic:
+    credential: anthropic
+    endpoints:
+      api:
+        wire: anthropic
+        url: http://127.0.0.1:1
+models:
+  claude-fixture-1:
+    clients:
+    - claude
+    pricing:
+      input_per_million: 3.0
+      output_per_million: 15.0
+      cache_read_per_million: 0.0
+deployments:
+  claude-fixture-1:
+  - anthropic/api
+gateway:
+  enabled: true
+"#;
+
+async fn gateway_enabled_context() -> Arc<AppContext> {
+    let boot = init_services_bootstrap(GATEWAY_ENABLED);
+    test_app_context_on_with(&boot, fixture_admitted()).await
 }
 
 fn role_gate(ctx: &AppContext, key_purposes: Option<DynGatewayKeyPurposes>) -> ProtectionGuards {
@@ -63,12 +101,17 @@ fn gateway_with(
     guards: ProtectionGuards,
 ) -> Router {
     let gateway = gateway_operations(ctx.kernel()).expect("the gateway member is admitted");
+    let mut layers = mount_layers(ctx, rate_limits, guards);
+    layers.bearer = Some(Arc::new(
+        JwtContextExtractor::from_kernel(ctx.kernel().state())
+            .expect("the test context composes a bearer extractor"),
+    ));
     protected_gateway(
         Composed {
             admitted: ctx.admitted(),
             kernel: ctx.kernel(),
         },
-        &mount_layers(ctx, rate_limits, guards),
+        &layers,
         &gateway,
     )
     .expect("the gateway mount builds")
@@ -107,7 +150,7 @@ fn role_key() -> String {
 
 #[tokio::test]
 async fn a_handler_verified_declaration_reaches_its_handler() {
-    let ctx = context().await;
+    let ctx = gateway_enabled_context().await;
     let app = served_gateway(&ctx).expect("the gateway mount builds");
     let (status, body) = call(app, Method::POST, "/messages/count_tokens", None).await;
     assert_eq!(status, StatusCode::UNAUTHORIZED, "{body}");
