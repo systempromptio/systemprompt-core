@@ -6,7 +6,7 @@
 //! the secret store and configuration; the cell is withheld from every member
 //! command, job and route state. The same bind hands the two proxy engine
 //! cells the kernel conferred on the proxies' members their
-//! [`ApiProxyEngine`]. The messaging cell is the kernel's: the
+//! `ApiProxyEngine`. The messaging cell is the kernel's: the
 //! context builder binds it to the dispatcher the `agent-http` member
 //! provides as soon as the kernel resolves.
 //!
