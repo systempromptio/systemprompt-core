@@ -498,7 +498,7 @@ An MCP server composes the brain tools as one set. Every call acts as the authen
 
 | Tool | Input | Returns |
 |---|---|---|
-| `brain_search` | `query`, `kind?`, `subject?`, `scope?`, `limit?` (1 to 50, default 20) | `{facts}`: id, revision, kind, subject, statement, status, source |
+| `brain_search` | `query`, `kind?`, `subject?`, `scope?`, `limit?` (1 to 50, default 20), `after?`, `project?` (counts only for a member of the project) | `{facts}`: id, revision, kind, subject, statement, status, source |
 | `brain_propose` | `kind`, `subject` (`kind:id` string), `fields`, `topics?`, `scope?` (default: the caller's own), `status?` (only `proposed`) | `{outbox_id}`; an erased identity is refused with `tombstoned` |
 | `brain_dispute` | `fact_id`, `reason` | `{dispute_id}` |
 | `brain_why` | `fact_id`, `project?` | The importance terms (`base`, `subject`, `workflow`, `recency`, `total`) and `withheld` |

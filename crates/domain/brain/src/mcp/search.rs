@@ -66,7 +66,7 @@ impl McpToolHandler for SearchHandler<'_> {
         ctx: &RequestContext,
         _exec_id: &McpExecutionId,
     ) -> Result<(SearchOutput, String), McpError> {
-        let caller = brain_caller(ctx)?;
+        let caller = brain_caller(ctx)?.with_project(input.project.clone());
         let mut filter = FactFilter::new().with_limit(SCAN_LIMIT);
         if let Some(kind) = &input.kind {
             filter = filter.with_kind(kind.clone());
