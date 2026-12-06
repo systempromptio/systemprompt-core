@@ -1,6 +1,8 @@
-//! The reads behind the operator's capture backfill: live documents that have
-//! a head and sit at the root or in a live folder, in id order, narrowed to a
-//! set of folders and to an owner, and the head re-read under a share lock on
+//! The reads behind the operator's capture backfill.
+//!
+//! They return live documents that have a head and sit at the root or in a
+//! live folder, in id order, narrowed to a set of folders and to an owner, and
+//! the head re-read under a share lock on
 //! the document and its folder inside the transaction that re-emits it. A
 //! document in a trashed folder is excluded by both, as search excludes it.
 //!

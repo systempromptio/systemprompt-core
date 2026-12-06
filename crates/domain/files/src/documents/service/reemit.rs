@@ -1,7 +1,8 @@
-//! The operator's capture backfill: re-emit `document.revision.landed` for
-//! the head revisions of live documents the brain's capture pipeline has not
-//! read, so documents imported or seeded before a capture filter existed are
-//! read once.
+//! The operator's capture backfill.
+//!
+//! It re-emits `document.revision.landed` for the head revisions of live
+//! documents the brain's capture pipeline has not read, so documents imported
+//! or seeded before a capture filter existed are read once.
 //!
 //! The scope is a folder's live subtree (the descendant read the
 //! `document-folder-ids` conferral offers), an owner,

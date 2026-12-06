@@ -1,8 +1,9 @@
-//! The brain's [`CaptureLedger`]: which landed revisions the capture
-//! pipeline has read under its current (latest recorded) pipeline version,
-//! answered from the result ledger through the bound handle, and
-//! [`CaptureLedgerError::Unavailable`] while the handle is unbound (the profile
-//! disables the brain).
+//! The brain's [`CaptureLedger`], answered from the result ledger.
+//!
+//! It reports which landed revisions the capture pipeline has read under its
+//! current (latest recorded) pipeline version, through the bound handle, and
+//! answers [`CaptureLedgerError::Unavailable`] while the handle is unbound (the
+//! profile disables the brain).
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.

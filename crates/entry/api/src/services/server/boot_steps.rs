@@ -1,5 +1,7 @@
-//! One-shot boot steps the run loop takes before it serves: registering the
-//! document folders as access-control entities, checking that the document
+//! One-shot boot steps the run loop takes before it serves.
+//!
+//! They register the document folders as access-control entities, check that
+//! the document
 //! search's text-search configuration is installed, and recovering gateway
 //! accounting receipts left unsettled by a previous process.
 //!

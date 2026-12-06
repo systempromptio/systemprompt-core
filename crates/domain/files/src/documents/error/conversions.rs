@@ -1,8 +1,10 @@
 //! Conversions from codec, targeting and authorization errors into
-//! [`DocumentsError`], lifting the variants callers act on to the top level,
-//! and the reading of a search's failure: a statement cancelled by the
-//! search's statement timeout (SQLSTATE 57014) is a search too broad to run,
-//! refused as invalid parameters, never a server failure.
+//! [`DocumentsError`].
+//!
+//! The conversions lift the variants callers act on to the top level, and
+//! read a search's failure: a statement cancelled by the search's statement
+//! timeout (SQLSTATE 57014) is a search too broad to run, refused as invalid
+//! parameters, never a server failure.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.

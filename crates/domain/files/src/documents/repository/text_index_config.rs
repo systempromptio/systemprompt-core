@@ -1,5 +1,6 @@
-//! Rebuilding search index rows built with another text-search
-//! configuration: each batch rebuilds the vector of the rows whose recorded
+//! Rebuilding search index rows built with another text-search configuration.
+//!
+//! Each batch rebuilds the vector of the rows whose recorded
 //! configuration differs from the given one, from their stored plain text,
 //! and records the given one. Rows a concurrent batch holds are skipped.
 //! [`DocumentTextIndexRepository::text_config_exists`] asks the database

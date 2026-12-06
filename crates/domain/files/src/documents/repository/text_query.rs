@@ -1,5 +1,7 @@
-//! The any-word form of a web-search query: its positive words and quoted
-//! phrases joined by `or`, and its exclusions, kept apart so the search can
+//! The any-word form of a web-search query.
+//!
+//! Its positive words and quoted phrases are joined by `or`, and its
+//! exclusions are kept apart so the search can
 //! require none of the exclusions while any one positive term matches. At
 //! most 32 positive terms and 32 exclusions are kept, in query order.
 //!

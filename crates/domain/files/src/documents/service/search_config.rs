@@ -1,5 +1,7 @@
-//! The boot check of `files.documents.search.textConfig`: the configured
-//! name must be a text-search configuration the database has, or every index
+//! The boot check of `files.documents.search.textConfig`.
+//!
+//! The configured name must be a text-search configuration the database has, or
+//! every index
 //! write and every search would fail. The run loop calls it before serving,
 //! and a missing configuration fails the boot.
 //!

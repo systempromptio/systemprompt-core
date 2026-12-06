@@ -1,7 +1,9 @@
-//! The search index reconfigure job: rebuilds, in bounded batches, every
-//! index row built with a text-search configuration other than
-//! `files.documents.search.textConfig`, from the row's stored plain text.
-//! A row is absent from search until it is rebuilt. Each batch commits on
+//! The search index reconfigure job.
+//!
+//! It rebuilds, in bounded batches, every index row built with a text-search
+//! configuration other than `files.documents.search.textConfig`, from the
+//! row's stored plain text. A row is absent from search until it is rebuilt.
+//! Each batch commits on
 //! its own, so an interrupted run resumes where it stopped, and a run with
 //! nothing to rebuild costs one indexed probe.
 //!
