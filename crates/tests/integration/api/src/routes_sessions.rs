@@ -160,10 +160,10 @@ pub(crate) async fn nightly_schedule(state: &Sessions, owner: &UserId) -> Result
                 agent: AgentName::try_new("test-agent")?,
                 prompt: "Triage the inbox".to_owned(),
                 workspace: WorkspaceSource::None,
-                cadence: ScheduleCadence {
+                cadence: Some(ScheduleCadence {
                     cron: "0 2 * * *".to_owned(),
                     time_zone: None,
-                },
+                }),
                 model: None,
             },
         )

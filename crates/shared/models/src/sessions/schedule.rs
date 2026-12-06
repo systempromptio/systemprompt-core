@@ -28,7 +28,8 @@ pub struct ScheduleCadence {
 /// machine being on. It belongs to the caller. `model` is the model each
 /// session it starts runs on, as a start's `model` names it; absent, the
 /// agent's own. Create and edit trim it and refuse one that is blank or
-/// overlong.
+/// overlong. A schedule with no `cadence` never fires on its own: it runs
+/// only when its owner starts it (run now).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct CreateScheduleRequest {
@@ -36,7 +37,8 @@ pub struct CreateScheduleRequest {
     pub agent: AgentName,
     pub prompt: String,
     pub workspace: WorkspaceSource,
-    pub cadence: ScheduleCadence,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cadence: Option<ScheduleCadence>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub model: Option<ModelId>,
 }
@@ -74,7 +76,8 @@ pub struct ScheduleSummary {
     pub name: String,
     pub agent: AgentName,
     pub workspace: WorkspaceSource,
-    pub cadence: ScheduleCadence,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cadence: Option<ScheduleCadence>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub model: Option<ModelId>,
     pub state: ScheduleState,

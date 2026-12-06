@@ -80,10 +80,10 @@ fn request(agent: &str) -> Result<CreateScheduleRequest> {
         agent: AgentName::try_new(agent)?,
         prompt: "Triage the inbox".to_owned(),
         workspace: WorkspaceSource::None,
-        cadence: ScheduleCadence {
+        cadence: Some(ScheduleCadence {
             cron: "0 2 * * *".to_owned(),
             time_zone: None,
-        },
+        }),
         model: None,
     })
 }

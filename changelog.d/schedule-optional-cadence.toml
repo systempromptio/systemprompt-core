@@ -1,0 +1,24 @@
+[root]
+section = "Breaking"
+area = "Schedules"
+text = "A schedule may have no cadence: `cadence` is optional in `CreateScheduleRequest` and `ScheduleSummary` on the wire, and a schedule without one stores no cron, is never fired and starts only with run now. A client built before this change cannot read a cadence-less schedule. Migrate by treating `cadence` as optional (an absent field reads as none) and wrapping a set cadence in `Some`."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Breaking"
+text = "`CreateScheduleRequest::cadence` and `ScheduleSummary::cadence` are `Option<ScheduleCadence>`; an absent field deserialises as `None`, and a schedule without a cadence is never fired."
+
+[[crate]]
+name = "systemprompt-agent-runs"
+section = "Changed"
+text = "A schedule without a cadence stores no cron and no next fire instant, so the fire job never claims it; run now starts it. `session_schedules.cron` is nullable (migration 025)."
+
+[[crate]]
+name = "systemprompt-screens"
+section = "Breaking"
+text = "`ScheduleLine::cron` is `Option<String>`, `None` for a schedule that runs only when its owner starts it. A struct literal wraps a cron in `Some`; a reader handles `None`."
+
+[[crate]]
+name = "systemprompt-mobile"
+section = "Breaking"
+text = "`cadence` is optional (`Option<ScheduleCadence>`) in the `CreateScheduleRequest` and `ScheduleSummary` binding records. A phone app regenerates its bindings and handles a schedule without a cadence."

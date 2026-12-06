@@ -22,10 +22,10 @@ fn nightly(name: &str, cron: &str) -> CreateScheduleRequest {
         agent: agent(),
         prompt: "Triage the inbox".to_owned(),
         workspace: WorkspaceSource::None,
-        cadence: ScheduleCadence {
+        cadence: Some(ScheduleCadence {
             cron: cron.to_owned(),
             time_zone: None,
-        },
+        }),
         model: None,
     }
 }
@@ -89,7 +89,13 @@ async fn a_schedule_is_edited_then_deleted() {
 
     assert_eq!(edited.last_change, Some(ScheduleChange::Saved(id.clone())));
     assert_eq!(edited.schedules[0].name, "Weekly");
-    assert_eq!(edited.schedules[0].cadence.cron, "0 9 * * 1");
+    assert_eq!(
+        edited.schedules[0]
+            .cadence
+            .as_ref()
+            .map(|cadence| cadence.cron.as_str()),
+        Some("0 9 * * 1")
+    );
     assert!(edited.changing.is_empty());
     let opened = opened.expect("the schedule opened");
     assert_eq!(opened.summary.id, id);

@@ -18,7 +18,7 @@ use systemprompt_models::sessions::{
 };
 
 use super::agents::ScheduleAgents;
-use super::convert::{detail_of, next_fire, reason_str, summary_of, vet};
+use super::convert::{detail_of, next_fire_of, reason_str, summary_of, vet};
 use super::error::{ScheduleError, ScheduleResult};
 use super::notify::ScheduleNotices;
 use super::repository::ScheduleRepository;
@@ -88,8 +88,11 @@ impl ScheduleService {
         self.admit_agent(owner, &request.agent).await?;
         let id = ScheduledJobId::generate();
         let workspace = serde_json::to_value(&request.workspace)?;
-        let cron = request.cadence.cron.trim();
-        let time_zone = request.cadence.time_zone.as_deref();
+        let cron = request.cadence.as_ref().map(|cadence| cadence.cron.trim());
+        let time_zone = request
+            .cadence
+            .as_ref()
+            .and_then(|cadence| cadence.time_zone.as_deref());
         self.repo
             .insert_schedule(
                 &id,
@@ -102,7 +105,7 @@ impl ScheduleService {
                     cron,
                     time_zone,
                     model: model.as_ref().map(ModelId::as_str),
-                    next_fire_at: Some(next_fire(cron, time_zone, Utc::now())?),
+                    next_fire_at: next_fire_of(cron, time_zone, Utc::now())?,
                 },
             )
             .await?;
@@ -182,7 +185,7 @@ impl ScheduleService {
         } else {
             (
                 None,
-                Some(next_fire(&row.cron, row.time_zone.as_deref(), Utc::now())?),
+                next_fire_of(row.cron.as_deref(), row.time_zone.as_deref(), Utc::now())?,
             )
         };
         let changed = self
@@ -204,12 +207,15 @@ impl ScheduleService {
         let row = self.owned(owner, id).await?;
         self.admit_agent(owner, &request.agent).await?;
         let workspace = serde_json::to_value(&request.workspace)?;
-        let cron = request.cadence.cron.trim();
-        let time_zone = request.cadence.time_zone.as_deref();
+        let cron = request.cadence.as_ref().map(|cadence| cadence.cron.trim());
+        let time_zone = request
+            .cadence
+            .as_ref()
+            .and_then(|cadence| cadence.time_zone.as_deref());
         let next_fire_at = if row.pause_reason.is_some() {
             None
         } else {
-            Some(next_fire(cron, time_zone, Utc::now())?)
+            next_fire_of(cron, time_zone, Utc::now())?
         };
         let changed = self
             .repo

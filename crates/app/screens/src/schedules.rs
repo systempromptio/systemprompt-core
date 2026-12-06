@@ -17,13 +17,14 @@ use systemprompt_models::sessions::{SchedulePauseReason, ScheduleState, Schedule
 
 use systemprompt_models::session::phase::Phase;
 
-/// One schedule: `paused` is why it does not fire, `None` while active.
+/// One schedule: `paused` is why it does not fire, `None` while active;
+/// `cron` is `None` for one that runs only when its owner starts it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ScheduleLine {
     pub id: ScheduledJobId,
     pub name: String,
     pub agent: AgentName,
-    pub cron: String,
+    pub cron: Option<String>,
     pub paused: Option<SchedulePauseReason>,
     pub next_fire_at: Option<DateTime<Utc>>,
     pub last_fired_at: Option<DateTime<Utc>>,
@@ -67,7 +68,7 @@ impl ScheduleLine {
             id: summary.id.clone(),
             name: summary.name.clone(),
             agent: summary.agent.clone(),
-            cron: summary.cadence.cron.clone(),
+            cron: summary.cadence.as_ref().map(|cadence| cadence.cron.clone()),
             paused: match summary.state {
                 ScheduleState::Active => None,
                 ScheduleState::Paused { reason } => Some(reason),

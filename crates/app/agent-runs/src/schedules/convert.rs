@@ -60,7 +60,7 @@ pub(super) fn cadence_of(cron: &str, time_zone: Option<&str>) -> ScheduleResult<
         })
 }
 
-pub(super) fn next_fire(
+fn next_fire(
     cron: &str,
     time_zone: Option<&str>,
     after: DateTime<Utc>,
@@ -73,6 +73,15 @@ pub(super) fn next_fire(
         })
 }
 
+pub(super) fn next_fire_of(
+    cron: Option<&str>,
+    time_zone: Option<&str>,
+    after: DateTime<Utc>,
+) -> ScheduleResult<Option<DateTime<Utc>>> {
+    cron.map(|cron| next_fire(cron, time_zone, after))
+        .transpose()
+}
+
 pub(super) fn vet(request: &CreateScheduleRequest) -> ScheduleResult<()> {
     let name = request.name.trim();
     if name.is_empty() || name.chars().count() > MAX_SCHEDULE_NAME_LEN {
@@ -81,7 +90,9 @@ pub(super) fn vet(request: &CreateScheduleRequest) -> ScheduleResult<()> {
     if request.prompt.trim().is_empty() {
         return Err(ScheduleError::EmptyPrompt);
     }
-    cadence_of(&request.cadence.cron, request.cadence.time_zone.as_deref()).map(drop)
+    request.cadence.as_ref().map_or(Ok(()), |cadence| {
+        cadence_of(&cadence.cron, cadence.time_zone.as_deref()).map(drop)
+    })
 }
 
 pub(super) fn summary_of(row: ScheduleRow) -> ScheduleResult<ScheduleSummary> {
@@ -96,10 +107,10 @@ pub(super) fn summary_of(row: ScheduleRow) -> ScheduleResult<ScheduleSummary> {
         name: row.name,
         agent: row.agent_name,
         workspace: serde_json::from_value(row.workspace)?,
-        cadence: ScheduleCadence {
-            cron: row.cron,
+        cadence: row.cron.map(|cron| ScheduleCadence {
+            cron,
             time_zone: row.time_zone,
-        },
+        }),
         model: row.model.map(ModelId::new),
         state,
         next_fire_at: row.next_fire_at,

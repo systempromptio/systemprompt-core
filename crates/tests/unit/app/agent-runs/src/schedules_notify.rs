@@ -18,7 +18,7 @@ fn row() -> ScheduleRow {
         agent_name: AgentName::new("triage"),
         prompt: "Triage the inbox".to_owned(),
         workspace: serde_json::Value::Null,
-        cron: "0 2 * * *".to_owned(),
+        cron: Some("0 2 * * *".to_owned()),
         time_zone: None,
         model: None,
         pause_reason: None,

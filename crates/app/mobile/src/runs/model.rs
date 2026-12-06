@@ -112,7 +112,7 @@ pub struct CreateScheduleRequest {
     pub agent: AgentName,
     pub prompt: String,
     pub workspace: WorkspaceSource,
-    pub cadence: ScheduleCadence,
+    pub cadence: Option<ScheduleCadence>,
     pub model: Option<ModelId>,
 }
 
@@ -150,7 +150,7 @@ pub struct ScheduleSummary {
     pub name: String,
     pub agent: AgentName,
     pub workspace: WorkspaceSource,
-    pub cadence: ScheduleCadence,
+    pub cadence: Option<ScheduleCadence>,
     pub model: Option<ModelId>,
     pub state: ScheduleState,
     pub next_fire_at: Option<DateTime<Utc>>,
