@@ -11,7 +11,7 @@
 
 #![allow(clippy::all)]
 
-#[cfg(test)]
+#[cfg(all(test, unix))]
 mod admin_cli_disconnect;
 #[cfg(test)]
 mod admin_services_refresh;
