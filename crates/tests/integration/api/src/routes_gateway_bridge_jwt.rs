@@ -4,11 +4,11 @@
 
 use std::sync::Arc;
 
+use crate::served_gateway::served_gateway;
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::http::{Request, header};
 use http::StatusCode;
-use systemprompt_api::routes::gateway::gateway_router;
 use systemprompt_database::DbPool;
 use systemprompt_extension::prelude::*;
 use systemprompt_governance::authz::types::RuleType;
@@ -105,7 +105,7 @@ async fn whoami_with_members(fails: bool, email: &str) -> anyhow::Result<serde_j
         fixture_admitted_of(members),
     )
     .await?;
-    let app = gateway_router(&ctx, ctx.admitted(), ctx.kernel()).expect("gateway router builds");
+    let app = served_gateway(&ctx).expect("gateway router builds");
     let cred = seed_bridge_credential(&pool, email).await?;
     let resp = app
         .oneshot(authed_get("/bridge/whoami", cred.jwt.as_str()))
@@ -119,10 +119,7 @@ async fn whoami_with_members(fails: bool, email: &str) -> anyhow::Result<serde_j
 
 async fn router_and_pool() -> anyhow::Result<(Router, DbPool)> {
     let (pool, ctx) = setup_ctx().await?;
-    Ok((
-        gateway_router(&ctx, ctx.admitted(), ctx.kernel()).expect("gateway router builds"),
-        pool,
-    ))
+    Ok((served_gateway(&ctx).expect("gateway router builds"), pool))
 }
 
 fn authed_get(uri: &str, token: &str) -> Request<Body> {

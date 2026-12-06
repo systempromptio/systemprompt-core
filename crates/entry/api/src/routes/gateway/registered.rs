@@ -1,12 +1,13 @@
 //! Capability route groups admitted onto the gateway surface.
 //!
-//! A core member that serves part of the bridge-facing surface (the bridge
-//! inbox) contributes it with `Contributions::gateway_route` under a gateway
-//! path conferral. The facade admits it and the kernel re-check refuses
-//! anything that is not a listed gateway-route shape, a route under a
-//! built-in gateway prefix outside its owner's own-prefixes claim, or a
-//! disabled member's route ([`gateway_routes`]). What this module adds is the
-//! gateway's own verification: every admitted route not declared
+//! A core member that serves part of the bridge-facing surface contributes
+//! it with `Contributions::gateway_route`: `gateway-http` its inference,
+//! bridge and release routes at the own-prefixes claim, a capability (the
+//! bridge inbox) under a gateway path conferral. The facade admits it and the
+//! kernel re-check refuses anything that is not a listed gateway-route shape, a
+//! route under a built-in gateway prefix outside its owner's own-prefixes
+//! claim, or a disabled member's route ([`gateway_routes`]). What this module
+//! adds is the gateway's own verification: every admitted route not declared
 //! handler-verified is placed behind the gateway credential check, which
 //! authenticates the bridge bearer and attaches the caller's
 //! [`GatewayPrincipal`] to
@@ -28,11 +29,9 @@
 //! `other_user`); neither the credential nor its digest is logged, and the
 //! response carries only the `invalid_device_credential` key.
 //!
-//! Only routes admitted here, and the gateway surface's principal-bound
-//! routes the gateway mount places behind `verified`, carry a
-//! [`GatewayPrincipal`],
-//! stamped by `verified` from a bearer the kernel's request authenticator
-//! accepted; nothing else in the server constructs one.
+//! Only routes admitted here carry a [`GatewayPrincipal`], stamped by
+//! `verified` from a bearer the kernel's request authenticator accepted;
+//! nothing else in the server constructs one.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -83,11 +82,11 @@ pub(crate) fn admitted_gateway_routes(
         .collect())
 }
 
-pub(super) fn devices(kernel: &Kernel) -> Option<DynDeviceCredentials> {
+fn devices(kernel: &Kernel) -> Option<DynDeviceCredentials> {
     kernel.state().find::<DynDeviceCredentials>().cloned()
 }
 
-pub(super) fn verified(
+fn verified(
     router: Router,
     authenticator: &DynRequestAuthenticator,
     devices: Option<DynDeviceCredentials>,

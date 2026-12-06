@@ -1,0 +1,110 @@
+//! The gateway surface served the way the API server places it under `/v1`,
+//! through the server's own gateway mount: every admitted gateway route with
+//! its admitted protection, the role gate, the kernel's gateway verifier for
+//! the principal-bound routes, the `identity-http` credential exchange and the
+//! access log. Rate limits are disabled, and a request without a peer address
+//! is served as from loopback. A request path is read relative to `/v1`.
+
+use std::net::SocketAddr;
+use std::sync::Arc;
+
+use axum::Router;
+use axum::extract::{ConnectInfo, Request};
+use axum::http::HeaderMap;
+use systemprompt_api::routes::gateway::gateway_operations;
+use systemprompt_api::services::middleware::{
+    A2AContextMiddleware, BodyBudget, ContextExtractor, McpContextMiddleware, MountLayers,
+    ProtectionGuards, PublicContextMiddleware, RateLimitState, UserOnlyContextMiddleware,
+};
+use systemprompt_api::services::server::routes::{Composed, protected_gateway};
+use systemprompt_extension::Admitted;
+use systemprompt_identifiers::ExtensionId;
+use systemprompt_manifest::profile::{
+    DEFAULT_MAX_ROUTE_BODY_BYTES, RateLimitsConfig, UiSessionConfig,
+};
+use systemprompt_models::RequestContext;
+use systemprompt_models::execution::ContextExtractionError;
+use systemprompt_oauth_issuance::surface::DynIdentitySurface;
+use systemprompt_runtime::AppContext;
+use systemprompt_test_fixtures::{ensure_test_bootstrap, fixture_config};
+use systemprompt_users::UserRateLimitBucketRepository;
+
+#[derive(Clone)]
+struct NoCaller;
+
+#[async_trait::async_trait]
+impl ContextExtractor for NoCaller {
+    async fn extract_from_headers(
+        &self,
+        _headers: &HeaderMap,
+    ) -> Result<RequestContext, ContextExtractionError> {
+        Err(ContextExtractionError::MissingAuthHeader)
+    }
+}
+
+fn layers(ctx: &AppContext) -> anyhow::Result<MountLayers> {
+    let mut config = fixture_config(&ensure_test_bootstrap().database_url);
+    config.rate_limits = RateLimitsConfig::disabled();
+    Ok(MountLayers {
+        reservations: ctx.admitted().reservations(),
+        limits: RateLimitState::new(
+            &config,
+            Arc::new(UserRateLimitBucketRepository::new(ctx.db_pool())),
+        ),
+        public: PublicContextMiddleware::new(),
+        user: UserOnlyContextMiddleware::new(NoCaller),
+        user_ui: UserOnlyContextMiddleware::new(NoCaller),
+        a2a: A2AContextMiddleware::new(NoCaller, 1024, BodyBudget::new(64 * 1024 * 1024)),
+        mcp: McpContextMiddleware::new(NoCaller),
+        bearer: None,
+        guards: ProtectionGuards::from_context(ctx)?,
+        body_ceiling: DEFAULT_MAX_ROUTE_BODY_BYTES,
+        ui_session: UiSessionConfig::default(),
+    })
+}
+
+fn bridge_auth(ctx: &AppContext, admitted: &Admitted) -> anyhow::Result<Router> {
+    let owner = ExtensionId::new("identity-http");
+    let (Some(standing), Some(surface)) = (
+        admitted.built().standing_of(&owner),
+        ctx.kernel().state().find::<DynIdentitySurface>(),
+    ) else {
+        return Ok(Router::new());
+    };
+    Ok(surface
+        .build(&ctx.kernel().route_scoped(&owner, standing, &[]))?
+        .bridge_auth)
+}
+
+async fn with_peer(mut request: Request) -> Request {
+    if request
+        .extensions()
+        .get::<ConnectInfo<SocketAddr>>()
+        .is_none()
+    {
+        request
+            .extensions_mut()
+            .insert(ConnectInfo(SocketAddr::from(([127, 0, 0, 1], 4000))));
+    }
+    request
+}
+
+pub fn served_gateway_with(ctx: &AppContext, admitted: &Admitted) -> anyhow::Result<Router> {
+    let gateway = gateway_operations(ctx.kernel()).ok_or_else(|| {
+        anyhow::anyhow!("the gateway member is not admitted; no gateway route is built")
+    })?;
+    let surface = protected_gateway(
+        Composed {
+            admitted,
+            kernel: ctx.kernel(),
+        },
+        &layers(ctx)?,
+        &gateway,
+        bridge_auth(ctx, admitted)?,
+    )?;
+    Ok(surface.layer(axum::middleware::map_request(with_peer)))
+}
+
+pub fn served_gateway(ctx: &AppContext) -> anyhow::Result<Router> {
+    served_gateway_with(ctx, ctx.admitted())
+}

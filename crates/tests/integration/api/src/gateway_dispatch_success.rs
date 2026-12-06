@@ -11,6 +11,7 @@
 //! profile is rendered after it starts; both are held in one async `OnceCell`
 //! because the bootstrap's tempdir must outlive every request.
 
+use crate::served_gateway::served_gateway;
 use anyhow::Result;
 use axum::Router;
 use axum::body::Body;
@@ -18,7 +19,6 @@ use axum::http::{Request, header};
 use serde_json::json;
 use std::sync::Arc;
 use std::time::Duration;
-use systemprompt_api::routes::gateway::gateway_router;
 use systemprompt_database::DbPool;
 use systemprompt_identifiers::headers::SESSION_ID;
 use systemprompt_runtime::AppContext;
@@ -127,7 +127,7 @@ async fn app() -> Result<(Router, DbPool, Arc<AppContext>)> {
     let pool = test_db_pool().await;
     let ctx = test_app_context_on(&h.boot).await;
     Ok((
-        gateway_router(&ctx, ctx.admitted(), ctx.kernel()).expect("gateway router builds"),
+        served_gateway(&ctx).expect("gateway router builds"),
         pool,
         ctx,
     ))
@@ -373,12 +373,12 @@ mod streaming {
     use systemprompt_runtime::AppContext;
     use systemprompt_test_fixtures::AppContextSeeds as _;
 
+    use crate::served_gateway::served_gateway;
     use anyhow::Result;
     use axum::body::Body;
     use axum::http::{Request, header};
     use http_body_util::BodyExt;
     use serde_json::json;
-    use systemprompt_api::routes::gateway::gateway_router;
     use systemprompt_database::DbPool;
     use systemprompt_identifiers::headers::SESSION_ID;
     use systemprompt_test_fixtures::{
@@ -452,7 +452,7 @@ mod streaming {
         let pool = test_db_pool().await;
         let ctx = test_app_context_on(&h.boot).await;
         Ok((
-            gateway_router(&ctx, ctx.admitted(), ctx.kernel()).expect("gateway router builds"),
+            served_gateway(&ctx).expect("gateway router builds"),
             pool,
             ctx,
         ))

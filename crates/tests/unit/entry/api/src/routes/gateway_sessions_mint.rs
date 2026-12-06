@@ -1,4 +1,5 @@
-//! Tests for the gateway session-minting endpoint.
+//! Tests for the gateway session-minting endpoint, served through the
+//! enumerating mount behind its role gate and public rate scope.
 //!
 //! `create_session` trades an API key for a session id. It deliberately refuses
 //! JWT callers — they already carry a session — so the prefix check is the line
@@ -10,17 +11,19 @@
 use axum::extract::Request;
 use axum::http::{StatusCode, header};
 use std::sync::Arc;
+use systemprompt_api::services::middleware::ProtectionGuards;
 use systemprompt_database::DbPool;
-use systemprompt_extension::router::{GatewayRouteState, GatewaySurface};
-use systemprompt_gateway_entry::http::GatewayHttpSurface;
-use systemprompt_identifiers::{ExtensionId, UserId};
+use systemprompt_identifiers::UserId;
 use systemprompt_models::auth::API_KEY_PREFIX;
+use systemprompt_models::modules::ApiPaths;
 use systemprompt_test_fixtures::{
     ensure_test_bootstrap, seed_user_row, test_app_context, test_database_url, test_db_pool,
 };
 use systemprompt_users::{ApiKeyService, IssueApiKeyParams, UserRepository};
 use tower::ServiceExt;
 use uuid::Uuid;
+
+use super::served_gateway::served_session_mint;
 
 struct Harness {
     ctx: systemprompt_runtime::AppContext,
@@ -47,19 +50,9 @@ async fn create_session(
     ctx: systemprompt_runtime::AppContext,
     request: Request,
 ) -> Result<(StatusCode, serde_json::Value), String> {
-    let owner = ExtensionId::new("gateway-http");
-    let standing = ctx
-        .admitted()
-        .built()
-        .standing_of(&owner)
-        .expect("gateway-http is admitted");
-    let routes = GatewayHttpSurface
-        .build(GatewayRouteState {
-            resolved: ctx.kernel().route_scoped(&owner, standing, &[]),
-        })
-        .expect("the gateway surface builds");
+    let guards = ProtectionGuards::from_context(&ctx).expect("the guards build");
+    let routes = served_session_mint(&ctx, guards);
     let response = routes
-        .public_sessions
         .oneshot(request)
         .await
         .expect("the session route answers");
@@ -76,7 +69,9 @@ async fn create_session(
 }
 
 fn request_with(headers: &[(header::HeaderName, &str)]) -> Request {
-    let mut builder = Request::builder().uri("/sessions").method("POST");
+    let mut builder = Request::builder()
+        .uri(format!("{}/sessions", ApiPaths::GATEWAY_PUBLIC_BASE))
+        .method("POST");
     for (name, value) in headers {
         builder = builder.header(name, *value);
     }

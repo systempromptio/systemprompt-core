@@ -6,6 +6,7 @@
 
 use std::sync::Arc;
 
+use crate::served_gateway::served_gateway;
 use axum::body::Body;
 use axum::http::{Method, Request, header};
 use axum::{Extension, Router};
@@ -14,7 +15,6 @@ use systemprompt::{CompositionError, reference};
 use systemprompt_agent_runs::ScheduleService;
 use systemprompt_agent_runs::schedules::SessionScheduleJob;
 use systemprompt_agent_runs_entry::http::sessions::session_routes;
-use systemprompt_api::routes::gateway::gateway_router;
 use systemprompt_identifiers::ExtensionId;
 use systemprompt_test_fixtures::{
     ensure_test_bootstrap, fixture_admitted, fixture_app_context_with_extensions, fixture_config,
@@ -102,7 +102,7 @@ async fn without_the_agent_member_the_gateway_boots_and_serves() -> anyhow::Resu
         "the gateway serves without a materializer"
     );
 
-    let app = gateway_router(&ctx, ctx.admitted(), ctx.kernel())?;
+    let app = served_gateway(&ctx)?;
     let request = Request::builder()
         .method(Method::POST)
         .uri("/messages")

@@ -43,8 +43,6 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use std::future::Future;
-use std::pin::Pin;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -79,8 +77,6 @@ use super::error::authenticate_bridge;
 
 pub const CACHE_TTL: Duration = Duration::from_secs(300);
 
-pub type Reply<T> = Pin<Box<dyn Future<Output = Result<T, ReleaseError>> + Send>>;
-
 #[derive(Debug, Deserialize)]
 pub struct LatestQuery {
     pub platform: String,
@@ -96,44 +92,25 @@ pub struct DownloadQuery {
     pub channel: Option<String>,
 }
 
-pub fn latest_handler(
-    state: &BridgeRouteState,
+pub async fn download_release(
     product: ReleaseProduct,
-    feed: &Arc<ReleaseFeed>,
-) -> impl Fn(HeaderMap, Query<LatestQuery>) -> Reply<Json<ReleaseManifest>> + Clone + Send + Sync + 'static
-{
-    let state = state.clone();
-    let feed = Arc::clone(feed);
-    move |headers, query| {
-        let state = state.clone();
-        let feed = Arc::clone(&feed);
-        Box::pin(async move { latest(product, state, feed, headers, query).await })
-    }
-}
-
-pub fn download_handler(
-    state: &BridgeRouteState,
-    product: ReleaseProduct,
-    feed: &Arc<ReleaseFeed>,
-) -> impl Fn(HeaderMap, Path<String>, Query<DownloadQuery>) -> Reply<Response>
-+ Clone
-+ Send
-+ Sync
-+ 'static {
-    let state = state.clone();
-    let feed = Arc::clone(feed);
-    move |headers, path, query| {
-        let state = state.clone();
-        let feed = Arc::clone(&feed);
-        Box::pin(async move {
-            let route = ReleaseRoute {
-                product,
-                state,
-                feed,
-            };
-            download(route, headers, path, query).await
-        })
-    }
+    state: BridgeRouteState,
+    feed: Arc<ReleaseFeed>,
+    headers: HeaderMap,
+    path: Path<String>,
+    query: Query<DownloadQuery>,
+) -> Result<Response, ReleaseError> {
+    download(
+        ReleaseRoute {
+            product,
+            state,
+            feed,
+        },
+        headers,
+        path,
+        query,
+    )
+    .await
 }
 
 pub async fn latest(

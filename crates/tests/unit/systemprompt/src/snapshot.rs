@@ -18,8 +18,7 @@ use std::collections::BTreeSet;
 use clap::Command;
 use systemprompt::reference;
 use systemprompt_cli::kernel::{CommandRegistry, kernel_commands};
-use systemprompt_extension::router::full_path;
-use systemprompt_models::modules::ApiPaths;
+use systemprompt_extension::router::{BaseRef, GatewayPath, full_path};
 
 use crate::probe::profile;
 
@@ -424,7 +423,10 @@ fn admitted_member_routes_equal_the_baseline() {
         gateway.decl.router.defs().iter().map(|def| {
             route_key(
                 &def.method.to_string(),
-                &format!("{}{}", ApiPaths::GATEWAY_BASE, def.path.as_str()),
+                &full_path(
+                    BaseRef::Gateway(GatewayPath::OwnPrefixes),
+                    def.path.as_str(),
+                ),
             )
         })
     });

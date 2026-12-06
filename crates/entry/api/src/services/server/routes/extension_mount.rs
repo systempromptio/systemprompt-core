@@ -51,6 +51,7 @@ const UNDECORATED_BASES: &[BaseRef] = &[
     BaseRef::Path(BasePath::Api(ApiBase::InternalLinks)),
     BaseRef::Path(BasePath::Api(ApiBase::Consumer)),
     BaseRef::Path(BasePath::Api(ApiBase::ConsumerDevices)),
+    BaseRef::Path(BasePath::Api(ApiBase::GatewayPublic)),
 ];
 
 const UNDECORATED_AT: &[(BaseRef, RouteGroup)] = &[

@@ -1,16 +1,12 @@
 //! The gateway contracts the API composes without naming the gateway
 //! capability.
 //!
-//! The `gateway-http` member contributes a [`GatewaySurface`]: one builder
-//! the API mount calls with the route-scoped state of `gateway-http`
-//! ([`GatewayRouteState`]). The member owns the handlers; the API owns the
-//! layering around what the builder returns — the confined 404 outside the
-//! built-in gateway prefixes, the rate scopes and bearer windows. The route
-//! state is the kernel resolution scoped to `gateway-http` with core
-//! standing: the open state, the sealed values `gateway-http` provided itself
-//! (its repositories and the gateway host handles it builds from the host
-//! seeds in its own provide) and the sealed values conferred on it, and
-//! nothing else sealed.
+//! The `gateway-http` member contributes its routes as route sets and
+//! provides a [`GatewayKeyPurposes`]: the caller purpose a presented API key
+//! binds, which the kernel's gateway role gate reads (only from the member
+//! that holds the gateway root prefix) to refuse a remote role's key outside
+//! its own routes. [`GatewaySurfaceError`] is what building the gateway's
+//! route state refuses with.
 //!
 //! The `gateway` member provides, sealed, the one [`GatewayOperations`] of
 //! the process: the access-log layer the API wraps the whole gateway surface
@@ -34,47 +30,12 @@ use systemprompt_traits::BoxedSource;
 use crate::brain::BrainModelClient;
 use crate::{MissingDependency, Resolved};
 
-/// Builds the gateway's handler routes from the `gateway-http` route state.
-pub trait GatewaySurface: Send + Sync + std::fmt::Debug {
-    fn build(
-        &self,
-        state: GatewayRouteState<'_>,
-    ) -> Result<GatewaySurfaceRoutes, GatewaySurfaceError>;
-}
-
-pub type DynGatewaySurface = Arc<dyn GatewaySurface>;
-
-/// The state the API mount hands a [`GatewaySurface`].
-#[derive(Debug)]
-pub struct GatewayRouteState<'a> {
-    pub resolved: Resolved<'a>,
-}
-
-/// The routes a [`GatewaySurface`] builds.
-///
-/// `traffic` verifies its own callers; the API mount places `principal_bound`
-/// behind the kernel's gateway verifier, which attaches the caller's
-/// [`GatewayPrincipal`](super::GatewayPrincipal) before a handler runs.
-/// `bridge_release` is the bridge release feed and download, which answer
-/// one platform to a caller with no credential; the mount gives them a rate
-/// scope of their own so an anonymous download never draws on inference
-/// traffic's budget. `public_sessions` is the API-key session mint the mount
-/// places under the public gateway base with its own rate scope.
-/// `key_purposes` reads the caller purpose an API key binds, for the gate the
-/// mount places over the whole gateway surface (a remote role's credential
-/// reaches only its own routes there).
-#[derive(Default)]
-pub struct GatewaySurfaceRoutes {
-    pub traffic: Router,
-    pub principal_bound: Router,
-    pub bridge_release: Router,
-    pub public_sessions: Router,
-    pub key_purposes: Option<DynGatewayKeyPurposes>,
-}
-
 /// The caller purpose a presented API key binds: `Ok(None)` when the key does
-/// not verify or binds none. Held as `Arc<dyn GatewayKeyPurposes>` in
-/// [`GatewaySurfaceRoutes`], hence `#[async_trait]`.
+/// not verify or binds none.
+///
+/// The holder of the gateway root prefix provides it; the kernel's gateway
+/// role gate reads it from that member only. Held as
+/// `Arc<dyn GatewayKeyPurposes>` in the kernel state, hence `#[async_trait]`.
 #[async_trait::async_trait]
 pub trait GatewayKeyPurposes: Send + Sync + std::fmt::Debug {
     async fn purpose_of(&self, presented: &str) -> Result<Option<String>, BoxedSource>;
@@ -82,22 +43,12 @@ pub trait GatewayKeyPurposes: Send + Sync + std::fmt::Debug {
 
 pub type DynGatewayKeyPurposes = Arc<dyn GatewayKeyPurposes>;
 
-impl std::fmt::Debug for GatewaySurfaceRoutes {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("GatewaySurfaceRoutes")
-            .field("key_purposes", &self.key_purposes.is_some())
-            .finish_non_exhaustive()
-    }
-}
-
 #[derive(Debug, thiserror::Error)]
 pub enum GatewaySurfaceError {
     #[error(transparent)]
     Resolve(#[from] MissingDependency),
     #[error("the gateway journal does not open")]
     Journal(#[source] BoxedSource),
-    #[error("the bridge release feed does not build")]
-    ReleaseFeed(#[source] BoxedSource),
 }
 
 /// The `gateway` member's kernel-facing work: the access-log layer, the

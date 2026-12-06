@@ -1,11 +1,12 @@
-//! The gateway mount builds the gateway surface only for the member the
-//! reservation table names as holder of the gateway root prefix, and only
-//! while that member is admitted with core standing: a handoff that admits
-//! the holder under install standing mounts none of its routes.
+//! The gateway mount serves the `gateway-http` routes only from that member's
+//! admitted gateway declarations: a handoff that admits the holder of the
+//! gateway root prefix under install standing carries none of them (an
+//! own-prefixes declaration stands only for a core owner), so none of its
+//! routes is served.
 
+use crate::routes::served_gateway::served_gateway_with;
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
-use systemprompt_api::routes::gateway::gateway_router;
 use systemprompt_extension::admitted::{AdmittedMember, AdmittedParts};
 use systemprompt_extension::contribute::ContributionSink;
 use systemprompt_extension::{Admitted, ExtensionMetadata, StandingTag};
@@ -35,8 +36,8 @@ fn holder_as_install(ctx: &AppContext) -> Admitted {
 }
 
 async fn manifest_status(ctx: &AppContext, admitted: &Admitted) -> StatusCode {
-    gateway_router(ctx, admitted, ctx.kernel())
-        .expect("the gateway router builds")
+    served_gateway_with(ctx, admitted)
+        .expect("the gateway mount builds")
         .oneshot(
             Request::get(ApiPaths::gateway_relative(ApiPaths::BRIDGE_MANIFEST))
                 .body(Body::empty())

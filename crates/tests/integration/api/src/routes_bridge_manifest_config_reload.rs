@@ -2,12 +2,12 @@
 //! tree corrupted on disk after boot is refused on reload and the route keeps
 //! serving the last good config: the response is unchanged.
 
+use crate::served_gateway::served_gateway;
 use axum::body::{Body, to_bytes};
 use axum::http::{Request, header};
 use http::StatusCode;
 use std::sync::Arc;
 use std::time::Duration;
-use systemprompt_api::routes::gateway::gateway_router;
 use systemprompt_test_fixtures::{
     AppContextSeeds as _, seed_admin_credential, test_app_context_on, test_db_pool,
 };
@@ -61,7 +61,7 @@ async fn a_services_file_corrupted_after_boot_is_refused_and_the_route_keeps_ser
     );
     let pool = test_db_pool().await;
     let ctx = test_app_context_on(&b).await;
-    let app = gateway_router(&ctx, ctx.admitted(), ctx.kernel()).expect("gateway router builds");
+    let app = served_gateway(&ctx).expect("gateway router builds");
     let cred = seed_admin_credential(&pool, "manifest-badcfg@example.invalid").await?;
 
     let (before_status, before) = fetch_manifest(app.clone(), cred.jwt.as_str()).await?;

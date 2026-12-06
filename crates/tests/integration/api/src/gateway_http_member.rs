@@ -7,10 +7,10 @@
 //! Drive token view, so a composition without that member refuses to build the
 //! gateway rather than serve them.
 
+use crate::served_gateway::served_gateway;
 use axum::Router;
 use axum::body::Body;
 use axum::http::{Method, Request, header};
-use systemprompt_api::routes::gateway::gateway_router;
 use systemprompt_identifiers::ExtensionId;
 use systemprompt_test_fixtures::{
     Probe, ensure_test_bootstrap, fixture_admitted, fixture_admitted_of, fixture_admitted_without,
@@ -38,7 +38,7 @@ async fn try_router(
     let ctx = fixture_app_context_with_extensions(fixture_config(&boot.database_url), admitted)
         .await
         .expect("context builds");
-    gateway_router(&ctx, ctx.admitted(), ctx.kernel())
+    served_gateway(&ctx)
 }
 
 async fn router(admitted: std::sync::Arc<systemprompt_extension::Admitted>) -> Router {

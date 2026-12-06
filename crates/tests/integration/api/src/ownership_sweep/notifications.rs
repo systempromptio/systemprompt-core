@@ -1,12 +1,12 @@
 use std::sync::Arc;
 use systemprompt_test_fixtures::AppContextSeeds as _;
 
+use crate::served_gateway::served_gateway;
 use anyhow::Result;
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use axum::{Extension, Router};
 use serde_json::json;
-use systemprompt_api::routes::gateway::gateway_router;
 use systemprompt_identifiers::{NotificationStreamId, UserId};
 use systemprompt_models::auth::UserType;
 use systemprompt_models::notifications::{AudienceSubject, StreamAttention, StreamDecl};
@@ -249,7 +249,7 @@ async fn a_second_bridge_user_is_refused_every_owned_bridge_notification_route()
         reference_admitted(&[])?,
     )
     .await?;
-    let gateway = gateway_router(&ctx, ctx.admitted(), ctx.kernel())?;
+    let gateway = served_gateway(&ctx)?;
     let owner = seed_bridge_credential(&pool, "sweep-bridge-notify-owner").await?;
     let stranger = seed_bridge_credential(&pool, "sweep-bridge-notify-stranger").await?;
     let notification = notify(&ctx, &owner.user_id).await?;
