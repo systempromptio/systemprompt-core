@@ -6,7 +6,7 @@ use systemprompt_files::documents::DocumentsError;
 use systemprompt_files::documents::codecs::MarkdownCodec;
 use systemprompt_files::documents::models::NodeIdEntry;
 use systemprompt_files::documents::nodes::{
-    NodeIdMinter, flatten, mint_all, path_of, to_paths, unlabelled, with_ids,
+    NodeIdMinter, flatten, mint_all, node_with_id, path_of, to_paths, unlabelled, with_ids,
 };
 use systemprompt_identifiers::DocumentNodeId;
 use systemprompt_provider_contracts::documents::{
@@ -156,4 +156,50 @@ fn a_document_without_html_is_labelled_exactly_by_path() {
         .collect();
     assert_eq!(labelled, by_path);
     assert!(!ids.nodes().any(unlabelled));
+}
+
+fn shared_path_id() -> Projection {
+    let paths = project("<div>x</div>\n\n# Plan\n\nPara.\n");
+    let entries = stored(
+        &paths,
+        &[
+            ("block[1]", "raw", "00000000".to_owned()),
+            ("block[2]", "block[2]", hash_at(&paths, "block[3]")),
+        ],
+    );
+    with_ids(paths, &entries)
+}
+
+#[test]
+fn a_stored_path_id_shared_with_an_unlabelled_node_resolves_to_the_labelled_node() {
+    let ids = shared_path_id();
+    let held: Vec<(&str, bool)> = ids
+        .nodes()
+        .filter(|node| node.id.as_str() == "block[2]")
+        .map(|node| (path_of(node), unlabelled(node)))
+        .collect();
+    assert_eq!(held, vec![("block[2]", true), ("block[3]", false)]);
+    let anchor = node_with_id(&ids, &DocumentNodeId::new("block[2]")).expect("labelled node");
+    assert_eq!(
+        path_of(anchor),
+        "block[3]",
+        "an anchor stays on its own block"
+    );
+    let ops = to_paths(vec![replace("block[2]")], &ids).expect("labelled id resolves");
+    assert!(matches!(
+        ops.as_slice(),
+        [EditOp::ReplaceText { node: NodeTarget::Id(path), .. }] if path.as_str() == "block[3]"
+    ));
+}
+
+#[test]
+fn an_id_held_only_by_an_unlabelled_node_is_unknown() {
+    let ids = shared_path_id();
+    let raw = DocumentNodeId::new("block[1]");
+    assert!(ids.find(&raw).is_some_and(unlabelled));
+    assert!(node_with_id(&ids, &raw).is_none());
+    assert!(matches!(
+        to_paths(vec![replace("block[1]")], &ids),
+        Err(DocumentsError::UnknownNode { .. })
+    ));
 }

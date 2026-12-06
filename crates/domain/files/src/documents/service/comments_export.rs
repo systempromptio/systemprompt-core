@@ -18,7 +18,7 @@ use systemprompt_provider_contracts::documents::CodecError;
 use super::DocumentService;
 use crate::documents::error::DocumentsError;
 use crate::documents::models::DocumentComment;
-use crate::documents::nodes::path_of;
+use crate::documents::nodes::{node_with_id, path_of};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ExportedDocument {
@@ -49,7 +49,7 @@ impl DocumentService {
             .into_iter()
             .filter(|comment| comment.resolved_at.is_none() && comment.deleted_at.is_none())
             .filter_map(|comment| {
-                let node = projected.ids.find(&comment.anchor.node)?;
+                let node = node_with_id(&projected.ids, &comment.anchor.node)?;
                 Some((path_of(node).to_owned(), comment))
             })
             .collect();

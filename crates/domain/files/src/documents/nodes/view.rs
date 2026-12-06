@@ -7,6 +7,11 @@
 //! refused as an unknown node, never resolved by position onto whichever node
 //! sits at that path now.
 //!
+//! An unlabelled node answers to no id: [`node_with_id`] and [`to_paths`]
+//! resolve an id only to a labelled node holding it, so a labelled node that
+//! took a stored path-shaped id keeps it even where an unlabelled node sits at
+//! that path, and an id held only by unlabelled nodes is unknown.
+//!
 //! [`with_ids`] gives a node a stored id only when the stored entry's `hash8`
 //! equals the node's: nodes in document order take the first unused entry of
 //! the same path family (the path without its indices) and hash, entries in
@@ -47,6 +52,16 @@ pub fn with_ids(mut projection: Projection, entries: &[NodeIdEntry]) -> Projecti
 #[must_use]
 pub fn unlabelled(node: &ProjectionNode) -> bool {
     node.attrs.contains_key(UNLABELLED_ATTR)
+}
+
+#[must_use]
+pub fn answers_to(node: &ProjectionNode, id: &DocumentNodeId) -> bool {
+    node.id == *id && !unlabelled(node)
+}
+
+#[must_use]
+pub fn node_with_id<'a>(ids: &'a Projection, id: &DocumentNodeId) -> Option<&'a ProjectionNode> {
+    ids.nodes().find(|node| answers_to(node, id))
 }
 
 fn relabel(node: &mut ProjectionNode, ids: &mut StoredIds<'_>) {
@@ -130,27 +145,38 @@ fn is_outline_path(id: &str) -> bool {
 
 struct IdPaths<'a> {
     by_id: HashMap<&'a DocumentNodeId, DocumentNodeId>,
+    unlabelled: HashSet<&'a DocumentNodeId>,
     positions: HashSet<&'a str>,
 }
 
 impl<'a> IdPaths<'a> {
     fn of(ids: &'a Projection) -> Self {
         let mut by_id = HashMap::new();
+        let mut refused = HashSet::new();
         let mut positions = HashSet::new();
         for node in ids.nodes() {
-            let refused = unlabelled(node) && is_outline_path(node.id.as_str());
-            if !refused {
-                by_id.insert(&node.id, DocumentNodeId::new(path_of(node)));
+            if unlabelled(node) {
+                refused.insert(&node.id);
+            } else {
+                by_id
+                    .entry(&node.id)
+                    .or_insert_with(|| DocumentNodeId::new(path_of(node)));
             }
             positions.insert(path_of(node));
         }
-        Self { by_id, positions }
+        Self {
+            by_id,
+            unlabelled: refused,
+            positions,
+        }
     }
 
     fn path(&self, id: DocumentNodeId) -> Result<DocumentNodeId, DocumentsError> {
         match self.by_id.get(&id) {
             Some(path) => Ok(path.clone()),
-            None if is_outline_path(id.as_str()) && self.positions.contains(id.as_str()) => {
+            None if self.unlabelled.contains(&id)
+                || (is_outline_path(id.as_str()) && self.positions.contains(id.as_str())) =>
+            {
                 Err(DocumentsError::UnknownNode { node: id })
             },
             None => Ok(id),

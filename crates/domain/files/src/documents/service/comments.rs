@@ -35,6 +35,7 @@ use crate::documents::error::DocumentsError;
 use crate::documents::models::{
     CommentAnchor, CommentRange, Document, DocumentComment, MentionGrants, NewComment,
 };
+use crate::documents::nodes::node_with_id;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ResolveCommentRequest {
@@ -197,7 +198,7 @@ impl DocumentService {
         };
         let head = self.resolve_revision(document, None).await?;
         let ids = self.projected(document, &head).await?.ids;
-        if ids.find(&anchor.node).is_none() {
+        if node_with_id(&ids, &anchor.node).is_none() {
             return Err(DocumentsError::UnknownNode { node: anchor.node });
         }
         check_cells(&ids, &anchor, range.as_ref())?;

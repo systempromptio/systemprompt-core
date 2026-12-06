@@ -13,7 +13,7 @@ use std::collections::HashSet;
 
 use systemprompt_identifiers::DocumentNodeId;
 use systemprompt_models::documents::{
-    ContentAs, DocumentFormat, EditOp, NodeKind, NodeTarget, Projection,
+    ContentAs, DocumentFormat, EditOp, NodeKind, NodeTarget, Projection, ProjectionNode,
 };
 use systemprompt_provider_contracts::documents::{
     CodecError, DocumentCodec, NodeFragment, resolve_targets,
@@ -21,7 +21,9 @@ use systemprompt_provider_contracts::documents::{
 
 use super::node_ids::Projected;
 use crate::documents::error::DocumentsError;
-use crate::documents::nodes::{CarryHints, NodeIdMinter, carry_forward, path_of, with_ids};
+use crate::documents::nodes::{
+    CarryHints, NodeIdMinter, answers_to, carry_forward, node_with_id, path_of, with_ids,
+};
 
 const FRAGMENT_WRITER: &str = "~fragment";
 
@@ -87,7 +89,7 @@ impl FragmentPass<'_> {
         let mut anchored = Vec::with_capacity(inserts.len());
         for insert in inserts {
             let id = anchor_id(&self.head.ids, &insert.after)?;
-            if self.head.ids.find(&id).is_none() || self.retired.contains(&id) {
+            if node_with_id(&self.head.ids, &id).is_none() || self.retired.contains(&id) {
                 return Err(DocumentsError::UnknownNode { node: id });
             }
             anchored.push((id, insert.fragment));
@@ -100,15 +102,14 @@ impl FragmentPass<'_> {
         };
         let entries = carry_forward(&self.head.ids, &current, &hints, &mut minter);
         let ids = with_ids(current.clone(), &entries);
-        let order: Vec<&DocumentNodeId> = ids.nodes().map(|node| &node.id).collect();
+        let order: Vec<&ProjectionNode> = ids.nodes().collect();
         let mut placed = Vec::with_capacity(anchored.len());
         for (index, (id, fragment)) in anchored.into_iter().enumerate() {
             let position = order
                 .iter()
-                .position(|candidate| **candidate == id)
+                .position(|candidate| answers_to(candidate, &id))
                 .ok_or_else(|| DocumentsError::UnknownNode { node: id.clone() })?;
-            let path = ids
-                .find(&id)
+            let path = node_with_id(&ids, &id)
                 .map(|node| DocumentNodeId::new(path_of(node)))
                 .ok_or_else(|| DocumentsError::UnknownNode { node: id.clone() })?;
             placed.push((position, index, path, fragment));

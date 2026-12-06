@@ -26,7 +26,7 @@ use super::node_ids::Projected;
 use crate::documents::error::DocumentsError;
 use crate::documents::model::Media;
 use crate::documents::model::ops::apply_rich_ops_with;
-use crate::documents::nodes::{CarryHints, path_of, to_paths};
+use crate::documents::nodes::{CarryHints, node_with_id, path_of, to_paths};
 
 #[derive(Debug, Clone)]
 pub(super) struct AppliedOps {
@@ -166,8 +166,7 @@ pub(super) fn guard(ids: &Projection, ops: &[EditOp]) -> Result<(), DocumentsErr
         let Some(node) = node else {
             continue;
         };
-        let current = ids
-            .find(node)
+        let current = node_with_id(ids, node)
             .ok_or_else(|| DocumentsError::UnknownNode { node: node.clone() })?;
         if let Some(expected) = expected
             && expected != current.hash8
