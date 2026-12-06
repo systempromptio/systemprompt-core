@@ -21,7 +21,8 @@ use systemprompt_files::documents::{
 use systemprompt_files::issues::repository::ISSUE_ATTACHMENTS_HOLDER;
 use systemprompt_files::uploads::{UploadService, UploadServiceParts};
 use systemprompt_governance::authz::{
-    AccessControlRepository, AllowAllHook, DenyAllHook, RuleType, SharedAuthzHook,
+    AccessControlRepository, AllowAllHook, DbAuditSink, DenyAllHook, GovernanceDecisionRepository,
+    RuleType, SharedAuthzHook,
 };
 use systemprompt_identifiers::{
     DocumentFolderId, DocumentTemplateId, EventOutboxId, TraceId, UserId,
@@ -264,6 +265,8 @@ pub(crate) struct Harness {
     pub(crate) access: Arc<DocumentAccessService>,
     pub(crate) repos: Arc<DocumentRepositories>,
     pub(crate) access_entities: Arc<AccessControlRepository>,
+    pub(crate) refusals: Arc<DbAuditSink>,
+    pub(crate) db: DbPool,
     pub(crate) storage: Arc<TempDir>,
     pub(crate) broadcasters: Arc<EventBroadcasters>,
 }
@@ -361,12 +364,16 @@ pub(crate) fn harness_wired(
 ) -> Harness {
     let repos = Arc::new(DocumentRepositories::new(&db, core_blob_holders()));
     let access_entities = Arc::new(AccessControlRepository::new(&db));
+    let refusals = Arc::new(DbAuditSink::new(GovernanceDecisionRepository::from_pool(
+        db.write_pool(),
+    )));
     let access = DocumentAccessService::new(
         DocumentAccessRepositories {
             grants: Arc::clone(&repos.grants),
             folders: Arc::clone(&repos.folders),
             documents: Arc::clone(&repos.documents),
             access_entities: Arc::clone(&access_entities),
+            refusals: Arc::clone(&refusals),
         },
         hook,
         Arc::new(subjects),
@@ -417,6 +424,8 @@ pub(crate) fn harness_wired(
         access,
         repos,
         access_entities,
+        refusals,
+        db,
         storage,
         broadcasters,
     }

@@ -22,7 +22,9 @@ use systemprompt_files::documents::{
 };
 use systemprompt_files::issues::IssueService;
 use systemprompt_files::uploads::{UploadService, UploadServiceParts};
-use systemprompt_governance::authz::{AccessControlRepository, SharedAuthzHook};
+use systemprompt_governance::authz::{
+    AccessControlRepository, DbAuditSink, GovernanceDecisionRepository, SharedAuthzHook,
+};
 use systemprompt_models::authz::SubjectAttributeSource;
 use systemprompt_traits::{BackgroundTasks, DynContextDirectory, FileStorage};
 
@@ -123,6 +125,7 @@ impl DocumentsRuntime {
         } = parts;
         let repositories = Arc::new(DocumentRepositories::new(&database, blob_holders));
         let access = access_service(
+            &database,
             &repositories,
             (access_entities, authz_hook, subjects, directory),
             &agent_access,
@@ -268,6 +271,7 @@ type AccessCollaborators = (
 );
 
 fn access_service(
+    database: &DbPool,
     repositories: &DocumentRepositories,
     (access_entities, authz_hook, subjects, directory): AccessCollaborators,
     agent_access: &AgentAccess,
@@ -279,6 +283,9 @@ fn access_service(
             folders: Arc::clone(&repositories.folders),
             documents: Arc::clone(&repositories.documents),
             access_entities,
+            refusals: Arc::new(DbAuditSink::new(GovernanceDecisionRepository::from_pool(
+                database.write_pool(),
+            ))),
         },
         authz_hook,
         subjects,

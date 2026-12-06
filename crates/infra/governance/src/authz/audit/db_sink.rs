@@ -1,14 +1,17 @@
 //! [`AuthzAuditSink`] backed by [`GovernanceDecisionRepository`].
 //!
-//! Failure to insert is logged via `tracing::error!` but never propagates —
-//! the calling hook has already decided; losing the audit row must not flip
-//! a deny to an allow.
+//! Through [`AuthzAuditSink::record`] a failure to insert is logged via
+//! `tracing::error!` but never propagates — the calling hook has already
+//! decided; losing the audit row must not flip a deny to an allow.
+//! [`DbAuditSink::try_record`] writes the same row and returns the failure,
+//! for a caller that refuses with it.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 use async_trait::async_trait;
 use systemprompt_identifiers::ContextId;
+use systemprompt_models::errors::RepositoryError;
 
 use super::repository::{GovernanceDecisionRecord, GovernanceDecisionRepository};
 use super::{AuthzAuditSink, AuthzSource};
@@ -23,11 +26,13 @@ impl DbAuditSink {
     pub const fn new(repo: GovernanceDecisionRepository) -> Self {
         Self { repo }
     }
-}
 
-#[async_trait]
-impl AuthzAuditSink for DbAuditSink {
-    async fn record(&self, req: &AuthzRequest, decision: &AuthzDecision, source: AuthzSource) {
+    pub async fn try_record(
+        &self,
+        req: &AuthzRequest,
+        decision: &AuthzDecision,
+        source: AuthzSource,
+    ) -> Result<(), RepositoryError> {
         let id = uuid::Uuid::new_v4().to_string();
         let decision_tag = DecisionTag::from(decision);
         let reason_str = match decision {
@@ -74,12 +79,19 @@ impl AuthzAuditSink for DbAuditSink {
             client_id: req.client_id.as_ref(),
             tool_use_id: None,
         };
-        if let Err(err) = self.repo.insert(&record).await {
+        self.repo.insert(&record).await
+    }
+}
+
+#[async_trait]
+impl AuthzAuditSink for DbAuditSink {
+    async fn record(&self, req: &AuthzRequest, decision: &AuthzDecision, source: AuthzSource) {
+        if let Err(err) = self.try_record(req, decision, source).await {
             tracing::error!(
                 error = %err,
                 policy = source.policy(),
-                entity_type = %entity_type,
-                entity_id = %entity_id,
+                entity_type = req.entity.kind().as_str(),
+                entity_id = req.entity.id_str(),
                 "failed to record core-side authz decision"
             );
         }

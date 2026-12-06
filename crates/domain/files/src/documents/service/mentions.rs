@@ -175,7 +175,12 @@ impl DocumentService {
             .collect();
         if !users.is_empty() {
             self.access
-                .require_agent_capability(who, document, AgentCapability::MentionGrant)
+                .require_agent_capability(
+                    who,
+                    document,
+                    (AgentCapability::MentionGrant, DocumentAction::Share),
+                    trace,
+                )
                 .await?;
             let share = self.access.authorize(
                 who,

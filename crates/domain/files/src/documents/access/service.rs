@@ -6,7 +6,7 @@
 use std::sync::Arc;
 
 use systemprompt_governance::authz::{
-    AccessControlRepository, AuthzContext, AuthzDecision, EntityRef, SharedAuthzHook,
+    AccessControlRepository, AuthzContext, AuthzDecision, DbAuditSink, EntityRef, SharedAuthzHook,
 };
 use systemprompt_identifiers::{DocumentFolderId, DocumentId, TraceId};
 use systemprompt_models::auth::AuthenticatedUser;
@@ -16,6 +16,7 @@ use uuid::Uuid;
 
 use super::SubjectDirectory;
 use super::agent::{AgentGate, held_level, owner_of};
+use super::refusals::{RefusalAudit, RefusedAt};
 use super::request::{HookTarget, authz_request};
 use crate::documents::agents::{
     AgentAccessPolicy, DefaultAgentAccessPolicy, DocumentActor, EffectiveCap, unscoped_actor,
@@ -65,6 +66,7 @@ pub struct DocumentAccessRepositories {
     pub folders: Arc<DocumentFolderRepository>,
     pub documents: Arc<DocumentRepository>,
     pub access_entities: Arc<AccessControlRepository>,
+    pub refusals: Arc<DbAuditSink>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -88,6 +90,7 @@ pub struct DocumentAccessService {
     pub(super) folders: Arc<DocumentFolderRepository>,
     pub(super) documents: Arc<DocumentRepository>,
     pub(super) access_entities: Arc<AccessControlRepository>,
+    pub(super) refusals: Arc<DbAuditSink>,
     pub(super) hook: SharedAuthzHook,
     pub(super) subjects: Arc<dyn SubjectAttributeSource>,
     pub(super) directory: Arc<dyn SubjectDirectory>,
@@ -115,12 +118,14 @@ impl DocumentAccessService {
             folders,
             documents,
             access_entities,
+            refusals,
         } = repositories;
         Self {
             grants,
             folders,
             documents,
             access_entities,
+            refusals,
             hook,
             subjects,
             directory,
@@ -187,8 +192,24 @@ impl DocumentAccessService {
         let needed = action.required_level();
         let owner = owner_of(&resolved);
         let gate = self.agent_gate(who, &resolved, &pairs).await?;
-        let level = held_level(gate.as_ref(), &resolved, action)?;
         let document_id = resolved.document.as_ref().map(|d| d.id.clone());
+        let level = match held_level(gate.as_ref(), &resolved, action) {
+            Ok(level) => level,
+            Err(refused) => {
+                let at = RefusedAt {
+                    document: document_id.as_ref(),
+                    nearest: resolved.nearest_folder.as_ref(),
+                    ancestors: resolved.chain.get(1..).unwrap_or_default(),
+                    action,
+                    operation: action.as_str(),
+                };
+                let audit = match mode {
+                    HookMode::Evaluate => RefusalAudit::Record(trace),
+                    HookMode::Probe => RefusalAudit::Skip,
+                };
+                return Err(self.audited_refusal(who, refused, at, audit).await);
+            },
+        };
         let entity = EntityRef::Folder(
             resolved
                 .nearest_folder

@@ -9,8 +9,10 @@ use std::sync::Arc;
 
 use systemprompt_identifiers::{DocumentFolderId, DocumentId, TraceId};
 use systemprompt_models::auth::AuthenticatedUser;
+use systemprompt_models::documents::DocumentAction;
 
 use super::agent::{combine, document_context, folder_context};
+use super::refusals::{RefusalAudit, RefusedAt};
 use super::service::{DocumentAccessService, Granted};
 use crate::documents::agents::{
     AgentAccessPolicy, AgentActor, AgentCap, AgentCapability, AgentRefusal, CapSource,
@@ -25,7 +27,8 @@ impl DocumentAccessService {
         &self,
         who: &AuthenticatedUser,
         document: &Document,
-        capability: AgentCapability,
+        (capability, action): (AgentCapability, DocumentAction),
+        trace: &TraceId,
     ) -> Result<(), DocumentsError> {
         let Some(agent) = self.actor().as_agent().cloned() else {
             return Ok(());
@@ -35,11 +38,21 @@ impl DocumentAccessService {
         if self.agents.allows(capability, &context, &agent).await {
             return Ok(());
         }
-        Err(AgentRefusal::HardRule {
+        let refused = AgentRefusal::HardRule {
             agent: agent.name,
             capability,
         }
-        .into())
+        .into();
+        let at = RefusedAt {
+            document: Some(&document.id),
+            nearest: context.folders.first(),
+            ancestors: context.folders.get(1..).unwrap_or_default(),
+            action,
+            operation: action.as_str(),
+        };
+        Err(self
+            .audited_refusal(who, refused, at, RefusalAudit::Record(trace))
+            .await)
     }
 
     pub async fn agent_cap_for(

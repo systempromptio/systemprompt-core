@@ -9,10 +9,12 @@
 //! refuse is refused with that refusal before the allow is used, and a
 //! document the caller cannot read is not found, as it is to a read. The
 //! check only refuses: a write it passes still runs its own checks, which
-//! decide. A refused check is decided once more on the auditing path
-//! (`authorize`), so the authorization hook records a denial it makes exactly
-//! as the write's own check did; a hard rule or cap refuses before the hook
-//! is asked on either path.
+//! decide. A check the authorization hook refuses is decided once more on
+//! the auditing path (`authorize`), so the hook records a denial it makes
+//! exactly as the write's own check did. An agent refusal (a hard rule, a
+//! cap or a refused move) comes before the hook on either path and is
+//! answered from the probe alone: the check records nothing for it, and the
+//! write that runs records a hard-rule refusal as a deny decision.
 //!
 //! `authorized_document` and `authorize_create` are `decide_document` and
 //! `decide_create` under `Decision::Audited`, and a move's own check is
@@ -28,7 +30,7 @@ use systemprompt_models::documents::DocumentAction;
 use systemprompt_models::sessions::DriveWrite;
 
 use super::DocumentService;
-use crate::documents::access::{AccessTarget, MoveTarget};
+use crate::documents::access::{AccessTarget, MoveTarget, RefusalAudit};
 use crate::documents::agents::AgentCap;
 use crate::documents::error::DocumentsError;
 use crate::documents::models::Document;
@@ -49,6 +51,9 @@ impl DocumentService {
         let Err(refused) = self.decide_write(who, write, trace, Decision::Probe).await else {
             return Ok(());
         };
+        if matches!(refused, DocumentsError::Agent(_)) {
+            return Err(refused);
+        }
         self.decide_write(who, write, trace, Decision::Audited)
             .await
             .and(Err(refused))
@@ -100,9 +105,13 @@ impl DocumentService {
             .decide_document(who, document, (DocumentAction::Own, decision), trace)
             .await?;
         self.decide_create(who, folder, decision, trace).await?;
+        let audit = match decision {
+            Decision::Probe => RefusalAudit::Skip,
+            Decision::Audited => RefusalAudit::Record(trace),
+        };
         let pin = self
             .access
-            .check_move(who, MoveTarget::Document(&current), folder)
+            .check_move(who, MoveTarget::Document(&current), (folder, audit))
             .await?;
         Ok((current, pin))
     }

@@ -94,7 +94,7 @@ impl DocumentService {
             .authorized_document(who, &request.document_id, DocumentAction::Edit, trace)
             .await?;
         self.check_body_limits(&request.body)?;
-        self.agent_write_rules(who, &document, &request.body)
+        self.agent_write_rules(who, &document, &request.body, trace)
             .await?;
         let digest = super::acks::request_digest(&request)?;
         let scope = Scope {

@@ -1,0 +1,172 @@
+//! An agent hard-rule refusal on a document write is recorded once as a deny
+//! decision; the ask-time check and an allowed write record none.
+
+use std::sync::Arc;
+
+use systemprompt_files::DocumentsConfig;
+use systemprompt_files::documents::agents::{AgentCap, AgentCapability, AgentRefusal};
+use systemprompt_files::documents::service::NewFolderRequest;
+use systemprompt_identifiers::{DocumentId, TraceId};
+use systemprompt_models::sessions::DriveWrite;
+use systemprompt_test_fixtures::test_db_pool;
+
+use crate::documents_agent_fixture::{agent_harness, agent_refusal, as_agent, document};
+use crate::documents_agent_moves::Hooks;
+use crate::documents_service_fixture::{
+    GroupSource, Harness, RoleDirectory, allow, harness_with_policy, person, trace, unique,
+};
+
+struct Recorded {
+    decision: String,
+    actor_kind: String,
+    actor_id: String,
+    reason: String,
+    rules: String,
+}
+
+async fn recorded(h: &Harness, trace: &TraceId) -> Vec<Recorded> {
+    let rows: Vec<(String, String, String, String, String)> = sqlx::query_as(
+        "SELECT decision::text, actor_kind::text, actor_id, reason, evaluated_rules::text FROM \
+         governance_decisions WHERE trace_id = $1 AND policy = 'agent_hard_rule'",
+    )
+    .bind(trace.as_str())
+    .fetch_all(h.db.write_pool().as_ref())
+    .await
+    .expect("read decisions");
+    rows.into_iter()
+        .map(|(decision, actor_kind, actor_id, reason, rules)| Recorded {
+            decision,
+            actor_kind,
+            actor_id,
+            reason,
+            rules,
+        })
+        .collect()
+}
+
+async fn refusing(allows: Vec<AgentCapability>) -> Harness {
+    agent_harness(
+        AgentCap::Edit,
+        allows,
+        RoleDirectory::default(),
+        DocumentsConfig::default(),
+    )
+    .await
+}
+
+#[tokio::test]
+async fn a_refused_agent_trash_is_recorded_once_without_content() {
+    let h = refusing(Vec::new()).await;
+    let owner = person("audit-trash-owner");
+    let id = document(&h, &owner).await;
+    let trace = trace();
+
+    let refused = as_agent(h.service.trash(&owner, &id, &trace))
+        .await
+        .expect_err("the policy allows no trash");
+    assert!(matches!(
+        agent_refusal(&refused),
+        Some(AgentRefusal::HardRule {
+            capability: AgentCapability::Trash,
+            ..
+        })
+    ));
+
+    let rows = recorded(&h, &trace).await;
+    assert_eq!(rows.len(), 1, "one record per refusal");
+    let row = &rows[0];
+    assert_eq!(row.decision, "deny");
+    assert_eq!(row.actor_kind, "agent");
+    assert!(row.actor_id.contains("claude-code"), "{}", row.actor_id);
+    assert!(row.reason.contains("trash"), "{}", row.reason);
+    assert!(row.reason.contains("delete"), "{}", row.reason);
+    assert!(row.rules.contains(id.as_str()), "{}", row.rules);
+    assert!(!row.reason.contains("body"), "{}", row.reason);
+    assert!(!row.rules.contains("body"), "{}", row.rules);
+}
+
+#[tokio::test]
+async fn the_ask_time_check_records_nothing_and_refuses_as_the_write_does() {
+    let h = refusing(Vec::new()).await;
+    let owner = person("audit-check-owner");
+    let id = document(&h, &owner).await;
+    let write = DriveWrite::Trash {
+        document_id: id.clone(),
+    };
+    let check_trace = trace();
+
+    let checked = as_agent(h.service.check_drive_write(&owner, &write, &check_trace))
+        .await
+        .expect_err("the check refuses the trash");
+    assert!(
+        recorded(&h, &check_trace).await.is_empty(),
+        "a check records nothing"
+    );
+
+    let write_trace = trace();
+    let written = as_agent(h.service.trash(&owner, &id, &write_trace))
+        .await
+        .expect_err("the write refuses the trash");
+    assert_eq!(agent_refusal(&checked), agent_refusal(&written));
+    assert_eq!(recorded(&h, &write_trace).await.len(), 1);
+}
+
+#[tokio::test]
+async fn an_allowed_agent_trash_records_nothing() {
+    let h = refusing(vec![AgentCapability::Trash]).await;
+    let owner = person("audit-allowed-owner");
+    let id: DocumentId = document(&h, &owner).await;
+    let trace = trace();
+
+    as_agent(h.service.trash(&owner, &id, &trace))
+        .await
+        .expect("the policy allows the trash");
+    assert!(recorded(&h, &trace).await.is_empty());
+}
+
+#[tokio::test]
+async fn a_move_the_policy_refuses_is_recorded_once() {
+    let hooks = Arc::new(Hooks::default());
+    let h = harness_with_policy(
+        test_db_pool().await,
+        (allow(), GroupSource::new(&[]), RoleDirectory::default()),
+        Arc::new(tempfile::TempDir::new().expect("tempdir")),
+        DocumentsConfig::default(),
+        Some(Arc::clone(&hooks)
+            as Arc<
+                dyn systemprompt_files::documents::agents::AgentAccessPolicy,
+            >),
+    );
+    let owner = person("audit-move-owner");
+    let fenced = h
+        .service
+        .create_folder(
+            &owner,
+            NewFolderRequest {
+                parent: None,
+                name: unique("audit-fenced"),
+            },
+            &trace(),
+        )
+        .await
+        .expect("folder");
+    if let Ok(mut blocked) = hooks.blocked.lock() {
+        blocked.push(fenced.id.to_string());
+    }
+    let id = document(&h, &owner).await;
+    let move_trace = trace();
+
+    let refused = h
+        .service
+        .move_to(&owner, &id, Some(&fenced.id), &move_trace)
+        .await
+        .expect_err("the policy refuses the move");
+    assert!(matches!(
+        agent_refusal(&refused),
+        Some(AgentRefusal::MoveRefused { .. })
+    ));
+    let rows = recorded(&h, &move_trace).await;
+    assert_eq!(rows.len(), 1);
+    assert!(rows[0].reason.contains("move_policy"), "{}", rows[0].reason);
+    assert!(rows[0].reason.contains("move"), "{}", rows[0].reason);
+}

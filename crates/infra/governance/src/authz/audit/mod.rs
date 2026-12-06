@@ -5,7 +5,9 @@
 //! same `governance_decisions` table the extension's `POST /govern/authz`
 //! handler writes to. Successful webhook round-trips are audited by the
 //! extension itself (single writer per code path); core's sink only records
-//! decisions the extension never sees.
+//! decisions the extension never sees, among them an agent hard-rule refusal
+//! of a document write, which the document access service records through
+//! [`DbAuditSink::try_record`] so a failed write reaches the caller.
 //!
 //! [`NullAuditSink`] is the bootstrap default — it exists so unit tests and
 //! pre-database bootstrap stages can install hooks without a `DbPool`.
@@ -40,6 +42,7 @@ pub enum AuthzSource {
     AllowAllUnrestricted,
     ExtensionHook,
     RuleBased,
+    AgentHardRule,
 }
 
 impl AuthzSource {
@@ -50,6 +53,7 @@ impl AuthzSource {
             Self::AllowAllUnrestricted => "authz_unrestricted",
             Self::ExtensionHook => "authz_extension_hook",
             Self::RuleBased => "authz_rule_based",
+            Self::AgentHardRule => "agent_hard_rule",
         }
     }
 }
