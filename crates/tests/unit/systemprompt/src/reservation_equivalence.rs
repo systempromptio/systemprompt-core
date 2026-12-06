@@ -37,23 +37,26 @@
 //! With each member the composition lets be disabled turned off (with the
 //! members that depend on it), the projection equals the full composition's
 //! less the disabled members' own routes and provided conferrals: every
-//! reserved path, shape, CLI path, prefix and sealed row stays.
+//! reserved path, shape, CLI path, prefix and sealed row stays. A route
+//! mounted only beside the token revocation store goes exactly when the
+//! store's core-only provider is disabled or withheld, and stays otherwise.
 //!
 //! Regeneration: on a mismatch the failure prints both differences and then
 //! the corrected fixture between `----- BEGIN <file> -----` and
 //! `----- END <file> -----`; the block replaces the file as it stands.
 
+use std::any::TypeId;
 use std::collections::BTreeSet;
 
 use systemprompt::{CompositionError, reference};
 use systemprompt_extension::admitted::{AbsentDependency, MemberWithheld};
 use systemprompt_extension::reserved::{BUILTIN_GATEWAY_PREFIXES, INSTALL_CONFERRALS};
 use systemprompt_extension::router::{
-    BaseRef, BodyLimit, GatewayPath, RouteDef, RouteLimits, RouteSet, SubjectRate, TokenGateDecl,
-    full_path,
+    BaseRef, BodyLimit, GatewayPath, RouteCondition, RouteDef, RouteLimits, RouteSet, SubjectRate,
+    TokenGateDecl, full_path,
 };
 use systemprompt_extension::{Admitted, AuthzPolicy, ContextKind, RateBudget};
-use systemprompt_models::auth::UserType;
+use systemprompt_models::auth::{DynTokenRevocations, UserType};
 
 use crate::probe::{moved_owner, profile};
 
@@ -570,6 +573,22 @@ fn the_reference_composition_projects_the_fixtures() {
 
 const CORE_ROWS_SERVED_BY_A_MEMBER: &[(&str, &str)] = &[("relay-http", "relay")];
 
+fn revocation_provider(admitted: &Admitted) -> &'static str {
+    admitted
+        .reservations()
+        .core_only()
+        .find(|row| row.type_id == TypeId::of::<DynTokenRevocations>())
+        .map(|row| row.provider)
+        .expect("the reservation table names the token revocation store's one provider")
+}
+
+fn needs_revocations(row: &str) -> bool {
+    column(row, 12)
+        .split(';')
+        .flat_map(|part| part.split('&'))
+        .any(|condition| condition == RouteCondition::TokenRevocations.label())
+}
+
 fn removal_mismatch(full: &Admitted, admitted: &Admitted, disabled: &[String]) -> Option<String> {
     let held = |owner: &str| {
         disabled.iter().any(|id| {
@@ -583,9 +602,11 @@ fn removal_mismatch(full: &Admitted, admitted: &Admitted, disabled: &[String]) -
         .into_iter()
         .filter(|row| column(row, 0) != "conferral" || !held(column(row, 2)))
         .collect();
+    let revocations_gone = held(revocation_provider(full));
     let routes_expected: BTreeSet<String> = admitted_routes(full)
         .into_iter()
         .filter(|row| !held(column(row, 2)))
+        .filter(|row| !(revocations_gone && needs_revocations(row)))
         .collect();
     let mut differences = String::new();
     for (what, expected, actual) in [
