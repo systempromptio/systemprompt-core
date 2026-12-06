@@ -4,7 +4,7 @@ use systemprompt::governance::contract::AuthzHookSlot;
 use systemprompt::governance::policy::PolicyCatalog;
 use systemprompt_extension::contribute::{ContributionSink, SlotBuildInput, build_slot};
 use systemprompt_extension::{
-    Contributions, MissingDependency, ProvideError, Resolved, StandingTag,
+    Admitted, Contributions, MissingDependency, ProvideError, Resolved, StandingTag,
 };
 use systemprompt_identifiers::ExtensionId;
 use systemprompt_runtime::KernelError;
@@ -63,7 +63,7 @@ fn an_install_cannot_replace_the_oauth_token_revocation_store() {
     );
 }
 
-fn sealed_revocations_without_oauth() -> Vec<String> {
+fn sealed_revocations_without_oauth() -> Admitted {
     let mut disabled: Vec<String> = Vec::new();
     loop {
         let ids: Vec<&str> = disabled.iter().map(String::as_str).collect();
@@ -74,23 +74,17 @@ fn sealed_revocations_without_oauth() -> Vec<String> {
             }))
             .build(&profile(&ids));
         match built {
-            Ok(_) => panic!(
-                "a composition without oauth holds the required scheduler's admin routes and is \
-                 not admitted"
-            ),
+            Ok(admitted) => return admitted,
             Err(CompositionError::BearerRoutesWithoutOauth { members }) => {
-                let named: Vec<String> = members
+                let fresh: Vec<String> = members
                     .iter()
                     .map(|member| member.as_str().to_owned())
+                    .filter(|member| !disabled.contains(member))
                     .collect();
-                let fresh: Vec<String> = named
-                    .iter()
-                    .filter(|member| !disabled.contains(member) && *member != "scheduler")
-                    .cloned()
-                    .collect();
-                if fresh.is_empty() {
-                    return named;
-                }
+                assert!(
+                    !fresh.is_empty(),
+                    "the refusal names a new member: {members:?}"
+                );
                 disabled.extend(fresh);
             },
             Err(
@@ -109,18 +103,12 @@ fn sealed_revocations_without_oauth() -> Vec<String> {
 
 #[test]
 fn an_install_cannot_provide_the_token_revocation_store_when_oauth_is_absent() {
-    let named = sealed_revocations_without_oauth();
-    assert_eq!(
-        named,
-        ["scheduler"],
-        "with every optional bearer member disabled, the required scheduler's admin routes \
-         still refuse a composition without oauth, so the sealed provide is never admitted"
-    );
-    let error = reference()
-        .build(&profile(&["scheduler"]))
-        .expect_err("the scheduler is a required member");
+    let admitted = sealed_revocations_without_oauth();
+    let error = kernel()
+        .resolve(&admitted)
+        .expect_err("only the oauth member provides the store, admitted or not");
     assert!(
-        matches!(&error, CompositionError::RequiredDisabled(id) if id.as_str() == "scheduler"),
+        matches!(error, KernelError::CoreOnlyProvide { .. }),
         "unexpected error: {error:?}"
     );
 }

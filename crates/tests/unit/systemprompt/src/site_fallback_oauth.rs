@@ -3,9 +3,7 @@
 //! One member may claim the site fallback; a second claimant, another member
 //! or the same one again, is refused naming both. A composition without the
 //! `oauth` member refuses every bearer-authenticated route, naming the
-//! members that declare one; with `oauth` composed the same routes admit. The
-//! required `scheduler` holds admin routes, so a composition without `oauth`
-//! is refused even once every optional bearer member is disabled.
+//! members that declare one; with `oauth` composed the same routes admit.
 
 use axum::routing::get;
 use systemprompt::{CompositionError, reference};
@@ -128,25 +126,20 @@ fn oauth_disabled_refuses_the_members_declaring_bearer_routes() {
 fn oauth_disabled_also_names_the_members_holding_gateway_routes() {
     let mut disabled: Vec<String> = vec!["oauth".to_owned()];
     let mut named: Vec<String> = Vec::new();
-    let last = loop {
+    let admitted = loop {
         let ids: Vec<&str> = disabled.iter().map(String::as_str).collect();
         match reference().build(&profile(&ids)) {
-            Ok(_) => {
-                panic!("the required scheduler's admin routes refuse a composition without oauth")
-            },
+            Ok(admitted) => break admitted,
             Err(CompositionError::BearerRoutesWithoutOauth { members }) => {
-                let listed: Vec<String> = members
+                let fresh: Vec<String> = members
                     .iter()
                     .map(|member| member.as_str().to_owned())
+                    .filter(|member| !disabled.contains(member))
                     .collect();
-                let fresh: Vec<String> = listed
-                    .iter()
-                    .filter(|member| !disabled.contains(member) && *member != "scheduler")
-                    .cloned()
-                    .collect();
-                if fresh.is_empty() {
-                    break listed;
-                }
+                assert!(
+                    !fresh.is_empty(),
+                    "the refusal names a new member: {members:?}"
+                );
                 named.extend(fresh.iter().cloned());
                 disabled.extend(fresh);
             },
@@ -163,10 +156,8 @@ fn oauth_disabled_also_names_the_members_holding_gateway_routes() {
         named.iter().any(|member| member == "notifications-http"),
         "the bridge-notifications gateway route is bearer-authenticated: {named:?}"
     );
-    assert_eq!(
-        last,
-        ["scheduler"],
-        "once every optional bearer member is disabled only the required scheduler is named, so no \
-         gateway route is admitted without oauth"
+    assert!(
+        admitted.gateway_routes().is_empty(),
+        "no gateway route is admitted without oauth"
     );
 }
