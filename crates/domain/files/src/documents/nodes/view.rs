@@ -11,12 +11,15 @@
 //! equals the node's: nodes in document order take the first unused entry of
 //! the same path family (the path without its indices) and hash, entries in
 //! their stored document order, so equal nodes keep their order. A node no
-//! entry matches stays unlabelled (its id is its path, with no [`PATH_ATTR`]):
-//! an op naming it by a Markdown outline path is refused as unknown, a live
-//! seed keeps its own id for it, and it never donates an id when carried
-//! forward, so the next landing mints a fresh one. A stored id whose node is
-//! gone names nothing. A projection whose nodes all match their stored paths
-//! and hashes is labelled exactly as by path.
+//! entry matches while its family has stored entries is marked
+//! [`UNLABELLED_ATTR`] (its id is its path): an op naming it by a Markdown
+//! outline path is refused as unknown, a live seed keeps its own id for it,
+//! and it never donates an id when carried forward, so the next landing mints
+//! a fresh one. A node whose family has no stored entry at all (a revision
+//! saved before that family had ids) keeps its path as its id and carries it
+//! like any other id. A stored id whose node is gone names nothing. Entries
+//! from [`carry_forward`](super::carry_forward) are built from the very
+//! projection they label, so every node takes its own entry.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -30,6 +33,7 @@ use crate::documents::error::DocumentsError;
 use crate::documents::models::NodeIdEntry;
 
 pub const PATH_ATTR: &str = "path";
+pub const UNLABELLED_ATTR: &str = "unlabelled";
 
 #[must_use]
 pub fn with_ids(mut projection: Projection, entries: &[NodeIdEntry]) -> Projection {
@@ -42,13 +46,16 @@ pub fn with_ids(mut projection: Projection, entries: &[NodeIdEntry]) -> Projecti
 
 #[must_use]
 pub fn unlabelled(node: &ProjectionNode) -> bool {
-    !node.attrs.contains_key(PATH_ATTR)
+    node.attrs.contains_key(UNLABELLED_ATTR)
 }
 
 fn relabel(node: &mut ProjectionNode, ids: &mut StoredIds<'_>) {
     if let Some(id) = ids.take(node) {
         let path = std::mem::replace(&mut node.id, id.clone());
         node.attrs.insert(PATH_ATTR.to_owned(), path.to_string());
+    } else if ids.has_family(node) {
+        node.attrs
+            .insert(UNLABELLED_ATTR.to_owned(), "true".to_owned());
     }
     for child in &mut node.children {
         relabel(child, ids);
@@ -86,6 +93,10 @@ impl<'a> StoredIds<'a> {
                 .push_back(index);
         }
         Self { entries, by_key }
+    }
+
+    fn has_family(&self, node: &ProjectionNode) -> bool {
+        self.by_key.contains_key(family(node.id.as_str()).as_str())
     }
 
     fn take(&mut self, node: &ProjectionNode) -> Option<&'a DocumentNodeId> {
