@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n            SELECT id AS \"id: ScheduledJobId\", user_id AS \"user_id: UserId\", name, agent_name,\n                   prompt, workspace, cron, pause_reason, failures, next_fire_at, last_fired_at,\n                   created_at\n            FROM session_schedules\n            WHERE user_id = $1\n              AND ($2::timestamptz IS NULL OR (created_at, id) > ($2::timestamptz, $3::text))\n            ORDER BY created_at, id\n            LIMIT $4\n            ",
+  "query": "\n            SELECT id AS \"id: ScheduledJobId\", user_id AS \"user_id: UserId\", name, agent_name,\n                   prompt, workspace, cron, time_zone, model, pause_reason, failures,\n                   next_fire_at, last_fired_at, created_at\n            FROM session_schedules\n            WHERE pause_reason IS NULL AND next_fire_at <= $1\n            ORDER BY next_fire_at\n            LIMIT $2\n            ",
   "describe": {
     "columns": [
       {
@@ -82,6 +82,28 @@
       },
       {
         "ordinal": 7,
+        "name": "time_zone",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "session_schedules",
+            "name": "time_zone"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "model",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "session_schedules",
+            "name": "model"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
         "name": "pause_reason",
         "type_info": "Text",
         "origin": {
@@ -92,7 +114,7 @@
         }
       },
       {
-        "ordinal": 8,
+        "ordinal": 10,
         "name": "failures",
         "type_info": "Int4",
         "origin": {
@@ -103,7 +125,7 @@
         }
       },
       {
-        "ordinal": 9,
+        "ordinal": 11,
         "name": "next_fire_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -114,7 +136,7 @@
         }
       },
       {
-        "ordinal": 10,
+        "ordinal": 12,
         "name": "last_fired_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -125,7 +147,7 @@
         }
       },
       {
-        "ordinal": 11,
+        "ordinal": 13,
         "name": "created_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -138,9 +160,7 @@
     ],
     "parameters": {
       "Left": [
-        "Text",
         "Timestamptz",
-        "Text",
         "Int8"
       ]
     },
@@ -151,7 +171,9 @@
       false,
       false,
       false,
-      false,
+      true,
+      true,
+      true,
       true,
       false,
       true,
@@ -159,5 +181,5 @@
       false
     ]
   },
-  "hash": "d9ff3efb7d38c57e2c528776299918f5514e9d9dd3ff558c0438d2e84cb21977"
+  "hash": "fbef6e1d8caf3e971d90f6566351e45fa98b510100361fbeeeef173a56a9e527"
 }

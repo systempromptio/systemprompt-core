@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n            INSERT INTO session_records\n                (context_id, user_id, agent_name, mode, provenance, device_id, isolation, workspace,\n                 node_id, schedule_id)\n            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)\n            ON CONFLICT (context_id) DO NOTHING\n            RETURNING context_id\n            ",
+  "query": "\n            INSERT INTO session_records\n                (context_id, user_id, agent_name, mode, provenance, device_id, isolation, workspace,\n                 node_id, schedule_id, model, effort)\n            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)\n            ON CONFLICT (context_id) DO NOTHING\n            RETURNING context_id\n            ",
   "describe": {
     "columns": [
       {
@@ -26,6 +26,8 @@
         "Text",
         "Jsonb",
         "Text",
+        "Text",
+        "Text",
         "Text"
       ]
     },
@@ -33,5 +35,5 @@
       false
     ]
   },
-  "hash": "89afec7723f41f0648eeb6583e347dcd0d6bd3d89619b1f49b7cfd6554aa589b"
+  "hash": "7d3d68f6ce04d509b297ba450a0437f5169d4c26318fac36d59ea7bfea98ef03"
 }

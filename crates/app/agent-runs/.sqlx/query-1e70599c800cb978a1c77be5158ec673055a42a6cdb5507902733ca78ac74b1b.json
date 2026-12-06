@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n            SELECT id AS \"id: ScheduledJobId\", user_id AS \"user_id: UserId\", name, agent_name,\n                   prompt, workspace, cron, pause_reason, failures, next_fire_at, last_fired_at,\n                   created_at\n            FROM session_schedules\n            WHERE id = $1 AND user_id = $2\n            ",
+  "query": "\n            SELECT id AS \"id: ScheduledJobId\", user_id AS \"user_id: UserId\", name, agent_name,\n                   prompt, workspace, cron, time_zone, model, pause_reason, failures,\n                   next_fire_at, last_fired_at, created_at\n            FROM session_schedules\n            WHERE id = $1 AND user_id = $2\n            ",
   "describe": {
     "columns": [
       {
@@ -82,6 +82,28 @@
       },
       {
         "ordinal": 7,
+        "name": "time_zone",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "session_schedules",
+            "name": "time_zone"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "model",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "session_schedules",
+            "name": "model"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
         "name": "pause_reason",
         "type_info": "Text",
         "origin": {
@@ -92,7 +114,7 @@
         }
       },
       {
-        "ordinal": 8,
+        "ordinal": 10,
         "name": "failures",
         "type_info": "Int4",
         "origin": {
@@ -103,7 +125,7 @@
         }
       },
       {
-        "ordinal": 9,
+        "ordinal": 11,
         "name": "next_fire_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -114,7 +136,7 @@
         }
       },
       {
-        "ordinal": 10,
+        "ordinal": 12,
         "name": "last_fired_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -125,7 +147,7 @@
         }
       },
       {
-        "ordinal": 11,
+        "ordinal": 13,
         "name": "created_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -149,7 +171,9 @@
       false,
       false,
       false,
-      false,
+      true,
+      true,
+      true,
       true,
       false,
       true,
@@ -157,5 +181,5 @@
       false
     ]
   },
-  "hash": "01cf2f98bd6ebe140fa67551be075ac87ba53b60ec6e0dfe367b4d477cc9397b"
+  "hash": "1e70599c800cb978a1c77be5158ec673055a42a6cdb5507902733ca78ac74b1b"
 }

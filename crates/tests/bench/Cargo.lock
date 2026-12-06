@@ -7067,6 +7067,7 @@ version = "0.88.0"
 dependencies = [
  "async-trait",
  "chrono",
+ "chrono-tz",
  "croner 3.0.1",
  "hex",
  "nix",
