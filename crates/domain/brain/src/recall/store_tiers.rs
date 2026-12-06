@@ -31,6 +31,7 @@ fn policy_of(query: &RecallQuery) -> SearchPolicy {
         stop_words: query.search_stop_words.clone(),
         max_ndoc: u64::from(query.search_max_ndoc),
         rare_alone_share: query.search_rare_alone_share,
+        matching: query.search_match,
     }
 }
 

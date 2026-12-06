@@ -1,0 +1,14 @@
+[root]
+section = "Added"
+area = "Brain"
+text = "`retrieval.yaml` takes `search_match` (`rarest`, the default, or `any`). At `any` the full-text tier admits a fact that carries at least the quorum's count of the message's informative words, whichever they are and never fewer than two, and ranks by words carried before cover density; a message with one informative word searches only when `search_rare_alone_share` admits it."
+
+[[crate]]
+name = "systemprompt-brain"
+section = "Added"
+text = "`recall::search_plan::SearchPolicy::matching` and `SearchPlan::count` (`MatchCount`): the minimum-should-match form of the full-text plan, run by the tier as a counted query."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Added"
+text = "`brain::SearchMatch`, `RetrievalDoc::search_match` and `RecallQuery::search_match`."

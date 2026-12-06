@@ -1,8 +1,8 @@
 use std::collections::HashMap;
 
-use systemprompt_brain::recall::search_plan::{SearchPolicy, plan};
+use systemprompt_brain::recall::search_plan::{SearchPlan, SearchPolicy, plan};
 use systemprompt_brain::repository::SearchTerms;
-use systemprompt_models::brain::{QuorumUnit, SynonymsDoc};
+use systemprompt_models::brain::{QuorumUnit, SearchMatch, SynonymsDoc};
 
 fn synonyms() -> SynonymsDoc {
     SynonymsDoc {
@@ -339,4 +339,116 @@ fn a_rare_enough_group_is_required_alone() {
         kept.filter, "larchmont & renew",
         "a client name is above the share"
     );
+}
+
+fn any() -> SearchPolicy {
+    policy().with_matching(SearchMatch::Any)
+}
+
+fn plan_for(message: &str, policy: &SearchPolicy) -> SearchPlan {
+    plan(message, &synonyms(), &calloway_terms(), policy).unwrap()
+}
+
+fn calloway_terms() -> SearchTerms {
+    terms(
+        &[
+            ("cloud", 900),
+            ("sfcc", 600),
+            ("import", 90),
+            ("catalogue", 200),
+            ("calloway", 18),
+            ("renewal", 50),
+        ],
+        1000,
+    )
+}
+
+#[test]
+fn the_default_policy_matches_the_rarest_groups_and_counts_nothing() {
+    assert_eq!(policy().matching, SearchMatch::Rarest);
+    assert_eq!(plan_for("calloway import", &policy()).count, None);
+}
+
+#[test]
+fn any_matching_counts_the_quorum_over_every_informative_group() {
+    let counted = plan_for("Any issues with catalogue import on calloway sfcc", &any());
+    assert_eq!(counted.filter, "calloway | import | (catalogue | catalog)");
+    let count = counted.count.clone().unwrap();
+    assert_eq!(
+        count.groups,
+        vec!["calloway", "import", "(catalogue | catalog)"]
+    );
+    assert_eq!(count.at_least, 2);
+    assert_eq!(
+        counted.rank,
+        "any | issues | with | (catalogue | catalog) | import | calloway | (sfcc | commerce <-> \
+         cloud)"
+    );
+}
+
+#[test]
+fn any_matching_never_asks_fewer_than_two_of_two_or_more_groups() {
+    let low = SearchPolicy {
+        quorum: 0.1,
+        ..any()
+    };
+    let floored = plan_for("renewal for calloway", &low);
+    assert_eq!(floored.count.unwrap().at_least, 2);
+    let rare = any().with_rare_alone_share(0.05);
+    let alone = plan_for("renewal for calloway", &rare);
+    assert_eq!(alone.count.unwrap().at_least, 2);
+}
+
+#[test]
+fn any_matching_plans_a_lone_group_only_when_it_is_rare_enough() {
+    assert_eq!(
+        plan("renewal", &synonyms(), &calloway_terms(), &any()),
+        None
+    );
+    assert_eq!(
+        plan(
+            "renewal",
+            &synonyms(),
+            &calloway_terms(),
+            &any().with_rare_alone_share(0.01)
+        ),
+        None
+    );
+    let alone = plan(
+        "renewal",
+        &synonyms(),
+        &calloway_terms(),
+        &any().with_rare_alone_share(0.05),
+    )
+    .unwrap();
+    assert_eq!(alone.filter, "renewal");
+    assert_eq!(alone.count, None);
+}
+
+#[test]
+fn any_matching_is_bounded_by_the_rarest_groups_a_hit_cannot_avoid() {
+    let message = "catalogue import on calloway";
+    let within = plan(
+        message,
+        &synonyms(),
+        &calloway_terms(),
+        &any().with_max_ndoc(108),
+    );
+    assert!(within.is_some());
+    let over = plan(
+        message,
+        &synonyms(),
+        &calloway_terms(),
+        &any().with_max_ndoc(107),
+    );
+    assert_eq!(over, None);
+}
+
+#[test]
+fn the_retry_policy_keeps_the_matching_mode() {
+    let policy = SearchPolicy {
+        retry_quorum: 0.25,
+        ..any()
+    };
+    assert_eq!(policy.retry().unwrap().matching, SearchMatch::Any);
 }

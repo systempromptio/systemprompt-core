@@ -38,6 +38,21 @@
 //! name carried by dozens of facts stays above the share and keeps its
 //! quorum, so a negative prompt gains nothing.
 //!
+//! `SearchPolicy::matching` is what the filter asks of a fact. At
+//! `SearchMatch::Rarest` the plan is the one above. At `SearchMatch::Any`
+//! a fact must carry at least the quorum's count of the informative
+//! groups, whichever they are, and never fewer than two: the plan's
+//! filter is the disjunction of the informative groups (the index's
+//! part) and its [`MatchCount`] names each group and the count the tier
+//! holds a hit to, ranking by groups carried before cover density. One
+//! rare word of an unrelated message then matches nothing, and a
+//! paraphrase that misses a fact's rarest word still finds it through
+//! two others. A message with a single informative group plans that
+//! group alone when `rare_alone_share` admits it and nothing otherwise,
+//! and the `max_ndoc` bound is taken over the rarest groups a hit cannot
+//! avoid (all but the count less one). The rare-alone rule does not
+//! lower the count of a message with two or more informative groups.
+//!
 //! The share is counted over the informative
 //! groups (`QuorumUnit::Groups`) or over the query words those groups
 //! absorbed (`QuorumUnit::Words`, where a group that merged two words of
@@ -49,89 +64,31 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use systemprompt_models::brain::{QuorumUnit, SynonymsDoc};
+use systemprompt_models::brain::{QuorumUnit, SearchMatch, SynonymsDoc};
 
+pub use super::search_policy::SearchPolicy;
 use super::synonyms::expand;
 use crate::repository::SearchTerms;
 
 const MAX_QUERY_WORDS: usize = 32;
 const MIN_WORD_CHARS: usize = 3;
+const MIN_ANY_MATCH: usize = 2;
 
-/// How the planner decides what a fact must carry.
-#[derive(Debug, Clone, PartialEq)]
-pub struct SearchPolicy {
-    pub max_df: f64,
-    pub quorum: f64,
-    pub retry_quorum: f64,
-    pub quorum_over: QuorumUnit,
-    pub stop_words: Vec<String>,
-    pub max_ndoc: u64,
-    pub rare_alone_share: f64,
-}
-
-impl SearchPolicy {
-    #[must_use]
-    pub const fn new(max_df: f64, quorum: f64) -> Self {
-        Self {
-            max_df,
-            quorum,
-            retry_quorum: 0.0,
-            quorum_over: QuorumUnit::Groups,
-            stop_words: Vec::new(),
-            max_ndoc: 0,
-            rare_alone_share: 0.0,
-        }
-    }
-
-    #[must_use]
-    pub fn with_stop_words(mut self, words: Vec<String>) -> Self {
-        self.stop_words = words;
-        self
-    }
-
-    #[must_use]
-    pub const fn with_max_ndoc(mut self, max_ndoc: u64) -> Self {
-        self.max_ndoc = max_ndoc;
-        self
-    }
-
-    #[must_use]
-    pub const fn with_rare_alone_share(mut self, share: f64) -> Self {
-        self.rare_alone_share = share;
-        self
-    }
-
-    fn rare_alone(&self, rarest: &Group) -> bool {
-        self.rare_alone_share > 0.0 && rarest.share <= self.rare_alone_share
-    }
-
-    const fn within_bound(&self, bound: u64) -> bool {
-        self.max_ndoc == 0 || bound <= self.max_ndoc
-    }
-
-    #[must_use]
-    pub fn retry(&self) -> Option<Self> {
-        if self.retry_quorum > 0.0 && self.retry_quorum < self.quorum {
-            Some(Self {
-                quorum: self.retry_quorum,
-                retry_quorum: 0.0,
-                ..self.clone()
-            })
-        } else {
-            None
-        }
-    }
-
-    fn is_stop_word(&self, word: &str) -> bool {
-        self.stop_words.iter().any(|w| w == word)
-    }
-}
-
-/// `to_tsquery('simple', …)` text for the filter and the rank.
+/// `to_tsquery('simple', …)` text for the filter and the rank, and the
+/// match count a hit is held to when the policy matches any groups.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SearchPlan {
     pub filter: String,
     pub rank: String,
+    pub count: Option<MatchCount>,
+}
+
+/// The informative groups, each as `to_tsquery` text, and how many of
+/// them a fact must carry.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MatchCount {
+    pub groups: Vec<String>,
+    pub at_least: i64,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -167,9 +124,13 @@ pub fn plan(
         return policy.within_bound(bound).then(|| SearchPlan {
             filter: rank.clone(),
             rank,
+            count: None,
         });
     }
     informative.sort_by(|a, b| a.share.total_cmp(&b.share));
+    if policy.matching == SearchMatch::Any {
+        return plan_any(&informative, rank, policy);
+    }
     if informative
         .first()
         .is_some_and(|rarest| !policy.within_bound(rarest.ndoc))
@@ -180,7 +141,10 @@ pub fn plan(
         QuorumUnit::Groups => informative.len(),
         QuorumUnit::Words => informative.iter().map(|g| g.words).sum(),
     };
-    let required = if informative.first().is_some_and(|g| policy.rare_alone(g)) {
+    let required = if informative
+        .first()
+        .is_some_and(|g| policy.rare_alone(g.share))
+    {
         1
     } else {
         quorum_count(units, policy.quorum).min(informative.len())
@@ -191,7 +155,44 @@ pub fn plan(
         .map(|g| g.tsquery.clone())
         .collect::<Vec<_>>()
         .join(" & ");
-    Some(SearchPlan { filter, rank })
+    Some(SearchPlan {
+        filter,
+        rank,
+        count: None,
+    })
+}
+
+fn plan_any(informative: &[&Group], rank: String, policy: &SearchPolicy) -> Option<SearchPlan> {
+    if let [only] = informative {
+        return (policy.rare_alone(only.share) && policy.within_bound(only.ndoc)).then(|| {
+            SearchPlan {
+                filter: only.tsquery.clone(),
+                rank,
+                count: None,
+            }
+        });
+    }
+    let units = match policy.quorum_over {
+        QuorumUnit::Groups => informative.len(),
+        QuorumUnit::Words => informative.iter().map(|g| g.words).sum(),
+    };
+    let at_least = quorum_count(units, policy.quorum)
+        .max(MIN_ANY_MATCH)
+        .min(informative.len());
+    let unavoidable = informative.len() + 1 - at_least;
+    let bound: u64 = informative.iter().take(unavoidable).map(|g| g.ndoc).sum();
+    if !policy.within_bound(bound) {
+        return None;
+    }
+    let groups: Vec<String> = informative.iter().map(|g| g.tsquery.clone()).collect();
+    Some(SearchPlan {
+        filter: groups.join(" | "),
+        rank,
+        count: Some(MatchCount {
+            groups,
+            at_least: i64::try_from(at_least).unwrap_or(i64::MAX),
+        }),
+    })
 }
 
 fn quorum_count(units: usize, quorum: f64) -> usize {
