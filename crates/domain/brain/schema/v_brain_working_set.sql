@@ -1,5 +1,5 @@
 -- The working-set rows a read may admit: a row of a fact whose scope does
--- not widen (`brain_scope_widens`, a user's) counts only under the fact's
+-- not widen (`brain_scope_widens`, a user's or a project's) counts only under the fact's
 -- own key (`brain_own_scope_key`). A row a topic audience added under an earlier
 -- key rule stays unreachable until the `brain_fact_index` refresh rewrites
 -- it. Every recall tier and the visible listing read this view, never the
