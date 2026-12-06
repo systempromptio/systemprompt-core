@@ -79,6 +79,7 @@ impl FactRecallSource for BrainRecallStore {
                 terms: &terms,
                 policy: &policy,
             },
+            follow_up: query.follow_up.as_ref(),
         };
         Ok(tiers::ranked(self.repos.read_pool(), input).await?)
     }

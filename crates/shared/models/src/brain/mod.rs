@@ -74,7 +74,7 @@ pub use proposal_body::{
     WeightAdjustment,
 };
 pub use recall::{
-    FactRef, InjectionPlan, RecallAudit, RecallCtx, RecallQuery, RecallRerank,
+    FactRef, FollowUp, InjectionPlan, RecallAudit, RecallCtx, RecallQuery, RecallRerank,
     RerankedFact, RetrievalTier, ScoredFact, StoredBlock, TierRank, WithheldFact, WithheldReason,
 };
 pub use replay::{

@@ -5,7 +5,7 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use serde::{Deserialize, Serialize};
-use systemprompt_identifiers::FactKindId;
+use systemprompt_identifiers::{FactKindId, GatewayConversationId};
 
 use super::declarations::{QuorumUnit, SearchMatch};
 
@@ -16,7 +16,8 @@ use super::declarations::{QuorumUnit, SearchMatch};
 /// and per-hop decay, the
 /// planner's synonyms, stop words and document-count ceiling, the asked
 /// kinds that rank first in the context and subject tiers, and the
-/// longest-alias rule.
+/// longest-alias rule. `follow_up`, when set, is the conversation whose
+/// previous turn lends its subjects to a message that names none.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct RecallQuery {
     pub subject_hints: String,
@@ -57,6 +58,16 @@ pub struct RecallQuery {
     pub links_decay: f64,
     #[serde(default)]
     pub links_require_readable_anchor: bool,
+    #[serde(default)]
+    pub follow_up: Option<FollowUp>,
+}
+
+/// The conversation a recall continues and the score its previous turn's
+/// subjects are read at.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct FollowUp {
+    pub conversation: GatewayConversationId,
+    pub weight: f64,
 }
 
 impl RecallQuery {
@@ -83,6 +94,7 @@ impl RecallQuery {
             links_depth: Self::default_links_depth(),
             links_decay: Self::default_links_decay(),
             links_require_readable_anchor: false,
+            follow_up: None,
         }
     }
 

@@ -1,0 +1,44 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT f.subject_kind, f.subject_id\n           FROM (SELECT injected FROM brain_recalls\n                 WHERE principal_user_id = $1 AND gateway_conversation_id = $2\n                   AND created_at < $3\n                   AND (skipped IS NULL OR skipped <> $5)\n                 ORDER BY created_at DESC LIMIT 1) previous\n           CROSS JOIN LATERAL jsonb_array_elements(previous.injected) AS injected(fact)\n           JOIN brain_facts f ON f.id = injected.fact->>'id'\n           WHERE NOT f.pinned\n           GROUP BY f.subject_kind, f.subject_id\n           ORDER BY count(*) DESC, f.subject_kind, f.subject_id\n           LIMIT $4",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "subject_kind",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "brain_facts",
+            "name": "subject_kind"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "subject_id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "brain_facts",
+            "name": "subject_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Timestamptz",
+        "Int8",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "2afcfde754ad93fa3b5e399802f3def38e1252b3f2717028f231b045784034dd"
+}

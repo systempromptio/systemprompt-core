@@ -19,7 +19,7 @@ use super::scope::ScopeLevel;
 use crate::auth::RequestActor;
 use crate::origin::ClientKind;
 
-pub use super::recall_query::RecallQuery;
+pub use super::recall_query::{FollowUp, RecallQuery};
 
 /// A retrieval tier, fused by reciprocal rank.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
