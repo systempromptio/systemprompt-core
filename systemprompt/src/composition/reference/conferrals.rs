@@ -14,8 +14,9 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use systemprompt_extension::reserved::{
-    ConditionRow, ConferralName, HELD_CALL_LEDGER_ROW, InstallConferral, InstallProvider,
-    KERNEL_OWNER, OWNER_REASSIGNMENTS_ROW, SIGNING_KEYS_ROW, SealedConferral, TOKEN_AUTHORITY_ROW,
+    AGENT_PROXY_ROW, ConditionRow, ConferralName, HELD_CALL_LEDGER_ROW, InstallConferral,
+    InstallProvider, KERNEL_OWNER, MCP_PROXY_ROW, OWNER_REASSIGNMENTS_ROW, SERVICES_REFRESH_ROW,
+    SIGNING_KEYS_ROW, SealedConferral, TOKEN_AUTHORITY_ROW,
 };
 use systemprompt_extension::router::ProvidedValue;
 
@@ -59,6 +60,9 @@ pub(super) const CONFERRALS: &[SealedConferral] = &[
         CoreId::MarketplaceHttp,
     ),
     row(LIVE_PAGES_ROW, CoreId::Documents.id(), CoreId::FilesHttp),
+    SealedConferral::new(SERVICES_REFRESH_ROW, KERNEL_OWNER, CoreId::Scheduler.id()),
+    SealedConferral::new(AGENT_PROXY_ROW, KERNEL_OWNER, CoreId::AgentHttp.id()),
+    SealedConferral::new(MCP_PROXY_ROW, KERNEL_OWNER, CoreId::McpHttp.id()),
 ];
 
 pub(super) const CONDITION_ROWS: &[ConditionRow] = &[

@@ -6,14 +6,15 @@
 //! host consumes each binder in the one kernel function that binds the cell:
 //! the messaging dispatcher's as soon as the kernel resolves (the `agent-http`
 //! member provides the dispatcher sealed, so no member boot hook is needed),
-//! the agent dispatch's from [`PendingBinders`] on the context when the
-//! route build takes it, once.
+//! the agent dispatch's and the proxy engines' from [`PendingBinders`] on the
+//! context when the route build takes it, once.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 use std::sync::{Arc, Mutex, PoisonError};
 
+use systemprompt_extension::router::ProxyEngine;
 use systemprompt_governance::authz::AuthzHookBinder;
 use systemprompt_governance::policy::secrets::SecretScannerBinder;
 use systemprompt_models::LateBinder;
@@ -38,11 +39,14 @@ pub struct ApiKernelBinders {
     pub late: ApiLateBinders,
 }
 
-/// The write half of the cell the API binds while it builds its routes: the
-/// agent dispatch, which holds the built context.
+/// The write halves of the cells the API binds while it builds its routes:
+/// the agent dispatch and the two proxy engines, each of which holds the
+/// built context.
 #[derive(Debug)]
 pub struct ApiLateBinders {
     pub agent_dispatch: AgentDispatchBinder,
+    pub agent_proxy: LateBinder<dyn ProxyEngine>,
+    pub mcp_proxy: LateBinder<dyn ProxyEngine>,
 }
 
 /// The API's [`ApiLateBinders`] between the context build and the route

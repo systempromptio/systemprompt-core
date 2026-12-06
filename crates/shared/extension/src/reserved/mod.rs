@@ -48,9 +48,9 @@ mod table;
 
 pub use cli::{KERNEL_CLI_PATHS, ReservedCliPath};
 pub use conferrals::{
-    ConditionRow, ConferralName, HELD_CALL_LEDGER_ROW, INSTALL_CONFERRALS, InstallConferral,
-    InstallProvider, OWNER_REASSIGNMENTS_ROW, SIGNING_KEYS_ROW, SealedConferral,
-    TOKEN_AUTHORITY_ROW,
+    AGENT_PROXY_ROW, ConditionRow, ConferralName, HELD_CALL_LEDGER_ROW, INSTALL_CONFERRALS,
+    InstallConferral, InstallProvider, MCP_PROXY_ROW, OWNER_REASSIGNMENTS_ROW,
+    SERVICES_REFRESH_ROW, SIGNING_KEYS_ROW, SealedConferral, TOKEN_AUTHORITY_ROW,
 };
 pub use install_seeds::{INSTALL_SEEDS, InstallSeed, install_reads};
 pub use nesting::{nested_rows_are_bounded, nested_under_another_owner};

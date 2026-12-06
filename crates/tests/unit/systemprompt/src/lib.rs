@@ -93,6 +93,8 @@ mod mcp_slots;
 #[cfg(test)]
 mod owner_reassignments;
 #[cfg(test)]
+mod parameter_routes;
+#[cfg(test)]
 mod probe;
 #[cfg(test)]
 mod providers;

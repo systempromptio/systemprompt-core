@@ -1,0 +1,14 @@
+[root]
+section = "Added"
+area = "Routes"
+text = "The kernel seeds two proxy engine handles, `AgentProxyEngine` and `McpProxyEngine`, sealed and conferred on `agent-http` and `mcp-http` under the new `agent-proxy-engine` and `mcp-proxy-engine` rows. Each exposes one operation, `forward`, through which the member serving a proxy's routes hands a request to the kernel's proxy without reading the token authority, signing keys, services state or held-call ledger the forwarding uses. The API binds both to its proxy when it builds its routes; an unbound handle answers 503."
+
+[[crate]]
+name = "systemprompt-extension"
+section = "Added"
+text = "`router::{ProxyEngine, ProxyFuture, AgentProxyEngine, McpProxyEngine}` and `reserved::{AGENT_PROXY_ROW, MCP_PROXY_ROW}`."
+
+[[crate]]
+name = "systemprompt-runtime"
+section = "Breaking"
+text = "`ApiLateBinders` gains `agent_proxy` and `mcp_proxy`: struct literals add the fields."

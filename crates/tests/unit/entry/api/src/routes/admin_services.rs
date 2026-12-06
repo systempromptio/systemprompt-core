@@ -2,13 +2,14 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use chrono::{TimeZone, Utc};
-use systemprompt_api::routes::admin::services::{
-    ProvenanceView, RefreshLock, build_status, held_back_block, served_provenance,
-};
+use systemprompt_api::routes::admin::services::held_back_block;
 use systemprompt_identifiers::ContentHash;
 use systemprompt_loader::bundle::{BundleCache, DegradedRecord, RefusalKind, SourceRefusal};
 use systemprompt_manifest::services::bundle::{BundleSourceState, ServicesBundleState};
 use systemprompt_manifest::services::root::{ActiveServicesRoot, ServicesProvenance};
+use systemprompt_runtime::services_refresh::{
+    ProvenanceView, RefreshLock, build_status, served_provenance,
+};
 
 fn staged_state() -> ServicesBundleState {
     let mut sources = BTreeMap::new();

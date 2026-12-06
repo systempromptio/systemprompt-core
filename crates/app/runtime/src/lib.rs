@@ -25,6 +25,7 @@ mod kernel;
 mod resolved_impl;
 pub mod schema_currency;
 pub mod services_reconcile;
+pub mod services_refresh;
 mod startup_validation;
 pub mod storage;
 pub mod trace;

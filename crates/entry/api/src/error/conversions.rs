@@ -17,6 +17,7 @@ use systemprompt_models::errors::GlobalConfigError;
 use systemprompt_models::execution::ContextExtractionError;
 use systemprompt_oauth_issuance::DriveSyncError;
 use systemprompt_provider_contracts::MissingDependency;
+use systemprompt_runtime::services_refresh::ServicesRefreshError;
 use systemprompt_traits::RepositoryError;
 
 use super::ApiHttpError;
@@ -115,6 +116,25 @@ impl From<BundleError> for ApiHttpError {
             },
         };
         Self(Box::new(api))
+    }
+}
+
+impl From<ServicesRefreshError> for ApiHttpError {
+    fn from(err: ServicesRefreshError) -> Self {
+        match err {
+            ServicesRefreshError::Busy => {
+                ApiError::conflict("a services refresh is already running").into()
+            },
+            ServicesRefreshError::Resolve(source) | ServicesRefreshError::Refusals(source) => {
+                source.into()
+            },
+            ServicesRefreshError::RecomposedConfig(_) => {
+                ApiError::internal("Recomposed services config is invalid", err).into()
+            },
+            ServicesRefreshError::Reconcile(_) => {
+                ApiError::internal("Services reconcile failed", err).into()
+            },
+        }
     }
 }
 

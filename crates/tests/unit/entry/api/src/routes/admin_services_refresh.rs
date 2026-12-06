@@ -4,17 +4,26 @@
 //! the baked tree. That is the shape every deployment without a services
 //! source sees, and it is what the unchanged/no-restart arms assert.
 
+use std::sync::Arc;
 use std::time::Duration;
 use systemprompt_test_fixtures::AppContextSeeds as _;
 
 use axum::extract::{Extension, Query, State};
-use axum::http::StatusCode;
-use axum::response::IntoResponse;
-use systemprompt_api::routes::admin::services::{RefreshLock, RefreshQuery, refresh};
-use systemprompt_identifiers::{Actor, AgentName, ContextId, SessionId, TraceId, UserId};
+use axum::response::IntoResponse as _;
+use http::StatusCode;
+use systemprompt_api::error::ApiHttpError;
+use systemprompt_api::routes::admin::services::{RefreshQuery, refresh};
+use systemprompt_extension::StandingTag;
+use systemprompt_extension::reserved::SERVICES_REFRESH_ROW;
+use systemprompt_identifiers::{
+    Actor, AgentName, ContextId, ExtensionId, SessionId, TraceId, UserId,
+};
 use systemprompt_loader::BootContext;
 use systemprompt_manifest::services::root::{ActiveServicesRoot, ServicesProvenance};
 use systemprompt_models::RequestContext;
+use systemprompt_runtime::services_refresh::{
+    RefreshLock, ServicesRefreshAuthority, ServicesRefreshError,
+};
 use systemprompt_runtime::{AppContext, AppContextBuilder};
 use systemprompt_test_fixtures::{
     ensure_test_bootstrap, fixture_admitted, fixture_config, seed_fixture_system_admin_at,
@@ -68,7 +77,6 @@ async fn a_profile_without_sources_refreshes_to_an_unchanged_bundled_tree() {
 
     let body = refresh(
         State((*ctx).clone()),
-        Extension(RefreshLock::default()),
         Extension(req_ctx()),
         Query(RefreshQuery { restart: false }),
     )
@@ -97,7 +105,6 @@ async fn restart_is_not_honoured_when_the_composition_did_not_change() {
 
     let body = refresh(
         State((*ctx).clone()),
-        Extension(RefreshLock::default()),
         Extension(req_ctx()),
         Query(RefreshQuery { restart: true }),
     )
@@ -122,24 +129,55 @@ async fn restart_is_not_honoured_when_the_composition_did_not_change() {
 }
 
 #[tokio::test]
-async fn a_refresh_already_in_flight_is_refused_rather_than_queued() {
+async fn the_services_operation_is_conferred_on_the_scheduler_alone() {
     let ctx = context().await;
-    let lock = RefreshLock::default();
-    let _held = lock.try_acquire().expect("first caller takes the lock");
+    let kernel = ctx.kernel();
+    let conferred = kernel
+        .state()
+        .conferral_of::<Arc<ServicesRefreshAuthority>>()
+        .expect("the kernel confers the services operation");
+    assert_eq!(conferred.holder.as_str(), "scheduler");
+    assert_eq!(conferred.row, SERVICES_REFRESH_ROW.as_str());
+    assert!(kernel.state().is_sealed::<Arc<ServicesRefreshAuthority>>());
 
-    let err = refresh(
-        State((*ctx).clone()),
-        Extension(lock),
-        Extension(req_ctx()),
-        Query(RefreshQuery::default()),
-    )
-    .await
-    .expect_err("a second concurrent refresh is refused");
+    let reads = |owner: &str, standing| {
+        kernel
+            .route_scoped(&ExtensionId::new(owner), standing, &[])
+            .get::<Arc<ServicesRefreshAuthority>>()
+            .is_ok()
+    };
+    assert!(reads("scheduler", StandingTag::Core));
+    assert!(!reads("scheduler", StandingTag::Install));
+    assert!(!reads("gateway-http", StandingTag::Core));
+    assert!(!reads("identity-http", StandingTag::Core));
+    assert!(!reads("an-install", StandingTag::Install));
+    assert!(
+        kernel
+            .runtime_state()
+            .find::<Arc<ServicesRefreshAuthority>>()
+            .is_none()
+    );
+}
+
+#[test]
+fn a_refresh_already_in_flight_is_refused_rather_than_queued() {
+    let lock = RefreshLock::default();
+    let held = lock
+        .try_acquire()
+        .expect("the first refresh takes the lock");
+    assert!(
+        lock.try_acquire().is_none(),
+        "a second refresh while the first holds the lock is refused, not queued"
+    );
+    drop(held);
+    assert!(lock.try_acquire().is_some());
 
     assert_eq!(
-        err.into_response().status(),
+        ApiHttpError::from(ServicesRefreshError::Busy)
+            .into_response()
+            .status(),
         StatusCode::CONFLICT,
-        "the second caller must be told a refresh is running, not made to wait"
+        "the refused caller is told a refresh is running"
     );
 }
 
@@ -167,7 +205,6 @@ async fn a_composition_that_no_longer_resolves_is_a_change_and_restarts() {
 
     let body = refresh(
         State((*ctx).clone()),
-        Extension(RefreshLock::default()),
         Extension(req_ctx()),
         Query(RefreshQuery { restart: true }),
     )

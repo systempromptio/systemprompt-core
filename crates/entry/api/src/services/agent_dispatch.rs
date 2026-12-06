@@ -4,7 +4,9 @@
 //! outside the extension state, into the kernel-seeded, sealed
 //! `AgentDispatchCell` when the routes are built. The proxy it builds reads
 //! the secret store and configuration; the cell is withheld from every member
-//! command, job and route state. The messaging cell is the kernel's: the
+//! command, job and route state. The same bind hands the two proxy engine
+//! cells the kernel conferred on the proxies' members their
+//! [`ApiProxyEngine`]. The messaging cell is the kernel's: the
 //! context builder binds it to the dispatcher the `agent-http` member
 //! provides as soon as the kernel resolves.
 //!
@@ -25,6 +27,7 @@ use systemprompt_models::late_bound::AlreadyBound;
 use systemprompt_runtime::{AppContext, PendingBinders};
 
 use crate::kernel::{ProxyKind, ProxyService, ProxyTarget};
+use crate::services::proxy_engine::ApiProxyEngine;
 
 const MAX_A2A_RESPONSE_BYTES: usize = 1024 * 1024;
 
@@ -112,6 +115,12 @@ pub fn bind_dispatchers(ctx: &AppContext) -> Result<(), DispatcherBindError> {
         .take()
         .ok_or(DispatcherBindError::BindersTaken)?;
     bind_agent_dispatch(ctx, binders.agent_dispatch)?;
+    binders
+        .agent_proxy
+        .bind(Arc::new(ApiProxyEngine::new(ctx.clone(), ProxyKind::Agent)))?;
+    binders
+        .mcp_proxy
+        .bind(Arc::new(ApiProxyEngine::new(ctx.clone(), ProxyKind::Mcp)))?;
     Ok(())
 }
 

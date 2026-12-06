@@ -68,7 +68,7 @@ pub const CORE_MEMBER_IDS: &[&str] = &[
     "gateway",
     "agent_runs",
     "generator",
-    "scheduler",
+    CoreId::Scheduler.id(),
     "remote_runtime",
     "live_page_tools",
     CoreId::ContentHttp.id(),

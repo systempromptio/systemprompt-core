@@ -2,9 +2,12 @@
 //!
 //! A full path joins a base and a declared path; a gateway route set's defs
 //! are gateway-relative, so its full path joins the gateway base. Two handler
-//! defs overlap on the same method and full path; a service def
-//! ([`RouteMethod::Any`]) overlaps every def whose full path its prefix covers,
-//! and another service whose prefix covers or is covered by its own. Two defs
+//! defs overlap on the same method and full path, and an every-method def
+//! ([`RouteMethod::Any`] at a parameterised path) overlaps any def at its exact
+//! full path; a service def ([`RouteMethod::Any`] at a literal prefix) overlaps
+//! every def whose full path its prefix covers, and another service whose
+//! prefix covers or is covered by its own. A trailing-slash path is its own
+//! full path: it does not overlap the slashless form. Two defs
 //! of any methods also overlap when their full paths match the same requests
 //! but name a parameter differently (`/api/probe/{id}` beside
 //! `/api/probe/{slug}`): the router refuses a second spelling of one route, so
@@ -77,34 +80,39 @@ pub fn path_covers(prefix: &str, path: &str) -> bool {
 pub fn first_overlap<'a>(
     defs: impl IntoIterator<Item = (BaseRef, &'a RouteDef)>,
 ) -> Option<RouteOverlap> {
-    let mut seen: Vec<(&'a RouteMethod, String)> = Vec::new();
+    let mut seen: Vec<(&'a RouteDef, String)> = Vec::new();
     for (base, def) in defs {
         let path = full_path(base, def.path.as_str());
-        let clash = seen
-            .iter()
-            .any(|(method, earlier)| match (*method, &def.method) {
-                (RouteMethod::One(_), RouteMethod::One(_)) => {
-                    **method == def.method && *earlier == path
-                },
-                (RouteMethod::Any, RouteMethod::One(_)) => path_covers(earlier, &path),
-                (RouteMethod::One(_), RouteMethod::Any) => path_covers(&path, earlier),
-                (RouteMethod::Any, RouteMethod::Any) => {
-                    path_covers(earlier, &path) || path_covers(&path, earlier)
-                },
-            } || parameter_names_differ(earlier, &path));
+        let clash = seen.iter().any(|(earlier_def, earlier)| {
+            claims_together((*earlier_def, earlier.as_str()), (def, path.as_str()))
+                || parameter_names_differ(earlier, &path)
+        });
         if clash {
             return Some(RouteOverlap {
                 method: def.method.clone(),
                 path,
             });
         }
-        seen.push((&def.method, path));
+        seen.push((def, path));
     }
     None
 }
 
+fn claims_together((a, a_path): (&RouteDef, &str), (b, b_path): (&RouteDef, &str)) -> bool {
+    match (a.is_service(), b.is_service()) {
+        (true, true) => path_covers(a_path, b_path) || path_covers(b_path, a_path),
+        (true, false) => path_covers(a_path, b_path),
+        (false, true) => path_covers(b_path, a_path),
+        (false, false) => {
+            a_path == b_path && (a.method == b.method || a.is_every_method() || b.is_every_method())
+        },
+    }
+}
+
 fn parameter_names_differ(first: &str, second: &str) -> bool {
-    first != second && segments(first) == segments(second)
+    first != second
+        && first.ends_with('/') == second.ends_with('/')
+        && segments(first) == segments(second)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

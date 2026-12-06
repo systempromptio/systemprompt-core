@@ -30,6 +30,7 @@ cli	marketplace-http	core skills	[ServicesTree]	[LocalDatabase, PreservesData]
 cli	mcp-http	plugins mcp	[ServicesTree, CallerSession]	[PreservesData]
 condition-row	consumer-catalog	consumer-catalog
 condition-row	live-pages	live-pages
+conferral	agent-proxy-engine	kernel	agent-http	host-seed
 conferral	agent-secret-presence	agent	agent-http	Arc<dyn SecretPresence>
 conferral	bridge-event-stream	gateway	gateway-http	Option<Arc<BridgeEventStream>>
 conferral	bridge-release-source	gateway	gateway-http	Option<Arc<BridgeReleaseSource>>
@@ -51,6 +52,8 @@ conferral	identity-sign-in-sessions	users	identity-http	Arc<dyn SessionProvider>
 conferral	identity-signing-keys	kernel	identity-http	host-seed
 conferral	identity-token-authority	kernel	identity-http	host-seed
 conferral	live-pages	documents	files-http	Arc<LivePages>
+conferral	mcp-proxy-engine	kernel	mcp-http	host-seed
+conferral	services-refresh	kernel	scheduler	host-seed
 core-only	Arc<dyn DocumentsKernel>	documents
 core-only	Arc<dyn GatewayOperations>	gateway
 core-only	Arc<dyn TokenRevocations>	oauth
@@ -157,6 +160,7 @@ path	notifications-http	/api/v1/notifications	Prefix
 path	relay-http	/api/v1/relay	Prefix
 path	slack	/api/v1/slack	Prefix
 path	teams	/api/v1/teams	Prefix
+sealed-row	agent-proxy-engine	kernel	agent-http
 sealed-row	agent-secret-presence	agent	agent-http
 sealed-row	bridge-event-stream	gateway	gateway-http
 sealed-row	bridge-release-source	gateway	gateway-http
@@ -178,6 +182,8 @@ sealed-row	identity-sign-in-sessions	users	identity-http
 sealed-row	identity-signing-keys	kernel	identity-http
 sealed-row	identity-token-authority	kernel	identity-http
 sealed-row	live-pages	documents	files-http
+sealed-row	mcp-proxy-engine	kernel	mcp-http
+sealed-row	services-refresh	kernel	scheduler
 shape	agent-http	/	Path(Web(Root))	WellKnown	Plain	A2a,Admin,Anon,Mcp,Service,User	-	public	Public	-	-	-	Default	GET /.well-known/agent-card.json,GET /.well-known/agent-cards,GET /.well-known/agent-cards/{agent_name}
 shape	agent-http	/api/v1/agents/registry	Path(Api(AgentsRegistry))	Agent	ReservedPrefix	A2a,Admin,Anon,Mcp,Service,User	-	public	Public	agent_registry	AgentRegistry	-	Default	GET /
 shape	agent-http	/api/v1/core/artifacts	Path(Api(CoreArtifacts))	Agent	ReservedPrefix	Admin,User	-	-	User	artifacts	Artifacts	-	Default	-
