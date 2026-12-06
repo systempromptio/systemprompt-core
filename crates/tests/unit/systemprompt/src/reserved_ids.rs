@@ -20,9 +20,9 @@ fn an_install_taking_an_unlinked_core_members_id_is_refused() {
 #[test]
 fn an_install_taking_a_linked_core_members_id_is_refused_even_when_removed() {
     let composition: Composition = reference()
-        .without::<systemprompt::scheduler::SchedulerExtension>()
-        .with(Probe::new("scheduler", |_| {}));
-    assert_eq!(refused_id(build(composition)), "scheduler");
+        .without::<systemprompt::generator::GeneratorExtension>()
+        .with(Probe::new("generator", |_| {}));
+    assert_eq!(refused_id(build(composition)), "generator");
 }
 
 #[test]
