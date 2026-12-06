@@ -7,14 +7,14 @@
 //! an administrator reaches the status and the refresh; the CLI draws on the
 //! one `admin` budget the API keys draw on. The proxies: one caller's requests
 //! across both agent proxy routes draw one `agents` budget, and across the
-//! three MCP proxy routes one `mcp` budget, so once it is spent the next
-//! request is answered `429` whichever route it hits. The bridge document:
-//! a composition without `gateway-http` answers `404` at
+//! three MCP proxy routes one `mcp` budget, so once it is spent no route
+//! admits more requests than the bucket refilled since, whichever it is. The
+//! bridge document: a composition without `gateway-http` answers `404` at
 //! `/.well-known/systemprompt-bridge` and no handler answers it.
 
 use std::net::SocketAddr;
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use anyhow::Result;
 use axum::Router;
@@ -23,6 +23,7 @@ use axum::extract::ConnectInfo;
 use axum::http::{Method, Request, StatusCode, header};
 use systemprompt_api::services::server::{ReadinessState, setup_api_server};
 use systemprompt_database::DbPool;
+use systemprompt_extension::SharedRateScope;
 use systemprompt_identifiers::{ExtensionId, JwtToken};
 use systemprompt_manifest::profile::{NodeRole, RateLimitsConfig};
 use systemprompt_models::modules::ApiPaths;
@@ -72,9 +73,11 @@ async fn node_without(limits: RateLimitsConfig, disabled: &[ExtensionId]) -> Res
     Ok(Node { pool, ctx, router })
 }
 
+const BURST_SECONDS: u64 = 10;
+
 fn spent() -> RateLimitsConfig {
     let mut limits = RateLimitsConfig::testing();
-    limits.burst_multiplier = 1;
+    limits.burst_multiplier = BURST_SECONDS;
     limits.agents_per_second = 5;
     limits.mcp_per_second = 5;
     limits
@@ -119,21 +122,81 @@ async fn call_with(
     Ok(app.clone().oneshot(request).await?.status())
 }
 
+struct Refusal {
+    route: usize,
+    sent: Instant,
+}
+
 async fn spend(
     app: &Router,
     routes: &[(Method, &str)],
     bearer: Option<&JwtToken>,
     peer: &str,
     body: &'static str,
-) -> Result<usize> {
+) -> Result<Refusal> {
     for attempt in 0..400 {
         let (method, uri) = &routes[attempt % routes.len()];
+        let sent = Instant::now();
         let status = call_with(app, method.clone(), uri, bearer, peer, body).await?;
         if status == StatusCode::TOO_MANY_REQUESTS {
-            return Ok(attempt % routes.len());
+            return Ok(Refusal {
+                route: attempt % routes.len(),
+                sent,
+            });
         }
     }
     anyhow::bail!("the budget was never spent across {routes:?}")
+}
+
+struct Target<'a> {
+    method: Method,
+    uri: &'a str,
+    bearer: Option<&'a JwtToken>,
+    peer: &'a str,
+    body: &'static str,
+}
+
+async fn assert_draws_the_spent_budget(
+    app: &Router,
+    target: &Target<'_>,
+    since: Instant,
+    per_second: u64,
+    budget: &str,
+) -> Result<Instant> {
+    let burst = per_second * BURST_SECONDS;
+    let mut admitted = 0;
+    let mut refused = None;
+    while admitted < burst {
+        let sent = Instant::now();
+        let status = call_with(
+            app,
+            target.method.clone(),
+            target.uri,
+            target.bearer,
+            target.peer,
+            target.body,
+        )
+        .await?;
+        if status == StatusCode::TOO_MANY_REQUESTS {
+            refused = Some(sent);
+            break;
+        }
+        admitted += 1;
+    }
+    let elapsed = since.elapsed();
+    let refilled = u64::try_from(elapsed.as_millis())? * per_second / 1000 + 1;
+    let (method, uri) = (&target.method, target.uri);
+    assert!(
+        admitted < burst,
+        "{method} {uri} draws on the {budget} budget another route spent: it admitted a whole \
+         burst of {burst}"
+    );
+    assert!(
+        admitted <= refilled,
+        "{method} {uri} draws on the {budget} budget another route spent: it admitted \
+         {admitted}, more than the {refilled} the bucket refilled in {elapsed:?}"
+    );
+    refused.ok_or_else(|| anyhow::anyhow!("{method} {uri} was never refused"))
 }
 
 #[tokio::test]
@@ -190,28 +253,27 @@ async fn an_admin_reaches_the_services_status_and_refresh_through_the_scheduler(
 async fn the_admin_cli_draws_on_the_budget_the_api_keys_spent() -> Result<()> {
     let node = node(spent()).await?;
     let admin = seed_admin_credential(&node.pool, "scheduler-budget").await?;
-    spend(
+    let peer = "203.0.113.43:40000";
+    let per_second = SharedRateScope::Admin.budget().per_second(&spent());
+    let mut since = spend(
         &node.router,
         &[(Method::GET, API_KEYS)],
         Some(&admin.jwt),
-        "203.0.113.43:40000",
+        peer,
         CLI_BODY,
     )
-    .await?;
+    .await?
+    .sent;
     for (method, uri) in [(Method::POST, CLI), (Method::GET, STATUS)] {
-        let status = call(
-            &node.router,
-            method.clone(),
+        let target = Target {
+            method,
             uri,
-            Some(&admin.jwt),
-            "203.0.113.43:40000",
-        )
-        .await?;
-        assert_eq!(
-            status,
-            StatusCode::TOO_MANY_REQUESTS,
-            "{method} {uri} draws on the admin budget the API keys spent"
-        );
+            bearer: Some(&admin.jwt),
+            peer,
+            body: CLI_BODY,
+        };
+        since = assert_draws_the_spent_budget(&node.router, &target, since, per_second, "admin")
+            .await?;
     }
     Ok(())
 }
@@ -224,29 +286,24 @@ async fn one_caller_draws_one_agents_budget_across_both_proxy_routes() -> Result
         (Method::POST, "/api/v1/agents/budget-probe"),
         (Method::POST, "/api/v1/agents/budget-probe/tasks"),
     ];
-    let limited = spend(
-        &node.router,
-        &routes,
-        Some(&caller.jwt),
-        "203.0.113.44:40000",
-        A2A_BODY,
-    )
-    .await?;
-    let (method, uri) = &routes[(limited + 1) % routes.len()];
-    let status = call_with(
-        &node.router,
-        method.clone(),
+    let peer = "203.0.113.44:40000";
+    let refusal = spend(&node.router, &routes, Some(&caller.jwt), peer, A2A_BODY).await?;
+    let (method, uri) = &routes[(refusal.route + 1) % routes.len()];
+    let target = Target {
+        method: method.clone(),
         uri,
-        Some(&caller.jwt),
-        "203.0.113.44:40000",
-        A2A_BODY,
+        bearer: Some(&caller.jwt),
+        peer,
+        body: A2A_BODY,
+    };
+    assert_draws_the_spent_budget(
+        &node.router,
+        &target,
+        refusal.sent,
+        spent().agents_per_second,
+        "agents",
     )
     .await?;
-    assert_eq!(
-        status,
-        StatusCode::TOO_MANY_REQUESTS,
-        "{method} {uri} draws on the agents budget the other proxy route spent"
-    );
     Ok(())
 }
 
@@ -265,15 +322,25 @@ async fn one_caller_draws_one_mcp_budget_across_the_proxy_routes() -> Result<()>
         (Method::POST, "/api/v1/mcp/budget-probe/mcp"),
     ];
     let peer = "203.0.113.45:40000";
-    let limited = spend(&node.router, &routes, None, peer, CLI_BODY).await?;
+    let refusal = spend(&node.router, &routes, None, peer, CLI_BODY).await?;
+    let mut since = refusal.sent;
     for offset in 1..routes.len() {
-        let (method, uri) = &routes[(limited + offset) % routes.len()];
-        let status = call(&node.router, method.clone(), uri, None, peer).await?;
-        assert_eq!(
-            status,
-            StatusCode::TOO_MANY_REQUESTS,
-            "{method} {uri} draws on the mcp budget another proxy route spent"
-        );
+        let (method, uri) = &routes[(refusal.route + offset) % routes.len()];
+        let target = Target {
+            method: method.clone(),
+            uri,
+            bearer: None,
+            peer,
+            body: CLI_BODY,
+        };
+        since = assert_draws_the_spent_budget(
+            &node.router,
+            &target,
+            since,
+            spent().mcp_per_second,
+            "mcp",
+        )
+        .await?;
     }
     Ok(())
 }
