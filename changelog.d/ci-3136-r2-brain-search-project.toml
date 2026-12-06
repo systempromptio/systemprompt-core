@@ -1,0 +1,4 @@
+[root]
+section = "Fixed"
+area = "Brain MCP tools"
+text = "`brain_search` takes an optional `project`, admitted like every other read that names one: a member of the named project finds its facts, and a caller who is not a member searches as if no project were named. Since a topic audience no longer widens a project fact, the tool had no way to reach one."

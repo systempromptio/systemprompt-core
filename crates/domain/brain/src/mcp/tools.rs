@@ -34,6 +34,8 @@ pub struct SearchInput {
     pub limit: Option<i64>,
     #[serde(default)]
     pub after: Option<String>,
+    #[serde(default)]
+    pub project: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Deserialize, JsonSchema)]

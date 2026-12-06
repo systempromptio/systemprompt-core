@@ -105,12 +105,13 @@ async fn from_parts_builds_when_enabled_and_lists_six_terse_tools() {
 fn search_input_reads_every_optional_field() {
     let input: SearchInput = serde_json::from_value(json!({
         "query": "billing", "kind": "decision", "subject": "repo:core",
-        "scope": "project", "limit": 5
+        "scope": "project", "limit": 5, "project": "apollo"
     }))
     .unwrap();
     assert_eq!(input.kind, Some(FactKindId::new("decision")));
     assert_eq!(input.scope, Some(ScopeLevel::Project));
     assert_eq!(input.limit, Some(5));
+    assert_eq!(input.project.as_deref(), Some("apollo"));
 }
 
 #[test]

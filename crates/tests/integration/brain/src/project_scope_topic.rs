@@ -65,7 +65,7 @@ async fn listed(h: &Harness, caller: &BrainCaller) -> Vec<BrainFactId> {
         .collect()
 }
 
-async fn graph_text(h: &Harness, caller: &BrainCaller, product: &str) -> String {
+async fn graph_count(h: &Harness, caller: &BrainCaller, product: &str) -> u32 {
     let query = GraphQuery {
         subject: Some(SubjectKey::new("product", product)),
         kind: None,
@@ -73,10 +73,14 @@ async fn graph_text(h: &Harness, caller: &BrainCaller, product: &str) -> String 
         depth: 1,
         limit: 50,
     };
-    format!(
-        "{:?}",
-        h.service.graph(caller, &query).await.expect("graph")
-    )
+    h.service
+        .graph(caller, &query)
+        .await
+        .expect("graph")
+        .nodes
+        .into_iter()
+        .find(|node| node.subject_kind == "product" && node.subject_id == product)
+        .map_or(0, |node| node.fact_count)
 }
 
 async fn disputes_text(h: &Harness, caller: &BrainCaller) -> String {
@@ -131,11 +135,7 @@ async fn a_project_fact_under_an_everyone_topic_stays_with_the_projects_members(
     assert!(h.service.timeline(&inside, &fact.id).await.is_ok());
     let ctx = RecallCtx::new(member.clone(), RequestActor::Human, Utc::now());
     assert!(h.service.why(&inside, &fact.id, &ctx).await.is_ok());
-    assert!(
-        graph_text(&h, &inside, "acme")
-            .await
-            .contains(fact.id.as_str())
-    );
+    assert_eq!(graph_count(&h, &inside, "acme").await, 1);
     assert!(
         recalled(&h, &member, Some(PROJECT))
             .await
@@ -163,11 +163,7 @@ async fn a_project_fact_under_an_everyone_topic_stays_with_the_projects_members(
         let ctx = RecallCtx::new(stranger.clone(), RequestActor::Human, Utc::now());
         let why = h.service.why(&outside, &fact.id, &ctx).await;
         assert!(matches!(why, Err(BrainError::NotFound(_))), "{why:?}");
-        assert!(
-            !graph_text(&h, &outside, "acme")
-                .await
-                .contains(fact.id.as_str())
-        );
+        assert_eq!(graph_count(&h, &outside, "acme").await, 0);
         assert!(!disputes_text(&h, &outside).await.contains(fact.id.as_str()));
         assert_ne!(
             h.service.overview(&outside).await.expect("overview").totals,
