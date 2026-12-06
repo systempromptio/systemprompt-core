@@ -5,8 +5,12 @@
 //! write path as a deny row in `governance_decisions`, beside the denials the
 //! authz hook records: the actor (user and agent), the document and nearest
 //! folder, the rule, the refused operation and the trace id. No document
-//! content is recorded. A probe or ask-time check records nothing. A failed
-//! record is logged and returned as the error; the write stays refused.
+//! content is recorded. A wholesale replace or broad rewrite the policy does
+//! not allow is recorded as the `broad_rewrite` hard rule, though the caller
+//! answers the rewrite refusal. An agent's refused external share, revoke or
+//! claim is recorded as the `share` hard rule. A probe, ask-time check or
+//! listing records nothing. A failed record is logged and returned as the
+//! error; the write stays refused.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
