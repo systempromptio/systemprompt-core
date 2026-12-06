@@ -68,6 +68,7 @@ fn search_policy(retrieval: &RetrievalDoc) -> SearchPolicy {
         stop_words: retrieval.search_stop_words.clone(),
         max_ndoc: u64::from(retrieval.search_max_ndoc),
         rare_alone_share: retrieval.search_rare_alone_share,
+        matching: retrieval.search_match,
     }
 }
 

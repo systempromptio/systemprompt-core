@@ -10,6 +10,7 @@
 //! See <https://systemprompt.io> for licensing details.
 
 mod importance;
+mod retrieval_modes;
 mod synonyms;
 mod validate;
 mod validate_retrieval;
@@ -22,7 +23,7 @@ use systemprompt_identifiers::{FactKindId, InterestId, TopicId, UserId, Workflow
 
 pub use importance::{
     BaseImportance, FillOrder, ImportanceConfig, InContextImportance, ModelHint, QuorumUnit,
-    Recency, RetrievalDoc, TierWeights, UsageWeights,
+    Recency, RetrievalDoc, SearchMatch, TierWeights, UsageWeights,
 };
 pub use synonyms::{SynonymsDoc, SynonymsError};
 pub use validate::{BrainDeclError, MAX_LINKS_DEPTH, MAX_SUBJECT_LIMIT, validate};

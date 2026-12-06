@@ -38,7 +38,7 @@ use systemprompt_extension::brain::{
 };
 use systemprompt_identifiers::BrainFactId;
 use systemprompt_models::brain::{
-    InjectionPlan, RecallCtx, RecallQuery, RetrievalTier, ScopeLevel, ScoredFact, WithheldReason,
+    InjectionPlan, RecallCtx, RetrievalTier, ScopeLevel, ScoredFact, WithheldReason,
 };
 
 use super::admit::{self, Admission};
@@ -50,7 +50,7 @@ use super::limits::tier_limits;
 use super::score::{self, ScoreInput};
 use super::service::{BrainRecallService, fact_text};
 use super::visible::Visibility;
-use super::{fusion, introduce, rerank, signal};
+use super::{fusion, introduce, query, rerank, signal};
 
 #[derive(Debug, Clone, Copy)]
 struct PlanShape {
@@ -102,27 +102,7 @@ impl BrainRecallService {
         let limits = tier_limits(retrieval);
         let asked = signal::asked_kinds(&request.subject_hints, &declared.kinds);
         let kind_asked = !asked.is_empty();
-        let query = RecallQuery {
-            subject_hints: request.subject_hints.clone(),
-            limit: limits.tier,
-            links_weight: retrieval.links_weight,
-            synonyms: declared.synonyms.groups.clone(),
-            search_max_df: retrieval.search_max_df,
-            search_quorum: retrieval.search_quorum,
-            search_retry_quorum: retrieval.search_retry_quorum,
-            search_quorum_over: retrieval.search_quorum_over,
-            alias_min_sim: retrieval.alias_min_sim,
-            max_subjects: retrieval.max_subjects,
-            search_stop_words: retrieval.search_stop_words.clone(),
-            search_max_ndoc: retrieval.search_max_ndoc,
-            search_rare_alone_share: retrieval.search_rare_alone_share,
-            subject_limit: limits.subject,
-            asked_kinds: asked,
-            alias_longest_wins: retrieval.alias_longest_wins,
-            links_depth: retrieval.links_depth,
-            links_decay: retrieval.links_decay,
-            links_require_readable_anchor: retrieval.links_require_readable_anchor,
-        };
+        let query = query::recall_query(request, declared, limits, asked);
         let fan_out = join_all(self.retrievers.iter().map(|r| r.retrieve(&query, ctx)));
         let (core, counts, extension) = tokio::join!(
             self.store.tier_ids(&query, ctx, limits.pinned),

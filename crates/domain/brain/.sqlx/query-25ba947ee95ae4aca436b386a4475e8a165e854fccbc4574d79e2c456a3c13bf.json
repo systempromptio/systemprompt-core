@@ -1,0 +1,37 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT f.id AS \"id: BrainFactId\" FROM brain_facts f\n           CROSS JOIN LATERAL (\n               SELECT count(*) AS carried FROM unnest($9::text[]) AS g(q)\n               WHERE f.search_weighted @@ to_tsquery('simple', g.q)\n           ) c\n           WHERE f.search_weighted @@ to_tsquery('simple', $7)\n             AND c.carried >= $10\n             AND EXISTS (SELECT 1 FROM v_brain_working_set w\n                         WHERE w.fact_id = f.id AND w.scope_key = ANY($1::text[]))\n             AND f.scope_level = ANY($6::text[])\n             AND (f.status = 'confirmed'\n                  OR (f.status = 'proposed' AND f.owner_user_id = $2)\n                  OR (f.status = 'stale' AND $3))\n             AND (f.review_after IS NULL OR f.review_after >= $4)\n             AND (f.valid_from IS NULL OR f.valid_from <= $4)\n             AND (f.valid_to IS NULL OR f.valid_to > $4)\n             AND f.observed_at <= $4\n           ORDER BY c.carried DESC,\n                    ts_rank_cd(f.search_weighted, to_tsquery('simple', $8), 32) DESC,\n                    f.importance_base DESC, f.id\n           LIMIT $5",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id: BrainFactId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "brain_facts",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray",
+        "Text",
+        "Bool",
+        "Timestamptz",
+        "Int8",
+        "TextArray",
+        "Text",
+        "Text",
+        "TextArray",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "25ba947ee95ae4aca436b386a4475e8a165e854fccbc4574d79e2c456a3c13bf"
+}

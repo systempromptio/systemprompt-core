@@ -7,7 +7,7 @@
 use serde::{Deserialize, Serialize};
 use systemprompt_identifiers::FactKindId;
 
-use super::declarations::QuorumUnit;
+use super::declarations::{QuorumUnit, SearchMatch};
 
 /// What a recall looks for and how wide each tier may reach.
 ///
@@ -44,6 +44,8 @@ pub struct RecallQuery {
     #[serde(default)]
     pub search_rare_alone_share: f64,
     #[serde(default)]
+    pub search_match: SearchMatch,
+    #[serde(default)]
     pub subject_limit: u32,
     #[serde(default)]
     pub asked_kinds: Vec<FactKindId>,
@@ -74,6 +76,7 @@ impl RecallQuery {
             search_stop_words: Vec::new(),
             search_max_ndoc: 0,
             search_rare_alone_share: 0.0,
+            search_match: SearchMatch::Rarest,
             subject_limit: 0,
             asked_kinds: Vec::new(),
             alias_longest_wins: false,
