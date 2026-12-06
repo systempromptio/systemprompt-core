@@ -624,7 +624,8 @@ pub(super) async fn pending_call(
         )
         .await?;
         assert_eq!(status, StatusCode::OK, "{body}");
-        if let Some(call) = body["approvals"][0]["call_id"].as_str() {
+        let held = &body["approvals"][0];
+        if let (Some(call), true) = (held["call_id"].as_str(), held["context_id"].is_string()) {
             log.note("GET /api/v1/approvals", status, &body.to_string());
             return Ok(call.to_owned());
         }
