@@ -30,7 +30,7 @@ use systemprompt_extension::router::{ApiBase, BasePath, BaseRef, WebBase, full_p
 use systemprompt_governance::policy::GovernanceEngine;
 use systemprompt_traits::{ConfigWatch, StartupEvent, StartupEventSender};
 
-use crate::routes::admin::services::{RefreshLock, ServicesRefresh};
+use crate::routes::admin::services::ServicesRefresh;
 use crate::services::middleware::mount_admitted;
 
 const UNDECORATED_BASES: &[BaseRef] = &[
@@ -69,7 +69,6 @@ pub fn carries_composition_extensions(base: BaseRef, group: RouteGroup) -> bool 
 pub(super) fn mount_extension_routes(
     router: Router,
     mount: &MountCtx<'_>,
-    refresh_lock: &RefreshLock,
     events: Option<&StartupEventSender>,
 ) -> Result<Router, RouteMountError> {
     let ctx = mount.ctx;
@@ -78,13 +77,14 @@ pub(super) fn mount_extension_routes(
         .state()
         .get::<ConfigWatch<GovernanceEngine>>()?
         .clone();
+    let services_refresh = ServicesRefresh::new(ctx)?;
     let decorate = |set: &AdmittedRouteSet, routes: Router| {
         if !carries_composition_extensions(set.set.base(), set.set.group()) {
             return routes;
         }
         routes
             .layer(Extension(governance.clone()))
-            .layer(Extension(ServicesRefresh::new(ctx, refresh_lock.clone())))
+            .layer(Extension(services_refresh.clone()))
     };
     let admitted = mount.composed.admitted;
     let router = mount_admitted(

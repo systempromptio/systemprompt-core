@@ -1,0 +1,19 @@
+[root]
+section = "Changed"
+area = "Services"
+text = "The admin services refresh and status run through one services-bundle operation the runtime seals into the kernel state and confers on the `scheduler` member under the new `services-refresh` conferral row. Its holder reads the refresh and the status and nothing else: the boot profile, its secrets and the cache epochs stay sealed. The single-flight lock lives inside the operation, so the admin route and the in-process `ServicesRefresh` handle share it."
+
+[[crate]]
+name = "systemprompt-extension"
+section = "Breaking"
+text = "`RouteDef::is_service` is no longer `const` and is true only for a `RouteMethod::Any` def at a literal prefix; `RouteDef::is_every_method` reports one at a parameterised path. `RoutePath` gains `is_parameterised` and `has_trailing_slash`, and `RoutePath::parse` accepts a literal path ending in `/`. `router::holds_parameter_subtrees` and `reserved::SERVICES_REFRESH_ROW` are added."
+
+[[crate]]
+name = "systemprompt-runtime"
+section = "Added"
+text = "`services_refresh`: the sealed `ServicesRefreshAuthority` (`refresh`, `status`), `RestartOnChange`, `ServicesRefreshError`, `RefreshLock`, and the response types and projections (`ServicesRefreshResponse`, `ServicesStatusResponse`, `ProvenanceView`, `SourceView`, `build_status`, `served_provenance`, `provenance_view`, `source_views`, `composed_hash_of`)."
+
+[[crate]]
+name = "systemprompt-api"
+section = "Breaking"
+text = "`routes::admin::services` no longer exports `RefreshLock`, `ProvenanceView`, `SourceView`, `ServicesStatusResponse`, `ServicesRefreshResponse`, `build_status` or `served_provenance` (they are in `systemprompt_runtime::services_refresh`). `refresh` no longer takes the lock extension, `status` is exported, and `ServicesRefresh::new` takes only the context and fails with `MissingDependency` when the kernel holds no services operation."

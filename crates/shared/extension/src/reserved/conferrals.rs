@@ -20,7 +20,14 @@
 //! ([`HELD_CALL_LEDGER_ROW`]) names a member value only the kernel's MCP
 //! proxy reads, which checks the row: no member's route state or command reads
 //! it. The same ledger reaches the document routes as its own type under its
-//! own row, so each holder reads only its own value.
+//! own row, so each holder reads only its own value. The services-refresh row
+//! ([`SERVICES_REFRESH_ROW`]) is host-seeded: the kernel seals one operation
+//! that refreshes the services bundle and reports its status, and confers it
+//! on the row's holder; the operation's holder reads neither the boot profile,
+//! its secrets nor the cache epochs the operation runs over. The two proxy
+//! rows ([`AGENT_PROXY_ROW`], [`MCP_PROXY_ROW`]) are host-seeded the same way:
+//! each confers a late-bound handle to the kernel's proxy engine, which the
+//! API binds when it builds its routes.
 //!
 //! The second table, [`INSTALL_CONFERRALS`], names the capabilities core
 //! confers on any admitted member, install standing included, that declared
@@ -76,6 +83,9 @@ pub const SIGNING_KEYS_ROW: ConferralName = ConferralName::new("identity-signing
 pub const TOKEN_AUTHORITY_ROW: ConferralName = ConferralName::new("identity-token-authority");
 pub const OWNER_REASSIGNMENTS_ROW: ConferralName =
     ConferralName::new("identity-owner-reassignments");
+pub const SERVICES_REFRESH_ROW: ConferralName = ConferralName::new("services-refresh");
+pub const AGENT_PROXY_ROW: ConferralName = ConferralName::new("agent-proxy-engine");
+pub const MCP_PROXY_ROW: ConferralName = ConferralName::new("mcp-proxy-engine");
 
 /// One sealed value its provider confers on one holder, both named by
 /// extension id.

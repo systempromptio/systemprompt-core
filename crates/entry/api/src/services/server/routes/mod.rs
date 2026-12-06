@@ -37,7 +37,6 @@ use systemprompt_extension::RouteGroup;
 use systemprompt_extension::reserved::Reservations;
 use systemprompt_manifest::profile::NodeRole;
 
-use crate::routes::admin::services::RefreshLock;
 pub(super) use error::RouteMountError;
 pub use extension_mount::carries_composition_extensions;
 pub(crate) use oauth_mount::identity_bridge_auth;
@@ -110,7 +109,6 @@ fn build_routes(
     install_metrics(ctx, &composed)?;
 
     let layers = mount_layers(ctx, role, composed.admitted.reservations())?;
-    let refresh_lock = RefreshLock::default();
 
     let mount = MountCtx {
         ctx,
@@ -143,10 +141,9 @@ fn build_routes(
     router = gateway::mount_gateway_routes(router, &mount, gateway, identity_bridge_auth)?;
     crate::services::agent_dispatch::bind_dispatchers(ctx)
         .map_err(|source| RouteMountError::initialization("messaging_dispatcher", source))?;
-    router = extension_mount::mount_extension_routes(router, &mount, &refresh_lock, events)?;
+    router = extension_mount::mount_extension_routes(router, &mount, events)?;
     router = mount_discovery(router, &mount, identity_wellknown)?;
 
-    router = router.layer(axum::Extension(refresh_lock));
     finish_router(router, &mount, events)
 }
 

@@ -199,6 +199,8 @@ mod oauth_withheld_provides;
 #[cfg(test)]
 mod plugin_tokens_conferral;
 #[cfg(test)]
+mod proxy_engine_conferral;
+#[cfg(test)]
 mod reassignments_conferral;
 #[cfg(test)]
 mod schema_behind_error;

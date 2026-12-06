@@ -5,7 +5,8 @@ use systemprompt::{CompositionError, reference};
 use systemprompt_extension::admitted::{AdmittedMember, AdmittedParts};
 use systemprompt_extension::contribute::{ContributionSink, Contributions};
 use systemprompt_extension::reserved::{
-    ConferralName, HELD_CALL_LEDGER_ROW, KERNEL_OWNER, OWNER_REASSIGNMENTS_ROW, Reservations,
+    AGENT_PROXY_ROW, ConferralName, HELD_CALL_LEDGER_ROW, KERNEL_OWNER, MCP_PROXY_ROW,
+    OWNER_REASSIGNMENTS_ROW, Reservations, SERVICES_REFRESH_ROW,
 };
 use systemprompt_extension::{Admitted, ExtensionMetadata, ProvideError, Resolved, StandingTag};
 use systemprompt_identifiers::ExtensionId;
@@ -340,4 +341,59 @@ fn an_identity_http_command_reads_only_the_rows_naming_identity_http() {
         "gateway-http",
         StandingTag::Core
     ));
+}
+
+const SERVICES_REFRESH: &str = SERVICES_REFRESH_ROW.as_str();
+
+#[test]
+fn the_services_refresh_row_is_a_kernel_seed_held_by_the_scheduler() {
+    let table = reservations();
+    assert_eq!(table.holder_of(SERVICES_REFRESH_ROW), Some("scheduler"));
+    assert!(table.conferral_admits(SERVICES_REFRESH, KERNEL_OWNER, "scheduler"));
+    assert!(!table.conferral_admits(SERVICES_REFRESH, "scheduler", "scheduler"));
+}
+
+#[test]
+fn the_services_operation_is_read_by_a_core_scheduler_route_set_alone() {
+    let seeded = || kernel_conferred("scheduler", SERVICES_REFRESH);
+    assert!(route_reads(seeded(), "scheduler", StandingTag::Core));
+    assert!(!route_reads(seeded(), "scheduler", StandingTag::Install));
+    for owner in ["gateway-http", "identity-http", "cloud", "an-install"] {
+        assert!(!route_reads(seeded(), owner, StandingTag::Core), "{owner}");
+    }
+}
+
+#[test]
+fn a_forged_holder_of_the_services_operation_reads_nothing() {
+    let forged = kernel_conferred("gateway-http", SERVICES_REFRESH);
+    assert!(!route_reads(forged, "gateway-http", StandingTag::Core));
+}
+
+#[test]
+fn an_install_providing_the_services_operation_is_refused_at_admission() {
+    refused_at_admission("probe-refresh-forger", SERVICES_REFRESH_ROW);
+}
+
+#[test]
+fn a_forged_handoff_giving_the_scheduler_the_services_provide_is_refused_by_the_kernel() {
+    let member = provider_member("scheduler", StandingTag::Core, SERVICES_REFRESH_ROW);
+    let admitted = handoff(member, reservations());
+    refused_by_the_kernel(&admitted, "scheduler", SERVICES_REFRESH_ROW);
+}
+
+#[test]
+fn the_proxy_engine_rows_are_kernel_seeds_held_by_the_proxy_members() {
+    let table = reservations();
+    assert_eq!(table.holder_of(AGENT_PROXY_ROW), Some("agent-http"));
+    assert_eq!(table.holder_of(MCP_PROXY_ROW), Some("mcp-http"));
+    assert!(table.conferral_admits(AGENT_PROXY_ROW.as_str(), KERNEL_OWNER, "agent-http"));
+    assert!(table.conferral_admits(MCP_PROXY_ROW.as_str(), KERNEL_OWNER, "mcp-http"));
+}
+
+#[test]
+fn a_member_providing_a_proxy_engine_is_refused() {
+    refused_at_admission("probe-proxy-forger", MCP_PROXY_ROW);
+    let member = provider_member("agent-http", StandingTag::Core, AGENT_PROXY_ROW);
+    let admitted = handoff(member, reservations());
+    refused_by_the_kernel(&admitted, "agent-http", AGENT_PROXY_ROW);
 }
