@@ -257,6 +257,13 @@ pub struct BridgeConsumerCatalog {
     state: BridgeRouteState,
 }
 
+impl std::fmt::Debug for BridgeConsumerCatalog {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("BridgeConsumerCatalog")
+            .finish_non_exhaustive()
+    }
+}
+
 #[async_trait::async_trait]
 impl ConsumerCatalog for BridgeConsumerCatalog {
     async fn granted_skills(&self, consumer: &UserId) -> Result<Vec<SkillEntry>, BoxedSource> {
