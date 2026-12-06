@@ -1,0 +1,4 @@
+[root]
+section = "Fixed"
+area = "harness"
+text = "`members::core_members()` registers `SessionToolsExtension` (id `session-tools`) beside the governance extension, so every device composition offers the engine's `todo`, `artifact_create`, `artifact_update` and `question` tools over its session store. A composer's own member must no longer register those three engine extensions."
