@@ -64,6 +64,7 @@ impl Drive {
                 let filter = RunFilter {
                     states: states.clone(),
                     modes: modes.clone(),
+                    schedule: None,
                 };
                 self.runs()?.set_filter(filter).await
             },

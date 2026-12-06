@@ -66,4 +66,5 @@ pub struct ListFilter<'a> {
     pub archived: bool,
     pub after: Option<(DateTime<Utc>, &'a str)>,
     pub limit: i64,
+    pub schedule: Option<&'a ScheduledJobId>,
 }

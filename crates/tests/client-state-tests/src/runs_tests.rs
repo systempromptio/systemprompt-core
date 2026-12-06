@@ -135,6 +135,7 @@ async fn scenario_09_runs_are_listed_under_a_filter_page_by_page() {
     list.act(RunListAction::SetFilter(RunFilter {
         states: vec![SessionState::Running],
         modes: vec![ExecutionMode::Remote],
+        schedule: None,
     }))
     .await;
     let first = list.state();

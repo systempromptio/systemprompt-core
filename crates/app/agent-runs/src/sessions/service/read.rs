@@ -57,6 +57,7 @@ impl SessionService {
                     archived: query.archived,
                     after: after.as_ref().map(|cursor| (cursor.at, cursor.id.as_str())),
                     limit: i64::from(limit) + 1,
+                    schedule: query.schedule.as_ref(),
                 },
             )
             .await?;

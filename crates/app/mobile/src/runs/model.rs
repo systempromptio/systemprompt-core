@@ -60,6 +60,7 @@ pub struct SessionSummary {
 pub struct RunFilter {
     pub states: Vec<SessionState>,
     pub modes: Vec<ExecutionMode>,
+    pub schedule: Option<ScheduledJobId>,
 }
 
 #[uniffi::remote(Record)]
