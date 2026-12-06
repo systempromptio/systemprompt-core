@@ -38,18 +38,18 @@ use systemprompt_test_fixtures::{
 use systemprompt_traits::BoxedSource;
 use tower::ServiceExt;
 
-use super::gateway_prefixes::{api_path_constants, on_builtin_surface, resolve, route_paths};
+use super::gateway_prefixes::{
+    PUBLIC_SESSIONS_SITE, api_path_constants, on_builtin_surface, resolve, route_paths,
+};
 use super::inventory::sources;
 use crate::common::{edge_view, setup_ctx};
-
-const PUBLIC_SESSIONS_SITE: &str = "gateway/http/sessions.rs";
 
 fn gateway_paths() -> BTreeSet<String> {
     let constants = api_path_constants();
     route_paths(&sources())
         .into_iter()
         .filter_map(|(site, arg)| {
-            let base = if site.starts_with(PUBLIC_SESSIONS_SITE) {
+            let base = if site == PUBLIC_SESSIONS_SITE {
                 ApiPaths::GATEWAY_PUBLIC_BASE
             } else if on_builtin_surface(&site) {
                 ApiPaths::GATEWAY_BASE

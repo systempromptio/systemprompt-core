@@ -4,8 +4,10 @@
 //! least one such route.
 //!
 //! The surface is every site under `routes/gateway/`, every site under the
-//! `gateway-http` member's `gateway/http/` except its public session router
-//! (`sessions.rs`, mounted at the public gateway base), the `identity-http`
+//! `gateway-http` member's `gateway/http/` except its two route sets mounted
+//! off the gateway base (`OFF_GATEWAY_BASE`: the public session mint at the
+//! public gateway base and the bridge discovery document at the web root, each
+//! checked to declare that base), the `identity-http`
 //! member's bridge credential exchange (`identity/http/bridge/`), plus the
 //! `files-http` member's bridge Drive declaration at its own gateway prefixes
 //! (`files/http/drive/mod.rs::drive_routes`). Its routes are every `.route(`
@@ -139,9 +141,23 @@ fn mount_calls(sources: &[Source]) -> Vec<MountCall> {
     calls
 }
 
+pub(super) const PUBLIC_SESSIONS_SITE: &str = "gateway/http/sets/mod.rs::public_session_routes";
+
+const OFF_GATEWAY_BASE: [(&str, &str); 2] = [
+    (
+        PUBLIC_SESSIONS_SITE,
+        "BasePath::Api(ApiBase::GatewayPublic)",
+    ),
+    (
+        "gateway/http/wellknown_bridge.rs::bridge_discovery_routes",
+        "BasePath::Web(WebBase::Root)",
+    ),
+];
+
 pub(super) fn on_builtin_surface(site: &str) -> bool {
     site.starts_with("routes/gateway/")
-        || (site.starts_with("gateway/http/") && !site.starts_with("gateway/http/sessions.rs"))
+        || (site.starts_with("gateway/http/")
+            && !OFF_GATEWAY_BASE.iter().any(|(off, _)| site == *off))
         || site.starts_with("identity/http/bridge/")
         || site == "files/http/drive/mod.rs::drive_routes"
 }
@@ -188,6 +204,18 @@ fn merged_call_is_scanned(sources: &[Source], router_fns: &[String], arg: &str) 
             .iter()
             .any(|router_fn| body.contains(&format!("{router_fn}(")))
     })
+}
+
+#[test]
+fn every_set_left_off_the_surface_declares_its_own_base() {
+    let sources = sources();
+    for (site, base) in OFF_GATEWAY_BASE {
+        let (rel, name) = site.split_once("::").expect("a site names its fn");
+        let (found_in, body) =
+            fn_body(&sources, name).unwrap_or_else(|| panic!("{site} is declared"));
+        assert_eq!(found_in, rel, "{site} is declared in its own file");
+        assert!(body.contains(base), "{site} is mounted at {base}");
+    }
 }
 
 #[test]
