@@ -1,6 +1,7 @@
 use std::net::SocketAddr;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::time::Instant;
 
 use axum::Router;
 use axum::body::Body;
@@ -10,9 +11,25 @@ use axum::middleware::Next;
 use axum::routing::get;
 use systemprompt_api::services::middleware::{RateLimitState, with_pre_auth_ip_limit};
 use systemprompt_manifest::profile::RateLimitsConfig;
+use systemprompt_test_fixtures::rate_budget::{Drained, drain, refill_bound};
 use systemprompt_test_fixtures::{closed_db_pool, fixture_config};
 use systemprompt_users::UserRateLimitBucketRepository;
 use tower::ServiceExt;
+
+const BURST: u64 = 10;
+
+async fn drain_address(app: &Router, ip: [u8; 4], limit: u64) -> Drained {
+    drain(limit, |_| async move {
+        let resp = app
+            .clone()
+            .oneshot(forged_bearer_from(ip))
+            .await
+            .expect("infallible");
+        anyhow::Ok(resp.status() == StatusCode::TOO_MANY_REQUESTS)
+    })
+    .await
+    .expect("the limiter answers")
+}
 
 async fn limits(rate_limits: RateLimitsConfig) -> RateLimitState {
     let mut config = fixture_config("postgres://localhost/pre-auth");
@@ -26,7 +43,7 @@ fn tight() -> RateLimitsConfig {
     RateLimitsConfig {
         disabled: false,
         pre_auth_ip_per_second: 1,
-        burst_multiplier: 2,
+        burst_multiplier: BURST,
         ..RateLimitsConfig::default()
     }
 }
@@ -62,24 +79,23 @@ async fn a_credential_flood_from_one_address_is_refused_before_authentication_ru
     let calls = Arc::new(AtomicUsize::new(0));
     let app = with_pre_auth_ip_limit(counting_auth_router(&calls), &limits(tight()).await);
 
-    let mut statuses = Vec::new();
-    for _ in 0..6 {
-        let resp = app
-            .clone()
-            .oneshot(forged_bearer_from([198, 51, 100, 1]))
-            .await
-            .expect("infallible");
-        statuses.push(resp.status());
-    }
-
-    assert_eq!(calls.load(Ordering::SeqCst), 2, "{statuses:?}");
+    let since = Instant::now();
+    let drained = drain_address(&app, [198, 51, 100, 1], 400).await;
+    let admitted = drained.admitted;
+    assert!(drained.refused_at.is_some(), "the flood is refused");
+    assert!(
+        admitted >= BURST,
+        "a fresh address is admitted its whole burst first, admitted {admitted}"
+    );
+    let ceiling = BURST - 1 + refill_bound(since, 1).expect("elapsed fits");
+    assert!(
+        admitted <= ceiling,
+        "the address is admitted its burst and the refill alone, admitted {admitted} of {ceiling}"
+    );
     assert_eq!(
-        statuses
-            .iter()
-            .filter(|s| **s == StatusCode::TOO_MANY_REQUESTS)
-            .count(),
-        4,
-        "{statuses:?}"
+        calls.load(Ordering::SeqCst),
+        usize::try_from(admitted).expect("admitted fits"),
+        "authentication runs only for the admitted requests"
     );
 }
 
@@ -88,19 +104,12 @@ async fn another_address_keeps_its_own_pre_auth_budget() {
     let calls = Arc::new(AtomicUsize::new(0));
     let app = with_pre_auth_ip_limit(counting_auth_router(&calls), &limits(tight()).await);
 
-    let mut statuses = Vec::new();
-    for _ in 0..3 {
-        let resp = app
-            .clone()
-            .oneshot(forged_bearer_from([198, 51, 100, 1]))
+    assert!(
+        drain_address(&app, [198, 51, 100, 1], 400)
             .await
-            .expect("infallible");
-        statuses.push(resp.status());
-    }
-    assert_eq!(
-        statuses.last(),
-        Some(&StatusCode::TOO_MANY_REQUESTS),
-        "the first address exhausts its burst: {statuses:?}"
+            .refused_at
+            .is_some(),
+        "the first address exhausts its burst"
     );
     let other = app
         .oneshot(forged_bearer_from([203, 0, 113, 9]))

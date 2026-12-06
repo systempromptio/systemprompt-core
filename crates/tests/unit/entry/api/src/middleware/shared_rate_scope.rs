@@ -27,11 +27,13 @@ use systemprompt_manifest::profile::{
 use systemprompt_models::RequestContext;
 use systemprompt_models::auth::UserType;
 use systemprompt_models::execution::ContextExtractionError;
+use systemprompt_test_fixtures::rate_budget::{Drained, assert_drew_spent_budget, drain};
 use systemprompt_test_fixtures::{fixture_config, test_db_pool};
 use systemprompt_users::UserRateLimitBucketRepository;
 use tower::ServiceExt;
 
 const BASE: &str = "/api/v1/documents";
+const BURST: u64 = 10;
 
 #[derive(Clone)]
 struct NoContext;
@@ -50,7 +52,7 @@ async fn layers() -> MountLayers {
     let mut config = fixture_config("postgres://localhost/shared-rate-scope");
     config.rate_limits = RateLimitsConfig {
         disabled: false,
-        burst_multiplier: 1,
+        burst_multiplier: BURST,
         content_per_second: 1,
         ..RateLimitsConfig::default()
     };
@@ -106,18 +108,28 @@ async fn status(router: Router) -> StatusCode {
     router.oneshot(request).await.expect("infallible").status()
 }
 
+async fn drain_mount(router: &Router, limit: u64) -> Drained {
+    drain(limit, |_| async move {
+        anyhow::Ok(status(router.clone()).await == StatusCode::TOO_MANY_REQUESTS)
+    })
+    .await
+    .expect("the mount answers")
+}
+
 #[tokio::test]
 async fn two_mounts_drawing_on_one_shared_scope_share_one_budget() {
     let layers = layers().await;
     let shared = RateLimit::shared(SharedRateScope::Documents);
     let first = mounted(&layers, shared);
     let second = mounted(&layers, shared);
-    assert_eq!(status(first).await, StatusCode::OK);
-    assert_eq!(
-        status(second).await,
-        StatusCode::TOO_MANY_REQUESTS,
-        "the second mount draws on the budget the first spent"
-    );
+    assert_eq!(status(first.clone()).await, StatusCode::OK);
+    let since = drain_mount(&first, 400)
+        .await
+        .refused_at
+        .expect("the first mount spends the documents budget");
+    let drained = drain_mount(&second, BURST).await;
+    assert_drew_spent_budget(&drained, BURST, 1, since, "the second mount")
+        .expect("the second mount is refused");
 }
 
 #[tokio::test]
@@ -128,13 +140,12 @@ async fn two_mounts_naming_only_the_same_scope_text_keep_a_budget_each() {
     let second = mounted(&layers, own);
     assert_eq!(status(first.clone()).await, StatusCode::OK);
     assert_eq!(
-        status(second).await,
-        StatusCode::OK,
+        drain_mount(&second, BURST).await.admitted,
+        BURST,
         "negative control: each mount builds its own throttle"
     );
-    assert_eq!(
-        status(first).await,
-        StatusCode::TOO_MANY_REQUESTS,
+    assert!(
+        drain_mount(&first, 400).await.refused_at.is_some(),
         "the first mount's own budget is spent"
     );
 }

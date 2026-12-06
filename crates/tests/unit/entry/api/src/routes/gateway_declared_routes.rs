@@ -23,6 +23,7 @@ use systemprompt_manifest::profile::RateLimitsConfig;
 use systemprompt_models::auth::{API_KEY_PREFIX, DynRequestAuthenticator};
 use systemprompt_models::modules::ApiPaths;
 use systemprompt_runtime::AppContext;
+use systemprompt_test_fixtures::rate_budget::{assert_drew_spent_budget, drain};
 use systemprompt_test_fixtures::{
     ensure_test_bootstrap, fixture_admitted, init_services_bootstrap, test_app_context,
     test_app_context_on_with, test_database_url,
@@ -167,44 +168,54 @@ async fn a_kernel_verified_declaration_sits_behind_the_gateway_verifier() {
     }
 }
 
-#[tokio::test]
-async fn two_declarations_drawing_the_gateway_traffic_scope_share_one_budget() {
+const BURST_SECONDS: u64 = 10;
+
+async fn assert_draws_the_gateway_budget_models_spent(method: Method, path: &str) {
     let ctx = context().await;
     let mut limits = RateLimitsConfig::testing();
     limits.gateway_per_second = 1;
-    limits.burst_multiplier = 1;
+    limits.burst_multiplier = BURST_SECONDS;
+    let burst = limits.gateway_per_second * BURST_SECONDS;
     let app = gateway_with(
         &ctx,
         limits,
         ProtectionGuards::from_context(&ctx).expect("guards"),
     );
+    let app = &app;
     let (first, _) = call(app.clone(), Method::GET, "/models", None).await;
     assert_ne!(first, StatusCode::TOO_MANY_REQUESTS);
-    let (second, body) = call(app, Method::POST, "/messages/count_tokens", None).await;
-    assert_eq!(second, StatusCode::TOO_MANY_REQUESTS, "{body}");
+    let spent = drain(400, |_| async move {
+        let (status, _) = call(app.clone(), Method::GET, "/models", None).await;
+        anyhow::Ok(status == StatusCode::TOO_MANY_REQUESTS)
+    })
+    .await
+    .expect("the models route answers");
+    let since = spent
+        .refused_at
+        .expect("the models route spends the gateway traffic budget");
+    let method = &method;
+    let drained = drain(burst, |_| async move {
+        let (status, _) = call(app.clone(), method.clone(), path, None).await;
+        anyhow::Ok(status == StatusCode::TOO_MANY_REQUESTS)
+    })
+    .await
+    .expect("the second route answers");
+    assert_drew_spent_budget(&drained, burst, 1, since, &format!("{method} {path}"))
+        .expect("the second route is refused");
+}
+
+#[tokio::test]
+async fn two_declarations_drawing_the_gateway_traffic_scope_share_one_budget() {
+    assert_draws_the_gateway_budget_models_spent(Method::POST, "/messages/count_tokens").await;
 }
 
 #[tokio::test]
 async fn a_gateway_http_route_and_a_drive_route_share_the_gateway_traffic_budget() {
-    let ctx = context().await;
-    let mut limits = RateLimitsConfig::testing();
-    limits.gateway_per_second = 1;
-    limits.burst_multiplier = 1;
-    let app = gateway_with(
-        &ctx,
-        limits,
-        ProtectionGuards::from_context(&ctx).expect("guards"),
-    );
-    let (first, _) = call(app.clone(), Method::GET, "/models", None).await;
-    assert_ne!(first, StatusCode::TOO_MANY_REQUESTS);
-    let (second, body) = call(
-        app,
+    assert_draws_the_gateway_budget_models_spent(
         Method::GET,
         ApiPaths::gateway_relative(ApiPaths::BRIDGE_DRIVE_MANIFEST),
-        None,
     )
     .await;
-    assert_eq!(second, StatusCode::TOO_MANY_REQUESTS, "{body}");
 }
 
 #[tokio::test]
