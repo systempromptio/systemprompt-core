@@ -64,7 +64,7 @@ async fn a_widened_row_left_by_an_older_binary_reaches_nobody_before_or_after_th
             .await
             .is_err()
     );
-    assert_eq!(mcp_search(&h, &other).await, 0);
+    assert_eq!(mcp_search(&h, &other, None).await, 0);
     assert_eq!(
         ids(&recall(&h, &owner, "acme").await),
         vec![fact.id.clone()],

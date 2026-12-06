@@ -60,6 +60,8 @@ mod plane_round_trip;
 #[cfg(test)]
 mod project_admission;
 #[cfg(test)]
+mod project_scope_topic;
+#[cfg(test)]
 mod proposals;
 #[cfg(test)]
 mod proposals_budget;

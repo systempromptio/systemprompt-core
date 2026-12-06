@@ -123,7 +123,7 @@ async fn a_role_a_resolver_must_decide_is_asked_once_for_every_fact_under_it() {
         keys: vec!["org".to_owned()],
         enumerated: Vec::new(),
     });
-    let project = FactScope::Project("apollo".to_owned());
+    let project = FactScope::Group("platform".to_owned());
     let ranked: Vec<_> = vec![
         scored(with_topic(brain_fact(1, "a"), "leads"), 0.9),
         scored(with_topic(brain_fact(2, "a"), "leads"), 0.8),

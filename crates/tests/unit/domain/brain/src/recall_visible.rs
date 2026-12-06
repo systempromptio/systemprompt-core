@@ -115,21 +115,44 @@ async fn an_unresolvable_group_is_withheld() {
 }
 
 #[tokio::test]
-async fn topic_audiences_widen_scope() {
+async fn topic_audiences_widen_a_group_fact() {
+    let group = with_scope(brain_fact(1, "a"), FactScope::Group("platform".to_owned()));
+    let open = with_topic(group.clone(), "open");
+    assert_eq!(verdict(READABLE, open, "bob", None).await, Verdict::Visible);
+    let undeclared = with_topic(group, "unknown");
+    assert_eq!(
+        verdict(READABLE, undeclared, "bob", None).await,
+        withheld(WithheldReason::Scope)
+    );
+}
+
+#[tokio::test]
+async fn a_topic_audience_never_widens_a_project_fact_to_a_non_member() {
     let project = with_scope(brain_fact(1, "a"), FactScope::Project("apollo".to_owned()));
     let open = with_topic(project.clone(), "open");
     assert_eq!(
-        verdict(READABLE, open, "bob", Some("gemini")).await,
-        Verdict::Visible
+        verdict(READABLE, open.clone(), "bob", Some("gemini")).await,
+        withheld(WithheldReason::Scope)
+    );
+    assert_eq!(
+        verdict(READABLE, open.clone(), "bob", None).await,
+        withheld(WithheldReason::Scope)
+    );
+    assert_eq!(
+        verdict(READABLE, open, "bob", Some("apollo")).await,
+        Verdict::Visible,
+        "negative control: a member of the project still reads it"
     );
     let leads = with_topic(project.clone(), "leads");
     assert_eq!(
-        verdict(READABLE, leads.clone(), "alice", None).await,
-        Verdict::Visible
-    );
-    assert_eq!(
-        verdict(READABLE, leads, "bob", None).await,
+        verdict(READABLE, leads, "alice", None).await,
         withheld(WithheldReason::Scope)
+    );
+    let org = with_topic(brain_fact(2, "a"), "open");
+    assert_eq!(
+        verdict(READABLE, org, "bob", None).await,
+        Verdict::Visible,
+        "an org fact under the topic is unaffected"
     );
     let undeclared = with_topic(project, "unknown");
     assert_eq!(
@@ -140,8 +163,8 @@ async fn topic_audiences_widen_scope() {
 
 #[tokio::test]
 async fn a_topic_audience_never_bypasses_the_source_check() {
-    let project = with_scope(brain_fact(1, "a"), FactScope::Project("apollo".to_owned()));
-    let open = with_topic(project, "open");
+    let group = with_scope(brain_fact(1, "a"), FactScope::Group("platform".to_owned()));
+    let open = with_topic(group, "open");
     let hidden = Access::Verdict(SourceVerdict::Hidden);
     assert_eq!(
         verdict(hidden, open, "bob", None).await,
