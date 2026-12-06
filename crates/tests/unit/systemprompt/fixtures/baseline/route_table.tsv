@@ -45,7 +45,7 @@ GET	/.well-known/systemprompt-bridge	kernel	WellKnown	A2a,Admin,Anon,Mcp,Service
 GET	/api/v1	kernel	Discovery	A2a,Admin,Anon,Mcp,Service,User	-	public	Public	-	-	-	Default	-	hand:crates/entry/api/src/services/server/routes/discovery_mount.rs:15
 GET	/api/v1/admin/api-keys	kernel	ContentAndMisc	Admin	-	-	User	shared:admin	PerSecond(10)	-	Default	-	hand:crates/entry/identity/src/http/admin_keys.rs:78
 GET	/api/v1/admin/notifications/devices	notifications-http	ContentAndMisc	Admin	-	-	User	notifications	Notifications	-	Default	-	admitted
-GET	/api/v1/admin/services/status	kernel	ContentAndMisc	Admin	-	-	User	shared:admin	PerSecond(10)	-	Default	-	hand:crates/app/scheduler/src/http/services.rs:56
+GET	/api/v1/admin/services/status	kernel	ContentAndMisc	Admin	-	-	User	shared:admin	PerSecond(10)	-	Default	oauth-tokens	hand:crates/app/scheduler/src/http/services.rs:56
 GET	/api/v1/agent-runs/{id}	agent_runs_api	Agent	Admin,User	-	-	User	agent_runs	Tasks	-	Default	-	admitted
 GET	/api/v1/agent-runs/{id}/events	agent_runs_api	Agent	Admin,User	-	-	User	agent_runs	Tasks	-	Default	-	admitted
 GET	/api/v1/agent-runs/{id}/events/stream	agent_runs_api	Agent	Admin,User	-	-	User	agent_runs	Tasks	-	Default	-	admitted
@@ -228,9 +228,9 @@ PATCH	/api/v1/issues/admin/{id}	kernel	ContentAndMisc	Admin,User	-	-	User	issues
 POST	/api/public/gateway/sessions	kernel	Gateway	A2a,Admin,Anon,Mcp,Service,User	-	public	Public	oauth_public	OauthPublic	-	Default	layer:GatewayRoleGate;gateway-operations	hand:crates/entry/gateway/src/http/sets/mod.rs:199
 POST	/api/v1/admin/api-keys	kernel	ContentAndMisc	Admin	-	-	User	shared:admin	PerSecond(10)	-	Default	-	hand:crates/entry/identity/src/http/admin_keys.rs:78
 POST	/api/v1/admin/brain/simulate	brain-http	ContentAndMisc	Admin	-	-	User	brain	Brain	-	Default	-	admitted
-POST	/api/v1/admin/cli	kernel	ContentAndMisc	Admin	-	-	User	shared:admin	PerSecond(10)	-	Default	-	hand:crates/app/scheduler/src/http/cli.rs:115
+POST	/api/v1/admin/cli	kernel	ContentAndMisc	Admin	-	-	User	shared:admin	PerSecond(10)	-	Default	oauth-tokens	hand:crates/app/scheduler/src/http/cli.rs:115
 POST	/api/v1/admin/notifications/simulate	notifications-http	ContentAndMisc	Admin	-	-	User	notifications	Notifications	-	Default	-	admitted
-POST	/api/v1/admin/services/refresh	kernel	ContentAndMisc	Admin	-	-	User	shared:admin	PerSecond(10)	-	Default	-	hand:crates/app/scheduler/src/http/services.rs:56
+POST	/api/v1/admin/services/refresh	kernel	ContentAndMisc	Admin	-	-	User	shared:admin	PerSecond(10)	-	Default	oauth-tokens	hand:crates/app/scheduler/src/http/services.rs:56
 POST	/api/v1/agent-runs	agent_runs_api	Agent	Admin,User	-	-	User	agent_runs	Tasks	-	Default	-	admitted
 POST	/api/v1/agent-runs/{id}/cancel	agent_runs_api	Agent	Admin,User	-	-	User	agent_runs	Tasks	-	Default	-	admitted
 POST	/api/v1/analytics/events	analytics-http	ContentAndMisc	Admin	-	-	User	content	Content	-	Default	-	admitted

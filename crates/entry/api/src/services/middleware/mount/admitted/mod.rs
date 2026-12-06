@@ -194,6 +194,10 @@ fn unmet_condition(
             RouteCondition::GatewayOperations => {
                 kernel.state().find::<DynGatewayOperations>().is_none()
             },
+            RouteCondition::OauthTokens => kernel
+                .state()
+                .find::<systemprompt_models::auth::DynTokenRevocations>()
+                .is_none(),
         })
 }
 

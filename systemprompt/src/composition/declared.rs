@@ -21,6 +21,7 @@ use super::admit::{check_conferrals, disabled_members, granted_members, withhold
 #[cfg(feature = "api")]
 use super::http_admission::{
     OAUTH_MEMBER_ID, admit_site_fallback, refuse_bearer_routes_without_oauth,
+    withhold_oauth_conditioned,
 };
 use super::providers::check_providers;
 use super::reference::reservations;
@@ -143,6 +144,10 @@ impl Declared {
                 standing: member.standing.tag(),
                 sink: member.sink,
             });
+        }
+        #[cfg(feature = "api")]
+        if !oauth_composed {
+            withhold_oauth_conditioned(&mut routes);
         }
         #[cfg(feature = "api")]
         check_admitted_routes(&routes, &gateway_routes, oauth_composed)?;

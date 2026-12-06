@@ -1,0 +1,9 @@
+[root]
+section = "Fixed"
+area = "Routing"
+text = "A composition without the `oauth` member boots again with the required `scheduler`. The scheduler's admin CLI and services status and refresh sets mount only while the `oauth` member's tokens exist (the new `oauth-tokens` mount condition): without `oauth` they are not admitted and their paths answer 404, and they are never served unauthenticated. With `oauth` composed they stay behind the admin gate on the shared `admin` budget."
+
+[[crate]]
+name = "systemprompt-extension"
+section = "Breaking"
+text = "`router::RouteCondition` gains `OauthTokens` (label `oauth-tokens`): a set carrying it mounts only while the `oauth` member's token revocation store is provided, and a composition without `oauth` withholds it at admission. An exhaustive match on `RouteCondition` needs the new arm."
