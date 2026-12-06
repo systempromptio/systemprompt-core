@@ -3,11 +3,14 @@
 //! the subject rate, the gateway role gate, the live-page body limit, the
 //! gateway-operations condition and the handler-verified gateway declaration.
 //! Each is refused to an install; a shared scope is held only as its anchor
-//! names, an admin scope by a core member whose base lies below
-//! `/api/v1/admin` and a gateway scope by a holder of a built-in gateway
-//! prefix declaring at the own-prefixes claim.
+//! names: the admin scope only at the API-key, admin CLI and admin services
+//! bases by their holder, and each gateway scope only at the own-prefixes
+//! claim for a def under one of that scope's own built-in prefixes, by that
+//! prefix's holder. A handler-verified gateway declaration stands only when
+//! every route's policy is the gateway credential verified by the handler.
 
 use systemprompt::{CompositionError, reference};
+use systemprompt_extension::reserved::BUILTIN_GATEWAY_PREFIXES;
 use systemprompt_extension::router::{
     ApiBase, BasePath, BodyLimit, GatewayPath, GatewayRouteDecl, NamedBodyLimit, RouteCondition,
     RouteLimits, RouteSet, RouteSpec, ScopeAnchor, SubjectRate, foreign_rate_scope,
@@ -90,12 +93,49 @@ fn the_new_shared_scopes_keep_the_hand_mounted_budgets() {
     }
     assert_eq!(
         shared_scope_anchor(SharedRateScope::Admin),
-        ScopeAnchor::Within("/api/v1/admin")
+        ScopeAnchor::Bases(&[
+            ApiBase::AdminApiKeys,
+            ApiBase::AdminCli,
+            ApiBase::AdminServices
+        ])
     );
     assert_eq!(
         shared_scope_anchor(SharedRateScope::BridgeRelease),
-        ScopeAnchor::GatewayPrefixes
+        ScopeAnchor::GatewayPrefixes(&[
+            "/bridge/latest",
+            "/bridge/download",
+            "/harness/latest",
+            "/harness/download",
+        ])
     );
+}
+
+fn gateway_prefixes(scope: SharedRateScope) -> &'static [&'static str] {
+    match shared_scope_anchor(scope) {
+        ScopeAnchor::GatewayPrefixes(prefixes) => prefixes,
+        other => panic!("{scope:?} is gateway-anchored: {other:?}"),
+    }
+}
+
+#[test]
+fn the_gateway_scopes_partition_the_builtin_gateway_prefixes() {
+    let scopes = [
+        SharedRateScope::GatewayTraffic,
+        SharedRateScope::BridgeAuth,
+        SharedRateScope::BridgeRelease,
+    ];
+    for prefix in BUILTIN_GATEWAY_PREFIXES {
+        let holders: Vec<_> = scopes
+            .iter()
+            .filter(|scope| gateway_prefixes(**scope).contains(prefix))
+            .collect();
+        assert_eq!(holders.len(), 1, "{prefix}: {holders:?}");
+    }
+    let listed: usize = scopes
+        .iter()
+        .map(|scope| gateway_prefixes(*scope).len())
+        .sum();
+    assert_eq!(listed, BUILTIN_GATEWAY_PREFIXES.len());
 }
 
 #[test]
@@ -125,10 +165,21 @@ fn the_admin_scope_is_held_only_below_the_admin_namespace_at_a_held_base() {
         Some(SharedRateScope::Admin),
         "a held base outside the admin namespace does not hold the scope"
     );
+    for (base, holder) in [
+        (ApiBase::AdminBrain, "brain-http"),
+        (ApiBase::AdminNotifications, "notifications-http"),
+    ] {
+        let other = at(base);
+        assert_eq!(
+            foreign_rate_scope(table, other.base(), other.defs(), holder),
+            Some(SharedRateScope::Admin),
+            "{holder} holds another admin base, which the admin bucket never covered"
+        );
+    }
 }
 
 #[test]
-fn a_gateway_scope_is_held_only_at_the_own_prefixes_claim_by_a_prefix_holder() {
+fn a_gateway_scope_is_held_only_under_its_own_prefixes_by_their_holder() {
     let admitted = reference()
         .build(&profile(&[]))
         .expect("the reference composition admits");
@@ -137,20 +188,72 @@ fn a_gateway_scope_is_held_only_at_the_own_prefixes_claim_by_a_prefix_holder() {
         RateLimit::shared(SharedRateScope::GatewayTraffic).with_bearer_window(),
         BodyLimit::Default,
     );
-    let own = RouteSet::gateway::<ProbeState>(GatewayPath::OwnPrefixes, RouteGroup::Gateway)
-        .route(http::Method::POST, "/messages", ok, traffic)
-        .build();
-    for holder in ["gateway-http", "identity-http", "files-http"] {
+    let own_at = |path: &'static str, rate: RateLimit| {
+        RouteSet::gateway::<ProbeState>(GatewayPath::OwnPrefixes, RouteGroup::Gateway)
+            .route(http::Method::POST, path, ok, spec(rate, BodyLimit::Default))
+            .build()
+    };
+    let shared = |scope| RateLimit::shared(scope).with_bearer_window();
+    for (path, scope, holder) in [
+        ("/messages", SharedRateScope::GatewayTraffic, "gateway-http"),
+        (
+            "/bridge/drive/commit",
+            SharedRateScope::GatewayTraffic,
+            "files-http",
+        ),
+        (
+            "/auth/bridge/pat",
+            SharedRateScope::BridgeAuth,
+            "identity-http",
+        ),
+        (
+            "/bridge/latest",
+            SharedRateScope::BridgeRelease,
+            "gateway-http",
+        ),
+    ] {
+        let own = own_at(path, shared(scope));
         assert_eq!(
             foreign_rate_scope(table, own.base(), own.defs(), holder),
             None,
-            "{holder}"
+            "{holder} at {path}"
         );
     }
-    assert_eq!(
-        foreign_rate_scope(table, own.base(), own.defs(), "analytics-http"),
-        Some(SharedRateScope::GatewayTraffic)
-    );
+    for (path, scope, holder) in [
+        (
+            "/auth/bridge/pat",
+            SharedRateScope::GatewayTraffic,
+            "identity-http",
+        ),
+        (
+            "/bridge/drive/commit",
+            SharedRateScope::BridgeAuth,
+            "files-http",
+        ),
+        (
+            "/bridge/drive/commit",
+            SharedRateScope::BridgeRelease,
+            "files-http",
+        ),
+        ("/messages", SharedRateScope::BridgeAuth, "gateway-http"),
+        (
+            "/messages",
+            SharedRateScope::GatewayTraffic,
+            "identity-http",
+        ),
+        (
+            "/messages",
+            SharedRateScope::GatewayTraffic,
+            "analytics-http",
+        ),
+    ] {
+        let own = own_at(path, shared(scope));
+        assert_eq!(
+            foreign_rate_scope(table, own.base(), own.defs(), holder),
+            Some(scope),
+            "{holder} drawing {scope:?} at {path}: the hand mount never gave it that bucket"
+        );
+    }
     let claimed =
         RouteSet::gateway::<ProbeState>(GatewayPath::BridgeNotifications, RouteGroup::Gateway)
             .route(

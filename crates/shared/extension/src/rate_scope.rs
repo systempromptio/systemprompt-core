@@ -10,12 +10,14 @@ use crate::protection::RateBudget;
 ///
 /// The kernel resolves one per-client throttle per scope. A scope belongs to
 /// the members its anchor names (`router::shared_scope_anchor`): the holder
-/// of the documents or consumer base, a core member whose set's base lies
-/// within `/api/v1/admin` for `Admin`, and a core holder of a built-in
-/// gateway prefix declaring at the own-prefixes claim for the three gateway
-/// scopes. A route set of any other member, or of an install, is refused at
-/// admission and at the kernel re-check. A route that names only the same
-/// scope text through [`RateLimit::new`](crate::RateLimit::new) keeps a
+/// of the documents or consumer base, the holder of the API-key, admin CLI or
+/// admin services base at that base for `Admin`, and, for each gateway scope,
+/// the core holder of the built-in gateway prefix covering a def at the
+/// own-prefixes claim when that prefix is one of the scope's own (the bridge
+/// credential exchange, the bridge release routes, or the remaining traffic
+/// and Drive prefixes). A route set of any other member, or of an install, is
+/// refused at admission and at the kernel re-check. A route that names only the
+/// same scope text through [`RateLimit::new`](crate::RateLimit::new) keeps a
 /// throttle of its own.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum SharedRateScope {
