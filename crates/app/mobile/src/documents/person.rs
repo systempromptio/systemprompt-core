@@ -1,7 +1,8 @@
-//! The person's document edits: a content commit over a base revision, a
-//! proposal accepted or rejected, a share, a trash and a move, each sent as
-//! the person through the held UI session and never with the device's
-//! credential.
+//! The person's document edits, sent as the person through the held UI
+//! session and never with the device's credential.
+//!
+//! An edit is a content commit over a base revision, a proposal accepted or
+//! rejected, a share, a trash or a move.
 //!
 //! [`App::person_edit`] builds the edit's request (method, path under
 //! `/api/v1/documents`, body and the base revision a commit names as
