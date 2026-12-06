@@ -140,7 +140,12 @@ impl DocumentService {
             .authorized_document(who, &proposal.document_id, DocumentAction::Edit, trace)
             .await?;
         self.access
-            .require_agent_capability(who, &document, AgentCapability::ReviewProposal)
+            .require_agent_capability(
+                who,
+                &document,
+                (AgentCapability::ReviewProposal, DocumentAction::Edit),
+                trace,
+            )
             .await?;
         Ok((document, proposal))
     }

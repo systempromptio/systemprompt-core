@@ -13,9 +13,9 @@
 use std::collections::HashSet;
 use std::time::Instant;
 
-use systemprompt_identifiers::DocumentNodeId;
+use systemprompt_identifiers::{DocumentNodeId, TraceId};
 use systemprompt_models::auth::AuthenticatedUser;
-use systemprompt_models::documents::EditOp;
+use systemprompt_models::documents::{DocumentAction, EditOp};
 
 use super::{CommitOutcome, DocumentService};
 use crate::documents::agents::{
@@ -33,6 +33,7 @@ impl DocumentService {
         who: &AuthenticatedUser,
         document: &Document,
         body: &CommitBody,
+        trace: &TraceId,
     ) -> Result<(), DocumentsError> {
         if !self.access.actor().is_agent() {
             return Ok(());
@@ -52,14 +53,15 @@ impl DocumentService {
         if let Some(capability) = capability {
             return self
                 .access
-                .require_agent_capability(who, document, capability)
+                .require_agent_capability(who, document, (capability, DocumentAction::Edit), trace)
                 .await;
         }
         let CommitBody::Ops(ops) = body else {
             return Ok(());
         };
-        self.wholesale_replace_rule(who, document, ops).await?;
-        self.broad_rewrite_rule(who, document, ops).await
+        self.wholesale_replace_rule(who, document, ops, trace)
+            .await?;
+        self.broad_rewrite_rule(who, document, ops, trace).await
     }
 
     async fn wholesale_replace_rule(
@@ -67,6 +69,7 @@ impl DocumentService {
         who: &AuthenticatedUser,
         document: &Document,
         ops: &[EditOp],
+        trace: &TraceId,
     ) -> Result<(), DocumentsError> {
         let widest = ops
             .iter()
@@ -88,7 +91,12 @@ impl DocumentService {
         }
         let allowed = self
             .access
-            .require_agent_capability(who, document, AgentCapability::BroadRewrite)
+            .require_agent_capability(
+                who,
+                document,
+                (AgentCapability::BroadRewrite, DocumentAction::Edit),
+                trace,
+            )
             .await;
         if let Err(DocumentsError::Agent(AgentRefusal::HardRule { .. })) = allowed {
             return Err(AgentRefusal::WholesaleReplace {
@@ -106,6 +114,7 @@ impl DocumentService {
         who: &AuthenticatedUser,
         document: &Document,
         ops: &[EditOp],
+        trace: &TraceId,
     ) -> Result<(), DocumentsError> {
         let Some((touched, agent)) = self.rewritten_nodes(ops) else {
             return Ok(());
@@ -120,7 +129,12 @@ impl DocumentService {
             if reach.saturating_mul(2) > blocks {
                 let allowed = self
                     .access
-                    .require_agent_capability(who, document, AgentCapability::BroadRewrite)
+                    .require_agent_capability(
+                        who,
+                        document,
+                        (AgentCapability::BroadRewrite, DocumentAction::Edit),
+                        trace,
+                    )
                     .await;
                 if let Err(DocumentsError::Agent(AgentRefusal::HardRule { .. })) = allowed {
                     return Err(AgentRefusal::BroadRewrite {

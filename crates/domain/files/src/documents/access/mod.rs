@@ -55,6 +55,7 @@ mod catalog;
 mod directory;
 mod notice_policy;
 mod probe;
+mod refusals;
 mod request;
 mod resolve;
 mod search;
@@ -65,6 +66,7 @@ mod subtree;
 pub use agent_moves::MoveTarget;
 pub use directory::{SubjectDirectory, SubjectDirectoryError, SubjectMatch};
 pub use probe::FolderProbe;
+pub use refusals::RefusalAudit;
 pub use search::{MAX_SUBJECT_SEARCH, SubjectSearch, SubjectValidation};
 pub use service::{
     AccessCheck, AccessTarget, DocumentAccessRepositories, DocumentAccessService, Granted,

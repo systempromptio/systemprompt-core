@@ -13,7 +13,7 @@ use systemprompt_models::documents::DocumentAction;
 
 use super::drive_hint::DriveHint;
 use super::{AgentCapTarget, DocumentService};
-use crate::documents::access::{AccessTarget, MoveTarget};
+use crate::documents::access::{AccessTarget, MoveTarget, RefusalAudit};
 use crate::documents::agents::AgentCap;
 use crate::documents::error::DocumentsError;
 use crate::documents::models::DocumentFolder;
@@ -75,7 +75,11 @@ impl DocumentService {
         let moving = self.load_folder(folder).await?;
         let pin = self
             .access
-            .check_move(who, MoveTarget::Folder(&moving), parent)
+            .check_move(
+                who,
+                MoveTarget::Folder(&moving),
+                (parent, RefusalAudit::Record(trace)),
+            )
             .await?;
         Ok(PreparedMove { parent_chain, pin })
     }

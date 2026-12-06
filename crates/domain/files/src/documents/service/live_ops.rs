@@ -93,7 +93,7 @@ impl DocumentService {
             .await?;
         let body = CommitBody::Ops(ops.to_vec());
         self.check_body_limits(&body)?;
-        self.agent_write_rules(who, &document, &body).await?;
+        self.agent_write_rules(who, &document, &body, trace).await?;
         Ok(document)
     }
 

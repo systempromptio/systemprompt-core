@@ -2,7 +2,8 @@
 //! document layer, before its owner is asked.
 //!
 //! It answers `204` for a write that may reach
-//! its hold, the write's own refusal for one the agent policy refuses, the
+//! its hold, the write's own refusal for one the agent policy refuses (the
+//! write records that refusal, the check does not), the
 //! write's own not-found for a document the role cannot read, and the role
 //! checks that need no held call. It opens no hold and changes nothing.
 
@@ -122,8 +123,9 @@ async fn a_policy_refused_write_gets_the_writes_refusal_and_no_hold() -> Result<
         same_answer(&write, &checked, &written);
         let by_write = decisions(&ledger.pool, &owner.user_id).await? - mid;
         assert_eq!(
-            recorded, by_write,
-            "{} records as its write does",
+            by_write,
+            recorded + 1,
+            "{} records one hard-rule decision the check does not",
             write.uri
         );
     }

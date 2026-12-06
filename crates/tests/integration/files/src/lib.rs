@@ -22,6 +22,8 @@ mod documents_agent_fixture;
 #[cfg(test)]
 mod documents_agent_moves;
 #[cfg(test)]
+mod documents_agent_refusal_audit;
+#[cfg(test)]
 mod documents_agent_rewrites;
 #[cfg(test)]
 mod documents_agent_rules;

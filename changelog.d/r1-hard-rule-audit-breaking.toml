@@ -1,0 +1,19 @@
+[root]
+section = "Breaking"
+area = "Document agent access"
+text = "`DocumentAccessRepositories` gains `refusals: Arc<DbAuditSink>`; `DocumentAccessService::require_agent_capability` takes `(AgentCapability, DocumentAction)` and a `&TraceId`, `check_copy` takes a `&TraceId`, and `check_move` takes `(Option<&DocumentFolderId>, RefusalAudit)`. `DenyReason` gains `AgentHardRule` and `AuthzSource` gains `AgentHardRule`. Migrate by passing the sink where the access service is built and updating exhaustive matches."
+
+[[crate]]
+name = "systemprompt-files"
+section = "Breaking"
+text = "`DocumentAccessRepositories.refusals`; `RefusalAudit`; new parameters on `require_agent_capability`, `check_copy` and `check_move`."
+
+[[crate]]
+name = "systemprompt-governance"
+section = "Breaking"
+text = "`AuthzSource::AgentHardRule` (policy `agent_hard_rule`) and `DbAuditSink::try_record`, which returns the store error that `record` logs."
+
+[[crate]]
+name = "systemprompt-provider-contracts"
+section = "Breaking"
+text = "`DenyReason::AgentHardRule { entity, rule, operation, detail }`."

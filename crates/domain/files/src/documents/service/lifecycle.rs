@@ -172,7 +172,7 @@ impl DocumentService {
             .revision_bytes(&self.resolve_revision(&source, None).await?)
             .await?;
         let agent_content = self.repos.documents.agent_content(&source.id).await?;
-        let carried = self.access.check_copy(who, &source).await?;
+        let carried = self.access.check_copy(who, &source, trace).await?;
         self.ensure_media_backfilled(&source.id).await?;
         let vouched = self.repos.media.of_document(&source.id).await?;
         let folder = request.folder.or_else(|| source.folder_id.clone());
