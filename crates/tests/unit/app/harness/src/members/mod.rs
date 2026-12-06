@@ -2,15 +2,18 @@
 
 use systemprompt_harness::contract::SpExtensions;
 use systemprompt_harness::governance::GovernanceExtension;
-use systemprompt_harness::members::core_members;
+use systemprompt_harness::members::{SessionToolsExtension, core_members};
 
 #[test]
-fn core_registers_governance_as_its_only_member() {
+fn core_registers_governance_and_the_session_tools() {
     let ids: Vec<_> = core_members()
         .into_iter()
         .map(|registration| registration.id)
         .collect();
-    assert_eq!(ids, vec![GovernanceExtension::ID]);
+    assert_eq!(
+        ids,
+        vec![GovernanceExtension::ID, SessionToolsExtension::ID]
+    );
 }
 
 #[test]
