@@ -13,6 +13,8 @@ use systemprompt_client::{
     CertificateRefusal, ClientError, LimitRefusal, PhoneError, ProtocolFailure, TransportFailure,
     certificate_refusal,
 };
+use systemprompt_device::accounts::PersonCallError;
+use systemprompt_device::client::CredentialError;
 use uuid::Uuid;
 
 use systemprompt_identifiers::PhoneFeatureId;
@@ -50,6 +52,8 @@ pub enum MobileError {
     VersionTooOld,
     #[error("no one is signed in, or the instance no longer accepts the session")]
     NotSignedIn,
+    #[error("no person's session is held; sign in through the browser to act as the person")]
+    PersonAbsent,
     #[error("signed in, but no manifest has been applied yet")]
     NotSynced,
     #[error("sign-in was refused")]
@@ -163,6 +167,25 @@ impl From<PhoneError> for MobileError {
                 status: refusal.status,
             },
             PhoneError::Protocol(failure) => Self::internal(&failure),
+        }
+    }
+}
+
+impl From<PersonCallError> for MobileError {
+    fn from(error: PersonCallError) -> Self {
+        match &error {
+            PersonCallError::Absent
+            | PersonCallError::Credential(CredentialError::SignedOut | CredentialError::Refused) => {
+                Self::PersonAbsent
+            },
+            PersonCallError::Credential(CredentialError::Insecure) => {
+                Self::SecureStorageUnavailable
+            },
+            PersonCallError::Credential(CredentialError::Mint(_)) | PersonCallError::Client(_) => {
+                tracing::debug!(%error, "a person call was not answered");
+                Self::Network
+            },
+            PersonCallError::NotPersonRoute => Self::internal(&error),
         }
     }
 }

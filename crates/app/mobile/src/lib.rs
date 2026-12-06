@@ -110,7 +110,8 @@ pub use diagnostics::{Diagnostics, diagnostics};
 #[cfg(feature = "documents")]
 pub use documents::{
     CommentSettleFault, DocumentList, DocumentListListener, DocumentListSnapshot, DocumentListener,
-    DocumentScope, DocumentSnapshot, DocumentView, Documents, RestoredRevision,
+    DocumentScope, DocumentSnapshot, DocumentView, Documents, PersonEdit, PersonEditAnswer,
+    RestoredRevision,
 };
 pub use error::{Limit, MobileError, SignInRefusal};
 pub use features::{
