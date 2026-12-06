@@ -61,8 +61,8 @@ const LINKS: RouteSpec = RouteSpec::new(
 );
 
 /// Router-scoped state of the internal link route: the minter over the bound
-/// document store, the link token authority, the open live services view
-/// and the external URL of the member's [`DocumentsHttpSettings`].
+/// document store, the link token authority, the open services view and the
+/// external URL of [`DocumentsHttpSettings`].
 #[derive(Debug, Clone)]
 pub struct InternalLinksState {
     minter: Arc<LinkMinter>,
