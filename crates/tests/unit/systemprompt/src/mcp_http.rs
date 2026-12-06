@@ -1,16 +1,17 @@
 //! The reference composition admits `mcp-http` exactly as its conferral
-//! describes: one public set at `ApiBase::McpRegistry` holding only `GET /`
-//! and one authenticated set at `ApiBase::McpExecutions` holding only
-//! `GET /{id}`,
-//! the `plugins mcp` group holding only the `caller-session` grant, and
-//! requirements on the MCP server registry and the read-only
-//! `McpServiceObserver` the `mcp` member provides. A profile disabling
-//! `mcp-http` refuses `plugins mcp` at dispatch; one disabling `mcp` refuses
-//! boot. No install holds the `plugins mcp` path or its grant. No install
-//! holds any path under `/api/v1/mcp`, the registry path included: a literal
-//! sibling or child of the registry path, a parameter or catch-all reaching
-//! the proxy's routes, a service prefix, an extension base and the registry
-//! base itself are refused at admission.
+//! describes: one public set at `ApiBase::McpRegistry` holding only `GET /`,
+//! one authenticated set at `ApiBase::McpExecutions` holding only
+//! `GET /{id}`, the MCP proxy set at `ApiBase::Mcp` holding the two metadata
+//! reads and the every-method service path, and the public discovery set at
+//! `ApiBase::Mcp` holding only `GET /`; the `plugins mcp` group holding only
+//! the `caller-session` grant, and requirements on the MCP server registry and
+//! the read-only `McpServiceObserver` the `mcp` member provides. A profile
+//! disabling `mcp-http` refuses `plugins mcp` at dispatch; one disabling `mcp`
+//! refuses boot. No install holds the `plugins mcp` path or its grant. No
+//! install holds any path under `/api/v1/mcp`, the registry path included: a
+//! literal sibling or child of the registry path, a parameter or catch-all
+//! reaching the proxy's routes, a service prefix, an extension base and the
+//! registry base itself are refused at admission.
 
 use std::sync::Arc;
 
@@ -38,6 +39,7 @@ use crate::probe::{PLAIN, Probe, ProbeState, build, build_with, ok, plain_set, p
 const OWNER: &str = "mcp-http";
 const REGISTRY: BasePath = BasePath::Api(ApiBase::McpRegistry);
 const EXECUTIONS: BasePath = BasePath::Api(ApiBase::McpExecutions);
+const NAMESPACE: BasePath = BasePath::Api(ApiBase::Mcp);
 const ROOT: BasePath = BasePath::Web(WebBase::Root);
 
 fn admitted() -> Admitted {
@@ -45,38 +47,56 @@ fn admitted() -> Admitted {
 }
 
 #[test]
-fn mcp_http_holds_the_pinned_registry_route_and_the_execution_read() {
+fn mcp_http_holds_the_registry_execution_proxy_and_discovery_route_sets() {
     let admitted = admitted();
     let sets: Vec<_> = admitted
         .routes()
         .iter()
         .filter(|set| set.owner.as_str() == OWNER)
         .collect();
-    assert_eq!(sets.len(), 2, "{sets:?}");
-    let defs_at = |base: BasePath| -> Vec<(String, String, AuthzPolicy, ContextKind)> {
-        let held: Vec<_> = sets
+    let mut held: Vec<(BaseRef, RouteGroup)> = sets
+        .iter()
+        .map(|set| (set.set.base(), set.set.group()))
+        .collect();
+    held.sort_by_key(|(base, group)| (format!("{base:?}"), format!("{group:?}")));
+    let mut expected = vec![
+        (BaseRef::Path(REGISTRY), RouteGroup::McpAndStream),
+        (BaseRef::Path(EXECUTIONS), RouteGroup::McpAndStream),
+        (BaseRef::Path(NAMESPACE), RouteGroup::McpAndStream),
+        (BaseRef::Path(NAMESPACE), RouteGroup::Discovery),
+    ];
+    expected.sort_by_key(|(base, group)| (format!("{base:?}"), format!("{group:?}")));
+    assert_eq!(held, expected, "{sets:?}");
+    let defs_at =
+        |base: BasePath, group: RouteGroup| -> Vec<(String, String, AuthzPolicy, ContextKind)> {
+            let held: Vec<_> = sets
+                .iter()
+                .filter(|set| set.set.base() == BaseRef::Path(base) && set.set.group() == group)
+                .collect();
+            assert_eq!(held.len(), 1, "one mcp-http set at {base:?}: {sets:?}");
+            let set = held[0];
+            set.set
+                .defs()
+                .iter()
+                .map(|def| {
+                    (
+                        def.method.to_string(),
+                        def.path.as_str().to_owned(),
+                        def.spec.policy,
+                        def.spec.context,
+                    )
+                })
+                .collect()
+        };
+    for base in [REGISTRY, EXECUTIONS] {
+        let set = sets
             .iter()
-            .filter(|set| set.set.base() == BaseRef::Path(base))
-            .collect();
-        assert_eq!(held.len(), 1, "one mcp-http set at {base:?}: {sets:?}");
-        let set = held[0];
-        assert_eq!(set.set.group(), RouteGroup::McpAndStream);
-        assert!(set.handles.is_empty(), "mcp-http is handed nothing");
-        set.set
-            .defs()
-            .iter()
-            .map(|def| {
-                (
-                    def.method.to_string(),
-                    def.path.as_str().to_owned(),
-                    def.spec.policy,
-                    def.spec.context,
-                )
-            })
-            .collect()
-    };
+            .find(|set| set.set.base() == BaseRef::Path(base))
+            .expect("the set is admitted");
+        assert!(set.handles.is_empty(), "the {base:?} set is handed nothing");
+    }
     assert_eq!(
-        defs_at(REGISTRY),
+        defs_at(REGISTRY, RouteGroup::McpAndStream),
         [(
             "GET".to_owned(),
             "/".to_owned(),
@@ -85,12 +105,44 @@ fn mcp_http_holds_the_pinned_registry_route_and_the_execution_read() {
         )]
     );
     assert_eq!(
-        defs_at(EXECUTIONS),
+        defs_at(EXECUTIONS, RouteGroup::McpAndStream),
         [(
             "GET".to_owned(),
             "/{id}".to_owned(),
             AuthzPolicy::authenticated(),
             ContextKind::User
+        )]
+    );
+    assert_eq!(
+        defs_at(NAMESPACE, RouteGroup::McpAndStream),
+        [
+            (
+                "GET".to_owned(),
+                "/{service_name}/mcp/.well-known/oauth-protected-resource".to_owned(),
+                AuthzPolicy::deferred_to_handler(),
+                ContextKind::Mcp
+            ),
+            (
+                "GET".to_owned(),
+                "/{service_name}/mcp/.well-known/oauth-authorization-server".to_owned(),
+                AuthzPolicy::deferred_to_handler(),
+                ContextKind::Mcp
+            ),
+            (
+                "ANY".to_owned(),
+                "/{service_name}/{*path}".to_owned(),
+                AuthzPolicy::deferred_to_handler(),
+                ContextKind::Mcp
+            ),
+        ]
+    );
+    assert_eq!(
+        defs_at(NAMESPACE, RouteGroup::Discovery),
+        [(
+            "GET".to_owned(),
+            "/".to_owned(),
+            AuthzPolicy::public(),
+            ContextKind::Public
         )]
     );
 }
