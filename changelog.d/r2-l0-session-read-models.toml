@@ -21,7 +21,7 @@ text = "Re-exports the session read models from `systemprompt_models::session` a
 [[crate]]
 name = "systemprompt-harness"
 section = "Changed"
-text = "`client::screen::diff`, `client::screen::governance::{Ago, ago, SessionGovernance, DecisionRecord, Ruling, …}`, `client::screen::transcript`, `client::core::Phase` and `client::optimistic` re-export from `systemprompt_models::session`."
+text = "`client::screen::governance::{Ago, ago, SessionGovernance, DecisionRecord, Ruling, …}`, `client::core::Phase` and `client::optimistic` re-export from `systemprompt_models::session`."
 
 [[crate]]
 name = "systemprompt-mobile"

@@ -1,0 +1,4 @@
+[root]
+section = "Breaking"
+area = "routines"
+text = "`systemprompt-routines` keeps the routine model, the clock, the credentials, the proposal desk, the governed sync store and the task settings; `farm`, `chats`, `plans`, `config` and `RoutinesConfig` are removed. They are now provided by the template's `systemprompt-device-members` (`routines::{farm, chats, plans, config::RoutinesConfig}`); the store already takes its `routines_path` as an argument. The crate no longer depends on `systemprompt-identifiers`, `systemprompt-models`, `schemars` or `url`."

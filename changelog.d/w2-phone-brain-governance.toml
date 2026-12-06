@@ -14,11 +14,6 @@ section = "Added"
 text = "`client-brain` adds `client::brain::{Brain, BrainAction, BrainState, WriteOutcome, failure_of}`, the brain over `PhoneClient` with the brain screen's models as its state; `client-governance` adds `client::governance::{Decisions, DecisionsAction, DecisionsState}`. Both are in `client-all`."
 
 [[crate]]
-name = "systemprompt-harness"
-section = "Changed"
-text = "`members::brain::FactQuery` is `systemprompt_models::brain::client::FactQuery`, re-exported; the conversion from a filter and a cursor is `FactFilter::page(after)` in `systemprompt-screens`."
-
-[[crate]]
 name = "systemprompt-client"
 section = "Added"
 text = "`PhoneClient` reads and changes the brain (`list_facts`, `read_fact`, `fact_timeline`, `fact_why`, `enter_fact`, `confirm_fact`, `pin_fact`, `unpin_fact`, `dispute_fact`, `retract_fact`, `erase_fact`, `edit_fact_fields`, `list_brain_proposals`, `approve_brain_proposal`, `reject_brain_proposal`) and lists the caller's governance decisions (`governance_decisions`)."

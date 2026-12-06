@@ -100,7 +100,6 @@ members = [
     "unit/app/issues",
     "unit/app/harness",
     "unit/app/screens",
-    "unit/app/theme",
     # Unit tests - entry layer
     "unit/entry/agent-runs",
     "unit/entry/analytics",
@@ -329,7 +328,6 @@ systemprompt-manifest = { path = "../shared/manifest" }
 systemprompt-client = { path = "../shared/client" }
 systemprompt-mobile = { path = "../app/mobile" }
 systemprompt-template-provider = { path = "../shared/template-provider", features = ["tokio"] }
-systemprompt-theme = { path = "../app/theme" }
 systemprompt-screens = { path = "../app/screens" }
 systemprompt-remote-wire = { path = "../shared/remote-wire" }
 systemprompt-remote = { path = "../infra/remote" }

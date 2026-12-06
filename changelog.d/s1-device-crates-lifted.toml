@@ -1,7 +1,7 @@
 [root]
 section = "Added"
 area = "Device crates"
-text = "`systemprompt-engine` (the native agent engine), `systemprompt-device` (accounts, sign-in, the instance client, sealing), `systemprompt-drive` (folder sync) and `systemprompt-harness` (the governor, manifest projection, live sync and the Drive, Brain, notifications and Slack extensions) hold the device code. `just lint-module-order` holds the module order of the engine and the harness crate, `just lint-device-no-window` requires every spawn in a device crate to suppress the console window on Windows, and `just lint-foreign-names` keeps the names of `scripts/foreign-names.txt` out of the four crates and their tests. Their tests run natively on Windows and macOS in the `device-native` job of the Quality workflow when a change reaches them."
+text = "`systemprompt-engine` (the native agent engine), `systemprompt-device` (accounts, sign-in, the instance client, sealing), `systemprompt-drive` (folder sync) and `systemprompt-harness` (the governor, manifest projection and live sync) hold the device code. `just lint-module-order` holds the module order of the engine and the harness crate, `just lint-device-no-window` requires every spawn in a device crate to suppress the console window on Windows, and `just lint-foreign-names` keeps the names of `scripts/foreign-names.txt` out of the four crates and their tests. Their tests run natively on Windows and macOS in the `device-native` job of the Quality workflow when a change reaches them."
 
 [[crate]]
 name = "systemprompt-engine"

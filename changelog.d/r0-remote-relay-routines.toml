@@ -21,4 +21,4 @@ text = "New crate: the `relay-http` member. Route paths shared by server and cli
 [[crate]]
 name = "systemprompt-routines"
 section = "Added"
-text = "New crate: scheduled routines with no server dependency. The routine and chat wire types, the local clock (cron in a time zone, one-time, catch-up and retry), the sync store, credential references, the farm client, proposal tools and plan decisions; times are epoch milliseconds."
+text = "New crate: scheduled routines with no server dependency. The routine model, the local clock (cron in a time zone, one-time, catch-up and retry), the sync store, credential references, the proposal desk and task settings; times are epoch milliseconds."

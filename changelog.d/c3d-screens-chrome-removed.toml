@@ -1,0 +1,4 @@
+[root]
+section = "Breaking"
+area = "screens"
+text = "`systemprompt-screens` keeps the screen states, the brain and governance screens, the schedules page, the sign-in view and the transcript's screen states; `composer`, `destinations`, `file_search`, `frame`, `modes`, `pickers`, `session_header`, `sidebar`, `size_class`, `suggestions` and `window_restore` are removed, with the harness builders `client::screen::{composer, destinations, drive, session_header, settings, sidebar, transcript}` and the old-path re-exports `client::screen::{diff, file_search, frame, modes, pickers, size_class, states, suggestions, window_restore}`. The models are now provided by the template's `systemprompt-ui-screens` (`systemprompt_ui_screens::<module>`) and the builders by its `build` feature (`systemprompt_ui_screens::build::<module>`); `states` is read at `systemprompt_screens::states` and `diff` at `systemprompt_models::session::diff`. The crate no longer depends on `serde`."

@@ -38,10 +38,8 @@
 #      (services manifest and profile), so the bridge, which links only
 #      `systemprompt-models` and `systemprompt-update` (itself on
 #      `systemprompt-models` alone), never pulls the codecs or the manifest in.
-#      The app-layer `systemprompt-theme` depends on no workspace crate, so a
-#      theme generator links it alone. The app-layer `systemprompt-screens`
-#      depends only on `systemprompt-identifiers` and `systemprompt-models`,
-#      so the screen
+#      The app-layer `systemprompt-screens` depends only on
+#      `systemprompt-identifiers` and `systemprompt-models`, so the screen
 #      models build for a phone without the engine or the client.
 #      `systemprompt-remote-wire` (the relay wire) depends on no workspace
 #      crate, so the relay links it without the device protocol.
@@ -171,7 +169,6 @@ for name in sorted(local):
 
 ONLY_DEPS = {
     "systemprompt-wire": {"systemprompt-identifiers"},
-    "systemprompt-theme": set(),
     "systemprompt-remote-wire": set(),
     "systemprompt-screens": {"systemprompt-identifiers", "systemprompt-models"},
 }

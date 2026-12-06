@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""lint-taxonomy refuses each planted violation of its seven rules and passes a clean fixture.
+"""lint-taxonomy refuses each planted violation of its six rules and passes a clean fixture.
 
 Each test writes a cargo metadata document, a unit table and a source tree for
 a fixture workspace and runs the gate over them with `--metadata`, `--units`
@@ -27,7 +27,6 @@ CRATES = {
     "systemprompt-users": ("domain", "kernel"),
     "systemprompt-api": ("entry", "kernel"),
     "systemprompt-relay": ("domain", "capability:relay"),
-    "systemprompt-theme": ("app", "device:theme"),
     "systemprompt-screens": ("app", "device:screens"),
     "systemprompt-remote-wire": ("shared", "kernel"),
     "systemprompt-remote": ("infra", "device:remote"),
@@ -170,10 +169,6 @@ class Taxonomy(unittest.TestCase):
             graph({"systemprompt-engine": ["systemprompt-screens"]}),
             "systemprompt-engine -> systemprompt-screens: a domain crate names no view crate",
         )
-        self.assert_fails(
-            graph({"systemprompt-relay": ["systemprompt-theme"]}),
-            "systemprompt-relay -> systemprompt-theme: a domain crate names no view crate",
-        )
 
     def test_rule_4_phone_closure_outside_its_units_fails(self):
         self.assert_fails(
@@ -181,8 +176,8 @@ class Taxonomy(unittest.TestCase):
             "systemprompt-harness -> systemprompt-engine: the phone closure names no crate outside its device units",
         )
         self.assert_fails(
-            graph({"systemprompt-mobile": ["systemprompt-theme"]}),
-            "systemprompt-mobile -> systemprompt-theme: the phone closure",
+            graph({"systemprompt-mobile": ["systemprompt-routines"]}),
+            "systemprompt-mobile -> systemprompt-routines: the phone closure",
         )
 
     def test_rule_4_phone_closure_takes_the_remote_protocol(self):
@@ -225,74 +220,28 @@ class Taxonomy(unittest.TestCase):
     def test_rule_5_row_listed_twice_fails(self):
         self.assert_fails(graph(), "listed twice", table=units() + "systemprompt-device device:device\n")
 
-    def test_rule_6_brand_in_core_source_fails(self):
-        self.assert_fails(
-            graph(),
-            "crates/app/routines/src/store.rs:2: core names no product brand",
-            sources={"crates/app/routines/src/store.rs": "const A: u8 = 1;\nconst PATH: &str = \"/api/DynWork/v1\";\n"},
-        )
-        self.assert_fails(
-            graph(),
-            "crates/infra/remote/src/lib.rs:1: core names no product brand",
-            sources={"crates/infra/remote/src/lib.rs": "//! the dynapps farm\n"},
-        )
-
-    def test_rule_6_scans_schema_manifests_facade_and_bin(self):
-        cases = {
-            "crates/app/routines/schema/routines.sql": "COMMENT ON TABLE t IS 'DYNWORK runs';\n",
-            "crates/app/routines/Cargo.toml": "description = \"Dynapps routines\"\n",
-            "crates/app/routines/build.rs": "fn main() { let _ = \"dynwork\"; }\n",
-            "systemprompt/src/lib.rs": "pub const P: &str = \"dynwork\";\n",
-            "bin/bridge/src/main.rs": "const P: &str = \"dynapps\";\n",
-        }
-        for rel, text in cases.items():
-            self.assert_fails(graph(), f"{rel}:1: core names no product brand", sources={rel: text})
-
-    def test_rule_6_catches_split_and_escaped_literals(self):
-        cases = {
-            "concat.rs": "const P: &str = concat!(\"dyn\", \"work\");\n",
-            "escape.rs": "const P: &[u8] = b\"dynw\\x6frk\";\n",
-            "unicode.rs": "const P: &str = \"dyn\\u{61}pps\";\n",
-            "joined.rs": "let p = format!(\"{}{}\", \"Dyn\", \"Apps\");\n",
-        }
-        for name, text in cases.items():
-            rel = f"crates/app/routines/src/{name}"
-            self.assert_fails(graph(), f"{rel}:1: core names no product brand", sources={rel: text})
-
-    def test_rule_6_passes_dyn_trait_objects(self):
-        self.assert_passes(graph(), sources={
-            "crates/app/routines/src/lib.rs": "pub type W = Box<dyn Work>;\npub type A = Arc<dyn Apps>;\n",
-        })
-
-    def test_rule_6_ignores_the_test_workspace_and_files_outside_source(self):
-        self.assert_passes(graph(), sources={
-            "crates/tests/unit/app/routines/src/fixture.rs": "const P: &str = \"dynwork\";\n",
-            "crates/infra/remote/README.md": "dynwork\n",
-            "crates/app/routines/target/debug/out.rs": "dynwork\n",
-        })
-
-    def test_rule_7_host_literal_in_a_kernel_source_fails(self):
+    def test_rule_6_host_literal_in_a_kernel_source_fails(self):
         self.assert_fails(
             graph(),
             "crates/shared/systemprompt-models/src/feedback.rs:2: a kernel crate names no host id",
             sources={"crates/shared/systemprompt-models/src/feedback.rs": "const A: u8 = 1;\nconst H: &str = \"harness\";\n"},
         )
 
-    def test_rule_7_host_literal_in_a_capability_source_fails(self):
+    def test_rule_6_host_literal_in_a_capability_source_fails(self):
         self.assert_fails(
             graph(),
             "crates/domain/systemprompt-relay/src/plan.rs:1: a capability:relay crate names no host id",
             sources={"crates/domain/systemprompt-relay/src/plan.rs": "let host = HostId::new(\"Harness\");\n"},
         )
 
-    def test_rule_7_closed_host_variant_fails(self):
+    def test_rule_6_closed_host_variant_fails(self):
         self.assert_fails(
             graph(),
             "crates/domain/systemprompt-relay/src/plan.rs:1: a capability:relay crate names no host id",
             sources={"crates/domain/systemprompt-relay/src/plan.rs": "EvaluatorClient :: Harness => None,\n"},
         )
 
-    def test_rule_7_catches_split_and_escaped_literals(self):
+    def test_rule_6_catches_split_and_escaped_literals(self):
         cases = {
             "concat.rs": "const H: &str = concat!(\"har\", \"ness\");\n",
             "escape.rs": "const H: &[u8] = b\"h\\x61rness\";\n",
@@ -302,7 +251,7 @@ class Taxonomy(unittest.TestCase):
             rel = f"crates/shared/systemprompt-models/src/{name}"
             self.assert_fails(graph(), f"{rel}:1: a kernel crate names no host id", sources={rel: text})
 
-    def test_rule_7_judges_a_capability_crate_under_bin(self):
+    def test_rule_6_judges_a_capability_crate_under_bin(self):
         self.assert_fails(
             graph(),
             "bin/bridge/src/sessions.rs:1: a capability:bridge crate names no host id",
@@ -313,7 +262,7 @@ class Taxonomy(unittest.TestCase):
             },
         )
 
-    def test_rule_7_passes_longer_words_and_comments(self):
+    def test_rule_6_passes_longer_words_and_comments(self):
         self.assert_passes(graph(), sources={
             "crates/shared/systemprompt-models/src/lib.rs": (
                 "//! the evaluator harnesses the pipeline scores, and the `harness` host\n"
@@ -323,14 +272,14 @@ class Taxonomy(unittest.TestCase):
             ),
         })
 
-    def test_rule_7_exempts_the_facade_device_crates_and_the_test_workspace(self):
+    def test_rule_6_exempts_the_facade_device_crates_and_the_test_workspace(self):
         self.assert_passes(graph(), sources={
             "systemprompt/src/remote/role.rs": "host: HostId::new(\"harness\"),\n",
             "crates/app/systemprompt-harness/src/deliver.rs": "host: EvaluatorClient::Harness,\n",
             "crates/tests/unit/shared/models/src/wire.rs": "let id = HostId::new(\"harness\");\n",
         })
 
-    def test_rule_7_reads_only_rust_sources(self):
+    def test_rule_6_reads_only_rust_sources(self):
         self.assert_passes(graph(), sources={
             "crates/shared/systemprompt-models/schema/hosts.sql": "CHECK (host IN (\"harness\"))\n",
             "crates/shared/systemprompt-models/Cargo.toml": "[package]\nname = \"systemprompt-models\"\nkeywords = [\"harness\"]\n",

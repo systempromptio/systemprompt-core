@@ -58,7 +58,8 @@ lint-no-untyped-admin       unit    cheap    sql     0.1s
 check-headers               unit    cheap    sql     0.2s
 lint-layers                 global  cheap    sql     0.1s; the cargo dependency graph
 lint-kernel-deps            global  cheap    sql     0.1s; the cargo dependency graph
-lint-taxonomy               global  cheap    sql     0.2s; the cargo dependency graph against the units of units.txt, and crates/*/src (minus crates/tests) for product brand strings
+lint-taxonomy               global  cheap    sql     0.2s; the cargo dependency graph against the units of units.txt
+lint-product-names          global  cheap    sql     0.2s; core sources (crates/ minus crates/tests, systemprompt/, bin/) for the names of scripts/product-names.txt
 lint-module-order           global  cheap    sql     0.3s; every source file of systemprompt-engine and systemprompt-harness against the fixed module order of each
 lint-platform-confinement   global  cheap    sql     0.3s; every Rust file of the device crates (the device:* rows of units.txt) for target-system cfg outside a platform module
 lint-environment-effects    global  cheap    sql     0.2s; the tools, workspace, lsp and mcp modules of systemprompt-engine for an effect outside the execution environment

@@ -19,7 +19,6 @@ workspace = true
 
 [dependencies]
 chrono = { workspace = true }
-serde = { workspace = true }
 systemprompt-identifiers = { workspace = true }
 systemprompt-models = { workspace = true, features = ["session"] }
 thiserror = { workspace = true }

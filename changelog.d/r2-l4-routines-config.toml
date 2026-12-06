@@ -1,9 +1,0 @@
-[root]
-section = "Breaking"
-area = "Routines"
-text = "The routines client takes its instance routes, plans folder, routine origin key and farm server from a host-supplied `RoutinesConfig`; core holds no default for them."
-
-[[crate]]
-name = "systemprompt-routines"
-section = "Breaking"
-text = "`store::ROUTINES_PATH`, `chats::CHATS_BASE`, `farm::FARM_SERVER`, `farm::ROUTINE_CONTEXT` and `plans::PLANS_DIR` are removed. `GovernedSync::new` and `CloudChats::new` take the routes' root after the instance; `GovernedFarm::new` takes a `FarmConfig { server, policy }`; `farm::run_of` takes the routine origin key. `SyncCall` paths are relative to the routines root. New `RoutinesConfig`; the crate depends on `systemprompt-identifiers`."

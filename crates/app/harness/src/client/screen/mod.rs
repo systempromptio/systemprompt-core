@@ -1,38 +1,16 @@
-//! Screen models: the plain structs a desktop screen reads before it draws.
+//! Screen models: the plain structs a screen reads before it draws.
 //!
 //! The models themselves are the crate `systemprompt-screens`, which links
-//! no engine, so the same views build for a phone; this module re-exports
-//! them at their old paths and holds the pure functions that build them from
-//! state core already publishes (the engine store's sessions, the run
-//! status, the device's accounts and sync status). A model carries ids,
-//! enums, counts and instance data, never a sentence. Nothing here holds a
-//! toolkit handle, spawns or awaits. The brain, governance and destination
-//! models read device and contract types only and are present with `client`
-//! alone, so a phone links them. The sidebar, the session header, the
-//! composer, the transcript edits, the Drive and the permission settings
-//! work on engine types and need `composition`. Nothing here names a later
-//! module of the crate (`members`, `extension`), which reduce their own types
-//! to these.
+//! no engine, so the same views build for a phone; this module holds the
+//! reductions that build them from state core already publishes. The brain
+//! models reduce a client error to what the person can act on, and the
+//! governance models read the device's accounts and sync status. Both read
+//! device and contract types only and are present with `client` alone. A
+//! model carries ids, enums, counts and instance data, never a sentence.
+//! Nothing here holds a toolkit handle, spawns or awaits.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 pub mod brain;
-#[cfg(feature = "composition")]
-pub mod composer;
-pub mod destinations;
-#[cfg(feature = "composition")]
-pub mod drive;
 pub mod governance;
-#[cfg(feature = "composition")]
-pub mod session_header;
-#[cfg(feature = "composition")]
-pub mod settings;
-#[cfg(feature = "composition")]
-pub mod sidebar;
-pub mod transcript;
-
-pub use systemprompt_models::session::diff;
-pub use systemprompt_screens::{
-    file_search, frame, modes, pickers, size_class, states, suggestions, window_restore,
-};

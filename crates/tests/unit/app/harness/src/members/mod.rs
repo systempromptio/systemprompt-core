@@ -1,10 +1,19 @@
-//! Tests for the members of the device composition.
+//! Tests for the members of the device composition that ship with core.
 
-pub(crate) mod assembly;
-mod brain;
-mod drive;
-mod notifications;
-pub(crate) mod remote;
-pub(crate) mod routines;
-mod slack;
-mod work;
+use systemprompt_harness::contract::SpExtensions;
+use systemprompt_harness::governance::GovernanceExtension;
+use systemprompt_harness::members::core_members;
+
+#[test]
+fn core_registers_governance_as_its_only_member() {
+    let ids: Vec<_> = core_members()
+        .into_iter()
+        .map(|registration| registration.id)
+        .collect();
+    assert_eq!(ids, vec![GovernanceExtension::ID]);
+}
+
+#[test]
+fn the_registered_composition_builds_from_core_members() {
+    assert!(SpExtensions::registered().is_ok());
+}

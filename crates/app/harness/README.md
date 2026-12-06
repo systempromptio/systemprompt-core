@@ -13,7 +13,7 @@ One top-level module per part, in dependency order (a module names only those be
 | `projection` | A verified manifest projected into the device's configuration directory and into the in-memory snapshot the rest reads. |
 | `extension` | The instance-side extension contract and the registration type a composition lists its extensions with. |
 | `governance` | The engine's `Governor` for a signed-in instance: verdicts, hooks and telemetry. |
-| `members` | The Drive, Brain, notifications and Slack extensions, and `REGISTERED`, the list that names them and the governance extension. |
+| `members` | `core_members`, the list that names the governance extension, core's only member; a composer appends its own registrations to it. |
 | `sync` | Live sync of the active account: polling, acceptance and apply of its manifest. |
 
 It depends on `systemprompt-device`, `systemprompt-engine`, `systemprompt-drive` and the shared layer.

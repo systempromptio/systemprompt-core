@@ -1,0 +1,4 @@
+[root]
+section = "Breaking"
+area = "models"
+text = "`systemprompt_models::work` (`WorkContext`, `DocumentEditReceipt`) is removed. It is now provided by the template's `systemprompt-device-members` as `work::model`."

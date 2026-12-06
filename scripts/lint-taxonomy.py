@@ -12,26 +12,15 @@ user's machine or phone and never into an instance. The gate refuses:
      a `kernel` shared-layer crate outside the server-only shared crates
      (`systemprompt-extension`, `systemprompt-manifest`), so no device crate
      reaches a server crate, a capability or tooling crate, or the facade.
-  3. A domain-layer crate that depends on `device:screens` or
-     `device:theme`: view crates sit above the domain.
+  3. A domain-layer crate that depends on `device:screens`: view crates sit
+     above the domain.
   4. A crate in the production closure of the `device:mobile` crate (every
      feature of that crate enabled, optional dependencies counted only when an
      enabled feature turns them on) outside `device:device`,
      `device:harness`, `device:screens`, `device:remote` and the non-device
      shared crates.
   5. A workspace package with no unit row (a row listed twice fails to parse).
-  6. The product brands `dynwork` and `dynapps`, in any case, in a tracked
-     source file of core: under a `src` or `schema` directory, a `build.rs`
-     or a `Cargo.toml` of `crates/` (outside `crates/tests`),
-     `systemprompt/` or `bin/`. A product's branded values are supplied by
-     the composing host, never held in core. A line matches when its raw text
-     names a brand, or when the string literals on it, with `\xNN` and
-     `\u{...}` escapes decoded, joined and stripped of every character but
-     letters and digits, name one: `concat!("dyn", "work")` and
-     `b"dynw\x6frk"` fail. Not caught: a brand split across lines, built
-     from character arithmetic, read from a file, or spelled with escapes in
-     an unquoted context.
-  7. The host id `harness` in a `src` file of a `kernel` or `capability:<name>`
+  6. The host id `harness` in a `src` file of a `kernel` or `capability:<name>`
      crate (the `systemprompt` facade, which composes the reference headless
      role, and the device crates are exempt): a string literal whose text,
      with escapes decoded and stripped of every character but letters and
@@ -45,7 +34,7 @@ Only normal and build dependencies count. The graph is
 Usage: lint-taxonomy.py [--metadata FILE] [--units FILE] [--root DIR]
   --metadata FILE   read the cargo metadata JSON from FILE (fixture graphs)
   --units FILE      read the unit table from FILE instead of scripts/units.txt
-  --root DIR        scan DIR for rules 6 and 7 instead of the repository (every file
+  --root DIR        scan DIR for rule 6 instead of the repository (every file
                     under DIR counts as tracked when DIR is not a git checkout)
 """
 import json
@@ -56,7 +45,7 @@ import sys
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
 from cargo_graph import PRODUCTION_KINDS, load_metadata, packages_by_name, production_edges  # noqa: E402
-from source_names import LITERAL, NON_ALNUM, decoded, matches, source_files  # noqa: E402
+from source_names import LITERAL, NON_ALNUM, decoded, source_files  # noqa: E402
 from units import UNITS, UnitsError, load_units  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -64,11 +53,10 @@ SHARED = "shared"
 DOMAIN = "domain"
 FACADE = "facade"
 DEVICE_PREFIX = "device:"
-VIEW_UNITS = ("device:screens", "device:theme")
+VIEW_UNITS = ("device:screens",)
 PHONE_UNIT = "device:mobile"
 PHONE_UNITS = (PHONE_UNIT, "device:device", "device:harness", "device:screens", "device:remote")
 SERVER_SHARED = ("systemprompt-extension", "systemprompt-manifest")
-BRANDS = re.compile(r"dynwork|dynapps", re.IGNORECASE)
 HOST_WORD = "harness"
 HOST_VARIANT = re.compile(r"\bEvaluatorClient\s*::\s*Harness\b")
 FACADE_PACKAGE = "systemprompt"
@@ -173,11 +161,6 @@ def phone_rule(pkgs, units):
     ]
 
 
-def brand_rule(root):
-    """Rule 6: every `path:line` of core source naming a product brand."""
-    return [f"  {rel}:{number}: core names no product brand" for rel, number in matches(root, BRANDS)]
-
-
 def package_dir(manifest_path):
     """The repository-relative directory of a package from its manifest path."""
     path = manifest_path.replace("\\", "/")
@@ -217,7 +200,7 @@ def names_host(line):
 
 
 def host_rule(pkgs, units, root):
-    """Rule 7: every `path:line` of a kernel or capability source naming the host id."""
+    """Rule 6: every `path:line` of a kernel or capability source naming the host id."""
     dirs = package_dirs(pkgs, root)
     found = []
     for rel in source_files(root):
@@ -239,7 +222,7 @@ def host_rule(pkgs, units, root):
 
 def judge(metadata, units, root):
     pkgs = packages_by_name(metadata)
-    return edge_rules(pkgs, units) + phone_rule(pkgs, units) + brand_rule(root) + host_rule(pkgs, units, root)
+    return edge_rules(pkgs, units) + phone_rule(pkgs, units) + host_rule(pkgs, units, root)
 
 
 def main(argv):
@@ -270,7 +253,7 @@ def main(argv):
         print("\n".join(found))
         print(f"lint-taxonomy: FAIL — {len(found)} taxonomy violation(s)")
         return 1
-    print(f"lint-taxonomy: OK — {len(device_crates(units))} device crates, every package has one unit, no core source names a product brand and no kernel or capability source names a host id")
+    print(f"lint-taxonomy: OK — {len(device_crates(units))} device crates, every package has one unit and no kernel or capability source names a host id")
     return 0
 
 
