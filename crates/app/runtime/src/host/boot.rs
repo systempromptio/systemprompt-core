@@ -249,7 +249,7 @@ impl HostContext {
         #[cfg(feature = "brain")]
         let host = {
             let mut host = host;
-            let seams = crate::RecallSeams::discover(&host);
+            let seams = crate::RecallSeams::discover(&host, host.subject_providers().clone());
             host.brain = brain_core
                 .as_ref()
                 .map(|core| core.assemble(&host.documents, seams));

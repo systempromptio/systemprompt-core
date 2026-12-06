@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use systemprompt_brain::consumer::BrainConsumer;
+use systemprompt_brain::membership::ProjectAdmission;
 use systemprompt_brain::pipeline::{BatchContext, BrainPipeline, PipelineSeams, ProcessOutcome};
 use systemprompt_brain::recall::{BrainRecallService, BrainRecallStore, PlaneDeclaredSource};
 use systemprompt_brain::service::{BrainCaller, BrainService};
@@ -17,7 +18,7 @@ use systemprompt_models::brain::{BRAIN_CONSUMER, BrainEvent, BrainFact};
 use systemprompt_test_fixtures::{DisposableDb, unique_instance};
 
 use crate::fakes::{
-    FakeModelClient, FakeSourceAccess, FakeSourceContent, GatherFilter, TestParser,
+    FakeModelClient, FakeProjects, FakeSourceAccess, FakeSourceContent, GatherFilter, TestParser,
 };
 use crate::plane::{self, PRICING, kind};
 
@@ -55,6 +56,8 @@ pub(crate) struct Harness {
     pub(crate) model: Arc<FakeModelClient>,
     pub(crate) parser: Arc<TestParser>,
     pub(crate) access: Arc<FakeSourceAccess>,
+    pub(crate) projects: Arc<FakeProjects>,
+    pub(crate) admission: ProjectAdmission,
     pub(crate) sink: DynBrainSink,
     pub(crate) pipeline: Arc<BrainPipeline>,
     pub(crate) service: BrainService,
@@ -101,12 +104,15 @@ impl Harness {
         let outbox = DurableOutbox::new(pg.clone(), unique_instance());
         let sink: DynBrainSink = Arc::new(OutboxBrainSink::new(Arc::new(outbox)));
         let access = Arc::new(FakeSourceAccess::default());
+        let projects = Arc::new(FakeProjects::default());
+        let admission = projects.admission();
         let service = BrainService::builder(
             (*repos).clone(),
             Arc::clone(&sink),
             Arc::new(setup.profile.clone()),
         )
         .source_access(Arc::clone(&access) as _)
+        .projects(admission.clone())
         .build();
         Self {
             db,
@@ -116,6 +122,8 @@ impl Harness {
             model,
             parser,
             access,
+            projects,
+            admission,
             sink,
             pipeline: Arc::new(pipeline),
             service,
@@ -290,6 +298,7 @@ impl Harness {
         .retrievers(retrievers)
         .rerankers(rerankers)
         .audiences(audiences)
+        .projects(self.admission.clone())
         .build()
     }
 }

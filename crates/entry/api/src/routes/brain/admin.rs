@@ -22,12 +22,12 @@ use systemprompt_extension::brain::{
     RecallConversation, RecallPrincipal, RecallRequest, ReuseHint,
 };
 use systemprompt_models::auth::RequestActor;
+use systemprompt_runtime::brain::PROJECT_DIMENSION;
 
 use super::dto::{SimulateBody, SimulateResponse};
 use super::{BrainHttpError, BrainRoutes};
 use crate::error::ApiHttpError;
 
-const PROJECT_DIMENSION: &str = "project";
 const DEADLINE_EXCEEDED: &str = "deadline_exceeded";
 
 pub(super) async fn simulate(

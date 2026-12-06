@@ -1,12 +1,14 @@
-use std::collections::{HashMap, VecDeque};
-use std::sync::Mutex;
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use async_trait::async_trait;
+use systemprompt_brain::membership::ProjectAdmission;
 use systemprompt_extension::brain::{
     BrainExtractError, BrainModelClient, BrainModelError, EventFilter, FactExtractor,
-    FilterVerdict, SourceAccess, SourceAccessError, SourceContent, SourceContentError,
-    SourceVerdict,
+    FilterVerdict, ProjectMembership, ProjectMembershipError, SourceAccess, SourceAccessError,
+    SourceContent, SourceContentError, SourceVerdict,
 };
 use systemprompt_identifiers::{AiRequestId, FactKindId, UserId};
 use systemprompt_models::auth::RequestActor;
@@ -208,5 +210,89 @@ impl SourceAccess for FakeSourceAccess {
                 source: "the access check failed".into(),
             }),
         }
+    }
+}
+
+#[derive(Debug, Default)]
+pub(crate) struct FakeProjects {
+    folders: Mutex<HashSet<(String, UserId)>>,
+    failing: Mutex<HashSet<String>>,
+    held: Mutex<HashMap<UserId, Vec<String>>>,
+}
+
+impl FakeProjects {
+    pub(crate) fn grant(&self, folder: &str, reader: &UserId) {
+        self.folders
+            .lock()
+            .expect("lock")
+            .insert((folder.to_owned(), reader.clone()));
+    }
+
+    pub(crate) fn fail(&self, folder: &str) {
+        self.failing.lock().expect("lock").insert(folder.to_owned());
+    }
+
+    pub(crate) fn hold(&self, reader: &UserId, project: &str) {
+        self.held
+            .lock()
+            .expect("lock")
+            .entry(reader.clone())
+            .or_default()
+            .push(project.to_owned());
+    }
+
+    pub(crate) fn admission(self: &Arc<Self>) -> ProjectAdmission {
+        ProjectAdmission::new(
+            Some(Arc::new(FolderSeam(Arc::clone(self)))),
+            Some(Arc::new(NamedSeam(Arc::clone(self)))),
+            Duration::from_secs(5),
+        )
+    }
+}
+
+#[derive(Debug)]
+struct FolderSeam(Arc<FakeProjects>);
+
+#[async_trait]
+impl ProjectMembership for FolderSeam {
+    async fn members(
+        &self,
+        project: &str,
+        readers: &[UserId],
+        _actor: &RequestActor,
+    ) -> Result<Vec<bool>, ProjectMembershipError> {
+        if self.0.failing.lock().expect("lock").contains(project) {
+            return Err(ProjectMembershipError::Other {
+                kind: "folder".to_owned(),
+                source: "the membership check failed".into(),
+            });
+        }
+        let folders = self.0.folders.lock().expect("lock");
+        Ok(readers
+            .iter()
+            .map(|reader| folders.contains(&(project.to_owned(), reader.clone())))
+            .collect())
+    }
+}
+
+#[derive(Debug)]
+struct NamedSeam(Arc<FakeProjects>);
+
+#[async_trait]
+impl ProjectMembership for NamedSeam {
+    async fn members(
+        &self,
+        project: &str,
+        readers: &[UserId],
+        _actor: &RequestActor,
+    ) -> Result<Vec<bool>, ProjectMembershipError> {
+        let held = self.0.held.lock().expect("lock");
+        Ok(readers
+            .iter()
+            .map(|reader| {
+                held.get(reader)
+                    .is_some_and(|projects| projects.iter().any(|value| value == project))
+            })
+            .collect())
     }
 }

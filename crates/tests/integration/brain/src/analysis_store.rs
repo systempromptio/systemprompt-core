@@ -73,6 +73,8 @@ async fn usage_counts_live_facts_injections_and_recalls_per_project() {
     assert_eq!(before[0].injections, 0);
     assert_eq!(before[0].citations, 0);
 
+    h.projects.hold(&owner, "alpha");
+    h.projects.hold(&owner, "beta");
     let service = h.recall();
     let alpha_req = request(principal(&owner, Some("alpha")), "acme globex price");
     let hit = service.recall(&alpha_req).await.expect("recall");

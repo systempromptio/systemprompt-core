@@ -39,6 +39,7 @@ async fn capture(h: &Harness) -> Docs {
         h.emit(&doc.event(&owner)).await;
     }
     h.drain().await;
+    h.projects.grant(&docs.folder, &owner);
     docs
 }
 
@@ -47,6 +48,7 @@ async fn an_intern_without_finance_access_is_withheld_every_fact_whose_source_th
     let h = Harness::with("brain_withheld_source", Setup::confirming()).await;
     let docs = capture(&h).await;
     let intern = h.user("intern", &[]).await;
+    h.projects.grant(&docs.folder, &intern);
     h.access.set(
         docs.hidden.document.as_str(),
         &intern,
@@ -116,6 +118,7 @@ async fn a_subject_whose_every_fact_is_hidden_from_the_reader_names_nothing() {
     });
     crate::plane::apply(&h.pg, &declared).await;
     let intern = h.user("intern", &[]).await;
+    h.projects.grant(&docs.folder, &intern);
     h.access.set(
         docs.hidden.document.as_str(),
         &intern,

@@ -40,6 +40,7 @@ pub mod error;
 pub mod extension;
 pub mod index;
 pub mod jobs;
+pub mod membership;
 pub mod model;
 pub mod models;
 pub mod outcomes;
