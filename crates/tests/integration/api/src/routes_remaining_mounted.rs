@@ -8,7 +8,9 @@
 //! one `admin` budget the API keys draw on. The proxies: one caller's requests
 //! across both agent proxy routes draw one `agents` budget, and across the
 //! three MCP proxy routes one `mcp` budget, so once it is spent the next
-//! request is answered `429` whichever route it hits.
+//! request is answered `429` whichever route it hits. The bridge document:
+//! a composition without `gateway-http` answers `404` at
+//! `/.well-known/systemprompt-bridge` and no handler answers it.
 
 use std::net::SocketAddr;
 use std::sync::Arc;
@@ -21,8 +23,9 @@ use axum::extract::ConnectInfo;
 use axum::http::{Method, Request, StatusCode, header};
 use systemprompt_api::services::server::{ReadinessState, setup_api_server};
 use systemprompt_database::DbPool;
-use systemprompt_identifiers::JwtToken;
+use systemprompt_identifiers::{ExtensionId, JwtToken};
 use systemprompt_manifest::profile::{NodeRole, RateLimitsConfig};
+use systemprompt_models::modules::ApiPaths;
 use systemprompt_runtime::AppContext;
 use systemprompt_test_fixtures::{
     AppContextSeeds as _, ensure_test_bootstrap, fixture_app_context_with_extensions,
@@ -43,14 +46,19 @@ struct Node {
 }
 
 async fn node(limits: RateLimitsConfig) -> Result<Node> {
+    node_without(limits, &[]).await
+}
+
+async fn node_without(limits: RateLimitsConfig, disabled: &[ExtensionId]) -> Result<Node> {
     let bootstrap = ensure_test_bootstrap();
     let pool = test_db_pool().await;
     let mut config = fixture_config(&bootstrap.database_url);
     config.role = NodeRole::All;
     config.rate_limits = limits;
     config.trusted_proxies = Vec::new();
-    let ctx = fixture_app_context_with_extensions(config, super::common::reference_admitted(&[])?)
-        .await?;
+    let ctx =
+        fixture_app_context_with_extensions(config, super::common::reference_admitted(disabled)?)
+            .await?;
     let router = setup_api_server(
         &ctx,
         systemprompt_api::services::server::routes::Composed {
@@ -243,5 +251,30 @@ async fn one_caller_draws_one_mcp_budget_across_the_proxy_routes() -> Result<()>
             "{method} {uri} draws on the mcp budget another proxy route spent"
         );
     }
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_composition_without_gateway_http_answers_404_at_the_bridge_document() -> Result<()> {
+    let node = node_without(
+        RateLimitsConfig::disabled(),
+        &[ExtensionId::new("gateway-http")],
+    )
+    .await?;
+    let mut request = Request::builder()
+        .method(Method::GET)
+        .uri(ApiPaths::WELLKNOWN_BRIDGE)
+        .header(header::HOST, "127.0.0.1")
+        .body(Body::empty())?;
+    request
+        .extensions_mut()
+        .insert(ConnectInfo("203.0.113.46:40000".parse::<SocketAddr>()?));
+    let response = node.router.clone().oneshot(request).await?;
+    assert_eq!(response.status(), StatusCode::NOT_FOUND);
+    let body = axum::body::to_bytes(response.into_body(), usize::MAX).await?;
+    assert!(
+        !String::from_utf8_lossy(&body).contains("bridge_instance_not_configured"),
+        "no bridge handler answers without gateway-http"
+    );
     Ok(())
 }
