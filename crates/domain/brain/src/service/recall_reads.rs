@@ -2,7 +2,9 @@
 //! admin lists every principal's. One receipt is readable by its principal
 //! and by an admin, and to anyone else it does not exist. An injected
 //! fact's kind and statement are given only when the reader may see the
-//! fact now; the rendered block is never returned.
+//! fact now, and the rendered block (the text the model was sent) only
+//! when the reader may see every fact it carries now: a block is one
+//! string, so one fact the reader has lost withholds all of it.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -117,7 +119,13 @@ impl BrainService {
                 count: *count,
             })
             .collect();
+        let whole = row
+            .injected
+            .iter()
+            .all(|fact| visible.contains_key(&fact.id));
         Ok(Some(RecallDetail {
+            rendered_block: row.rendered_block.filter(|_| whole),
+            ai_request_id: row.ai_request_id,
             reranker: row
                 .reranked
                 .as_ref()

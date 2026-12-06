@@ -11,7 +11,7 @@ use std::collections::BTreeMap;
 use chrono::{DateTime, Utc};
 use sqlx::types::Json;
 use systemprompt_identifiers::{
-    BrainFactId, BrainRecallId, GatewayConversationId, SessionId, UserId, WorkflowId,
+    AiRequestId, BrainFactId, BrainRecallId, GatewayConversationId, SessionId, UserId, WorkflowId,
 };
 use systemprompt_models::brain::views::RecallSummary;
 use systemprompt_models::brain::{FactRef, RecallRerank, WithheldReason};
@@ -28,6 +28,8 @@ pub struct RecallReceiptRow {
     pub injected: Vec<FactRef>,
     pub withheld: BTreeMap<WithheldReason, u32>,
     pub reranked: Option<RecallRerank>,
+    pub rendered_block: Option<String>,
+    pub ai_request_id: Option<AiRequestId>,
 }
 
 /// How many recalls ran, and how many facts they injected.
@@ -118,7 +120,8 @@ impl RecallRepository {
                       as_of,
                       injected AS "injected: Json<Vec<FactRef>>",
                       withheld AS "withheld: Json<BTreeMap<WithheldReason, u32>>",
-                      reranked AS "reranked: Json<RecallRerank>"
+                      reranked AS "reranked: Json<RecallRerank>",
+                      rendered_block, ai_request_id AS "ai_request_id: AiRequestId"
                FROM brain_recalls WHERE id = $1"#,
             id as _,
         )
@@ -143,6 +146,8 @@ impl RecallRepository {
             injected: row.injected.0,
             withheld: row.withheld.0,
             reranked: row.reranked.map(|reranked| reranked.0),
+            rendered_block: row.rendered_block,
+            ai_request_id: row.ai_request_id,
         }))
     }
 
