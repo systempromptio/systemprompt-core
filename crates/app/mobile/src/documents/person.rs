@@ -20,7 +20,7 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use reqwest::Method;
-use systemprompt_device::accounts::{PersonAnswer, PersonBody, PersonRequest};
+use systemprompt_device::accounts::{PersonAnswer, PersonBody, PersonHold, PersonRequest};
 use systemprompt_identifiers::{
     DocumentFolderId, DocumentId, DocumentProposalId, DocumentRevisionId,
 };
@@ -196,7 +196,7 @@ impl App {
         let hold = self
             .signed_in()?
             .person()
-            .filter(|hold| hold.is_held())
+            .filter(PersonHold::is_held)
             .ok_or(MobileError::PersonAbsent)?;
         runtime::run(async move {
             hold.call(&request)
