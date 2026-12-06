@@ -12,7 +12,7 @@
 //!
 //! [`discovery_routes`] serves `GET /api/v1/mcp`, public and unthrottled:
 //! the registry link, and the proxy link while the backends are provided,
-//! under the configured external URL.
+//! under the external URL of the [`McpHttpSettings`] this member provides.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -32,7 +32,7 @@ use systemprompt_extension::{
     AuthzPolicy, ContextKind, FromState, MissingDependency, RateLimit, Resolved, RouteGroup,
     SharedRateScope,
 };
-use systemprompt_manifest::ConfigView;
+use systemprompt_manifest::Config;
 use systemprompt_models::api::SingleResponse;
 use systemprompt_models::modules::ApiPaths;
 
@@ -118,17 +118,33 @@ async fn forward_path(
     state.engine.forward(service_name, path, request).await
 }
 
+/// The external URL the MCP discovery document links under, copied out of
+/// the configuration by the member's provide fn.
+#[derive(Debug, Clone)]
+pub struct McpHttpSettings {
+    api_external_url: Arc<str>,
+}
+
+impl McpHttpSettings {
+    #[must_use]
+    pub fn of(config: &Config) -> Self {
+        Self {
+            api_external_url: Arc::from(config.api_external_url.as_str()),
+        }
+    }
+}
+
 /// Router-scoped state of the MCP discovery document.
 #[derive(Debug, Clone)]
 pub struct McpDiscoveryState {
-    config: Arc<ConfigView>,
+    settings: McpHttpSettings,
     proxies: bool,
 }
 
 impl FromState for McpDiscoveryState {
     fn from_state(r: &Resolved<'_>) -> Result<Self, MissingDependency> {
         Ok(Self {
-            config: r.get::<Arc<ConfigView>>()?,
+            settings: r.get::<McpHttpSettings>()?,
             proxies: r.optional::<DynProxyBackendResolver>().is_some(),
         })
     }
@@ -145,7 +161,7 @@ pub fn discovery_routes() -> RouteSet {
 async fn discovery(
     State(state): State<McpDiscoveryState>,
 ) -> Json<SingleResponse<serde_json::Value>> {
-    let base = &state.config.api_external_url;
+    let base = &state.settings.api_external_url;
     let mut endpoints = serde_json::Map::new();
     endpoints.insert(
         "registry".to_owned(),

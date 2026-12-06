@@ -22,7 +22,10 @@
 //! and `tools` and `call` reach a server only through the API's MCP proxy
 //! with the caller's own session. The member `requires` each value it reads.
 //!
-//! With `http` it also provides, sealed, the
+//! With `http` it provides, open, the
+//! [`McpHttpSettings`](crate::http::proxy_routes::McpHttpSettings) the
+//! discovery document reads (the external URL, copied from the
+//! configuration), and, sealed, the
 //! [`McpHttpRepositories`](crate::http::McpHttpRepositories) the lookup reads
 //! (the tool-execution ledger, built here), and, sealed and after governance,
 //! the
@@ -98,7 +101,7 @@ mod surface {
     use systemprompt_traits::{DynToolCallIntentClaims, SecretLookup};
 
     use crate::http::proxy::{AuditSinks, McpProxyBackends};
-    use crate::http::proxy_routes::{discovery_routes, proxy_routes};
+    use crate::http::proxy_routes::{McpHttpSettings, discovery_routes, proxy_routes};
     use crate::http::{McpHttpRepositories, executions_routes, registry_routes};
 
     pub(super) fn contribute(c: &mut Contributions<'_>) {
@@ -106,6 +109,11 @@ mod surface {
             .routes(executions_routes())
             .routes(proxy_routes())
             .routes(discovery_routes())
+            .provide(
+                |r: &Resolved<'_>| -> Result<McpHttpSettings, ProvideError> {
+                    Ok(McpHttpSettings::of(&r.get::<Arc<Config>>()?))
+                },
+            )
             .provide_sealed(repositories)
             .provide_sealed_after_governance(proxy_backends);
     }
