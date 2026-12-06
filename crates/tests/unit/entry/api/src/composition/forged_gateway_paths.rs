@@ -6,8 +6,9 @@
 //! under another member's prefix or outside every prefix is refused, one under
 //! its own member's prefix is refused when the member holds no core standing,
 //! and a handler-verified declaration or a gateway shared rate scope is refused
-//! outside a core member's own-prefixes claim. A handler-verified declaration
-//! with any route not verified by its handler is refused.
+//! outside a core member's own-prefixes claim, standing deciding between the
+//! same holder's two declarations. A handler-verified declaration with any
+//! route not verified by its handler is refused.
 
 use systemprompt_api::services::middleware::{MountError, recheck};
 use systemprompt_extension::admitted::AdmittedGatewayRoute;
@@ -274,7 +275,7 @@ const GATEWAY_CREDENTIAL: RouteSpec = RouteSpec::new(
 
 #[test]
 fn a_gateway_scope_drawn_without_core_standing_is_refused() {
-    let spec = RouteSpec::new(
+    let traffic = RouteSpec::new(
         AuthzPolicy::user(),
         ContextKind::User,
         RouteLimits {
@@ -282,21 +283,30 @@ fn a_gateway_scope_drawn_without_core_standing_is_refused() {
             body: BodyLimit::Default,
         },
     );
-    let route = AdmittedGatewayRoute {
-        owner: ExtensionId::new("gateway-http"),
-        decl: GatewayRouteDecl::new(gateway_set(
-            GatewayPath::OwnPrefixes,
-            RouteGroup::Gateway,
-            &[(http::Method::POST, "/messages", spec)],
-        )),
+    let draw = |standing| {
+        recheck(&forged_standing(
+            "gateway-http",
+            standing,
+            vec![own_core_route(
+                "gateway-http",
+                &[("/messages", traffic)],
+                false,
+            )],
+        ))
     };
-    let outcome = recheck(&forged(vec![], vec![route]));
+    let outcome = draw(StandingTag::Install);
     assert!(
         matches!(
             &outcome,
             Err(MountError::GatewayRouteSelection { owner }) if owner.as_str() == "gateway-http"
         ),
         "{outcome:?}"
+    );
+    let control = draw(StandingTag::Core);
+    assert!(
+        !is_selection(&control),
+        "negative control: the same holder with core standing draws the scope, so standing \
+         decides: {control:?}"
     );
 }
 
