@@ -74,14 +74,18 @@ async fn a_file_is_imported_into_a_folder_and_read_back() {
         .await
         .unwrap();
 
+    let mut sent = Vec::new();
     let created = client
-        .import_document(&DocumentImport {
-            name: "scan.pdf",
-            mime: "application/pdf",
-            content: BODY,
-            folder: Some(&folder.id),
-            context: None,
-        })
+        .import_document(
+            &DocumentImport {
+                name: "scan.pdf",
+                mime: "application/pdf",
+                content: BODY,
+                folder: Some(&folder.id),
+                context: None,
+            },
+            |stored| sent.push(stored),
+        )
         .await
         .unwrap();
     let read = client
@@ -99,6 +103,7 @@ async fn a_file_is_imported_into_a_folder_and_read_back() {
     assert_eq!(created.document.name, "scan.pdf");
     assert_eq!(created.document.folder_id, Some(folder.id.clone()));
     assert_eq!(read.bytes, BODY);
+    assert_eq!(sent.last().copied(), u64::try_from(BODY.len()).ok());
     assert_eq!(read.content_type.as_deref(), Some("application/pdf"));
     assert_eq!(
         read.revision.as_deref(),

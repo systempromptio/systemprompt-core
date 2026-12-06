@@ -1,0 +1,14 @@
+[root]
+section = "Added"
+area = "Documents"
+text = "A phone upload reports the bytes the instance has stored after each part: `PhoneClient::import_document` takes a `sent` callback, and the mobile `Documents::upload` takes an optional `UploadProgressListener`."
+
+[[crate]]
+name = "systemprompt-client"
+section = "Breaking"
+text = "`PhoneClient::import_document` takes `sent: impl FnMut(u64) + Send` as its second argument, told the bytes stored after each part. A caller with no use for it passes `|_stored| {}`."
+
+[[crate]]
+name = "systemprompt-mobile"
+section = "Breaking"
+text = "`Documents::upload` takes `progress: Option<UploadProgressListener>` after `conversation`; `UploadProgressListener` (`sent(sent_bytes, total_bytes)`) is a new foreign trait. A phone app regenerates its bindings."

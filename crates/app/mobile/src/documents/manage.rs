@@ -5,10 +5,13 @@
 //! `MobileError::Faulted` with the instance's reason. A move names the folder
 //! to put it in, or none for the top level. An upload may name the
 //! conversation it was kept from; the instance attributes the document to it,
-//! so it is listed in that conversation's scope.
+//! so it is listed in that conversation's scope. An upload given a
+//! listener tells it the bytes stored after each part.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
+
+use std::sync::Arc;
 
 use systemprompt_client::DocumentImport;
 use systemprompt_identifiers::{ContextId, DocumentFolderId, DocumentId, UserId};
@@ -17,7 +20,7 @@ use systemprompt_models::documents::client::{
     DriveFolder,
 };
 
-use super::Documents;
+use super::{Documents, UploadProgressListener};
 use crate::error::MobileError;
 use crate::features;
 
@@ -62,7 +65,9 @@ impl Documents {
         content: Vec<u8>,
         folder: Option<DocumentFolderId>,
         conversation: Option<ContextId>,
+        progress: Option<Arc<dyn UploadProgressListener>>,
     ) -> Result<DriveCreated, MobileError> {
+        let total = u64::try_from(content.len()).unwrap_or(u64::MAX);
         features::call(self.context.clone(), move |context| async move {
             let file = DocumentImport {
                 name: &name,
@@ -71,7 +76,14 @@ impl Documents {
                 folder: folder.as_ref(),
                 context: conversation.as_ref(),
             };
-            context.phone().import_document(&file).await
+            context
+                .phone()
+                .import_document(&file, |stored| {
+                    if let Some(listener) = &progress {
+                        listener.sent(stored, total);
+                    }
+                })
+                .await
         })
         .await
     }

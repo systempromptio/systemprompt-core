@@ -3,7 +3,9 @@
 //!
 //! [`PhoneClient::put_upload_parts`] sends every part of an open upload in
 //! order and tells the caller the bytes stored after each; a caller that
-//! answers `false` stops the upload after the part in flight. A file that
+//! answers `false` stops the upload after the part in flight.
+//! [`PhoneClient::import_document`] tells its caller the same count, so a
+//! host can draw the bytes sent of the bytes in the file. A file that
 //! names its conversation is imported with that conversation as its context,
 //! so the instance attributes the document to it (one the caller does not
 //! own is refused there).
@@ -85,7 +87,11 @@ impl PhoneClient {
         self.call(call).await
     }
 
-    pub async fn import_document(&self, file: &DocumentImport<'_>) -> PhoneResult<DriveCreated> {
+    pub async fn import_document(
+        &self,
+        file: &DocumentImport<'_>,
+        mut sent: impl FnMut(u64) + Send,
+    ) -> PhoneResult<DriveCreated> {
         let upload = self
             .open_upload(&OpenUploadRequest {
                 name: file.name.to_owned(),
@@ -94,8 +100,11 @@ impl PhoneClient {
                 sha256: content_hash(file.content).as_str().to_owned(),
             })
             .await?;
-        self.put_upload_parts(&upload, file.content, |_stored| true)
-            .await?;
+        self.put_upload_parts(&upload, file.content, |stored| {
+            sent(stored);
+            true
+        })
+        .await?;
         let blob = self.complete_attachment_upload(&upload.upload_id).await?;
         self.import_document_blob(
             &ImportBlobRequest {
