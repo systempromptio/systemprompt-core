@@ -5,15 +5,20 @@
 //! admits a person's UI session. At `/api/v1/core/sso` the public SSO routes
 //! under `sso`, at `/api/v1/core/users` the caller's session revocation, at
 //! `/api/v1/admin/api-keys` the admin key routes under the shared `admin`
-//! rate scope, and at the web root the passkey-link page alone, pinned.
+//! rate scope, at the web root the passkey-link page alone, pinned, and at the
+//! own-prefixes gateway claim the bridge credential exchange, handler-verified
+//! by the gateway credential under the shared `bridge_auth` scope with the
+//! bearer window.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 use systemprompt_extension::reserved::{Method, PrivilegedShape, RoutePin};
-use systemprompt_extension::router::{Allowance, ApiBase, BasePath, BaseRef, RouteLimits, WebBase};
+use systemprompt_extension::router::{
+    Allowance, ApiBase, BasePath, BaseRef, GatewayPath, RouteLimits, WebBase,
+};
 use systemprompt_extension::{
-    AuthzPolicy, ContextKind, RateBudget, RateLimit, RouteGroup, SharedRateScope,
+    AuthzPolicy, ContextKind, HandlerVerifier, RateBudget, RateLimit, RouteGroup, SharedRateScope,
 };
 use systemprompt_models::modules::ApiPaths;
 
@@ -90,5 +95,17 @@ pub(super) const SHAPES: &[PrivilegedShape] = &[
         allowance: Allowance::Plain,
         shape: shape(AuthzPolicy::public(), ContextKind::Public, OAUTH_PUBLIC),
         routes: Some(PASSKEY_PAGE_ROUTES),
+    },
+    PrivilegedShape {
+        owner: CoreId::IdentityHttp.id(),
+        base: BaseRef::Gateway(GatewayPath::OwnPrefixes),
+        group: RouteGroup::Gateway,
+        allowance: Allowance::GatewayRoute,
+        shape: shape(
+            AuthzPolicy::handler_verified(HandlerVerifier::GatewayCredential),
+            ContextKind::HandlerResolved,
+            limits(RateLimit::shared(SharedRateScope::BridgeAuth).with_bearer_window()),
+        ),
+        routes: None,
     },
 ];

@@ -40,7 +40,6 @@ use systemprompt_manifest::profile::NodeRole;
 use crate::routes::admin::services::RefreshLock;
 pub(super) use error::RouteMountError;
 pub use extension_mount::carries_composition_extensions;
-pub(crate) use oauth_mount::identity_bridge_auth;
 pub use protocol::Composed;
 use protocol::MountCtx;
 use systemprompt_extension::router::DynGatewayOperations;
@@ -118,11 +117,7 @@ fn build_routes(
         serves: &serves,
         composed,
     };
-    let identity = oauth_mount::identity_routes(&mount)?;
-    let (identity_wellknown, identity_bridge_auth) = match identity {
-        Some(mounted) => (Some(mounted.wellknown), Some(mounted.bridge_auth)),
-        None => (None, None),
-    };
+    let identity_wellknown = oauth_mount::identity_wellknown(&mount)?;
     if serves(RouteGroup::Agent) {
         router = protocol::mount_agent(router, &mount)?;
     }
@@ -136,7 +131,7 @@ fn build_routes(
         router = documents::mount_internal_links(router, &mount)?;
     }
     let gateway = gateway.filter(|_| serves(RouteGroup::Gateway));
-    router = gateway::mount_gateway_routes(router, &mount, gateway, identity_bridge_auth)?;
+    router = gateway::mount_gateway_routes(router, &mount, gateway)?;
     crate::services::agent_dispatch::bind_dispatchers(ctx)
         .map_err(|source| RouteMountError::initialization("messaging_dispatcher", source))?;
     router = extension_mount::mount_extension_routes(router, &mount, &refresh_lock, events)?;

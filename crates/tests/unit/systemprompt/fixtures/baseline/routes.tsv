@@ -271,11 +271,11 @@ POST	/s/{token}	public	Public	documents/Content	Default	ContentAndMisc	files-htt
 POST	/track/engagement	public	Public	content/Content	Default	ContentAndMisc	analytics-http	-
 POST	/track/engagement/batch	public	Public	content/Content	Default	ContentAndMisc	analytics-http	-
 GET	/v1	handler_verified(GatewayCredential)	HandlerResolved	gateway/Gateway+bearer	Default	Gateway	kernel	-
-GET	/v1/auth/bridge/capabilities	handler_verified(GatewayCredential)	HandlerResolved	bridge_auth/BridgeAuth+bearer	Default	Gateway	kernel	-
-POST	/v1/auth/bridge/oauth-client	handler_verified(GatewayCredential)	HandlerResolved	bridge_auth/BridgeAuth+bearer	Default	Gateway	kernel	-
-POST	/v1/auth/bridge/pat	handler_verified(GatewayCredential)	HandlerResolved	bridge_auth/BridgeAuth+bearer	Default	Gateway	kernel	-
-POST	/v1/auth/bridge/session	handler_verified(GatewayCredential)	HandlerResolved	bridge_auth/BridgeAuth+bearer	Default	Gateway	kernel	-
-POST	/v1/auth/bridge/session-pat	handler_verified(GatewayCredential)	HandlerResolved	bridge_auth/BridgeAuth+bearer	Default	Gateway	kernel	-
+GET	/v1/auth/bridge/capabilities	handler_verified(GatewayCredential)	HandlerResolved	shared:bridge_auth/BridgeAuth+bearer	Default	Gateway	identity-http	gateway-operations
+POST	/v1/auth/bridge/oauth-client	handler_verified(GatewayCredential)	HandlerResolved	shared:bridge_auth/BridgeAuth+bearer	Default	Gateway	identity-http	gateway-operations
+POST	/v1/auth/bridge/pat	handler_verified(GatewayCredential)	HandlerResolved	shared:bridge_auth/BridgeAuth+bearer	Default	Gateway	identity-http	gateway-operations
+POST	/v1/auth/bridge/session	handler_verified(GatewayCredential)	HandlerResolved	shared:bridge_auth/BridgeAuth+bearer	Default	Gateway	identity-http	gateway-operations
+POST	/v1/auth/bridge/session-pat	handler_verified(GatewayCredential)	HandlerResolved	shared:bridge_auth/BridgeAuth+bearer	Default	Gateway	identity-http	gateway-operations
 POST	/v1/bridge/device	handler_verified(GatewayCredential)	HandlerResolved	gateway/Gateway+bearer	Default	Gateway	kernel	-
 GET	/v1/bridge/download/{platform}	handler_verified(GatewayCredential)	HandlerResolved	bridge_release/PerSecond(5)+bearer	Default	Gateway	kernel	-
 GET	/v1/bridge/drive/blob/{sha256}	handler_verified(GatewayCredential)	HandlerResolved	gateway/Gateway+bearer	documents::body_limit(max_upload_bytes+64KiB)	Gateway	kernel	files.documents.enabled

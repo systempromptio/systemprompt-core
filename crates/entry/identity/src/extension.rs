@@ -4,12 +4,13 @@
 //! (public, authenticated with the file-managed client-write refusal, and
 //! `/revoke` with the UI-session context), the SSO set at
 //! `/api/v1/core/sso`, the session set at `/api/v1/core/users` and the
-//! passkey-link page and the admin API-key set at `/api/v1/admin/api-keys`
-//! (see [`crate::http`]), each with the policy, context, rate scope and role
-//! group its base's reference shape lists. It contributes the open
+//! passkey-link page and the admin API-key set at `/api/v1/admin/api-keys`,
+//! and the bridge credential exchange as a gateway declaration at its own
+//! `/auth/bridge/*` prefixes (see [`crate::http`]), each with the policy,
+//! context, rate scope and role group its reference shape lists. It
+//! contributes the open
 //! [`DynIdentitySurface`](systemprompt_oauth_issuance::surface::DynIdentitySurface)
-//! the API builds the OAuth discovery documents and the bridge credential
-//! exchange from, and provides sealed the
+//! the API builds the OAuth discovery documents from, and provides sealed the
 //! [`IdentityHttpRepositories`](crate::http::IdentityHttpRepositories) and
 //! the [`IdentityHttpHost`](crate::http::IdentityHttpHost) those routes read.
 //! The routes read the oauth member's sealed `Arc<OAuthRepositories>`,
@@ -92,6 +93,7 @@ mod surface {
     use systemprompt_users::UserRepository;
 
     use crate::http::admin_keys::api_keys_routes;
+    use crate::http::bridge::bridge_auth_routes;
     use crate::http::oauth::{authenticated_routes, public_routes, revocation_routes};
     use crate::http::sso::sso_routes;
     use crate::http::users::sessions_routes;
@@ -114,7 +116,8 @@ mod surface {
         .routes(sso_routes())
         .routes(sessions_routes())
         .routes(passkey_page_routes())
-        .routes(api_keys_routes());
+        .routes(api_keys_routes())
+        .gateway_route(bridge_auth_routes());
     }
 
     fn host(r: &Resolved<'_>) -> Result<Arc<IdentityHttpHost>, ProvideError> {

@@ -17,7 +17,7 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use axum::Json;
-use axum::extract::Request;
+use axum::extract::{Request, State};
 use axum::http::{HeaderMap, header};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
@@ -77,7 +77,7 @@ pub struct SessionExchangeBody {
 }
 
 pub async fn pat(
-    state: BridgeAuthState,
+    State(state): State<BridgeAuthState>,
     request: Request,
 ) -> Result<Json<AuthResponse>, ApiHttpError> {
     let pat_token = extract_credential(request.headers())
@@ -145,7 +145,7 @@ fn bridge_access_from_pat<'a>(
 }
 
 pub async fn session(
-    state: BridgeAuthState,
+    State(state): State<BridgeAuthState>,
     ClientIp(caller_ip): ClientIp,
     headers: HeaderMap,
     Json(body): Json<SessionExchangeBody>,
@@ -177,7 +177,7 @@ pub async fn session(
 }
 
 pub async fn provision_oauth_client(
-    state: BridgeAuthState,
+    State(state): State<BridgeAuthState>,
     request: Request,
 ) -> Result<Json<BridgeOAuthClient>, ApiHttpError> {
     let bearer = extract_credential(request.headers())

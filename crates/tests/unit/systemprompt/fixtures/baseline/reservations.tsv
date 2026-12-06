@@ -211,6 +211,7 @@ shape	identity-http	/api/v1/core/oauth	Path(Api(Oauth))	Oauth	ReservedPrefix	Adm
 shape	identity-http	/api/v1/core/oauth	Path(Api(Oauth))	Oauth	UiSession	Admin,User	-	-	UserUi	oauth_auth	OauthAuth	-	Default	-
 shape	identity-http	/api/v1/core/sso	Path(Api(Sso))	Oauth	ReservedPrefix	A2a,Admin,Anon,Mcp,Service,User	-	public	Public	sso	OauthPublic	-	Default	-
 shape	identity-http	/api/v1/core/users	Path(Api(CoreUsers))	ContentAndMisc	ReservedPrefix	Admin,User	-	-	User	oauth_auth	OauthAuth	-	Default	-
+shape	identity-http	/v1	Gateway(OwnPrefixes)	Gateway	GatewayRoute	-	GatewayCredential	-	HandlerResolved	shared:bridge_auth	BridgeAuth	bearer	Default	-
 shape	kernel	/api/v1/agents	Path(Api(Agents))	Agent	BodyLimit	A2a,Admin,Mcp,Service,User	-	-	A2a	agents	Agents	-	Agent	-
 shape	marketplace-http	/api/v1/consumer	Path(Api(Consumer))	Managed	HandlerVerified(ManagedDeviceCredential)	-	ManagedDeviceCredential	-	HandlerResolved	shared:consumer_evidence	PerSecond(10)	-	Bytes(1048576)	-
 shape	marketplace-http	/api/v1/consumer-devices	Path(Api(ConsumerDevices))	Managed	HandlerVerified(ManagedDeviceCredential)	-	ManagedDeviceCredential	-	HandlerResolved	shared:consumer_evidence	PerSecond(10)	-	Bytes(1048576)	-

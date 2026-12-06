@@ -8,9 +8,10 @@
 //! passkey-link and admin API-key routes as route sets
 //! ([`oauth::public_routes`] and the sets beside it, [`sso::sso_routes`],
 //! [`users::sessions_routes`], [`passkey_page_routes`] and
-//! [`admin_keys::api_keys_routes`]). [`IdentityHttpSurface`] builds the
-//! routers the API still mounts with its own layering: the OAuth discovery
-//! documents and the bridge credential exchange.
+//! [`admin_keys::api_keys_routes`]), and the bridge credential exchange as
+//! its gateway declaration ([`bridge::bridge_auth_routes`]).
+//! [`IdentityHttpSurface`] builds the router the API still mounts with its own
+//! layering: the OAuth discovery documents.
 //!
 //! Every route reads, scoped to `identity-http`: the token authority and the
 //! signing keys (both host seeds conferred on `identity-http`, the issuer),
@@ -32,6 +33,7 @@ pub mod users;
 
 use std::sync::Arc;
 
+use axum::Router;
 use axum::http::Method;
 use systemprompt_extension::router::{
     BasePath, BodyLimit, RouteLimits, RouteSet, RouteSpec, WebBase,
@@ -47,7 +49,7 @@ use systemprompt_oauth::services::WebAuthnService;
 use systemprompt_oauth::{OAuthSigning, OAuthState};
 use systemprompt_oauth_issuance::contract::SsoProviders;
 use systemprompt_oauth_issuance::surface::{
-    IdentityConfigView, IdentityRoutes, IdentitySurface, IdentitySurfaceError,
+    IdentityConfigView, IdentitySurface, IdentitySurfaceError,
 };
 use systemprompt_security::keys::SigningKeys;
 use systemprompt_traits::{
@@ -160,28 +162,13 @@ pub fn passkey_page_routes() -> RouteSet {
 pub struct IdentityHttpSurface;
 
 impl IdentitySurface for IdentityHttpSurface {
-    fn build(&self, r: &Resolved<'_>) -> Result<IdentityRoutes, IdentitySurfaceError> {
+    fn wellknown(&self, r: &Resolved<'_>) -> Result<Router, IdentitySurfaceError> {
         let host = r.get::<Arc<IdentityHttpHost>>()?;
-        let own = r.get::<Arc<IdentityHttpRepositories>>()?;
-        let keys = r.get::<SigningKeys>()?;
         let discovery = DiscoveryState::from_config(
             &host.config,
-            &keys,
+            &r.get::<SigningKeys>()?,
             r.optional::<Arc<dyn McpRegistryProvider>>(),
         );
-        let bridge_auth = bridge::router(&bridge::BridgeAuthState {
-            authenticator: r.get()?,
-            keys,
-            oauth: r.get::<Arc<OAuthRepositories>>()?.oauth.clone(),
-            sessions: r.get::<DynSignInSessions>()?,
-            users: Arc::clone(&host.users),
-            api_keys: api_key_service(&host, &own),
-            analytics: Arc::clone(&host.analytics),
-            config: Arc::clone(&host.config),
-        });
-        Ok(IdentityRoutes {
-            wellknown: oauth::wellknown_routes(discovery),
-            bridge_auth,
-        })
+        Ok(oauth::wellknown_routes(discovery))
     }
 }

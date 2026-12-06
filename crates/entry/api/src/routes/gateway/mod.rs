@@ -1,5 +1,5 @@
-//! LLM gateway mount: the layering around the routes the `gateway-http` and
-//! `identity-http` members build.
+//! LLM gateway mount: the layering around the routes the `gateway-http`
+//! member builds and the admitted gateway declarations.
 //!
 //! `gateway_mount_parts` calls the
 //! [`GatewaySurface`](systemprompt_extension::router::GatewaySurface) with the
@@ -8,8 +8,8 @@
 //! hands the server its parts: the
 //! inference and bridge traffic, the principal-bound routes (placed behind
 //! `registered::verified`, the kernel's gateway verifier), the public session
-//! mint, the bridge credential exchange `identity-http` builds, and every
-//! admitted capability gateway route ([`registered`]). The server protects
+//! mint, and every admitted gateway route ([`registered`]), the
+//! `identity-http` bridge credential exchange among them. The server protects
 //! each part handler-verified by the gateway credential with its own rate
 //! limit and bearer window and wraps everything in the access log the
 //! `gateway` member's operations layer on; [`gateway_router`] returns the
@@ -126,7 +126,6 @@ pub(crate) fn gateway_mount_parts(
     ctx: &AppContext,
     admitted: &Admitted,
     kernel: &Kernel,
-    bridge_auth: Router,
 ) -> anyhow::Result<GatewayMountParts> {
     let authenticator = ctx
         .kernel()
@@ -160,7 +159,6 @@ pub(crate) fn gateway_mount_parts(
     let traffic = routes.traffic.merge(principal_bound).merge(drive);
     Ok(GatewayMountParts {
         traffic: confined(gated(traffic)),
-        bridge_auth: confined(gated(bridge_auth)),
         bridge_release: confined(gated(routes.bridge_release)),
         public_sessions: gated(routes.public_sessions),
         registered,
@@ -179,13 +177,8 @@ pub fn gateway_router(
     let gateway = gateway_operations(kernel).ok_or_else(|| {
         anyhow::anyhow!("the gateway member is not admitted; no gateway route is built")
     })?;
-    let bridge_auth = crate::services::server::routes::identity_bridge_auth(admitted, kernel)?
-        .unwrap_or_default();
-    let parts = gateway_mount_parts(ctx, admitted, kernel, bridge_auth)?;
-    let builtin = parts
-        .traffic
-        .merge(parts.bridge_auth)
-        .merge(parts.bridge_release);
+    let parts = gateway_mount_parts(ctx, admitted, kernel)?;
+    let builtin = parts.traffic.merge(parts.bridge_release);
     let routes = parts
         .registered
         .into_iter()
@@ -195,7 +188,6 @@ pub fn gateway_router(
 
 pub(crate) struct GatewayMountParts {
     pub(crate) traffic: Router,
-    pub(crate) bridge_auth: Router,
     pub(crate) bridge_release: Router,
     pub(crate) public_sessions: Router,
     pub(crate) registered: Vec<registered::RegisteredGatewayRoutes>,
