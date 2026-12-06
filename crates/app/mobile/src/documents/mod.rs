@@ -23,7 +23,7 @@ mod sharing;
 
 pub use content::RestoredRevision;
 pub use manage::DocumentUpload;
-pub use person::{PersonEdit, PersonEditAnswer};
+pub use person::{PersonEdit, PersonEditAnswer, PersonEditStepUp};
 pub use scope::DocumentScope;
 
 use std::sync::Arc;

@@ -27,6 +27,7 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+mod challenge;
 mod hold;
 mod hold_calls;
 mod hold_renew;
@@ -46,6 +47,7 @@ use systemprompt_identifiers::AccountId;
 
 use crate::accounts::handle::Accounts;
 
+pub use challenge::PersonStepUp;
 pub use hold::{
     PersonHold, PersonHoldParts, PersonKeep, PersonKeepError, PersonOpenError, PersonSignOut,
 };

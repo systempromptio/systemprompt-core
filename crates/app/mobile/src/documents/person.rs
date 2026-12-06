@@ -9,18 +9,22 @@
 //! `If-Match`) and hands it to the device crate's `PersonHold::call`, the
 //! only sender of the UI-session token, which refuses a path outside the
 //! person routes before it reads the token, renews the token, and ends the
-//! session after a second `401`. With no held session the edit is refused
-//! [`MobileError::PersonAbsent`] and nothing is sent: the caller answers it
-//! as withheld and asks for a browser sign-in. The instance's answer comes
-//! back as it was sent (status, media type, body), for the host to read with
-//! the parsers it already has. [`App::has_person_session`] says whether an
-//! edit can be sent.
+//! session after a second refusal of its token. A `401` asking for a more
+//! recent sign-in comes back as [`PersonEditAnswer::step_up`] with the
+//! session still held, for the host to offer the sign-in again. With no held
+//! session the edit is refused [`MobileError::PersonAbsent`] and nothing is
+//! sent: the caller answers it as withheld and asks for a browser sign-in.
+//! The instance's answer comes back as it was sent (status, media type, body),
+//! for the host to read with the parsers it already has.
+//! [`App::has_person_session`] says whether an edit can be sent.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 use reqwest::Method;
-use systemprompt_device::accounts::{PersonAnswer, PersonBody, PersonHold, PersonRequest};
+use systemprompt_device::accounts::{
+    PersonAnswer, PersonBody, PersonHold, PersonRequest, PersonStepUp,
+};
 use systemprompt_identifiers::{
     DocumentFolderId, DocumentId, DocumentProposalId, DocumentRevisionId,
 };
@@ -71,12 +75,29 @@ pub enum PersonEdit {
     },
 }
 
-/// What the instance answered a person edit.
+/// What the instance answered a person edit, and whether it asked for a more
+/// recent sign-in.
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
 pub struct PersonEditAnswer {
     pub status: u16,
     pub content_type: Option<String>,
     pub body: Vec<u8>,
+    pub step_up: Option<PersonEditStepUp>,
+}
+
+/// The instance's refusal of an edit until the person signs in again, with
+/// the oldest sign-in age in seconds it accepts when it named one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Record)]
+pub struct PersonEditStepUp {
+    pub max_age_secs: Option<u64>,
+}
+
+impl From<PersonStepUp> for PersonEditStepUp {
+    fn from(step_up: PersonStepUp) -> Self {
+        Self {
+            max_age_secs: step_up.max_age_secs,
+        }
+    }
 }
 
 impl From<PersonAnswer> for PersonEditAnswer {
@@ -85,6 +106,7 @@ impl From<PersonAnswer> for PersonEditAnswer {
             status: answer.status,
             content_type: answer.content_type,
             body: answer.body,
+            step_up: answer.step_up.map(PersonEditStepUp::from),
         }
     }
 }
