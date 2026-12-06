@@ -8,7 +8,7 @@
 use sqlx::types::Json;
 use sqlx::{PgConnection, PgExecutor};
 use systemprompt_identifiers::{BrainFactId, BrainFactRevisionId, UserId};
-use systemprompt_models::brain::{FactRevision, FactStatus};
+use systemprompt_models::brain::{FactRevision, FactScope, FactStatus};
 use systemprompt_traits::RepositoryError;
 
 use super::Pools;
@@ -29,15 +29,20 @@ impl FactRevisionRepository {
         revision: &NewRevision,
     ) -> Result<FactRevision, RepositoryError> {
         let id = BrainFactRevisionId::generate();
+        let from = revision.moved.as_ref().and_then(|m| m.from.as_ref());
+        let to = revision.moved.as_ref().and_then(|m| m.to.as_ref());
         let row = sqlx::query_as!(
             RevisionRow,
             r#"INSERT INTO brain_fact_revisions
-                   (id, fact_id, revision, change, actor_user_id, status, statement, fields)
-               VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+                   (id, fact_id, revision, change, actor_user_id, status, statement, fields,
+                    scope_from_level, scope_from_key, scope_to_level, scope_to_key)
+               VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
                RETURNING id AS "id: BrainFactRevisionId", fact_id AS "fact_id: BrainFactId",
                          revision, change, actor_user_id AS "actor_user_id: UserId",
                          status AS "status: FactStatus",
-                         statement, fields AS "fields: Json<FieldMap>", recorded_at"#,
+                         statement, fields AS "fields: Json<FieldMap>",
+                         scope_from_level, scope_from_key, scope_to_level, scope_to_key,
+                         recorded_at"#,
             id as _,
             revision.fact_id as _,
             revision.revision,
@@ -46,6 +51,10 @@ impl FactRevisionRepository {
             revision.status.as_str(),
             revision.statement,
             serde_json::Value::Object(revision.fields.clone()),
+            from.map(|scope| scope.level().as_str()),
+            from.and_then(FactScope::key),
+            to.map(|scope| scope.level().as_str()),
+            to.and_then(FactScope::key),
         )
         .fetch_one(conn)
         .await?;
@@ -65,7 +74,9 @@ impl FactRevisionRepository {
             r#"SELECT id AS "id: BrainFactRevisionId", fact_id AS "fact_id: BrainFactId",
                       revision, change, actor_user_id AS "actor_user_id: UserId",
                          status AS "status: FactStatus",
-                      statement, fields AS "fields: Json<FieldMap>", recorded_at
+                      statement, fields AS "fields: Json<FieldMap>",
+                      scope_from_level, scope_from_key, scope_to_level, scope_to_key,
+                      recorded_at
                FROM brain_fact_revisions WHERE fact_id = $1 ORDER BY revision"#,
             fact_id as _,
         )

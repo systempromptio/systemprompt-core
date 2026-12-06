@@ -81,7 +81,7 @@ pub use replay::{
     ChangeCounts, ChangeDelta, CountDelta, OverlayEffect, ProposalReplayReport, ReplayChange,
     ReplayKey, ReplayReport, WeightEffect,
 };
-pub use revision::{FactRevision, RevisionChange};
+pub use revision::{FactRevision, RevisionChange, ScopeMove};
 pub use scope::{FactScope, ScopeLevel, UnknownScopeLevel};
 pub use source::{
     DOCUMENT_SUBJECT_KIND, EXTERNAL_SUBJECT_PREFIX, FactSource, SourceClass, SourceSpan,

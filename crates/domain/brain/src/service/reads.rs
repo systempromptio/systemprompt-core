@@ -1,10 +1,11 @@
 //! Reads for the REST and MCP surfaces: one fact, a filtered listing, a
-//! fact's revision timeline, and the why-view (the in-context importance
-//! terms and whether recall would withhold it, read in the caller's
-//! admitted project whatever project the context names). Each applies recall's
-//! per-fact visibility; a hidden fact reads as not found. A listing reads
-//! only facts reachable through the caller's working-set keys, in keyset
-//! pages, and keeps reading until the page is full of visible facts or
+//! fact's revision timeline (a `rescoped` revision names a scope it moved
+//! between only to a reader who belongs to it), and the why-view (the
+//! in-context importance terms and whether recall would withhold it, read in
+//! the caller's admitted project whatever project the context names). Each
+//! applies recall's per-fact visibility; a hidden fact reads as not found. A
+//! listing reads only facts reachable through the caller's working-set keys, in
+//! keyset pages, and keeps reading until the page is full of visible facts or
 //! the listing ends, or until it has read `MAX_PASSES` batches, when it
 //! answers the visible facts found so far, perhaps fewer than the page size,
 //! with the cursor of the last row read. A fact view adds whether the caller
@@ -19,7 +20,7 @@ use systemprompt_identifiers::BrainFactId;
 use systemprompt_manifest::profile::StalePolicy;
 use systemprompt_models::brain::views::{FactView, FactViewPage};
 use systemprompt_models::brain::{
-    BrainFact, FactRevision, RecallCtx, WithheldReason, WorkflowProfileDecl,
+    BrainFact, FactRevision, FactScope, RecallCtx, WithheldReason, WorkflowProfileDecl,
 };
 
 use super::{BrainCaller, BrainService, authority};
@@ -28,6 +29,7 @@ use crate::models::{FactCursor, FactFilter, FactPage};
 use crate::recall::held;
 use crate::recall::lifecycle::lifecycle_withheld;
 use crate::recall::score::{self, ImportanceTerms, ScoreInput};
+use crate::recall::visible::GROUP_DIMENSION;
 
 /// Why a fact would rank where it does for a recall context.
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -147,7 +149,39 @@ impl BrainService {
         id: &BrainFactId,
     ) -> BrainResult<Vec<FactRevision>> {
         self.get(caller, id).await?;
-        Ok(self.repos.revisions.list(id).await?)
+        let mut revisions = self.repos.revisions.list(id).await?;
+        for revision in &mut revisions {
+            if let Some(moved) = revision.moved.as_mut() {
+                if !self.names_scope_to(caller, moved.from.as_ref()).await {
+                    moved.from = None;
+                }
+                if !self.names_scope_to(caller, moved.to.as_ref()).await {
+                    moved.to = None;
+                }
+            }
+        }
+        Ok(revisions)
+    }
+
+    async fn names_scope_to(&self, caller: &BrainCaller, scope: Option<&FactScope>) -> bool {
+        match scope {
+            None => false,
+            Some(FactScope::Org) => true,
+            Some(FactScope::User(owner)) => owner == &caller.user_id,
+            Some(FactScope::Project(key)) => {
+                let admitted = self
+                    .projects
+                    .admit(&caller.user_id, &caller.actor, Some(key.clone()))
+                    .await;
+                admitted.as_deref() == Some(key.as_str())
+            },
+            Some(FactScope::Group(key)) => {
+                let held = held::build(&caller.user_id, None, &self.audiences).await;
+                held.keys
+                    .binary_search(&format!("{GROUP_DIMENSION}:{key}"))
+                    .is_ok()
+            },
+        }
     }
 
     pub async fn why(

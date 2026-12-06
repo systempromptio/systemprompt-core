@@ -243,6 +243,7 @@ POST	/api/v1/brain/facts/{id}/dispute	brain-http	ContentAndMisc	Admin,User	-	-	U
 POST	/api/v1/brain/facts/{id}/erase	brain-http	ContentAndMisc	Admin,User	-	-	User	brain	Brain	-	Default	-	admitted
 POST	/api/v1/brain/facts/{id}/pin	brain-http	ContentAndMisc	Admin,User	-	-	User	brain	Brain	-	Default	-	admitted
 POST	/api/v1/brain/facts/{id}/retract	brain-http	ContentAndMisc	Admin,User	-	-	User	brain	Brain	-	Default	-	admitted
+POST	/api/v1/brain/facts/{id}/scope	brain-http	ContentAndMisc	Admin,User	-	-	User	brain	Brain	-	Default	-	admitted
 POST	/api/v1/brain/facts/{id}/unpin	brain-http	ContentAndMisc	Admin,User	-	-	User	brain	Brain	-	Default	-	admitted
 POST	/api/v1/brain/proposals/{id}/approve	brain-http	ContentAndMisc	Admin,User	-	-	User	brain	Brain	-	Default	-	admitted
 POST	/api/v1/brain/proposals/{id}/reject	brain-http	ContentAndMisc	Admin,User	-	-	User	brain	Brain	-	Default	-	admitted

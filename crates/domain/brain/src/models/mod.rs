@@ -21,5 +21,5 @@ pub use field_edit::merge_fields;
 pub use ledger::{DisputeStatus, EventOutcome, EventResult, NewDispute, NewExtraction, NewFailure};
 pub use plane::{PlaneRow, PlaneSource};
 pub use read::{FactFilter, FactPage, NewOutcome, NewProposal, NewRecall, NewRecallBuilder};
-pub(crate) use row::{FactRow, FieldMap, RevisionRow, decode_status};
+pub(crate) use row::{FactRow, FieldMap, RevisionRow, decode_scope_text, decode_status};
 pub use row_cursor::RowCursor;

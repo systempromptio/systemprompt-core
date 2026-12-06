@@ -104,6 +104,8 @@ mod recall_working_set;
 #[cfg(test)]
 mod replay_window;
 #[cfg(test)]
+mod rescope;
+#[cfg(test)]
 mod retention;
 #[cfg(test)]
 mod review_after;

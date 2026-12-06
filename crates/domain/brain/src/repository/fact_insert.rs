@@ -106,6 +106,7 @@ impl FactRepository {
                 status: fact.status,
                 statement: fact.statement.clone(),
                 fields: candidate.fields.clone(),
+                moved: None,
             },
         )
         .await?;

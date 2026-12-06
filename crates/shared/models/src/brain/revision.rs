@@ -8,6 +8,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use systemprompt_identifiers::{BrainFactId, BrainFactRevisionId, UserId};
 
+use super::scope::FactScope;
 use super::status::FactStatus;
 
 /// What a revision changed.
@@ -28,6 +29,7 @@ pub enum RevisionChange {
     Unpinned,
     ReviewDue,
     Expired,
+    Rescoped,
 }
 
 impl RevisionChange {
@@ -48,11 +50,27 @@ impl RevisionChange {
             Self::Unpinned => "unpinned",
             Self::ReviewDue => "review_due",
             Self::Expired => "expired",
+            Self::Rescoped => "rescoped",
         }
     }
 }
 
-/// A fact as it stood after one change.
+/// The scopes a `rescoped` revision moved a fact between.
+///
+/// Both are stored. A side is absent when the reader does not belong to the
+/// project or group it names (or it is another user's personal scope), so a
+/// reader of the fact where it is now learns that it moved, never the key of
+/// an audience they are not in.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct ScopeMove {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub from: Option<FactScope>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub to: Option<FactScope>,
+}
+
+/// A fact as it stood after one change; `moved` is set on a `rescoped`
+/// revision and on no other.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct FactRevision {
     pub id: BrainFactRevisionId,
@@ -64,5 +82,7 @@ pub struct FactRevision {
     pub statement: String,
     // JSON: the fact's JSONB fields as they stood at this revision.
     pub fields: serde_json::Map<String, serde_json::Value>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub moved: Option<ScopeMove>,
     pub recorded_at: DateTime<Utc>,
 }

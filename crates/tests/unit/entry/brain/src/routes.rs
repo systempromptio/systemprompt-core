@@ -95,6 +95,7 @@ async fn disabled_user_routes_answer_404_on_every_path() {
         (Method::POST, format!("/facts/{FACT}/erase")),
         (Method::POST, format!("/facts/{FACT}/pin")),
         (Method::POST, format!("/facts/{FACT}/unpin")),
+        (Method::POST, format!("/facts/{FACT}/scope")),
         (Method::PATCH, format!("/facts/{FACT}/fields")),
         (Method::POST, "/disputes/x/resolve".to_owned()),
         (Method::GET, "/proposals".to_owned()),

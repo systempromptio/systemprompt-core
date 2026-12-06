@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id AS \"id: BrainFactRevisionId\", fact_id AS \"fact_id: BrainFactId\",\n                      revision, change, actor_user_id AS \"actor_user_id: UserId\",\n                         status AS \"status: FactStatus\",\n                      statement, fields AS \"fields: Json<FieldMap>\", recorded_at\n               FROM brain_fact_revisions WHERE fact_id = $1 ORDER BY revision",
+  "query": "INSERT INTO brain_fact_revisions\n                   (id, fact_id, revision, change, actor_user_id, status, statement, fields,\n                    scope_from_level, scope_from_key, scope_to_level, scope_to_key)\n               VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)\n               RETURNING id AS \"id: BrainFactRevisionId\", fact_id AS \"fact_id: BrainFactId\",\n                         revision, change, actor_user_id AS \"actor_user_id: UserId\",\n                         status AS \"status: FactStatus\",\n                         statement, fields AS \"fields: Json<FieldMap>\",\n                         scope_from_level, scope_from_key, scope_to_level, scope_to_key,\n                         recorded_at",
   "describe": {
     "columns": [
       {
@@ -93,6 +93,50 @@
       },
       {
         "ordinal": 8,
+        "name": "scope_from_level",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "brain_fact_revisions",
+            "name": "scope_from_level"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "scope_from_key",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "brain_fact_revisions",
+            "name": "scope_from_key"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "scope_to_level",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "brain_fact_revisions",
+            "name": "scope_to_level"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "scope_to_key",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "brain_fact_revisions",
+            "name": "scope_to_key"
+          }
+        }
+      },
+      {
+        "ordinal": 12,
         "name": "recorded_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -105,6 +149,17 @@
     ],
     "parameters": {
       "Left": [
+        "Text",
+        "Text",
+        "Int4",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Jsonb",
+        "Text",
+        "Text",
+        "Text",
         "Text"
       ]
     },
@@ -117,8 +172,12 @@
       false,
       false,
       false,
+      true,
+      true,
+      true,
+      true,
       false
     ]
   },
-  "hash": "19c02f7a4a3ce851f2fd3afc83651bbaa61627ab6f6b74a929a661442022bad0"
+  "hash": "b2cf9123b83773088f654edda09a55300a97df613331fd3d457a7f063b688a27"
 }
