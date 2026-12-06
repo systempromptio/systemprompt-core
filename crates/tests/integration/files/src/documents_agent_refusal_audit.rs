@@ -9,8 +9,10 @@ use systemprompt_files::DocumentsConfig;
 use systemprompt_files::documents::agents::{
     AgentAccessPolicy, AgentActor, AgentCap, AgentCapability, AgentRefusal, DocumentContext,
 };
-use systemprompt_files::documents::service::NewFolderRequest;
-use systemprompt_identifiers::{DocumentFolderId, DocumentId, TraceId};
+use systemprompt_files::documents::service::{NewFolderRequest, PublicLinkRequest};
+use systemprompt_identifiers::{
+    DocumentFolderId, DocumentId, DocumentInviteId, PublicLinkId, TraceId,
+};
 use systemprompt_models::sessions::DriveWrite;
 use systemprompt_test_fixtures::test_db_pool;
 
@@ -262,4 +264,102 @@ async fn a_recursive_delete_refused_on_a_member_folder_is_recorded_once() {
         "{}",
         rows[0].reason
     );
+}
+
+fn refused_share(error: &systemprompt_files::documents::DocumentsError) -> bool {
+    matches!(
+        agent_refusal(error),
+        Some(AgentRefusal::HardRule {
+            capability: AgentCapability::Share,
+            ..
+        })
+    )
+}
+
+#[tokio::test]
+async fn refused_external_sharing_acts_are_recorded_once_and_listings_never() {
+    let h = refusing(vec![AgentCapability::Share]).await;
+    let owner = person("audit-external-owner");
+    let id = document(&h, &owner).await;
+
+    let create_trace = trace();
+    let created = as_agent(h.service.create_public_link(
+        &owner,
+        &id,
+        PublicLinkRequest::default(),
+        &create_trace,
+    ))
+    .await
+    .expect_err("no agent creates a public link");
+    assert!(refused_share(&created));
+    let rows = recorded(&h, &create_trace).await;
+    assert_eq!(rows.len(), 1);
+    assert!(
+        rows[0].reason.contains("create_public_link"),
+        "{}",
+        rows[0].reason
+    );
+    assert!(rows[0].rules.contains(id.as_str()), "{}", rows[0].rules);
+
+    let revoke_trace = trace();
+    let revoked = as_agent(h.service.revoke_public_link(
+        &owner,
+        &id,
+        &PublicLinkId::generate(),
+        &revoke_trace,
+    ))
+    .await
+    .expect_err("no agent revokes a public link");
+    assert!(refused_share(&revoked));
+    assert_eq!(recorded(&h, &revoke_trace).await.len(), 1);
+
+    let invite_trace = trace();
+    let revoked_invite = as_agent(h.service.revoke_invite(
+        &owner,
+        &id,
+        &DocumentInviteId::generate(),
+        &invite_trace,
+    ))
+    .await
+    .expect_err("no agent revokes an invite");
+    assert!(refused_share(&revoked_invite));
+    assert_eq!(recorded(&h, &invite_trace).await.len(), 1);
+
+    let claim_trace = trace();
+    let claimed = as_agent(
+        h.service
+            .claim_invite(&owner, "unknown-token", None, &claim_trace),
+    )
+    .await
+    .expect_err("no agent claims an invite");
+    assert!(refused_share(&claimed));
+    assert_eq!(recorded(&h, &claim_trace).await.len(), 1);
+
+    let list_trace = trace();
+    let links = as_agent(h.service.list_public_links(&owner, &id, &list_trace))
+        .await
+        .expect_err("no agent lists public links");
+    assert!(refused_share(&links));
+    let invites = as_agent(h.service.list_invites(&owner, &id, &list_trace))
+        .await
+        .expect_err("no agent lists invites");
+    assert!(refused_share(&invites));
+    assert!(
+        recorded(&h, &list_trace).await.is_empty(),
+        "a listing records nothing"
+    );
+}
+
+#[tokio::test]
+async fn a_person_sharing_externally_records_no_hard_rule() {
+    let h = refusing(Vec::new()).await;
+    let owner = person("audit-external-person");
+    let id = document(&h, &owner).await;
+    let list_trace = trace();
+
+    h.service
+        .list_public_links(&owner, &id, &list_trace)
+        .await
+        .expect("the owner lists their links");
+    assert!(recorded(&h, &list_trace).await.is_empty());
 }

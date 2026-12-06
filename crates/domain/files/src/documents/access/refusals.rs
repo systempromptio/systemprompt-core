@@ -20,7 +20,7 @@ use systemprompt_models::documents::DocumentAction;
 
 use super::request::{HookTarget, authz_request};
 use super::service::{DocumentAccessService, root_folder_entity};
-use crate::documents::agents::AgentRefusal;
+use crate::documents::agents::{AgentCapability, AgentRefusal};
 use crate::documents::error::DocumentsError;
 
 /// Whether a refusal on this path is recorded: `Record` on a write,
@@ -56,6 +56,31 @@ fn hard_rule(refusal: &AgentRefusal) -> Option<(String, Option<String>)> {
 }
 
 impl DocumentAccessService {
+    pub(crate) async fn refuse_agent_external(
+        &self,
+        who: &AuthenticatedUser,
+        document: Option<&DocumentId>,
+        operation: &'static str,
+        audit: RefusalAudit<'_>,
+    ) -> Result<(), DocumentsError> {
+        let Some(agent) = self.actor().as_agent().cloned() else {
+            return Ok(());
+        };
+        let refused = AgentRefusal::HardRule {
+            agent: agent.name,
+            capability: AgentCapability::Share,
+        }
+        .into();
+        let at = RefusedAt {
+            document,
+            nearest: None,
+            ancestors: &[],
+            action: DocumentAction::Share,
+            operation,
+        };
+        Err(self.audited_refusal(who, refused, at, audit).await)
+    }
+
     pub(super) async fn audited_refusal(
         &self,
         who: &AuthenticatedUser,
