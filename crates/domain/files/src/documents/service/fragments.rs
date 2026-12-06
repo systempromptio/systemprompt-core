@@ -21,9 +21,7 @@ use systemprompt_provider_contracts::documents::{
 
 use super::node_ids::Projected;
 use crate::documents::error::DocumentsError;
-use crate::documents::nodes::{
-    CarryHints, NodeIdMinter, answers_to, carry_forward, node_with_id, path_of, with_ids,
-};
+use crate::documents::nodes::{CarryHints, NodeIdMinter, carry_forward, path_of, with_ids};
 
 const FRAGMENT_WRITER: &str = "~fragment";
 
@@ -89,7 +87,7 @@ impl FragmentPass<'_> {
         let mut anchored = Vec::with_capacity(inserts.len());
         for insert in inserts {
             let id = anchor_id(&self.head.ids, &insert.after)?;
-            if node_with_id(&self.head.ids, &id).is_none() || self.retired.contains(&id) {
+            if self.head.ids.find(&id).is_none() || self.retired.contains(&id) {
                 return Err(DocumentsError::UnknownNode { node: id });
             }
             anchored.push((id, insert.fragment));
@@ -107,9 +105,10 @@ impl FragmentPass<'_> {
         for (index, (id, fragment)) in anchored.into_iter().enumerate() {
             let position = order
                 .iter()
-                .position(|candidate| answers_to(candidate, &id))
+                .position(|candidate| candidate.answers_to(&id))
                 .ok_or_else(|| DocumentsError::UnknownNode { node: id.clone() })?;
-            let path = node_with_id(&ids, &id)
+            let path = ids
+                .find(&id)
                 .map(|node| DocumentNodeId::new(path_of(node)))
                 .ok_or_else(|| DocumentsError::UnknownNode { node: id.clone() })?;
             placed.push((position, index, path, fragment));

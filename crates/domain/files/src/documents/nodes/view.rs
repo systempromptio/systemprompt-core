@@ -7,8 +7,9 @@
 //! refused as an unknown node, never resolved by position onto whichever node
 //! sits at that path now.
 //!
-//! An unlabelled node answers to no id: [`node_with_id`] and [`to_paths`]
-//! resolve an id only to a labelled node holding it, so a labelled node that
+//! An unlabelled node answers to no id (`ProjectionNode::answers_to`):
+//! `Projection::find` and [`to_paths`] resolve an id only to a labelled node
+//! holding it, so a labelled node that
 //! took a stored path-shaped id keeps it even where an unlabelled node sits at
 //! that path, and an id held only by unlabelled nodes is unknown.
 //!
@@ -17,7 +18,7 @@
 //! the same path family (the path without its indices) and hash, entries in
 //! their stored document order, so equal nodes keep their order. A node no
 //! entry matches while its family has stored entries is marked
-//! [`UNLABELLED_ATTR`] (its id is its path): an op naming it by a Markdown
+//! `UNLABELLED_ATTR` (its id is its path): an op naming it by a Markdown
 //! outline path is refused as unknown, a live seed keeps its own id for it,
 //! and it never donates an id when carried forward, so the next landing mints
 //! a fresh one. A node whose family has no stored entry at all (a revision
@@ -33,12 +34,12 @@ use std::collections::{HashMap, HashSet, VecDeque};
 
 use systemprompt_identifiers::DocumentNodeId;
 use systemprompt_models::documents::{EditOp, NodeTarget, Projection, ProjectionNode};
+use systemprompt_provider_contracts::documents::UNLABELLED_ATTR;
 
 use crate::documents::error::DocumentsError;
 use crate::documents::models::NodeIdEntry;
 
 pub const PATH_ATTR: &str = "path";
-pub const UNLABELLED_ATTR: &str = "unlabelled";
 
 #[must_use]
 pub fn with_ids(mut projection: Projection, entries: &[NodeIdEntry]) -> Projection {
@@ -47,21 +48,6 @@ pub fn with_ids(mut projection: Projection, entries: &[NodeIdEntry]) -> Projecti
         relabel(node, &mut ids);
     }
     projection
-}
-
-#[must_use]
-pub fn unlabelled(node: &ProjectionNode) -> bool {
-    node.attrs.contains_key(UNLABELLED_ATTR)
-}
-
-#[must_use]
-pub fn answers_to(node: &ProjectionNode, id: &DocumentNodeId) -> bool {
-    node.id == *id && !unlabelled(node)
-}
-
-#[must_use]
-pub fn node_with_id<'a>(ids: &'a Projection, id: &DocumentNodeId) -> Option<&'a ProjectionNode> {
-    ids.nodes().find(|node| answers_to(node, id))
 }
 
 fn relabel(node: &mut ProjectionNode, ids: &mut StoredIds<'_>) {
@@ -155,7 +141,7 @@ impl<'a> IdPaths<'a> {
         let mut refused = HashSet::new();
         let mut positions = HashSet::new();
         for node in ids.nodes() {
-            if unlabelled(node) {
+            if node.is_unlabelled() {
                 refused.insert(&node.id);
             } else {
                 by_id

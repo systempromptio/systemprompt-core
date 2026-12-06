@@ -17,7 +17,6 @@ use systemprompt_traits::RepositoryError;
 use super::{CommentPolicy, DocumentService};
 use crate::documents::error::DocumentsError;
 use crate::documents::models::{CommentAnchor, CommentRange};
-use crate::documents::nodes::node_with_id;
 use crate::documents::repository::DocumentCommentRepository;
 
 fn node_text(node: &ProjectionNode) -> String {
@@ -35,7 +34,7 @@ fn node_text(node: &ProjectionNode) -> String {
 }
 
 pub(super) fn anchor_holds(ids: &Projection, anchor: &CommentAnchor) -> bool {
-    let Some(node) = node_with_id(ids, &anchor.node) else {
+    let Some(node) = ids.find(&anchor.node) else {
         return false;
     };
     if anchor.cells.is_some() {
@@ -60,7 +59,10 @@ pub(super) fn check_cells(
             detail: "a cell range anchor takes no find, nth or range",
         });
     }
-    if node_with_id(ids, &anchor.node).is_some_and(|node| node.kind != NodeKind::Sheet) {
+    if ids
+        .find(&anchor.node)
+        .is_some_and(|node| node.kind != NodeKind::Sheet)
+    {
         return Err(DocumentsError::InvalidComment {
             detail: "a cell range anchors to a sheet node of a spreadsheet",
         });

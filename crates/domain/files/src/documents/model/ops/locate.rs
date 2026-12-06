@@ -17,7 +17,6 @@ use systemprompt_provider_contracts::documents::{
 };
 
 use crate::documents::model::{Block, BlockKind, RichText};
-use crate::documents::nodes::answers_to;
 
 pub(super) fn block_index(
     ids: &Projection,
@@ -84,7 +83,7 @@ impl Walk<'_> {
             (held, _) => held,
         };
         let key = || plain(node.text.as_deref().unwrap_or_default());
-        if answers_to(node, self.target) {
+        if node.answers_to(self.target) {
             self.found = Some(if let Some(nth) = table {
                 Found::Table(nth)
             } else {

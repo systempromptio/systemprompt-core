@@ -17,7 +17,7 @@ use super::support::blocking;
 use super::{Author, CommitOutcome, DocumentService};
 use crate::documents::error::DocumentsError;
 use crate::documents::models::{Document, DocumentRevision};
-use crate::documents::nodes::{node_with_id, path_of};
+use crate::documents::nodes::path_of;
 use crate::documents::revision::{CommitBody, CommitPlan, MergeOutcome, three_way_bytes};
 
 pub(super) struct Conflicted<'a> {
@@ -113,7 +113,9 @@ impl DocumentService {
             } => {
                 let revision = self.resolve_revision(document, Some(&revision_id)).await?;
                 let (projected, bytes) = self.projected_with_bytes(document, &revision).await?;
-                let path = node_with_id(&projected.ids, &node)
+                let path = projected
+                    .ids
+                    .find(&node)
                     .map(|source| DocumentNodeId::new(path_of(source)))
                     .ok_or_else(|| DocumentsError::UnknownNode { node: node.clone() })?;
                 let codec = self.codec(document.format)?;

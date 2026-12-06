@@ -7,7 +7,9 @@
 //! `replace_text`, a removed one `delete`, a new one `insert_after` its
 //! previous sibling. Anything else (a container added or removed, a leaf of
 //! another kind changing, a kind change, a new first child) has no op form
-//! and yields `None`, which the caller answers as a conflict.
+//! and yields `None`, which the caller answers as a conflict. A base node
+//! marked unlabelled answers to no id, so no op can name it: a base holding
+//! one yields `None` too.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -35,6 +37,9 @@ fn text(node: &ProjectionNode) -> String {
 #[must_use]
 pub fn derive_ops(base: &Projection, uploaded: &Projection) -> Option<Vec<EditOp>> {
     let base_flat = flatten(base);
+    if base_flat.iter().any(|flat| flat.node.is_unlabelled()) {
+        return None;
+    }
     let up_flat = flatten(uploaded);
     let base_nodes: HashMap<&DocumentNodeId, &ProjectionNode> =
         base_flat.iter().map(|f| (&f.node.id, f.node)).collect();
