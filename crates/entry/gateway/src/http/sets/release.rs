@@ -10,14 +10,14 @@ use std::sync::Arc;
 use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, Method};
 use axum::response::IntoResponse;
-use systemprompt_extension::router::{GatewayPath, RouteCondition, RouteSet};
+use systemprompt_extension::router::{GatewayPath, RouteCondition, RouteSet, RouteSetBuilder};
 use systemprompt_extension::{FromState, MissingDependency, Resolved, RouteGroup};
 use systemprompt_models::ApiPaths;
 
 use super::{RELEASE, absent, at, resolved_bridge};
 use crate::http::bridge::BridgeRouteState;
 use crate::http::bridge::release::{
-    DownloadQuery, LatestQuery, ReleaseFeed, ReleaseProduct, download_release, latest,
+    DownloadQuery, LatestQuery, ReleaseFeed, ReleaseProduct, ReleaseRoute, download_release, latest,
 };
 
 /// The release routes' state: the bridge state and one release feed per
@@ -56,8 +56,13 @@ impl FromState for ReleaseState {
 
 #[must_use]
 pub fn release_routes() -> RouteSet {
-    RouteSet::gateway::<ReleaseState>(GatewayPath::OwnPrefixes, RouteGroup::Gateway)
-        .when(RouteCondition::GatewayOperations)
+    let set = RouteSet::gateway::<ReleaseState>(GatewayPath::OwnPrefixes, RouteGroup::Gateway)
+        .when(RouteCondition::GatewayOperations);
+    harness_feed_routes(bridge_feed_routes(set)).build()
+}
+
+fn bridge_feed_routes(set: RouteSetBuilder<ReleaseState>) -> RouteSetBuilder<ReleaseState> {
+    set
         .route(
             Method::GET,
             at(ApiPaths::BRIDGE_LATEST),
@@ -79,7 +84,16 @@ pub fn release_routes() -> RouteSet {
              path: Path<String>,
              query: Query<DownloadQuery>| async move {
                 match state.bridge {
-                    Some(bridge) => download_release(ReleaseProduct::Bridge, bridge, state.bridge_feed, headers, path, query)
+                    Some(bridge) => download_release(
+                        ReleaseRoute {
+                            product: ReleaseProduct::Bridge,
+                            state: bridge,
+                            feed: state.bridge_feed,
+                        },
+                        headers,
+                        path,
+                        query,
+                    )
                         .await
                         .into_response(),
                     None => absent(),
@@ -87,6 +101,10 @@ pub fn release_routes() -> RouteSet {
             },
             RELEASE,
         )
+}
+
+fn harness_feed_routes(set: RouteSetBuilder<ReleaseState>) -> RouteSetBuilder<ReleaseState> {
+    set
         .route(
             Method::GET,
             at(ApiPaths::HARNESS_LATEST),
@@ -108,7 +126,16 @@ pub fn release_routes() -> RouteSet {
              path: Path<String>,
              query: Query<DownloadQuery>| async move {
                 match state.bridge {
-                    Some(bridge) => download_release(ReleaseProduct::Harness, bridge, state.harness_feed, headers, path, query)
+                    Some(bridge) => download_release(
+                        ReleaseRoute {
+                            product: ReleaseProduct::Harness,
+                            state: bridge,
+                            feed: state.harness_feed,
+                        },
+                        headers,
+                        path,
+                        query,
+                    )
                         .await
                         .into_response(),
                     None => absent(),
@@ -116,5 +143,4 @@ pub fn release_routes() -> RouteSet {
             },
             RELEASE,
         )
-        .build()
 }

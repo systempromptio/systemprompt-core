@@ -92,27 +92,6 @@ pub struct DownloadQuery {
     pub channel: Option<String>,
 }
 
-pub async fn download_release(
-    product: ReleaseProduct,
-    state: BridgeRouteState,
-    feed: Arc<ReleaseFeed>,
-    headers: HeaderMap,
-    path: Path<String>,
-    query: Query<DownloadQuery>,
-) -> Result<Response, ReleaseError> {
-    download(
-        ReleaseRoute {
-            product,
-            state,
-            feed,
-        },
-        headers,
-        path,
-        query,
-    )
-    .await
-}
-
 pub async fn latest(
     product: ReleaseProduct,
     state: BridgeRouteState,
@@ -144,13 +123,21 @@ pub async fn latest(
     Ok(Json(resolved.map_err(|err| caller.told(err))?.manifest))
 }
 
-struct ReleaseRoute {
-    product: ReleaseProduct,
-    state: BridgeRouteState,
-    feed: Arc<ReleaseFeed>,
+pub struct ReleaseRoute {
+    pub product: ReleaseProduct,
+    pub state: BridgeRouteState,
+    pub feed: Arc<ReleaseFeed>,
 }
 
-async fn download(
+impl std::fmt::Debug for ReleaseRoute {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ReleaseRoute")
+            .field("product", &self.product)
+            .finish_non_exhaustive()
+    }
+}
+
+pub async fn download_release(
     route: ReleaseRoute,
     headers: HeaderMap,
     Path(platform): Path<String>,

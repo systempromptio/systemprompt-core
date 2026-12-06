@@ -10,7 +10,7 @@
 use axum::extract::{Path, State};
 use axum::http::{HeaderMap, Method};
 use axum::response::IntoResponse;
-use systemprompt_extension::router::{GatewayPath, RouteCondition, RouteSet};
+use systemprompt_extension::router::{GatewayPath, RouteCondition, RouteSet, RouteSetBuilder};
 use systemprompt_extension::{FromState, MissingDependency, Resolved, RouteGroup};
 use systemprompt_models::ApiPaths;
 
@@ -48,8 +48,15 @@ impl FromState for BridgeHttpState {
 
 #[must_use]
 pub fn bridge_routes() -> RouteSet {
-    RouteSet::gateway::<BridgeHttpState>(GatewayPath::OwnPrefixes, RouteGroup::Gateway)
-        .when(RouteCondition::GatewayOperations)
+    let set = RouteSet::gateway::<BridgeHttpState>(GatewayPath::OwnPrefixes, RouteGroup::Gateway)
+        .when(RouteCondition::GatewayOperations);
+    preference_and_event_routes(identity_and_file_routes(set)).build()
+}
+
+fn identity_and_file_routes(
+    set: RouteSetBuilder<BridgeHttpState>,
+) -> RouteSetBuilder<BridgeHttpState> {
+    set
         .route(
             Method::GET,
             at(ApiPaths::BRIDGE_PUBKEY),
@@ -110,66 +117,70 @@ pub fn bridge_routes() -> RouteSet {
             },
             TRAFFIC,
         )
-        .route(
-            Method::POST,
-            at(ApiPaths::BRIDGE_PROFILE_ENABLED_HOSTS),
-            |State(state): State<BridgeHttpState>, headers: HeaderMap, body| async move {
-                match state.bridge {
-                    Some(bridge) => profile::set_enabled_host(bridge, headers, body)
-                        .await
-                        .into_response(),
-                    None => absent(),
-                }
-            },
-            TRAFFIC,
-        )
-        .route(
-            Method::POST,
-            at(ApiPaths::BRIDGE_PROFILE_HOST_MODEL_FILTER),
-            |State(state): State<BridgeHttpState>, headers: HeaderMap, body| async move {
-                match state.bridge {
-                    Some(bridge) => profile::set_host_model_filter(bridge, headers, body)
-                        .await
-                        .into_response(),
-                    None => absent(),
-                }
-            },
-            TRAFFIC,
-        )
-        .route(
-            Method::GET,
-            at(ApiPaths::BRIDGE_PROFILE_USAGE),
-            |State(state): State<BridgeHttpState>, headers: HeaderMap| async move {
-                match state.bridge {
-                    Some(bridge) => profile_usage::handle(bridge, headers).await.into_response(),
-                    None => absent(),
-                }
-            },
-            TRAFFIC,
-        )
-        .route(
-            Method::POST,
-            at(ApiPaths::BRIDGE_HEARTBEAT),
-            |State(state): State<BridgeHttpState>, headers: HeaderMap, body| async move {
-                match state.bridge {
-                    Some(bridge) => heartbeat::handle(bridge, headers, body)
-                        .await
-                        .into_response(),
-                    None => absent(),
-                }
-            },
-            TRAFFIC,
-        )
-        .route(
-            Method::GET,
-            at(ApiPaths::BRIDGE_STREAM),
-            |State(state): State<BridgeHttpState>, headers: HeaderMap| async move {
-                match state.bridge {
-                    Some(bridge) => stream::handle(bridge, headers).await,
-                    None => absent(),
-                }
-            },
-            TRAFFIC,
-        )
-        .build()
+}
+
+fn preference_and_event_routes(
+    set: RouteSetBuilder<BridgeHttpState>,
+) -> RouteSetBuilder<BridgeHttpState> {
+    set.route(
+        Method::POST,
+        at(ApiPaths::BRIDGE_PROFILE_ENABLED_HOSTS),
+        |State(state): State<BridgeHttpState>, headers: HeaderMap, body| async move {
+            match state.bridge {
+                Some(bridge) => profile::set_enabled_host(bridge, headers, body)
+                    .await
+                    .into_response(),
+                None => absent(),
+            }
+        },
+        TRAFFIC,
+    )
+    .route(
+        Method::POST,
+        at(ApiPaths::BRIDGE_PROFILE_HOST_MODEL_FILTER),
+        |State(state): State<BridgeHttpState>, headers: HeaderMap, body| async move {
+            match state.bridge {
+                Some(bridge) => profile::set_host_model_filter(bridge, headers, body)
+                    .await
+                    .into_response(),
+                None => absent(),
+            }
+        },
+        TRAFFIC,
+    )
+    .route(
+        Method::GET,
+        at(ApiPaths::BRIDGE_PROFILE_USAGE),
+        |State(state): State<BridgeHttpState>, headers: HeaderMap| async move {
+            match state.bridge {
+                Some(bridge) => profile_usage::handle(bridge, headers).await.into_response(),
+                None => absent(),
+            }
+        },
+        TRAFFIC,
+    )
+    .route(
+        Method::POST,
+        at(ApiPaths::BRIDGE_HEARTBEAT),
+        |State(state): State<BridgeHttpState>, headers: HeaderMap, body| async move {
+            match state.bridge {
+                Some(bridge) => heartbeat::handle(bridge, headers, body)
+                    .await
+                    .into_response(),
+                None => absent(),
+            }
+        },
+        TRAFFIC,
+    )
+    .route(
+        Method::GET,
+        at(ApiPaths::BRIDGE_STREAM),
+        |State(state): State<BridgeHttpState>, headers: HeaderMap| async move {
+            match state.bridge {
+                Some(bridge) => stream::handle(bridge, headers).await,
+                None => absent(),
+            }
+        },
+        TRAFFIC,
+    )
 }
