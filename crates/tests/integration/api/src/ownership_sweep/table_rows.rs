@@ -233,6 +233,7 @@ pub(super) const OWNED: &[Row] = &[
     owned(BRAIN, "POST", r#""/facts/{id}/erase""#, Brain, NotFound, Empty),
     owned(BRAIN, "POST", r#""/facts/{id}/pin""#, Brain, NotFound, Empty),
     owned(BRAIN, "POST", r#""/facts/{id}/unpin""#, Brain, NotFound, Empty),
+    owned(BRAIN, "POST", r#""/facts/{id}/scope""#, Brain, NotFound, Json(r#"{"scope":{"level":"org"}}"#)),
     owned_at(BRAIN, "POST", r#""/disputes/{id}/resolve""#, "/disputes/8f14e45f-ceea-4e7a-9d3f-6a1e2b4c5d60/resolve", (Brain, NotFound, Json(r#"{"fact_id":"$ID","outcome":"dismissed"}"#))),
     owned(BRAIN, "PATCH", r#""/facts/{id}/fields""#, Brain, NotFound, Json(r#"{"fields":{}}"#)),
     owned_at(BRAIN, "GET", r#""/subjects/{kind}/{id}""#, "/subjects/{subject}", (Brain, Listing, Empty)),

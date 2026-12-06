@@ -454,6 +454,7 @@ All `/api/v1/brain` routes require a signed-in, active user; an inactive account
 | `POST /api/v1/brain/facts/{id}/erase` | None | `204` |
 | `POST /api/v1/brain/facts/{id}/pin` | None | `200` with the revision |
 | `POST /api/v1/brain/facts/{id}/unpin` | None | `200` with the revision |
+| `POST /api/v1/brain/facts/{id}/scope` | `{scope}`, a fact scope (`{"level": "org"}`, or `user`, `project` or `group` with a `key`) | `200` with the `rescoped` revision. The caller must be able to govern the fact where it is and to enter one of its kind at the new scope (`403` otherwise); the same scope or a blank key answers `409`. Nothing but the scope and the working-set rows changes, and the source check still applies at the new scope |
 | `PATCH /api/v1/brain/facts/{id}/fields` | `{fields}`, merged onto the stored fields | `200` with the revision; `422` `invalid_fields` when the result does not fit the kind, `403` when it would change the fact's identity |
 | `POST /api/v1/brain/disputes/{id}/resolve` | `{fact_id, outcome: upheld or dismissed, note?}` | `204` |
 | `GET /api/v1/brain/proposals` | Query: `limit` | `200` with the open proposals |

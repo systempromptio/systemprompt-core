@@ -1,7 +1,8 @@
 use chrono::{Duration, Utc};
 use systemprompt_brain::BrainError;
+use systemprompt_brain::repository::WorkingSetRepository;
 use systemprompt_brain::service::{DisputeOutcome, DisputeResolution};
-use systemprompt_models::brain::FactStatus;
+use systemprompt_models::brain::{FactScope, FactStatus, RevisionChange};
 
 use crate::events::{Landed, price};
 use crate::harness::Harness;
@@ -207,5 +208,86 @@ async fn a_confirm_waiting_on_a_dispute_in_flight_is_refused_once_it_lands() {
         "conflict: {refused:?}"
     );
     assert_eq!(h.fact(&fact.id).await.status, FactStatus::Disputed);
+    h.finish().await;
+}
+
+fn own_key(scope: &FactScope) -> String {
+    scope.key().map_or_else(
+        || "org".to_owned(),
+        |key| format!("{}:{key}", scope.level().as_str()),
+    )
+}
+
+#[tokio::test]
+async fn a_rescope_moves_the_fact_between_working_sets_and_records_one_revision() {
+    let h = Harness::new("brain_lifecycle_rescope").await;
+    let (owner, fact) = captured(&h, "acme").await;
+    let stranger = h.user("stranger", &[]).await;
+    let target = FactScope::Project("team".to_owned());
+    assert_ne!(fact.scope, target);
+
+    let refused = h
+        .service
+        .rescope(&Harness::caller(&stranger, &[]), &fact.id, target.clone())
+        .await;
+    assert!(
+        matches!(
+            refused,
+            Err(BrainError::Forbidden { .. } | BrainError::NotFound(_))
+        ),
+        "{refused:?}"
+    );
+    let unprivileged = h
+        .service
+        .rescope(&Harness::caller(&owner, &[]), &fact.id, target.clone())
+        .await;
+    assert!(
+        matches!(unprivileged, Err(BrainError::Forbidden { .. })),
+        "the owner may not enter a project fact without the role: {unprivileged:?}"
+    );
+    assert_eq!(h.fact(&fact.id).await.scope, fact.scope, "nothing moved");
+
+    let governor = Harness::caller(&owner, &["admin"]);
+    let revision = h
+        .service
+        .rescope(&governor, &fact.id, target.clone())
+        .await
+        .expect("rescope");
+    assert_eq!(revision.change, RevisionChange::Rescoped);
+    assert_eq!(revision.revision, fact.revision + 1);
+    assert_eq!(revision.actor.as_ref(), Some(&owner));
+    let moved = h.fact(&fact.id).await;
+    assert_eq!(moved.scope, target);
+    assert_eq!(moved.status, fact.status);
+    assert_eq!(moved.statement, fact.statement);
+    assert_eq!(
+        moved.source, fact.source,
+        "the source check reads the same source"
+    );
+    let keys = WorkingSetRepository::keys_for(&h.pg, &fact.id)
+        .await
+        .expect("keys");
+    assert!(keys.contains(&"project:team".to_owned()), "{keys:?}");
+    let before = own_key(&fact.scope);
+    if before != "org" {
+        assert!(
+            !keys.contains(&before),
+            "the old scope still holds it: {keys:?}"
+        );
+    }
+
+    let again = h.service.rescope(&governor, &fact.id, target).await;
+    assert!(
+        matches!(again, Err(BrainError::Conflict { .. })),
+        "{again:?}"
+    );
+    let keyless = h
+        .service
+        .rescope(&governor, &fact.id, FactScope::Group(" ".to_owned()))
+        .await;
+    assert!(
+        matches!(keyless, Err(BrainError::Conflict { .. })),
+        "{keyless:?}"
+    );
     h.finish().await;
 }

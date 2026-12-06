@@ -54,6 +54,7 @@ POST	/api/v1/brain/facts/{id}/erase	user	User	brain/Brain	Default	ContentAndMisc
 PATCH	/api/v1/brain/facts/{id}/fields	user	User	brain/Brain	Default	ContentAndMisc	brain-http	-
 POST	/api/v1/brain/facts/{id}/pin	user	User	brain/Brain	Default	ContentAndMisc	brain-http	-
 POST	/api/v1/brain/facts/{id}/retract	user	User	brain/Brain	Default	ContentAndMisc	brain-http	-
+POST	/api/v1/brain/facts/{id}/scope	user	User	brain/Brain	Default	ContentAndMisc	brain-http	-
 GET	/api/v1/brain/facts/{id}/timeline	user	User	brain/Brain	Default	ContentAndMisc	brain-http	-
 POST	/api/v1/brain/facts/{id}/unpin	user	User	brain/Brain	Default	ContentAndMisc	brain-http	-
 GET	/api/v1/brain/facts/{id}/why	user	User	brain/Brain	Default	ContentAndMisc	brain-http	-

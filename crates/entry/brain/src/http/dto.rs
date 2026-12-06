@@ -90,6 +90,12 @@ pub struct DisputeCreated {
     pub dispute_id: BrainDisputeId,
 }
 
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct ScopeBody {
+    pub(super) scope: systemprompt_models::brain::FactScope,
+}
+
 #[derive(Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct RetractBody {

@@ -2,18 +2,28 @@
 //!
 //! Confirm (refused while a dispute is open, which only resolving the dispute
 //! ends), retract (retired, kept, never recalled), erase (deleted with a
-//! tombstone so it is never extracted again), pin, unpin and field edits. A
-//! field edit re-renders the statement from the kind's template and is refused
-//! when it would change the fact's identity.
+//! tombstone so it is never extracted again), pin, unpin, field edits and
+//! rescope. A field edit re-renders the statement from the kind's template
+//! and is refused when it would change the fact's identity.
+//!
+//! A rescope moves a fact to another audience (a user's, a project's, a
+//! group's or the organisation's) and changes nothing else: the caller
+//! must be able to govern the fact where it is and to enter a fact of its
+//! kind where it goes, so only its owner moves a personal fact and only
+//! to a scope they may write, and a shared fact becomes personal only to
+//! the caller. The move is one `rescoped` revision and one working-set
+//! rewrite in one transaction. The source check is untouched: a fact
+//! drawn from a document stays withheld from a reader who cannot read
+//! that document, whatever scope it is moved to.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 use chrono::{Duration, Utc};
 use systemprompt_identifiers::BrainFactId;
-use systemprompt_models::brain::{FactRevision, FactStatus, render_statement};
+use systemprompt_models::brain::{FactRevision, FactScope, FactStatus, render_statement};
 
-use super::{BrainCaller, BrainService};
+use super::{BrainCaller, BrainService, authority};
 use crate::defaults::SchemaValidator;
 use crate::error::{BrainError, BrainResult};
 use crate::models::{FactChange, merge_fields};
@@ -103,6 +113,30 @@ impl BrainService {
                 fields,
                 actor,
             })
+        })
+        .await
+    }
+
+    pub async fn rescope(
+        &self,
+        caller: &BrainCaller,
+        id: &BrainFactId,
+        scope: FactScope,
+    ) -> BrainResult<FactRevision> {
+        let actor = caller.user_id.clone();
+        self.govern(caller, id, |fact, declared| {
+            if scope.key().is_some_and(|key| key.trim().is_empty()) {
+                return Err(BrainError::Conflict {
+                    reason: "a user, project or group scope needs a key".to_owned(),
+                });
+            }
+            if fact.scope == scope {
+                return Err(BrainError::Conflict {
+                    reason: "the fact is already at that scope".to_owned(),
+                });
+            }
+            authority::may_enter(caller, &scope, &fact.kind, &declared.workflows)?;
+            Ok(FactChange::Rescoped { scope, actor })
         })
         .await
     }

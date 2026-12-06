@@ -7,7 +7,10 @@
 //! ([`Reindex::Deferred`]), in which case it reindexes the id itself. A
 //! change to a status that holds no alias (stale, superseded, retired)
 //! releases the fact's aliases to the newest live contributor on the
-//! same connection, deferred or not.
+//! same connection, deferred or not. A `Rescoped` change moves the fact's
+//! scope columns and rewrites its working-set rows there, so the fact
+//! leaves its old audience's candidates and joins the new one's in the
+//! transaction that records the revision.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -16,11 +19,12 @@ use chrono::{DateTime, Utc};
 use sqlx::PgConnection;
 use sqlx::types::Json;
 use systemprompt_identifiers::{BrainFactId, DocumentCommentId, DocumentId, DocumentRevisionId};
-use systemprompt_models::brain::{FactRevision, FactSource, statement_hash};
+use systemprompt_models::brain::{FactRevision, FactScope, FactSource, statement_hash};
 use systemprompt_traits::RepositoryError;
 
 use super::FactRepository;
 use super::revisions::FactRevisionRepository;
+use super::working_set::WorkingSetRepository;
 use crate::index::{Reindex, holds_aliases, reindex_fact, release_alias_owners};
 use crate::models::{FactChange, FieldMap, NewRevision, decode_status};
 
@@ -129,10 +133,7 @@ impl FactRepository {
             _ => None,
         };
         let columns = source.as_ref().map(SourceColumns::of);
-        let confirmed_by = match &change {
-            FactChange::Confirmed { by, .. } => Some(by.as_str()),
-            _ => None,
-        };
+        let confirmed_by = confirmed_by(&change);
         let row = sqlx::query!(
             r#"UPDATE brain_facts SET
                    status = COALESCE($2, status),
@@ -153,6 +154,8 @@ impl FactRepository {
                    review_notified_at = CASE WHEN $17 THEN now()
                                              WHEN $15::text IS NOT NULL THEN NULL
                                              ELSE review_notified_at END,
+                   scope_level = COALESCE($18, scope_level),
+                   scope_key = CASE WHEN $18::text IS NULL THEN scope_key ELSE $19 END,
                    revision = revision + 1,
                    updated_at = clock_timestamp()
                WHERE id = $1
@@ -174,6 +177,8 @@ impl FactRepository {
             confirmed_by,
             change.new_pinned(),
             matches!(change, FactChange::ReviewDue),
+            change.new_scope().map(|scope| scope.level().as_str()),
+            change.new_scope().and_then(FactScope::key),
         )
         .fetch_optional(&mut *conn)
         .await?
@@ -204,6 +209,9 @@ impl FactRepository {
         if reindex == Reindex::Now && reindexes(change) {
             reindex_fact(&mut *conn, id).await?;
         }
+        if change.new_scope().is_some() {
+            WorkingSetRepository::refresh(&mut *conn, id).await?;
+        }
         if change
             .new_status()
             .is_some_and(|status| !holds_aliases(status))
@@ -211,6 +219,13 @@ impl FactRepository {
             release_alias_owners(conn, std::slice::from_ref(id)).await?;
         }
         Ok(())
+    }
+}
+
+fn confirmed_by(change: &FactChange) -> Option<&str> {
+    match change {
+        FactChange::Confirmed { by, .. } => Some(by.as_str()),
+        _ => None,
     }
 }
 

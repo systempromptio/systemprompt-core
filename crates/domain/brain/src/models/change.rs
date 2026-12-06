@@ -6,11 +6,13 @@
 
 use chrono::{DateTime, Utc};
 use systemprompt_identifiers::{BrainFactId, TopicId, UserId};
-use systemprompt_models::brain::{FactSource, FactStatus, RevisionChange};
+use systemprompt_models::brain::{FactScope, FactSource, FactStatus, RevisionChange};
 
-/// One change to a fact. Revisions carry a new statement, fields and
-/// source; the lifecycle changes move status, confirmation, pin or review
-/// state.
+/// One change to a fact.
+///
+/// Revisions carry a new statement, fields and source; the lifecycle
+/// changes move status, confirmation, pin or review state; a rescope moves
+/// the fact to another audience and nothing else.
 #[derive(Debug, Clone, PartialEq)]
 pub enum FactChange {
     Revised {
@@ -60,6 +62,10 @@ pub enum FactChange {
     },
     ReviewDue,
     Expired,
+    Rescoped {
+        scope: FactScope,
+        actor: UserId,
+    },
 }
 
 impl FactChange {
@@ -79,6 +85,7 @@ impl FactChange {
             Self::Unpinned { .. } => RevisionChange::Unpinned,
             Self::ReviewDue => RevisionChange::ReviewDue,
             Self::Expired => RevisionChange::Expired,
+            Self::Rescoped { .. } => RevisionChange::Rescoped,
         }
     }
 
@@ -95,6 +102,7 @@ impl FactChange {
             | Self::FieldsEdited { .. }
             | Self::Pinned { .. }
             | Self::Unpinned { .. }
+            | Self::Rescoped { .. }
             | Self::ReviewDue => None,
         }
     }
@@ -104,6 +112,14 @@ impl FactChange {
         match self {
             Self::Pinned { .. } => Some(true),
             Self::Unpinned { .. } => Some(false),
+            _ => None,
+        }
+    }
+
+    #[must_use]
+    pub const fn new_scope(&self) -> Option<&FactScope> {
+        match self {
+            Self::Rescoped { scope, .. } => Some(scope),
             _ => None,
         }
     }
@@ -119,7 +135,8 @@ impl FactChange {
             | Self::DisputeResolved { actor, .. }
             | Self::Retracted { actor }
             | Self::Pinned { actor }
-            | Self::Unpinned { actor } => Some(actor),
+            | Self::Unpinned { actor }
+            | Self::Rescoped { actor, .. } => Some(actor),
             Self::Confirmed { by, .. } => Some(by),
             Self::Staled | Self::ReviewDue | Self::Expired => None,
         }

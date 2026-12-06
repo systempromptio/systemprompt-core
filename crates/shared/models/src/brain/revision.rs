@@ -28,6 +28,7 @@ pub enum RevisionChange {
     Unpinned,
     ReviewDue,
     Expired,
+    Rescoped,
 }
 
 impl RevisionChange {
@@ -48,6 +49,7 @@ impl RevisionChange {
             Self::Unpinned => "unpinned",
             Self::ReviewDue => "review_due",
             Self::Expired => "expired",
+            Self::Rescoped => "rescoped",
         }
     }
 }

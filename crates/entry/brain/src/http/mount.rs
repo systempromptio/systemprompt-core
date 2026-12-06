@@ -59,6 +59,7 @@ pub fn user_routes() -> RouteSet {
         .route(Method::POST, "/facts/{id}/erase", lifecycle::erase, USER)
         .route(Method::POST, "/facts/{id}/pin", lifecycle::pin, USER)
         .route(Method::POST, "/facts/{id}/unpin", lifecycle::unpin, USER)
+        .route(Method::POST, "/facts/{id}/scope", lifecycle::rescope, USER)
         .route(
             Method::PATCH,
             "/facts/{id}/fields",
