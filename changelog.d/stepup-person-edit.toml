@@ -1,0 +1,4 @@
+[[crate]]
+name = "systemprompt-mobile"
+section = "Breaking"
+text = "`PersonEditAnswer` gains `step_up: PersonEditStepUp?` (`PersonEditStepUp { max_age_secs: UInt64? }`), set when the instance refused the edit until the person signs in again; the person session stays held. Regenerate the Swift and Kotlin bindings, read `step_up` before treating a `401` as an ended session, and offer the browser sign-in again; `has_person_session()` stays true."

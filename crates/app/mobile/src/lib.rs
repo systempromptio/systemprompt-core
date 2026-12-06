@@ -113,7 +113,7 @@ pub use diagnostics::{Diagnostics, diagnostics};
 pub use documents::{
     CommentSettleFault, DocumentList, DocumentListListener, DocumentListSnapshot, DocumentListener,
     DocumentScope, DocumentSnapshot, DocumentView, Documents, PersonEdit, PersonEditAnswer,
-    RestoredRevision, UploadProgressListener,
+    PersonEditStepUp, RestoredRevision, UploadProgressListener,
 };
 pub use error::{Limit, MobileError, SignInRefusal};
 pub use features::{
