@@ -62,6 +62,10 @@ pub enum ApiBase {
     ConsumerDevices,
     Sync,
     GatewayPublic,
+    LivePages,
+    Mcp,
+    AdminServices,
+    AdminCli,
     Extension(&'static str),
 }
 
@@ -112,6 +116,10 @@ impl BasePath {
                 ApiBase::ConsumerDevices => ApiPaths::CONSUMER_DEVICES,
                 ApiBase::Sync => ApiPaths::SYNC_BASE,
                 ApiBase::GatewayPublic => ApiPaths::GATEWAY_PUBLIC_BASE,
+                ApiBase::LivePages => ApiPaths::DOCUMENT_LIVE_PAGES,
+                ApiBase::Mcp => ApiPaths::MCP_BASE,
+                ApiBase::AdminServices => ApiPaths::ADMIN_SERVICES,
+                ApiBase::AdminCli => ApiPaths::ADMIN_CLI,
                 ApiBase::Extension(path) => path,
             },
             Self::Web(WebBase::TrackEngagement) => ApiPaths::TRACK_ENGAGEMENT,

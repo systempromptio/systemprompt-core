@@ -1,8 +1,11 @@
 //! The primitives each `ProtectionLayer` is applied with.
 //!
 //! They are the site-auth gate over the static pages, the refusal of
-//! file-managed client writes, the session cookie's same-origin scope and the
-//! managed consumer's origin guard.
+//! file-managed client writes, the session cookie's same-origin scope, the
+//! managed consumer's origin guard and the gateway role gate. The role gate
+//! reads an API key's purpose only from the lookup provided by the member the
+//! reservation table names as holder of the gateway root prefix; without it, a
+//! request presenting an API key outside its role's routes is refused.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -12,19 +15,24 @@ use axum::http::{HeaderValue, StatusCode, header};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 use std::sync::Arc;
+use systemprompt_extension::router::DynGatewayKeyPurposes;
 use systemprompt_extension::{SiteAuthConfig, SlotError};
 use systemprompt_manifest::Config;
 use systemprompt_models::ApiError;
 use systemprompt_models::auth::DynRequestAuthenticator;
 use systemprompt_oauth_issuance::IDENTITY_PLANE;
+use systemprompt_provider_contracts::DependencyProvider;
 use systemprompt_runtime::{AppContext, config_plane_set};
 use systemprompt_security::http::cookie_scope_refusal;
 
 use crate::error::ApiHttpError;
+use crate::services::middleware::RoleGatewayGate;
 use crate::services::middleware::site_auth::{SiteAuthSession, site_auth_gate};
 use systemprompt_security::http::SessionCookie;
 
 const CLIENTS_PATH: &str = "/clients";
+
+const GATEWAY_ROOT_PREFIX: &str = "/";
 
 /// The site-auth gate an extension's [`SiteAuthConfig`] installs over the
 /// static pages.
@@ -187,6 +195,7 @@ pub struct ProtectionGuards {
     pub site_auth: Option<SiteAuthGuard>,
     pub client_writes: Option<ClientWritesGuard>,
     pub consumer_origin: Option<ConsumerOriginGuard>,
+    pub gateway_role: Option<RoleGatewayGate>,
 }
 
 impl std::fmt::Debug for ProtectionGuards {
@@ -195,6 +204,7 @@ impl std::fmt::Debug for ProtectionGuards {
             .field("site_auth", &self.site_auth)
             .field("client_writes", &self.client_writes)
             .field("consumer_origin", &self.consumer_origin)
+            .field("gateway_role", &self.gateway_role)
             .finish()
     }
 }
@@ -215,6 +225,28 @@ impl ProtectionGuards {
             consumer_origin: Some(ConsumerOriginGuard::for_external_url(
                 &config.api_external_url,
             )),
+            gateway_role: gateway_role(ctx),
         })
     }
+}
+
+fn gateway_role(ctx: &AppContext) -> Option<RoleGatewayGate> {
+    let state = ctx.kernel().state();
+    let authenticator = Arc::clone(state.get::<DynRequestAuthenticator>().ok()?);
+    let holder = ctx
+        .admitted()
+        .reservations()
+        .gateway_prefix_owner(GATEWAY_ROOT_PREFIX);
+    let held = matches!(
+        state.provider_of::<DynGatewayKeyPurposes>(),
+        Some(DependencyProvider::Extension(id)) if Some(id.as_str()) == holder
+    );
+    let key_purposes = state
+        .find::<DynGatewayKeyPurposes>()
+        .filter(|_| held)
+        .cloned();
+    Some(RoleGatewayGate {
+        authenticator,
+        key_purposes,
+    })
 }

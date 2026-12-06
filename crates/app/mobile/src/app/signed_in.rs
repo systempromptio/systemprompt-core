@@ -6,7 +6,8 @@
 //! machines' shared lifecycle, which every feature machine built from the
 //! session watches. The person's UI session, taken once from the session
 //! machine when it is established, is held here and never in the context the
-//! feature surfaces are built from; no exported call hands out its token.
+//! feature surfaces are built from; no exported call hands out its token, and
+//! the person's document edits reach it only through `PersonHold::call`.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -47,6 +48,11 @@ impl SignedIn {
             Some(person) if person.is_held() => PersonSessionState::Held,
             Some(_) => PersonSessionState::Ended,
         }
+    }
+
+    #[cfg(feature = "documents")]
+    pub(crate) fn person(&self) -> Option<PersonHold> {
+        self.person.clone()
     }
 
     pub(crate) const fn session(&self) -> &SessionMachine {

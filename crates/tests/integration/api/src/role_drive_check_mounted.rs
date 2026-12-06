@@ -3,9 +3,10 @@
 //! The role's purpose-bound bearer reaches `POST /held-writes/check` through
 //! the authorization gate by its own allowlist entry (the same bearer is
 //! refused on `/import`). An allowed rename answers `204`; a trash the agent
-//! policy refuses answers the refusal the real `DELETE` gets and records what
-//! that `DELETE` records; another user's document answers the real `PATCH`'s
-//! not-found. No approval request is opened and the document is unchanged.
+//! policy refuses answers the refusal the real `DELETE` gets and records
+//! nothing, while that `DELETE` records one hard-rule decision; another
+//! user's document answers the real `PATCH`'s not-found. No approval request is
+//! opened and the document is unchanged.
 
 use anyhow::Result;
 use axum::http::{Method, StatusCode};
@@ -113,9 +114,9 @@ async fn a_role_checks_held_writes_through_the_mounted_gate() -> Result<()> {
     let written = send_write(&mounted, &role, trash, Some(&unknown)).await?;
     assert_same(&checked, &written);
     assert_eq!(
-        by_check,
         decisions(&pool, &user).await? - mid,
-        "the check records as the write does"
+        by_check + 1,
+        "the refused write records one hard-rule decision the check does not"
     );
 
     let stranger = seed_bridge_credential(&pool, "role-mounted-check-stranger").await?;

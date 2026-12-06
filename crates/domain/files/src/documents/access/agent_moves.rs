@@ -9,16 +9,20 @@
 //! the target as an override, so a move never launders a cap. A copy carries
 //! its source's cap the same way, and an agent copying out of a capped
 //! document needs `copy_out`; the policy's `on_copy` then sees the copy.
+//! A move the policy refuses is recorded as a hard-rule refusal when the
+//! caller asks for [`RefusalAudit::Record`]; a probe passes `Skip`.
 //!
 //! [`AgentAccessPolicy::on_move`]: crate::documents::agents::AgentAccessPolicy::on_move
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use systemprompt_identifiers::{DocumentFolderId, DocumentId};
+use systemprompt_identifiers::{DocumentFolderId, DocumentId, TraceId};
 use systemprompt_models::auth::AuthenticatedUser;
+use systemprompt_models::documents::DocumentAction;
 
 use super::agent::{document_context, folder_context};
+use super::refusals::{RefusalAudit, RefusedAt};
 use super::service::DocumentAccessService;
 use crate::documents::agents::{
     AgentActor, AgentCap, AgentCapability, AgentChannel, AgentRefusal, DocumentContext, MoveActor,
@@ -94,7 +98,7 @@ impl DocumentAccessService {
         &self,
         who: &AuthenticatedUser,
         target: MoveTarget<'_>,
-        to: Option<&DocumentFolderId>,
+        (to, audit): (Option<&DocumentFolderId>, RefusalAudit<'_>),
     ) -> Result<Option<AgentCap>, DocumentsError> {
         let judge = self
             .actor()
@@ -111,12 +115,20 @@ impl DocumentAccessService {
             agent: self.actor().as_agent().cloned(),
             reason: None,
         };
-        self.agents
-            .on_move(&source, &to_chain, &mover)
-            .await
-            .map_err(|refused| AgentRefusal::MoveRefused {
+        if let Err(refused) = self.agents.on_move(&source, &to_chain, &mover).await {
+            let refused = AgentRefusal::MoveRefused {
                 reason: refused.reason,
-            })?;
+            }
+            .into();
+            let at = RefusedAt {
+                document: source.document_id.as_ref(),
+                nearest: source.folders.first(),
+                ancestors: source.folders.get(1..).unwrap_or_default(),
+                action: DocumentAction::Own,
+                operation: "move",
+            };
+            return Err(self.audited_refusal(who, refused, at, audit).await);
+        }
         let mut landed = Self::context_at(who, target, to_chain);
         let after = self.strictest_of(&mut landed, &judge).await?;
         Ok((after > before).then_some(before))
@@ -155,6 +167,7 @@ impl DocumentAccessService {
         &self,
         who: &AuthenticatedUser,
         source: &Document,
+        trace: &TraceId,
     ) -> Result<Option<AgentCap>, DocumentsError> {
         let carried = self
             .strictest_cap(who, MoveTarget::Document(source))
@@ -162,8 +175,13 @@ impl DocumentAccessService {
         if carried >= AgentCap::Edit {
             return Ok(None);
         }
-        self.require_agent_capability(who, source, AgentCapability::CopyOut)
-            .await?;
+        self.require_agent_capability(
+            who,
+            source,
+            (AgentCapability::CopyOut, DocumentAction::View),
+            trace,
+        )
+        .await?;
         Ok(Some(carried))
     }
 }

@@ -7,10 +7,11 @@
 //!
 //! A user-scoped fact is its owner's; a project fact needs the principal's
 //! project; a group fact needs membership the injected audience resolvers
-//! confirm; an org fact is everyone's. A topic audience widens a project,
-//! group or org fact and never bypasses the source check; it never widens
-//! a user-scoped fact, which stays its owner's whatever its topics (the
-//! working-set projection applies the same rule in SQL). A person-subject fact
+//! confirm; an org fact is everyone's. A topic audience widens a group or
+//! org fact and never bypasses the source check; it never widens a user- or
+//! project-scoped fact, which stays its owner's or its project members'
+//! whatever its topics, an audience of everyone included (the working-set
+//! projection applies the same rule in SQL). A person-subject fact
 //! under an aggregate-only topic is shown only to that person. A source with a
 //! visibility subject goes through [`SourceAccess`] under a timeout:
 //! `Hidden`, an error or a timeout withholds it as `Source`, `AgentCapped`
@@ -274,7 +275,7 @@ impl Visibility {
 
 #[must_use]
 pub const fn topic_widens(scope: &FactScope) -> bool {
-    !matches!(scope, FactScope::User(_))
+    matches!(scope, FactScope::Group(_) | FactScope::Org)
 }
 
 fn group_subject(key: &str) -> AudienceSubject {

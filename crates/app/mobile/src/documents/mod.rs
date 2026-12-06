@@ -7,7 +7,8 @@
 //! The list shows one [`DocumentScope`] at a time. [`Documents`] also manages
 //! the Drive (`manage`), shares a document (`sharing`) and reads its content
 //! for a viewer (`content`): each of those calls answers once, with what the
-//! instance recorded.
+//! instance recorded. The edits a phone sends as the person (`person`) go
+//! through the held UI session instead of the device's credential.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -16,10 +17,12 @@ mod content;
 mod manage;
 mod model;
 mod model_sharing;
+mod person;
 mod scope;
 mod sharing;
 
 pub use content::RestoredRevision;
+pub use person::{PersonEdit, PersonEditAnswer};
 pub use scope::DocumentScope;
 
 use std::sync::Arc;

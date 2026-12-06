@@ -1,0 +1,9 @@
+[root]
+section = "Changed"
+area = "Document agent access"
+text = "A document write refused by a hard rule of the agent access policy (a capability the policy does not allow, such as trash, share or copy-out, or a move its `on_move` refuses, including on a member folder of a recursive folder delete) records one deny decision in `governance_decisions` under policy `agent_hard_rule`, carrying the actor and agent, the document and folder chain, the rule, the refused operation and the trace id, never document content. An agent's refused creation or revocation of a public link or invite, or claim of an invite, is recorded the same way as the `share` rule. The ask-time held-write check and a refused listing record nothing for such a refusal. A refusal whose record cannot be written stays refused and answers with the store error."
+
+[[crate]]
+name = "systemprompt-files"
+section = "Changed"
+text = "Agent hard-rule refusals on the write path are recorded through `DbAuditSink::try_record`; `check_drive_write` answers an agent refusal from its probe alone."

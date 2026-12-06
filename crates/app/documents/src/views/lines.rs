@@ -70,7 +70,7 @@ pub fn structured_line(node: &ProjectionNode, slide: usize) -> String {
         NodeKind::Slide => format!("## slide {slide}: {text}"),
         _ => text.to_owned(),
     };
-    format!("{}:{}| {shown}", node.id.as_str(), node.hash8)
+    format!("{}:{}| {shown}", node.shown_id(), node.hash8)
 }
 
 pub(crate) fn structured(
@@ -168,9 +168,9 @@ fn range_lines(projection: &Projection, range: &NodeRange) -> Result<Vec<String>
     let mut inside = false;
     let mut done = false;
     Ok(structured(projection, |node| {
-        inside |= node.id == range.from_node;
+        inside |= node.answers_to(&range.from_node);
         let keep = inside && !done;
-        done |= inside && node.id == range.to_node;
+        done |= inside && node.answers_to(&range.to_node);
         keep
     }))
 }

@@ -20,7 +20,11 @@
 //! limit is resolved when the set is mounted, from the set's own state, and the
 //! declaration carries its name rather than a number. A step-up is selected
 //! per route: the kernel applies the RFC 9470 recent sign-in check innermost on
-//! that route, with the window the word names read from the profile.
+//! that route, with the window the word names read from the profile. A subject
+//! rate names the per-subject budget a set's handlers charge once they have
+//! verified the credential they key it by; the kernel builds the limiter. A
+//! gateway-operations condition withholds the set while no member provides the
+//! gateway operations.
 //!
 //! The labels are the cells the route-table projection prints.
 //!
@@ -28,7 +32,7 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use crate::authz::{AuthzPolicy, HandlerVerifier};
-use crate::protection::ContextKind;
+use crate::protection::{ContextKind, RateBudget};
 
 /// A two-tier gate: a request presenting `verifier`'s token is admitted by
 /// the outer handler-verified protection, and every other request meets the
@@ -95,6 +99,7 @@ pub enum RouteCondition {
     McpProxyBackends,
     Feature(BuildFeature),
     Provided(ProvidedValue),
+    GatewayOperations,
 }
 
 impl RouteCondition {
@@ -107,6 +112,7 @@ impl RouteCondition {
             Self::Feature(BuildFeature::Otel) => "feature:otel",
             Self::Provided(ProvidedValue::LivePages) => "provided:live-pages",
             Self::Provided(ProvidedValue::ConsumerCatalog) => "provided:consumer-catalog",
+            Self::GatewayOperations => "gateway-operations",
         }
     }
 }
@@ -117,6 +123,7 @@ pub enum NamedBodyLimit {
     DocumentContent,
     UploadPart,
     DriveUpload,
+    LivePage,
 }
 
 impl NamedBodyLimit {
@@ -126,6 +133,34 @@ impl NamedBodyLimit {
             Self::DocumentContent => "DocumentsState::max_body_bytes",
             Self::UploadPart => "uploads.part_size_bytes+PART_BODY_SLACK(64KiB)",
             Self::DriveUpload => "documents::body_limit(max_upload_bytes+64KiB)",
+            Self::LivePage => "live_pages::MAX_BODY_BYTES(4MiB)",
+        }
+    }
+}
+
+/// The per-subject budget a set's handlers charge after verifying their own
+/// credential.
+///
+/// The API mount builds one limiter per set from the profile rate the word
+/// names and hands it to every route of the set as a `SubjectChargeHandle`
+/// request extension.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum SubjectRate {
+    Content,
+}
+
+impl SubjectRate {
+    #[must_use]
+    pub const fn budget(self) -> RateBudget {
+        match self {
+            Self::Content => RateBudget::Content,
+        }
+    }
+
+    #[must_use]
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::Content => "subject_throttle(content_per_second)",
         }
     }
 }

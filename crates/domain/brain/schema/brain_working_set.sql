@@ -10,7 +10,7 @@ CREATE INDEX IF NOT EXISTS brain_working_set_scope_idx
 CREATE INDEX IF NOT EXISTS brain_working_set_fact_idx
     ON brain_working_set (fact_id, scope_key);
 
--- The user-scope rule, in one place for SQL: `brain_scope_widens` is the
+-- The scope-widening rule, in one place for SQL: `brain_scope_widens` is the
 -- SQL half of `recall::visible::topic_widens`, and `brain_own_scope_key` the
 -- key a fact is reachable through by its own scope. The working-set writers
 -- (`brain_fact_scope_keys`) and the read-side admission view
@@ -26,7 +26,7 @@ $$;
 CREATE OR REPLACE FUNCTION brain_scope_widens(p_scope_level TEXT)
 RETURNS BOOLEAN
 LANGUAGE sql IMMUTABLE AS $$
-    SELECT p_scope_level <> 'user'
+    SELECT p_scope_level IN ('group', 'org')
 $$;
 
 CREATE OR REPLACE FUNCTION brain_fact_scope_keys(

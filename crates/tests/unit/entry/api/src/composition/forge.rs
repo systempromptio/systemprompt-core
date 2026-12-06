@@ -1,14 +1,17 @@
 //! Forged admission handoffs: route sets and gateway routes stamped with any
 //! owner, assembled through the hidden facade constructor.
 
-use systemprompt_extension::admitted::{AdmittedGatewayRoute, AdmittedParts, AdmittedRouteSet};
+use systemprompt_extension::admitted::{
+    AdmittedGatewayRoute, AdmittedMember, AdmittedParts, AdmittedRouteSet,
+};
+use systemprompt_extension::contribute::ContributionSink;
 use systemprompt_extension::reserved::PrivilegedShape;
 use systemprompt_extension::router::{
     Allowance, ApiBase, BasePath, BaseRef, BodyLimit, GatewayPath, RouteLimits, RouteSet, RouteSpec,
 };
 use systemprompt_extension::{
-    Admitted, FromState, HandleId, MissingDependency, RateBudget, RateLimit, Resolved, RouteGroup,
-    StandingTag,
+    Admitted, ExtensionMetadata, FromState, HandleId, MissingDependency, RateBudget, RateLimit,
+    Resolved, RouteGroup, StandingTag,
 };
 use systemprompt_identifiers::ExtensionId;
 
@@ -91,6 +94,31 @@ pub(super) fn forged(
         withheld: Vec::new(),
         members: Vec::new(),
         routes,
+        gateway_routes,
+        site_fallback: None,
+    })
+}
+
+pub(super) fn forged_standing(
+    owner: &'static str,
+    standing: StandingTag,
+    gateway_routes: Vec<AdmittedGatewayRoute>,
+) -> Admitted {
+    Admitted::__from_facade(AdmittedParts {
+        reservations: systemprompt_test_fixtures::reservations(),
+        withheld: Vec::new(),
+        members: vec![AdmittedMember {
+            owner: ExtensionId::new(owner),
+            metadata: ExtensionMetadata {
+                id: owner,
+                name: owner,
+                version: "0.0.1",
+            },
+            standing,
+            sink: ContributionSink::default(),
+            secret_grants: Vec::new(),
+        }],
+        routes: Vec::new(),
         gateway_routes,
         site_fallback: None,
     })

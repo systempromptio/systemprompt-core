@@ -43,7 +43,9 @@ pub use format::{DocumentFormat, UnknownDocumentFormat};
 pub use layout_op::{
     ApplyTheme, CellUpdate, InsertBlock, SetParagraph, SetSection, SetStyle, UpdateTable,
 };
-pub use projection::{NodeKind, Projection, ProjectionNode, content_hash, hash8};
+pub use projection::{
+    NodeKind, Projection, ProjectionNode, UNADDRESSED_ID, UNLABELLED_ATTR, content_hash, hash8,
+};
 pub use rich_op::{
     InsertImage, InsertTable, MarkSpec, RichTarget, SetBlockType, SetMarks, TableDelete,
     TableInsert, TextBlockType,

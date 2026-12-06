@@ -83,7 +83,7 @@ impl Walk<'_> {
             (held, _) => held,
         };
         let key = || plain(node.text.as_deref().unwrap_or_default());
-        if &node.id == self.target {
+        if node.answers_to(self.target) {
             self.found = Some(if let Some(nth) = table {
                 Found::Table(nth)
             } else {

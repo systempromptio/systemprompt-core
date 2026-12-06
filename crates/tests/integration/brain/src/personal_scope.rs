@@ -32,7 +32,7 @@ fn ctx(user: &UserId) -> RequestContext {
     .with_user(person)
 }
 
-pub(crate) async fn mcp_search(h: &Harness, user: &UserId) -> usize {
+pub(crate) async fn mcp_search(h: &Harness, user: &UserId, project: Option<&str>) -> usize {
     let tools = BrainMcpTools::from_parts(
         Arc::new(h.service.clone()),
         Arc::new(h.recall()),
@@ -41,7 +41,7 @@ pub(crate) async fn mcp_search(h: &Harness, user: &UserId) -> usize {
     .expect("enabled");
     let (out, _) = SearchHandler { tools: &tools }
         .handle(
-            serde_json::from_value(json!({"query": "acme"})).expect("input"),
+            serde_json::from_value(json!({"query": "acme", "project": project})).expect("input"),
             &ctx(user),
             &McpExecutionId::generate(),
         )
@@ -117,7 +117,7 @@ async fn a_self_confirmed_personal_fact_under_an_everyone_topic_reaches_only_its
             .await
             .is_err()
     );
-    assert_eq!(mcp_search(&h, &owner).await, 1);
-    assert_eq!(mcp_search(&h, &other).await, 0);
+    assert_eq!(mcp_search(&h, &owner, None).await, 1);
+    assert_eq!(mcp_search(&h, &other, None).await, 0);
     h.finish().await;
 }

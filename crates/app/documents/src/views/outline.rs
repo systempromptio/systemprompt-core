@@ -158,9 +158,9 @@ pub fn proposal_changes(base: &Projection, proposed: &Projection) -> Vec<Proposa
     };
     let touched = found.items.iter().filter_map(|item| match item {
         ChangeItem::Node(node) => {
-            let before = base.find(&node.id);
+            let before = base.find(&node.id).filter(|_| !node.is_unlabelled());
             Some(ProposalChange {
-                node: node.id.clone(),
+                node: DocumentNodeId::new(node.shown_id()),
                 kind: if before.is_some() {
                     ProposalChangeKind::Changed
                 } else {

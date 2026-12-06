@@ -3,6 +3,8 @@
 //! Creating, listing and revoking a link needs `share` on the document,
 //! exactly as a grant does, and is refused to every agent whatever its cap:
 //! only a person hands a document to someone the instance does not know.
+//! An agent's refused create or revoke is recorded as the `share` hard rule
+//! (see `access::refusals`); a refused listing records nothing.
 //! The `files.documents.externalSharing` policy must allow the channel, the
 //! document's format and every folder above it, both when the link is made
 //! and on every open.
@@ -25,7 +27,7 @@ use systemprompt_models::auth::AuthenticatedUser;
 
 use super::DocumentService;
 use crate::config::ExternalChannel;
-use crate::documents::agents::{AgentCapability, AgentRefusal};
+use crate::documents::access::RefusalAudit;
 use crate::documents::error::DocumentsError;
 use crate::documents::models::{Document, GrantActor, GrantTarget, NewPublicLink, PublicLink};
 
@@ -65,16 +67,6 @@ pub(super) fn well_formed_token(token: &str) -> bool {
 }
 
 impl DocumentService {
-    pub(super) fn refuse_agent_external(&self) -> Result<(), DocumentsError> {
-        self.access.actor().as_agent().map_or(Ok(()), |agent| {
-            Err(AgentRefusal::HardRule {
-                agent: agent.name.clone(),
-                capability: AgentCapability::Share,
-            }
-            .into())
-        })
-    }
-
     pub(super) async fn external_allowed(
         &self,
         channel: ExternalChannel,
@@ -105,7 +97,13 @@ impl DocumentService {
         channel: ExternalChannel,
         trace: &TraceId,
     ) -> Result<Document, DocumentsError> {
-        self.refuse_agent_external()?;
+        let operation = match channel {
+            ExternalChannel::PublicLink => "create_public_link",
+            ExternalChannel::Invite => "create_invite",
+        };
+        self.access
+            .refuse_agent_external(who, Some(document), operation, RefusalAudit::Record(trace))
+            .await?;
         let granted = self
             .authorize_share(who, &GrantTarget::Document(document.clone()), trace)
             .await?;
@@ -159,7 +157,9 @@ impl DocumentService {
         document: &DocumentId,
         trace: &TraceId,
     ) -> Result<Vec<PublicLink>, DocumentsError> {
-        self.refuse_agent_external()?;
+        self.access
+            .refuse_agent_external(who, Some(document), "list_public_links", RefusalAudit::Skip)
+            .await?;
         self.authorize_share(who, &GrantTarget::Document(document.clone()), trace)
             .await?;
         Ok(self.repos.public_links.list(document).await?)
@@ -172,7 +172,14 @@ impl DocumentService {
         link: &PublicLinkId,
         trace: &TraceId,
     ) -> Result<(), DocumentsError> {
-        self.refuse_agent_external()?;
+        self.access
+            .refuse_agent_external(
+                who,
+                Some(document),
+                "revoke_public_link",
+                RefusalAudit::Record(trace),
+            )
+            .await?;
         self.authorize_share(who, &GrantTarget::Document(document.clone()), trace)
             .await?;
         let actor = GrantActor {

@@ -75,6 +75,7 @@ impl DocumentSourceContent {
         };
         let nodes: Vec<SourceNode> = projection
             .nodes()
+            .filter(|node| !node.is_unlabelled())
             .filter_map(|node| {
                 node.text.as_ref().map(|text| SourceNode {
                     node_id: node.id.clone(),

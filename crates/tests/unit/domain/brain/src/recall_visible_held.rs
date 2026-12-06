@@ -16,7 +16,7 @@ fn withheld(reason: WithheldReason) -> Verdict {
 
 fn role_topic_fact() -> systemprompt_models::brain::BrainFact {
     with_topic(
-        with_scope(brain_fact(1, "a"), FactScope::Project("apollo".to_owned())),
+        with_scope(brain_fact(1, "a"), FactScope::Group("platform".to_owned())),
         "leads",
     )
 }

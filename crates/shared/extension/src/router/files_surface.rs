@@ -142,6 +142,27 @@ impl IntoResponse for ChargeRefused {
 
 pub type DynSubjectCharge = Arc<dyn SubjectCharge>;
 
+/// The per-subject limiter the API mount hands every route of a set that
+/// selects a [`SubjectRate`](super::SubjectRate), as a request extension.
+///
+/// It holds no limiter when the node's rate limits are disabled. A route of
+/// such a set whose request carries no handle was mounted without the word
+/// and refuses the request rather than run unthrottled.
+#[derive(Debug, Clone)]
+pub struct SubjectChargeHandle(Option<DynSubjectCharge>);
+
+impl SubjectChargeHandle {
+    #[must_use]
+    pub const fn new(charge: Option<DynSubjectCharge>) -> Self {
+        Self(charge)
+    }
+
+    #[must_use]
+    pub const fn charge(&self) -> Option<&DynSubjectCharge> {
+        self.0.as_ref()
+    }
+}
+
 /// The `documents` member's kernel-facing work: the internal link router,
 /// the folder-entity boot step and the discovery block.
 ///

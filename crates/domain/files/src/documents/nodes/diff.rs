@@ -1,5 +1,8 @@
 //! What changed between two id-addressed projections of one document.
 //!
+//! Only labelled nodes are matched by id: an unlabelled node of `head` is
+//! always reported as changed, and one of `since` is never reported gone.
+//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
@@ -38,17 +41,21 @@ pub fn changes<'p>(
 ) -> NodeChanges<'p> {
     let before: HashMap<&DocumentNodeId, &str> = since
         .nodes()
+        .filter(|node| !node.is_unlabelled())
         .map(|node| (&node.id, node.hash8.as_str()))
         .collect();
     let mut items = Vec::new();
     let mut gap = 0;
     let mut present = HashSet::new();
     for node in head.nodes() {
-        present.insert(&node.id);
+        let labelled = !node.is_unlabelled();
+        if labelled {
+            present.insert(&node.id);
+        }
         if !shown(node) {
             continue;
         }
-        if before.get(&node.id) == Some(&node.hash8.as_str()) {
+        if labelled && before.get(&node.id) == Some(&node.hash8.as_str()) {
             gap += 1;
             continue;
         }
@@ -63,7 +70,7 @@ pub fn changes<'p>(
     }
     let gone = since
         .nodes()
-        .filter(|node| shown(node) && !present.contains(&node.id))
+        .filter(|node| shown(node) && !node.is_unlabelled() && !present.contains(&node.id))
         .map(|node| node.id.clone())
         .collect();
     NodeChanges { items, gone }

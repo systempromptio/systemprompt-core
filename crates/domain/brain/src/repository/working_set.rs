@@ -1,9 +1,10 @@
 //! [`WorkingSetRepository`]: the `brain_working_set` projection recall
 //! reads first. One row per fact per scope key it is reachable through:
 //! the fact's own scope (`org`, `user:<id>`, `project:<key>`,
-//! `group:<key>`) and, for every scope but a user's, the audience subjects
-//! of its topics, in the `AudienceSubject` display form with `everyone`
-//! folded into `org`. A user-scoped fact is reachable only by its owner.
+//! `group:<key>`) and, for a group or org fact, the audience subjects of
+//! its topics, in the `AudienceSubject` display form with `everyone`
+//! folded into `org`. A user-scoped fact is reachable only by its owner and
+//! a project-scoped fact only through its project key.
 //! The keys come from the `brain_fact_scope_keys` SQL function, the SQL
 //! half of `recall::visible::topic_widens`.
 //!

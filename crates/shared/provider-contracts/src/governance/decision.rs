@@ -39,8 +39,9 @@ pub enum MatchedBy {
 ///
 /// Variants cover both the user→entity resolver
 /// (`UserDeny`, `RoleDeny`, `NotAssigned`, `UnknownEntity`),
-/// the hook plane (`HookUnavailable`), and the tool-use governance chain
-/// (`SecretLeak`, `ScopeViolation`, `ToolBlocked`, `RateLimitExceeded`). The
+/// the hook plane (`HookUnavailable`), the tool-use governance chain
+/// (`SecretLeak`, `ScopeViolation`, `ToolBlocked`, `RateLimitExceeded`) and an
+/// agent access policy's hard rule on a document write (`AgentHardRule`). The
 /// human-readable `#[error]` strings double as the `reason` column in the
 /// `governance_decisions` audit row.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Error)]
@@ -119,6 +120,21 @@ pub enum DenyReason {
         window: RateLimitWindow,
         retry_after_ms: u64,
     },
+    #[error(
+        "agent hard rule {rule} refused {operation} on {entity}{}",
+        hard_rule_detail(.detail.as_deref())
+    )]
+    AgentHardRule {
+        entity: EntityRef,
+        rule: String,
+        operation: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        detail: Option<String>,
+    },
+}
+
+fn hard_rule_detail(detail: Option<&str>) -> String {
+    detail.map_or_else(String::new, |detail| format!(": {detail}"))
 }
 
 /// Why a governed call was held for a human decision instead of being

@@ -29,7 +29,7 @@ A device-management console configures the app through the platform (Android's a
 
 ## Errors
 
-Every failure is one `MobileError` (the spec's convention); each method's possible variants are documented on its type. `Instances::discover` fails with exactly one of `InvalidAddress`, `CleartextRefused`, `Network`, `CertificateRefused`, `NotFound`, `Refused`, `VersionTooOld` or `Internal`. `SignIn::enter_address` and `restore` fail only with `CleartextRefused` or `Internal`, and report everything else in the sign-in state. A refused pairing or browser code is `SignInFault::CodeExpired`, `CodeRejected` or `RateLimited { retry_after_secs }`, and the sign-in returns to the step the person acts from (`Pairing`, or `Options`) with the fault in its phase. `SessionSnapshot.features` is the `FeatureAdmission` the applied manifest admits (`None` before the first), the value `feature_admission()` returns, so one session listener can drive navigation. `Chat::open` on a session the instance refuses to read fails with `Faulted { fault }`, the typed `FeatureFault` (with the instance's `error_key`). A certificate the platform verifier refuses is `CertificateRefused { refusal: Untrusted | HostnameMismatch | Expired | Other }` (`SignInFault::CertificateRefused` during sign-in), never `Network`; no certificate content is kept.
+Every failure is one `MobileError` (the spec's convention); each method's possible variants are documented on its type. `Instances::discover` fails with exactly one of `InvalidAddress`, `CleartextRefused`, `Network`, `CertificateRefused`, `NotFound`, `Refused`, `VersionTooOld` or `Internal`. `SignIn::enter_address` and `restore` fail only with `CleartextRefused` or `Internal`, and report everything else in the sign-in state. A refused pairing or browser code is `SignInFault::CodeExpired`, `CodeRejected` or `RateLimited { retry_after_secs }`, and the sign-in returns to the step the person acts from (`Pairing`, or `Options`) with the fault in its phase. `SessionSnapshot.features` is the `FeatureAdmission` the applied manifest admits (`None` before the first), the value `feature_admission()` returns, so one session listener can drive navigation. `Chat::open` on a session the instance refuses to read fails with `Faulted { fault }`, the typed `FeatureFault` (with the instance's `error_key`). A certificate the platform verifier refuses is `CertificateRefused { refusal: Untrusted | HostnameMismatch | Expired | Other }` (`SignInFault::CertificateRefused` during sign-in), never `Network`; no certificate content is kept. `App::person_edit` (the `documents` slice) sends a content commit, a proposal accept or reject, a share, a trash or a move as the person, through the held UI session and never the device credential; with no held session it fails with `PersonAbsent` and sends nothing, and the instance's answer comes back as status, media type and body.
 
 ## The surface
 
@@ -55,6 +55,8 @@ pub fn runs(&self) -> Result<Arc<Runs>, MobileError>
 pub fn approvals(&self) -> Result<Arc<Approvals>, MobileError>
 pub fn inbox(&self) -> Result<Arc<Inbox>, MobileError>
 pub fn documents(&self) -> Result<Arc<Documents>, MobileError>
+pub fn has_person_session(&self) -> bool
+pub async fn person_edit(&self, edit: PersonEdit) -> Result<PersonEditAnswer, MobileError>
 pub fn preferences(&self, store: Arc<dyn SettingsStore>) -> Result<Arc<Preferences>, MobileError>
 
 // Instances

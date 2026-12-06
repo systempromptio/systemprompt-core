@@ -71,7 +71,7 @@ async fn search_matches_statement_or_subject_text_and_scope() {
     let (limited, _) = search(json!({"query": "", "limit": 1})).await;
     assert_eq!(limited.facts.len(), 1);
 
-    let (project, _) = search(json!({"query": "", "scope": "project"})).await;
+    let (project, _) = search(json!({"query": "", "scope": "project", "project": PROJECT})).await;
     assert!(
         project
             .facts

@@ -9,6 +9,7 @@ use systemprompt_files::documents::{
     DocumentAccessRepositories, DocumentAccessService, DocumentsError,
 };
 use systemprompt_models::auth::AuthenticatedUser;
+use systemprompt_models::documents::DocumentAction;
 
 use crate::documents_agent_fixture::{FixedPolicy, agent, agent_harness, document};
 use crate::documents_service_fixture::{GroupSource, Harness, RoleDirectory, allow, person};
@@ -20,6 +21,7 @@ fn access(h: &Harness, cap: AgentCap, allows: Vec<AgentCapability>) -> DocumentA
             folders: Arc::clone(&h.repos.folders),
             documents: Arc::clone(&h.repos.documents),
             access_entities: Arc::clone(&h.access_entities),
+            refusals: Arc::clone(&h.refusals),
         },
         allow(),
         Arc::new(GroupSource::new(&[])),
@@ -55,13 +57,24 @@ async fn a_capability_is_checked_only_for_an_agent_and_only_against_the_policy()
     let owner = person("access-cap-owner");
     let doc = owned(&h, &owner).await;
     let strict = access(&h, AgentCap::Edit, Vec::new());
+    let trace = crate::documents_service_fixture::trace();
     strict
-        .require_agent_capability(&owner, &doc, AgentCapability::Share)
+        .require_agent_capability(
+            &owner,
+            &doc,
+            (AgentCapability::Share, DocumentAction::Share),
+            &trace,
+        )
         .await
         .expect("a person is never asked");
     let refused = act_as(
         agent(),
-        strict.require_agent_capability(&owner, &doc, AgentCapability::Share),
+        strict.require_agent_capability(
+            &owner,
+            &doc,
+            (AgentCapability::Share, DocumentAction::Share),
+            &trace,
+        ),
     )
     .await
     .expect_err("not allowed");
@@ -75,7 +88,12 @@ async fn a_capability_is_checked_only_for_an_agent_and_only_against_the_policy()
     let lenient = access(&h, AgentCap::Edit, vec![AgentCapability::Share]);
     act_as(
         agent(),
-        lenient.require_agent_capability(&owner, &doc, AgentCapability::Share),
+        lenient.require_agent_capability(
+            &owner,
+            &doc,
+            (AgentCapability::Share, DocumentAction::Share),
+            &trace,
+        ),
     )
     .await
     .expect("allowed");

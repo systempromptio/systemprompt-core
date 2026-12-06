@@ -4,8 +4,10 @@
 //! An invite is created, listed and revoked under the same rules as a public
 //! link (`share` on the document, never an agent, the external-sharing
 //! policy for invites), and is addressed to one email at `view` or
-//! `comment`. Core sends nothing: the invite's token is returned once to the
-//! sharer, who delivers the link. The link reads the document anonymously.
+//! `comment`. An agent's refused create, revoke or claim is recorded as the
+//! `share` hard rule; a refused listing records nothing. Core sends nothing:
+//! the invite's token is returned once to the sharer, who delivers the link.
+//! The link reads the document anonymously.
 //!
 //! A claim turns the invite into an ordinary `user` grant at its level. Only
 //! a signed-in person whose verified email is the invite's may claim it, only
@@ -27,6 +29,7 @@ use super::drive_hint::DriveHint;
 use super::external::{new_token, token_hash, well_formed_token};
 use super::ownership::USER_SUBJECT;
 use crate::config::ExternalChannel;
+use crate::documents::access::RefusalAudit;
 use crate::documents::error::DocumentsError;
 use crate::documents::models::{DocumentInvite, GrantActor, GrantTarget, NewGrant, NewInvite};
 
@@ -98,7 +101,9 @@ impl DocumentService {
         document: &DocumentId,
         trace: &TraceId,
     ) -> Result<Vec<DocumentInvite>, DocumentsError> {
-        self.refuse_agent_external()?;
+        self.access
+            .refuse_agent_external(who, Some(document), "list_invites", RefusalAudit::Skip)
+            .await?;
         self.authorize_share(who, &GrantTarget::Document(document.clone()), trace)
             .await?;
         Ok(self.repos.invites.list(document).await?)
@@ -111,7 +116,14 @@ impl DocumentService {
         invite: &DocumentInviteId,
         trace: &TraceId,
     ) -> Result<(), DocumentsError> {
-        self.refuse_agent_external()?;
+        self.access
+            .refuse_agent_external(
+                who,
+                Some(document),
+                "revoke_invite",
+                RefusalAudit::Record(trace),
+            )
+            .await?;
         self.authorize_share(who, &GrantTarget::Document(document.clone()), trace)
             .await?;
         let actor = GrantActor {
@@ -132,7 +144,9 @@ impl DocumentService {
         verified_email: Option<&Email>,
         trace: &TraceId,
     ) -> Result<DocumentId, DocumentsError> {
-        self.refuse_agent_external()?;
+        self.access
+            .refuse_agent_external(who, None, "claim_invite", RefusalAudit::Record(trace))
+            .await?;
         if !well_formed_token(token) {
             return Err(unknown_invite());
         }
