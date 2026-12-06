@@ -243,8 +243,14 @@ async fn agents_discovery_lists_the_registry_and_the_proxy() -> anyhow::Result<(
 }
 
 #[tokio::test]
-async fn mcp_discovery_lists_the_registry() -> anyhow::Result<()> {
+async fn mcp_discovery_lists_the_proxy_exactly_when_the_proxy_is_served() -> anyhow::Result<()> {
     let (_pool, ctx) = setup_ctx().await?;
+    let served = ctx
+        .kernel()
+        .state()
+        .find::<systemprompt_extension::router::DynProxyBackendResolver>()
+        .is_some();
+    assert!(served, "the reference composition serves the MCP proxy");
     let app = super::common::member_routes(
         &ctx,
         "mcp-http",
@@ -252,6 +258,11 @@ async fn mcp_discovery_lists_the_registry() -> anyhow::Result<()> {
     );
     let mcp = data_of(app, "/").await?;
     assert!(mcp["endpoints"].get("registry").is_some(), "{mcp}");
+    assert_eq!(
+        mcp["endpoints"].get("proxy").is_some(),
+        served,
+        "the proxy link is listed exactly when the proxy is served: {mcp}"
+    );
     Ok(())
 }
 
