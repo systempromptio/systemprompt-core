@@ -1,6 +1,6 @@
-//! `server.role` on the real router: a gateway node answers the gateway and
-//! its discovery dependencies but not the admin or agent surfaces; an admin
-//! node is the mirror image.
+//! `server.role` on the real router of the reference composition: a gateway
+//! node answers the gateway and its discovery dependencies but not the admin
+//! or agent surfaces; an admin node is the mirror image.
 
 use std::net::SocketAddr;
 
@@ -12,7 +12,8 @@ use systemprompt_api::services::server::routes::{Composed, configure_routes_for_
 use systemprompt_api::services::server::setup_api_server;
 use systemprompt_manifest::profile::{NodeRole, RateLimitsConfig};
 use systemprompt_test_fixtures::{
-    ensure_test_bootstrap, fixture_app_context_with_config, fixture_config,
+    ensure_test_bootstrap, fixture_app_context_with_config, fixture_app_context_with_extensions,
+    fixture_config,
 };
 use tower::ServiceExt;
 
@@ -24,7 +25,8 @@ async fn router_for(role: NodeRole) -> anyhow::Result<Router> {
     config.rate_limits = RateLimitsConfig::disabled();
     config.trusted_proxies = Vec::new();
     config.role = role;
-    let ctx = fixture_app_context_with_config(config).await?;
+    let ctx = fixture_app_context_with_extensions(config, super::common::reference_admitted(&[])?)
+        .await?;
     setup_api_server(
         &ctx,
         Composed {
