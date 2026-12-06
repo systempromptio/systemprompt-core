@@ -9,12 +9,12 @@ use std::sync::{Arc, Mutex};
 
 use reqwest::Method;
 use systemprompt_device::accounts::{
-    PersonCallError, PersonHold, PersonHoldParts, PersonKeep, PersonKeepError, PersonOpenError,
-    PersonPkce, PersonRequest,
+    PersonBody, PersonCallError, PersonHold, PersonHoldParts, PersonKeep, PersonKeepError,
+    PersonOpenError, PersonPkce, PersonRequest,
 };
 use systemprompt_device::client::{CredentialError, HttpClient, PersonUiClient, SpClient};
 use systemprompt_device::protocol::{Jwt, Pat, RefreshToken, UiCode};
-use systemprompt_identifiers::{ClientId, HostId};
+use systemprompt_identifiers::{ClientId, DocumentRevisionId, HostId};
 
 use crate::accounts::support::{FakeInstance, PAT, REFRESH, REFRESH_ROTATED, UI_CLIENT, UI_CODE};
 
@@ -79,6 +79,7 @@ fn documents() -> PersonRequest {
         method: Method::GET,
         path: "/api/v1/documents".to_owned(),
         body: None,
+        if_match: None,
     }
 }
 
@@ -150,6 +151,29 @@ async fn a_path_outside_the_person_routes_is_refused_before_it_is_sent() {
         );
     }
     assert!(hold.is_held(), "a refused path leaves the session alone");
+}
+
+#[tokio::test]
+async fn a_content_commit_names_its_base_revision_as_if_match() {
+    let instance = FakeInstance::start().await;
+    let hold = opened(&instance, Arc::new(MemoryKeep::default())).await;
+    let commit = |if_match: Option<&str>| PersonRequest {
+        method: Method::PUT,
+        path: "/api/v1/documents/doc-1/content".to_owned(),
+        body: Some(PersonBody {
+            content_type: "text/html".to_owned(),
+            bytes: b"<p>edited</p>".to_vec(),
+        }),
+        if_match: if_match.map(|base| DocumentRevisionId::try_new(base).unwrap()),
+    };
+    assert_eq!(
+        hold.call(&commit(Some("00000000-0000-4000-8000-000000000001")))
+            .await
+            .unwrap()
+            .status,
+        200
+    );
+    assert_eq!(hold.call(&commit(None)).await.unwrap().status, 409);
 }
 
 #[tokio::test]

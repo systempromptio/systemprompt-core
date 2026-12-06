@@ -30,6 +30,7 @@ struct Request {
     path: String,
     authorization: Option<String>,
     body: String,
+    if_match: Option<String>,
 }
 
 pub(crate) struct FakeInstance {
@@ -114,6 +115,10 @@ async fn serve(
             .iter()
             .find(|(name, _)| name == "authorization")
             .map(|(_, value)| value.clone()),
+        if_match: headers
+            .iter()
+            .find(|(name, _)| name == "if-match")
+            .map(|(_, value)| value.clone()),
         body: String::from_utf8(body).unwrap(),
     };
     let refusal = *manifest_refusal.lock().unwrap();
@@ -154,6 +159,15 @@ fn answer(
         },
         ("GET", "/api/v1/documents") if bearer(UI_TOKEN) || bearer(UI_TOKEN_RENEWED) => {
             (200, serde_json::json!({ "documents": [] }))
+        },
+        ("PUT", "/api/v1/documents/doc-1/content")
+            if bearer(UI_TOKEN) || bearer(UI_TOKEN_RENEWED) =>
+        {
+            if request.if_match.as_deref() == Some("\"00000000-0000-4000-8000-000000000001\"") {
+                (200, serde_json::json!({ "revision": { "id": "rev-2" } }))
+            } else {
+                (409, serde_json::json!({ "code": "stale_base" }))
+            }
         },
         ("POST", "/v1/auth/bridge/pat") if bearer(PAT) && !refuse_pat => (
             200,
