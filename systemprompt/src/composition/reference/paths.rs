@@ -53,6 +53,12 @@ pub(super) const MEMBER_PATHS: &[ReservedPath] = &[
     subtree(CoreId::IdentityHttp, ApiPaths::CORE_USERS),
     subtree(CoreId::IdentityHttp, ApiPaths::ADMIN_API_KEYS),
     exact(CoreId::IdentityHttp, ApiPaths::AUTH_LINK_PASSKEY),
+    exact(CoreId::IdentityHttp, ApiPaths::WELLKNOWN_JWKS),
+    exact(
+        CoreId::IdentityHttp,
+        ApiPaths::WELLKNOWN_APPLE_APP_SITE_ASSOCIATION,
+    ),
+    exact(CoreId::IdentityHttp, ApiPaths::WELLKNOWN_ASSETLINKS),
     prefix(CoreId::FilesHttp, ApiPaths::DOCUMENTS),
     prefix(CoreId::FilesHttp, ApiPaths::DOCUMENT_FOLDERS),
     prefix(CoreId::FilesHttp, ApiPaths::UPLOADS),

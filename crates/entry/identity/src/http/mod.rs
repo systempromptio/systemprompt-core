@@ -2,14 +2,16 @@
 //!
 //! The OAuth 2.0 / OIDC endpoints ([`oauth`]), browser-redirect SSO
 //! ([`sso`]), the caller's own session revocation ([`users`]), admin API-key
-//! management (`admin_keys`) and the bridge credential exchange ([`bridge`]).
+//! management (`admin_keys`), the bridge credential exchange ([`bridge`]) and
+//! the JWKS and app association documents ([`wellknown`]).
 //!
 //! The `identity-http` member contributes the OAuth, SSO, session,
-//! passkey-link and admin API-key routes as route sets
+//! passkey-link, admin API-key and well-known document routes as route sets
 //! ([`oauth::public_routes`] and the sets beside it, [`sso::sso_routes`],
-//! [`users::sessions_routes`], [`passkey_page_routes`] and
-//! [`admin_keys::api_keys_routes`]), and the bridge credential exchange as
-//! its gateway declaration ([`bridge::bridge_auth_routes`]).
+//! [`users::sessions_routes`], [`passkey_page_routes`],
+//! [`admin_keys::api_keys_routes`] and
+//! [`wellknown::wellknown_document_routes`]), and the bridge credential
+//! exchange as its gateway declaration ([`bridge::bridge_auth_routes`]).
 //! [`IdentityHttpSurface`] builds the router the API still mounts with its own
 //! layering: the OAuth discovery documents.
 //!
@@ -30,6 +32,7 @@ pub mod bridge;
 pub mod oauth;
 pub mod sso;
 pub mod users;
+pub mod wellknown;
 
 use std::sync::Arc;
 

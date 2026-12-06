@@ -216,6 +216,19 @@ pub fn api_keys_router(
         .with_state(state)
 }
 
+pub fn identity_wellknown_app(ctx: &AppContext) -> axum::Router {
+    let owner = systemprompt_identifiers::ExtensionId::new("identity-http");
+    systemprompt_identity_entry::http::wellknown::wellknown_document_routes()
+        .materialize(&ctx.kernel().route_scoped(
+            &owner,
+            systemprompt_extension::StandingTag::Core,
+            &[],
+        ))
+        .expect("identity-http's route scope holds the well-known documents' state")
+        .into_iter()
+        .fold(axum::Router::new(), axum::Router::merge)
+}
+
 pub fn mounted_set(
     ctx: &AppContext,
     set: systemprompt_extension::router::RouteSet,

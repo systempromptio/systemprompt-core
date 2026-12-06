@@ -17,7 +17,7 @@ use systemprompt_api::routes::wellknown_router;
 use systemprompt_test_fixtures::{TestBootstrap, init_services_bootstrap, test_app_context_on};
 use tower::ServiceExt;
 
-use super::common::{body_to_string, empty_get};
+use super::common::{body_to_string, empty_get, identity_wellknown_app};
 
 static BOOT: OnceLock<TestBootstrap> = OnceLock::new();
 
@@ -85,7 +85,7 @@ gateway:
 async fn app() -> anyhow::Result<Router> {
     let boot = BOOT.get_or_init(|| init_services_bootstrap(&services_yaml()));
     let ctx = test_app_context_on(boot).await;
-    Ok(wellknown_router(&ctx)?)
+    Ok(identity_wellknown_app(&ctx).merge(wellknown_router(&ctx)?))
 }
 
 fn apple_document() -> serde_json::Value {

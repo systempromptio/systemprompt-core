@@ -3,13 +3,13 @@
 use systemprompt_api::routes::wellknown_router;
 use tower::ServiceExt;
 
-use super::common::{empty_get, read_json, setup_ctx};
+use super::common::{empty_get, identity_wellknown_app, read_json, setup_ctx};
 
 #[tokio::test]
 async fn the_apple_association_document_is_not_found_when_no_ios_app_is_vouched_for()
 -> anyhow::Result<()> {
     let (_pool, ctx) = setup_ctx().await?;
-    let app = wellknown_router(&ctx)?;
+    let app = identity_wellknown_app(&ctx);
     let resp = app
         .oneshot(empty_get("/.well-known/apple-app-site-association"))
         .await?;
@@ -26,7 +26,7 @@ async fn the_apple_association_document_is_not_found_when_no_ios_app_is_vouched_
 async fn the_asset_links_document_is_not_found_when_no_android_app_is_vouched_for()
 -> anyhow::Result<()> {
     let (_pool, ctx) = setup_ctx().await?;
-    let app = wellknown_router(&ctx)?;
+    let app = identity_wellknown_app(&ctx);
     let resp = app
         .oneshot(empty_get("/.well-known/assetlinks.json"))
         .await?;
@@ -39,7 +39,7 @@ async fn the_asset_links_document_is_not_found_when_no_android_app_is_vouched_fo
 #[tokio::test]
 async fn jwks_route_executes() -> anyhow::Result<()> {
     let (_pool, ctx) = setup_ctx().await?;
-    let app = wellknown_router(&ctx)?;
+    let app = identity_wellknown_app(&ctx);
 
     let resp = app.oneshot(empty_get("/.well-known/jwks.json")).await?;
     let status = resp.status();

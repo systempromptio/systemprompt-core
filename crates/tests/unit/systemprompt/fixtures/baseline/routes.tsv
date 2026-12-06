@@ -3,7 +3,9 @@ GET	/	public	Public	-	Default	Static	kernel	layer:SiteAuth if site_auth configur
 GET	/.well-known/agent-card.json	public	Public	-	Default	WellKnown	agent-http	-
 GET	/.well-known/agent-cards	public	Public	-	Default	WellKnown	agent-http	-
 GET	/.well-known/agent-cards/{agent_name}	public	Public	-	Default	WellKnown	agent-http	-
-GET	/.well-known/jwks.json	public	Public	wellknown_jwks/PerSecond(2)[router]	Default	WellKnown	kernel	-
+GET	/.well-known/apple-app-site-association	public	Public	wellknown_apple_app_site_association/PerSecond(5)	Default	WellKnown	identity-http	-
+GET	/.well-known/assetlinks.json	public	Public	wellknown_assetlinks/PerSecond(5)	Default	WellKnown	identity-http	-
+GET	/.well-known/jwks.json	public	Public	wellknown_jwks/PerSecond(2)	Default	WellKnown	identity-http	-
 GET	/.well-known/oauth-authorization-server	public	Public	-	Default	WellKnown	kernel	-
 OPTIONS	/.well-known/oauth-authorization-server	public	Public	-	Default	WellKnown	kernel	-
 GET	/.well-known/oauth-authorization-server/	public	Public	-	Default	WellKnown	kernel	-

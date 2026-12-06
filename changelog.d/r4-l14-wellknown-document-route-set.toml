@@ -1,0 +1,19 @@
+[root]
+section = "Changed"
+area = "Routes"
+text = "`/.well-known/jwks.json`, `/.well-known/apple-app-site-association` and `/.well-known/assetlinks.json` are an `identity-http` route set at the web root, public, each with its own per-caller rate scope as before (`wellknown_jwks` 2 per second, `wellknown_apple_app_site_association` and `wellknown_assetlinks` 5 per second). The JWKS document reads the signing keys conferred on `identity-http`; the association documents read the services view on every request and answer 404 for a vendor the instance vouches for no app of, as before. A profile that disables `identity-http` now serves none of the three (404); they were kernel routes before. The OAuth and OpenID metadata documents and `/.well-known/systemprompt-bridge` stay where they were."
+
+[[crate]]
+name = "systemprompt-api"
+section = "Breaking"
+text = "Removed: `routes::wellknown::{jwks, apple, android}` and `routes::wellknown::ASSOCIATION_CACHE_CONTROL`; `routes::wellknown_router` serves the bridge discovery document alone."
+
+[[crate]]
+name = "systemprompt-identity-entry"
+section = "Added"
+text = "`http::wellknown`: `wellknown_document_routes` (the JWKS and app association route set), `WellKnownState`, `apple_app_site_association`, `asset_links` and `ASSOCIATION_CACHE_CONTROL`."
+
+[[crate]]
+name = "systemprompt"
+section = "Changed"
+text = "The reference table reserves `/.well-known/jwks.json`, `/.well-known/apple-app-site-association` and `/.well-known/assetlinks.json` (Exact) for `identity-http` inside the kernel's `/.well-known` namespace, with one pinned public shape for each."
