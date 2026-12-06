@@ -1,6 +1,8 @@
 //! The session tools extension: the engine's todo, artifact and question
-//! tools as one required member. Todos and artifacts are kept in the engine's
-//! session store (the [`Store`] the composition root seeds).
+//! tools as one required member.
+//!
+//! Todos and artifacts are kept in the engine's session store (the [`Store`]
+//! the composition root seeds).
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
