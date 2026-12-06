@@ -77,9 +77,11 @@ pub fn unheld_condition(
     })
 }
 
-/// Who may draw on a [`SharedRateScope`]: the holder of a base, the holder of
-/// one of the listed bases at that base, or the holder of one of the listed
-/// built-in gateway prefixes for a def that prefix covers.
+/// Who may draw on a [`SharedRateScope`].
+///
+/// The holder of a base, the holder of one of the listed bases at that base,
+/// or the holder of one of the listed built-in gateway prefixes for a def
+/// that prefix covers.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ScopeAnchor {
     Base(BasePath),
