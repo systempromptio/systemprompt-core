@@ -64,7 +64,7 @@ fn unbuilt<T: 'static>(error: GatewaySurfaceError) -> MissingDependency {
 impl FromState for GatewayHttpState {
     fn from_state(r: &Resolved<'_>) -> Result<Self, MissingDependency> {
         let own = r.get::<Arc<GatewayHttpRepositories>>()?;
-        let host = GatewayHostHandles::clone(&r.get::<Arc<GatewayHostHandles>>()?);
+        let host = r.get::<Arc<GatewayHostHandles>>()?.as_ref().clone();
         let db = r.get::<DbPool>()?;
         let repos = gateway_repositories(r, &host, r.optional::<DynContextMaterializer>(), &db)
             .map_err(unbuilt::<systemprompt_gateway::GatewayRepositories>)?;
