@@ -257,7 +257,7 @@ shape	relay-http	/api/v1/relay	Path(Api(Relay))	ContentAndMisc	HandlerVerified(R
 shape	relay-http	/api/v1/relay	Path(Api(Relay))	ContentAndMisc	HandlerVerified(RelayPairingToken)	-	RelayPairingToken	-	HandlerResolved	relay	PerSecond(50)	-	Default	-
 shape	relay-http	/api/v1/relay	Path(Api(Relay))	ContentAndMisc	HandlerVerified(RelayPersonToken)	-	RelayPersonToken	-	HandlerResolved	relay	PerSecond(50)	-	Default	-
 shape	relay-http	/api/v1/relay	Path(Api(Relay))	ContentAndMisc	ReservedPrefix	A2a,Admin,Anon,Mcp,Service,User	-	public	Public	relay	PerSecond(50)	-	Default	GET /mobile/discovery,GET /mobile/authorize,POST /mobile/authorize/decision,POST /mobile/token
-shape	scheduler	/api/v1/admin/cli	Path(Api(AdminCli))	ContentAndMisc	ReservedPrefix	Admin	-	-	User	shared:admin	PerSecond(10)	-	Default	-
+shape	scheduler	/api/v1/admin/cli	Path(Api(AdminCli))	ContentAndMisc	ReservedPrefix	Admin	-	-	User	shared:admin	PerSecond(10)	-	Default	POST /
 shape	scheduler	/api/v1/admin/services	Path(Api(AdminServices))	ContentAndMisc	ReservedPrefix	Admin	-	-	User	shared:admin	PerSecond(10)	-	Default	-
 shape	slack	/api/v1/slack	Path(Api(Slack))	Messaging	HandlerVerified(SlackSignature)	-	SlackSignature	-	HandlerResolved	agents	Agents	-	Default	-
 shape	teams	/api/v1/teams	Path(Api(Teams))	Messaging	HandlerVerified(TeamsBotToken)	-	TeamsBotToken	-	HandlerResolved	agents	Agents	-	Default	-

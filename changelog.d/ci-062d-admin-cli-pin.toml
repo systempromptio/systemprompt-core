@@ -1,0 +1,4 @@
+[root]
+section = "Fixed"
+area = "Routing"
+text = "The `scheduler`'s admin CLI shape at `/api/v1/admin/cli` is pinned to `POST /`, the one path its exact reservation holds, so the shape no longer admits a route the reservation refuses."
