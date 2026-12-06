@@ -143,6 +143,7 @@ pub(crate) async fn remote_session(state: &Sessions, owner: &UserId) -> Result<C
             isolation: Some(RemoteIsolation::Sandbox),
             workspace: &WorkspaceSource::None,
             node_id: None,
+            model: None,
         })
         .await?;
     Ok(context_id)
@@ -182,6 +183,7 @@ async fn device_session(state: &Sessions, owner: &UserId) -> Result<ContextId> {
             isolation: None,
             workspace: &WorkspaceSource::None,
             node_id: None,
+            model: None,
         })
         .await?;
     Ok(context_id)

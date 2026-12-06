@@ -6,7 +6,7 @@
 
 use chrono::{DateTime, Utc};
 use systemprompt_identifiers::{
-    AgentName, ContextId, DeviceId, InstanceId, ScheduledJobId, UserId,
+    AgentName, ContextId, DeviceId, InstanceId, ModelId, ScheduledJobId, UserId,
 };
 
 /// A session record to create.
@@ -23,6 +23,7 @@ pub struct NewSessionRecord<'a> {
     pub workspace: &'a serde_json::Value,
     pub node_id: Option<&'a InstanceId>,
     pub schedule_id: Option<&'a ScheduledJobId>,
+    pub model: Option<&'a ModelId>,
 }
 
 /// A session record with its list fields, as stored.

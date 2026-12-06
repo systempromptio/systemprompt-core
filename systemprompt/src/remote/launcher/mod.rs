@@ -215,6 +215,9 @@ impl HeadlessRoleLauncher {
             launch.wall_clock.as_secs().max(1).to_string().into(),
         ];
         role.extend(["--prompt-file".into(), prompt.into_os_string()]);
+        if let Some(model) = launch.model {
+            role.extend(["--model".into(), model.as_str().into()]);
+        }
         if let Some(session) = launch.resume {
             role.extend(["--resume".into(), session.as_str().into()]);
         }

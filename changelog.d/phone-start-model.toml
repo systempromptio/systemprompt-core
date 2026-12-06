@@ -1,0 +1,39 @@
+[root]
+section = "Added"
+area = "Remote sessions"
+text = "A Remote start may name the model its role runs on: `StartRemoteSessionRequest` takes an optional `model`, trimmed and refused with a 400 when blank or over 128 characters. The session keeps it (`session_records.model`, migration 021) and every re-launch of a released session runs on it again. Absent, the agent's own model is used, as before, and the field is left off the wire, so older clients and instances still read each other."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Breaking"
+text = "`StartRemoteSessionRequest` gains `model: Option<ModelId>` (serde default, skipped when absent). A struct literal names the new field (`model: None` keeps the agent's own)."
+
+[[crate]]
+name = "systemprompt-agent-runs"
+section = "Breaking"
+text = "`RoleLaunch` gains `model: Option<&ModelId>`, and `NewSession` gains `model: Option<&ModelId>`; a struct literal names the new field. `RemoteStartError::Choice(ChoiceRefused)` refuses a start whose model is blank or longer than `MAX_CHOICE_LEN`; `vet_model` is the check."
+
+[[crate]]
+name = "systemprompt-agent-runs"
+section = "Added"
+text = "A Remote session's record keeps the model its start chose (`session_records.model`, migration 021), and a re-launch of a released session (by a message or at its turn's end) passes it to the role again."
+
+[[crate]]
+name = "systemprompt-agent-runs-entry"
+section = "Changed"
+text = "A Remote start refused for its model choice answers 400."
+
+[[crate]]
+name = "systemprompt-harness"
+section = "Changed"
+text = "The chat conversation's start sends `StartRemoteSessionRequest::model` as `None`."
+
+[[crate]]
+name = "systemprompt"
+section = "Added"
+text = "The headless role launcher passes a Remote start's model to the role as `--model`."
+
+[[crate]]
+name = "systemprompt-mobile"
+section = "Breaking"
+text = "The `StartRemoteSessionRequest` binding record gains `model` (`ModelId`, a new named string type). A phone app regenerates its bindings and sends `null` for the agent's own model."

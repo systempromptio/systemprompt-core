@@ -4,6 +4,8 @@
 //! schedule as its provenance and completes with its turn. Re-launching a
 //! released session and ending one are in `relaunch`; launching the role of
 //! a kept session again, for a message or for its own pump, is in `resume`.
+//! A start's model is vetted before anything is recorded and kept on the
+//! session's record, so every re-launch of the session runs on it again.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -19,6 +21,7 @@ use systemprompt_models::sessions::{
 use systemprompt_traits::BackgroundTasks;
 
 use super::availability::mode_report;
+use super::choice::vet_model;
 use super::config::RemoteRuntimeConfig;
 use super::error::RemoteStartError;
 use super::grants::SessionGrants;
@@ -146,10 +149,11 @@ impl RemoteRunHandler {
     pub async fn start(
         &self,
         owner: &UserId,
-        request: StartRemoteSessionRequest,
+        mut request: StartRemoteSessionRequest,
         grants: SessionGrants,
         origin: StartOrigin,
     ) -> Result<StartRemoteSessionResponse, RemoteStartError> {
+        request.model = vet_model(request.model.take())?;
         let launcher = self.admit()?;
         let parts = &self.parts;
         let slot = parts.running.take_slot()?;
@@ -172,6 +176,7 @@ impl RemoteRunHandler {
                     owner,
                     agent: &request.agent,
                     prompt: &prompt,
+                    model: request.model.as_ref(),
                     root: &dirs.root,
                     workspace: &dirs.workspace,
                     data_root: &dirs.data,
@@ -189,6 +194,7 @@ impl RemoteRunHandler {
                 context_id: context_id.clone(),
                 owner: owner.clone(),
                 agent: request.agent,
+                model: request.model,
                 grants,
                 dirs,
                 workspace: request.workspace,

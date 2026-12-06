@@ -22,6 +22,7 @@ use crate::mobile_fixture::{Phone, agent, approval, route, summary};
 
 fn start(upload_ids: Vec<String>) -> StartRemoteSessionRequest {
     StartRemoteSessionRequest {
+        model: None,
         message_id: MessageId::generate(),
         agent: agent(),
         prompt: "Summarise this".to_owned(),

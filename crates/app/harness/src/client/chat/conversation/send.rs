@@ -97,6 +97,7 @@ impl Conversation {
         };
         phone
             .start_remote_session(&StartRemoteSessionRequest {
+                model: None,
                 message_id: composer
                     .message_id
                     .clone()

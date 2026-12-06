@@ -97,6 +97,7 @@ fn remote_error(error: RemoteStartError) -> ApiError {
                 .with_error_key(REMOTE_OTHER_NODE)
         },
         RemoteStartError::WorkspaceUnsupported
+        | RemoteStartError::Choice(_)
         | RemoteStartError::InvalidCheckout { .. }
         | RemoteStartError::CheckoutFailed { .. }
         | RemoteStartError::CheckoutTimedOut { .. }

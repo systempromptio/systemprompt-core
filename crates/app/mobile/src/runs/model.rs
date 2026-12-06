@@ -8,7 +8,7 @@ use chrono::{DateTime, Utc};
 use systemprompt_harness::client::runs::RunFilter;
 
 use crate::error::MobileError;
-use systemprompt_identifiers::{AgentName, ContextId, MessageId, ScheduledJobId};
+use systemprompt_identifiers::{AgentName, ContextId, MessageId, ModelId, ScheduledJobId};
 use systemprompt_models::sessions::{
     CreateScheduleRequest, ExecutionMode, ModeAvailability, ModeUnavailable, RemoteIsolation,
     RepositoryCheckout, ResourceRef, ScheduleCadence, ScheduleDetail, SchedulePauseReason,
@@ -75,6 +75,7 @@ pub struct StartRemoteSessionRequest {
     pub prompt: String,
     pub workspace: WorkspaceSource,
     pub context: Vec<ResourceRef>,
+    pub model: Option<ModelId>,
 }
 
 #[uniffi::remote(Enum)]

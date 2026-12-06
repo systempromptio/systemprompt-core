@@ -61,6 +61,8 @@ mod remote;
 #[cfg(all(test, unix))]
 mod remote_checkout;
 #[cfg(test)]
+mod remote_choice;
+#[cfg(test)]
 mod remote_sweep;
 #[cfg(test)]
 mod remote_workspace;

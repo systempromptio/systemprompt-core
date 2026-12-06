@@ -87,6 +87,7 @@ impl Node {
                 isolation: Some(RemoteIsolation::Sandbox),
                 workspace: &WorkspaceSource::None,
                 node_id: Some(&self.config.node_id),
+                model: None,
             })
             .await
             .expect("create the session record");

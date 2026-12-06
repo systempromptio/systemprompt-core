@@ -145,6 +145,7 @@ impl SessionService {
                     isolation: None,
                     workspace: &WorkspaceSource::None,
                     node_id: None,
+                    model: None,
                 },
             )
             .await?;

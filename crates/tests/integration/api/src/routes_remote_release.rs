@@ -7,8 +7,9 @@
 //! once; a steer the role never took re-launches once and is recorded once;
 //! two messages for one released session re-launch it once and both reach a
 //! role; a cancel racing a re-launch ends the session; a released session
-//! whose state is gone fails and is never started blank; and session grants
-//! outlive a release and expire when the session ends.
+//! whose state is gone fails and is never started blank; session grants
+//! outlive a release and expire when the session ends; a re-launch runs on
+//! the model its start chose; and a start naming a blank model is refused.
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -19,7 +20,7 @@ use serde_json::{Value, json};
 use systemprompt_agent_runs::remote::{SessionDirs, SessionGrants, StartOrigin};
 use systemprompt_database::DbPool;
 use systemprompt_identifiers::engine::SessionId as EngineSessionId;
-use systemprompt_identifiers::{AgentName, ContextId, MessageId, ScheduledJobId, UserId};
+use systemprompt_identifiers::{AgentName, ContextId, MessageId, ModelId, ScheduledJobId, UserId};
 use systemprompt_models::sessions::{
     REMOTE_NODE_AT_LIMIT, REMOTE_STATE_LOST, RemoteRoleControl, StartRemoteSessionRequest,
     WorkspaceSource,
@@ -217,6 +218,68 @@ async fn a_released_session_relaunches_with_its_earlier_context() -> Result<()> 
 }
 
 #[tokio::test]
+async fn a_released_session_relaunches_on_the_model_its_start_chose() -> Result<()> {
+    let (pool, _ctx) = setup_ctx().await?;
+    let owner = seed_admin_credential(&pool, "remote-release-model")
+        .await?
+        .user_id;
+    let remote = mount_with(&pool, turning(2))?;
+    let mut log = Transcript(Vec::new());
+    let mut body = start_body();
+    body["model"] = json!("  claude-test-model ");
+    let (status, started) = send(
+        remote.sessions_as(&owner),
+        json_post("/remote", body),
+        &mut log,
+    )
+    .await?;
+    assert_eq!(status, StatusCode::CREATED, "{started}");
+    let context_id = started["context_id"]
+        .as_str()
+        .unwrap_or_default()
+        .to_owned();
+    until_state(&remote, &owner, &context_id, "released").await?;
+
+    let (status, body) = control(&remote, &owner, &context_id, steer("And once more")).await?;
+    assert_eq!(status, StatusCode::ACCEPTED, "{body}");
+    until_launched(&remote, 2).await?;
+
+    let launches = remote.launches.lock().expect("launches").clone();
+    let chosen = Some(ModelId::new("claude-test-model"));
+    assert_eq!(
+        launches[0].model, chosen,
+        "the start runs on the trimmed model"
+    );
+    assert!(launches[1].resume.is_some());
+    assert_eq!(
+        launches[1].model, chosen,
+        "the re-launch runs on the model the start chose"
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_start_naming_a_blank_model_is_refused() -> Result<()> {
+    let (pool, _ctx) = setup_ctx().await?;
+    let owner = seed_admin_credential(&pool, "remote-release-blank-model")
+        .await?
+        .user_id;
+    let remote = mount_with(&pool, turning(2))?;
+    let mut log = Transcript(Vec::new());
+    let mut body = start_body();
+    body["model"] = json!("   ");
+    let (status, refused) = send(
+        remote.sessions_as(&owner),
+        json_post("/remote", body),
+        &mut log,
+    )
+    .await?;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{refused}");
+    assert!(remote.launches.lock().expect("launches").is_empty());
+    Ok(())
+}
+
+#[tokio::test]
 async fn a_schedule_started_session_ends_with_its_turn() -> Result<()> {
     let (pool, _ctx) = setup_ctx().await?;
     let owner = seed_admin_credential(&pool, "remote-release-schedule")
@@ -229,6 +292,7 @@ async fn a_schedule_started_session_ends_with_its_turn() -> Result<()> {
         .start(
             &owner,
             StartRemoteSessionRequest {
+                model: None,
                 message_id: MessageId::generate(),
                 agent: AgentName::new("developer_agent"),
                 prompt: "Summarise the night".to_owned(),
