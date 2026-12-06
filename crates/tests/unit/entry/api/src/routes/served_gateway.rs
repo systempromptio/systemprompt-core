@@ -4,7 +4,9 @@
 //! the principal-bound routes and the access log. Rate limits are disabled, and
 //! a request without a peer address is served as from loopback. A request path
 //! is read relative to `/v1`. [`served_session_mint`] serves the public session
-//! mint through the enumerating mount with the given guards, at its full path.
+//! mint through the enumerating mount with the given guards, at its full path,
+//! behind the session middleware the server runs on every request, so the
+//! mint's public context middleware finds the request's session.
 
 use std::net::SocketAddr;
 use std::sync::Arc;
@@ -15,7 +17,7 @@ use axum::http::HeaderMap;
 use systemprompt_api::routes::gateway::gateway_operations;
 use systemprompt_api::services::middleware::{
     A2AContextMiddleware, BodyBudget, ContextExtractor, JwtContextExtractor, McpContextMiddleware,
-    MountLayers, ProtectionGuards, PublicContextMiddleware, RateLimitState,
+    MountLayers, ProtectionGuards, PublicContextMiddleware, RateLimitState, SessionMiddleware,
     UserOnlyContextMiddleware, mount_admitted,
 };
 use systemprompt_api::services::server::routes::{Composed, protected_gateway};
@@ -132,5 +134,12 @@ pub(crate) fn served_session_mint(ctx: &AppContext, guards: ProtectionGuards) ->
         &|_, router| router,
     )
     .expect("the session mint mounts")
+    .layer(axum::middleware::from_fn({
+        let session = SessionMiddleware::new(ctx).expect("the session middleware builds");
+        move |request, next| {
+            let session = session.clone();
+            async move { session.handle(request, next).await }
+        }
+    }))
     .layer(axum::middleware::map_request(with_peer))
 }
