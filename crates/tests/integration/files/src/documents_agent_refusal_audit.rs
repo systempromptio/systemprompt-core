@@ -13,13 +13,14 @@ use systemprompt_files::documents::service::{NewFolderRequest, PublicLinkRequest
 use systemprompt_identifiers::{
     DocumentFolderId, DocumentId, DocumentInviteId, PublicLinkId, TraceId,
 };
+use systemprompt_models::documents::EditOp;
 use systemprompt_models::sessions::DriveWrite;
 use systemprompt_test_fixtures::test_db_pool;
 
 use crate::documents_agent_fixture::{agent_harness, agent_refusal, as_agent, document};
 use crate::documents_agent_moves::Hooks;
 use crate::documents_service_fixture::{
-    GroupSource, Harness, RoleDirectory, allow, harness_with_policy, person, trace, unique,
+    GroupSource, Harness, RoleDirectory, allow, create, harness_with_policy, person, trace, unique,
 };
 
 struct Recorded {
@@ -64,7 +65,18 @@ async fn refusing(allows: Vec<AgentCapability>) -> Harness {
 async fn a_refused_agent_trash_is_recorded_once_without_content() {
     let h = refusing(Vec::new()).await;
     let owner = person("audit-trash-owner");
-    let id = document(&h, &owner).await;
+    let marker = unique("audit-content-marker");
+    let mut request = create("blank-text", None);
+    request.ops = vec![EditOp::SetText {
+        text: format!("{marker}\n"),
+    }];
+    let id = h
+        .service
+        .create_from_template(&owner, request, &trace())
+        .await
+        .expect("create")
+        .0
+        .id;
     let trace = trace();
 
     let refused = as_agent(h.service.trash(&owner, &id, &trace))
@@ -87,8 +99,8 @@ async fn a_refused_agent_trash_is_recorded_once_without_content() {
     assert!(row.reason.contains("trash"), "{}", row.reason);
     assert!(row.reason.contains("delete"), "{}", row.reason);
     assert!(row.rules.contains(id.as_str()), "{}", row.rules);
-    assert!(!row.reason.contains("body"), "{}", row.reason);
-    assert!(!row.rules.contains("body"), "{}", row.rules);
+    assert!(!row.reason.contains(&marker), "{}", row.reason);
+    assert!(!row.rules.contains(&marker), "{}", row.rules);
 }
 
 #[tokio::test]
