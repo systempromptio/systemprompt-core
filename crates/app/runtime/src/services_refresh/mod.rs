@@ -75,7 +75,7 @@ pub enum ServicesRefreshError {
     #[error("recomposed services config is invalid")]
     RecomposedConfig(#[source] ConfigLoadError),
     #[error("services reconcile failed")]
-    Reconcile(#[source] RuntimeError),
+    Reconcile(#[source] Box<RuntimeError>),
 }
 
 impl IntoApiError for ServicesRefreshError {

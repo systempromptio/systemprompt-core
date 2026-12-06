@@ -73,7 +73,7 @@ pub(super) async fn run(
         let outcome =
             reconcile_fetched_services(profile, &resolved, &services, &authority.database)
                 .await
-                .map_err(ServicesRefreshError::Reconcile)?;
+                .map_err(|e| ServicesRefreshError::Reconcile(Box::new(e)))?;
         reconciled = outcome == ReconcileOutcome::Projected;
         authority.epochs.advance(CacheDomain::Services);
 
