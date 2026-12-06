@@ -49,6 +49,7 @@ pub use handle::{Accounts, AccountsConfig, computer_name};
 pub use person::{
     PersonAnswer, PersonBody, PersonCallError, PersonHold, PersonHoldParts, PersonKeep,
     PersonKeepError, PersonOpenError, PersonPkce, PersonRequest, PersonSessions, PersonSignOut,
+    PersonStepUp,
 };
 pub use probe::{ProbeResult, ProbedInstance};
 pub use session::Renewed;

@@ -124,12 +124,33 @@ async fn serve(
     let refusal = *manifest_refusal.lock().unwrap();
     let (status, json) = answer(&request, refuse_pat.load(Ordering::SeqCst), refusal);
     let text = json.to_string();
+    let challenge = challenge(&request).map_or_else(String::new, |value| {
+        format!("WWW-Authenticate: {value}\r\n")
+    });
     let response = format!(
-        "HTTP/1.1 {status} X\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{text}",
+        "HTTP/1.1 {status} X\r\nContent-Type: application/json\r\n{challenge}Content-Length: {}\r\nConnection: close\r\n\r\n{text}",
         text.len()
     );
     stream.write_all(response.as_bytes()).await.unwrap();
     stream.shutdown().await.ok();
+}
+
+const STEP_UP_CHALLENGE: &str = "Bearer error=\"insufficient_user_authentication\", error_description=\"A more recent authentication is required\", max_age=300";
+const STEP_UP_AMONG_OTHERS: &str = "DPoP algs=\"ES256 PS256\", Bearer realm=\"sp\", error = \"insufficient_user_authentication\", max_age=\"600\"";
+const INVALID_TOKEN: &str =
+    "Bearer error=\"invalid_token\", error_description=\"The access token expired\"";
+
+fn challenge(request: &Request) -> Option<&'static str> {
+    let renewed = request.authorization.as_deref() == Some(&*format!("Bearer {UI_TOKEN_RENEWED}"));
+    match request.path.as_str() {
+        "/api/v1/documents/doc-recent" => Some(STEP_UP_CHALLENGE),
+        "/api/v1/documents/doc-recent-among" => Some(STEP_UP_AMONG_OTHERS),
+        "/api/v1/documents/doc-expired" if !renewed => Some(INVALID_TOKEN),
+        "/api/v1/documents/doc-revoked" => Some(INVALID_TOKEN),
+        "/api/v1/documents/doc-renew-then-recent" if renewed => Some(STEP_UP_CHALLENGE),
+        "/api/v1/documents/doc-renew-then-recent" => Some(INVALID_TOKEN),
+        _ => None,
+    }
 }
 
 fn answer(
@@ -168,6 +189,12 @@ fn answer(
             } else {
                 (409, serde_json::json!({ "code": "stale_base" }))
             }
+        },
+        ("GET", "/api/v1/documents/doc-expired") if bearer(UI_TOKEN_RENEWED) => {
+            (200, serde_json::json!({ "id": "doc-expired" }))
+        },
+        (_, path) if challenge(request).is_some() && path.starts_with("/api/v1/documents/") => {
+            (401, serde_json::json!({ "error": "unauthorized" }))
         },
         ("POST", "/v1/auth/bridge/pat") if bearer(PAT) && !refuse_pat => (
             200,

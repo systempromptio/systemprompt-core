@@ -10,7 +10,7 @@ use std::sync::{Arc, Mutex};
 use reqwest::Method;
 use systemprompt_device::accounts::{
     PersonBody, PersonCallError, PersonHold, PersonHoldParts, PersonKeep, PersonKeepError,
-    PersonOpenError, PersonPkce, PersonRequest,
+    PersonOpenError, PersonPkce, PersonRequest, PersonStepUp,
 };
 use systemprompt_device::client::{CredentialError, HttpClient, PersonUiClient, SpClient};
 use systemprompt_device::protocol::{Jwt, Pat, RefreshToken, UiCode};
@@ -237,6 +237,99 @@ async fn signing_out_unreachable_still_forgets_and_says_the_instance_did_not_con
     assert!(signed_out.forgotten);
     assert_eq!(keep.kept(), None);
     assert!(!hold.is_held());
+}
+
+fn at(method: Method, path: &str) -> PersonRequest {
+    PersonRequest {
+        method,
+        path: path.to_owned(),
+        body: None,
+        if_match: None,
+    }
+}
+
+#[tokio::test]
+async fn a_step_up_refusal_is_answered_typed_without_a_renewal_and_keeps_the_session() {
+    let instance = FakeInstance::start().await;
+    let keep = Arc::new(MemoryKeep::default());
+    let hold = opened(&instance, Arc::clone(&keep)).await;
+    for (method, path, max_age) in [
+        (Method::PATCH, "/api/v1/documents/doc-recent", 300),
+        (Method::DELETE, "/api/v1/documents/doc-recent", 300),
+        (Method::POST, "/api/v1/documents/doc-recent-among", 600),
+    ] {
+        let answer = hold.call(&at(method, path)).await.unwrap();
+        assert_eq!(answer.status, 401, "{path}");
+        assert_eq!(
+            answer.step_up,
+            Some(PersonStepUp {
+                max_age_secs: Some(max_age)
+            }),
+            "{path}"
+        );
+    }
+    assert!(hold.is_held());
+    assert_eq!(
+        keep.kept().as_deref(),
+        Some(REFRESH),
+        "no renewal was spent"
+    );
+}
+
+#[tokio::test]
+async fn an_expired_token_is_renewed_once_and_the_call_answered() {
+    let instance = FakeInstance::start().await;
+    let keep = Arc::new(MemoryKeep::default());
+    let hold = opened(&instance, Arc::clone(&keep)).await;
+    let answer = hold
+        .call(&at(Method::GET, "/api/v1/documents/doc-expired"))
+        .await
+        .unwrap();
+    assert_eq!(answer.status, 200);
+    assert_eq!(answer.step_up, None);
+    assert!(hold.is_held());
+    assert_eq!(keep.kept().as_deref(), Some(REFRESH_ROTATED));
+}
+
+#[tokio::test]
+async fn a_renewed_token_refused_again_ends_the_session() {
+    let instance = FakeInstance::start().await;
+    let keep = Arc::new(MemoryKeep::default());
+    let hold = opened(&instance, Arc::clone(&keep)).await;
+    let answer = hold
+        .call(&at(Method::GET, "/api/v1/documents/doc-revoked"))
+        .await
+        .unwrap();
+    assert_eq!(answer.status, 401);
+    assert_eq!(answer.step_up, None);
+    assert!(!hold.is_held());
+    assert!(matches!(
+        hold.call(&documents()).await,
+        Err(PersonCallError::Absent)
+    ));
+}
+
+#[tokio::test]
+async fn a_step_up_refusal_after_a_renewal_is_answered_typed_and_keeps_the_session() {
+    let instance = FakeInstance::start().await;
+    let keep = Arc::new(MemoryKeep::default());
+    let hold = opened(&instance, Arc::clone(&keep)).await;
+    let answer = hold
+        .call(&at(
+            Method::PATCH,
+            "/api/v1/documents/doc-renew-then-recent",
+        ))
+        .await
+        .unwrap();
+    assert_eq!(answer.status, 401);
+    assert_eq!(
+        answer.step_up,
+        Some(PersonStepUp {
+            max_age_secs: Some(300)
+        })
+    );
+    assert!(hold.is_held());
+    assert_eq!(hold.call(&documents()).await.unwrap().status, 200);
 }
 
 #[test]

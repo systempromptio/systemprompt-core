@@ -1,0 +1,9 @@
+[root]
+section = "Fixed"
+area = "Device"
+text = "A person call answered `401` with an RFC 9470 `insufficient_user_authentication` challenge is answered as a step-up (`PersonAnswer::step_up`, with the challenge's `max_age`) without renewing the token, and the person session stays held; only a `401` refusing the token is renewed once and, refused again after the renewal, ends the session."
+
+[[crate]]
+name = "systemprompt-device"
+section = "Breaking"
+text = "`accounts::PersonAnswer` gains `step_up: Option<PersonStepUp>` (`PersonStepUp { max_age_secs: Option<u64> }`, exported from `accounts`); set `step_up: None` in a struct literal. A step-up `401` no longer renews the token or ends the person session."

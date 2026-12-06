@@ -6,7 +6,10 @@
 //! sent. A call may name the revision it was made over, sent as `If-Match`,
 //! the one header a person route reads beside the body's media type. The token
 //! is renewed when it is about to expire, and once more after the instance
-//! answers `401`; a second `401` ends the person session.
+//! refuses it with `401`; a second refusal of the token ends the person
+//! session. A `401` whose challenge asks for a more recent sign-in is answered
+//! as [`PersonAnswer::step_up`] at once: no renewal satisfies it, and the
+//! session stays held.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -22,6 +25,7 @@ use crate::client::http::{DEFAULT_TIMEOUT, exchange};
 use crate::client::{ClientError, CredentialError, Freshness};
 use crate::protocol::Jwt;
 
+use super::challenge::{PersonStepUp, Refusal};
 use super::hold::PersonHold;
 
 const PERSON_CALL: &str = "a person route";
@@ -45,12 +49,14 @@ pub struct PersonBody {
     pub bytes: Vec<u8>,
 }
 
-/// What the instance answered a person call.
+/// What the instance answered a person call, and whether a `401` asked for a
+/// more recent sign-in.
 #[derive(Debug, Clone)]
 pub struct PersonAnswer {
     pub status: u16,
     pub content_type: Option<String>,
     pub body: Vec<u8>,
+    pub step_up: Option<PersonStepUp>,
 }
 
 /// Why a person call was not answered.
@@ -79,16 +85,16 @@ impl PersonHold {
             .access(Freshness::ValidFor(RENEW_MARGIN))
             .await
             .map_err(PersonCallError::Credential)?;
-        let answer = self.send(request, &token).await?;
-        if answer.status != 401 {
+        let (answer, refusal) = self.send(request, &token).await?;
+        if refusal != Some(Refusal::Token) {
             return Ok(answer);
         }
         let fresh = self
             .access(Freshness::Fresh)
             .await
             .map_err(PersonCallError::Credential)?;
-        let answer = self.send(request, &fresh).await?;
-        if answer.status == 401 {
+        let (answer, refusal) = self.send(request, &fresh).await?;
+        if refusal == Some(Refusal::Token) {
             tracing::warn!(
                 "the instance refused a fresh UI-session token; ending the person session"
             );
@@ -101,7 +107,7 @@ impl PersonHold {
         &self,
         request: &PersonRequest,
         token: &Jwt,
-    ) -> Result<PersonAnswer, PersonCallError> {
+    ) -> Result<(PersonAnswer, Option<Refusal>), PersonCallError> {
         let instance = &self.inner.parts.instance;
         let url = instance
             .at(&request.path)
@@ -129,10 +135,20 @@ impl PersonHold {
             .get(CONTENT_TYPE)
             .and_then(|value| value.to_str().ok())
             .map(str::to_owned);
-        Ok(PersonAnswer {
-            status: answer.status.as_u16(),
-            content_type,
-            body: answer.body,
-        })
+        let refusal = (answer.status == reqwest::StatusCode::UNAUTHORIZED)
+            .then(|| Refusal::of(&answer.headers));
+        let step_up = match refusal {
+            Some(Refusal::StepUp(step_up)) => Some(step_up),
+            Some(Refusal::Token) | None => None,
+        };
+        Ok((
+            PersonAnswer {
+                status: answer.status.as_u16(),
+                content_type,
+                body: answer.body,
+                step_up,
+            },
+            refusal,
+        ))
     }
 }
