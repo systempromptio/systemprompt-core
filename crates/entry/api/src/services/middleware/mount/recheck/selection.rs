@@ -7,8 +7,8 @@
 //! route's full path, is its own); a token gate only over routes whose
 //! handler-verified policy names the gate's verifier; and a provided-value
 //! condition only when the conferral row the table binds it to names the set's
-//! owner as holder; a shared rate scope only when the set's owner holds the
-//! scope's anchor base.
+//! owner as holder; a shared rate scope only when the set's owner holds it as
+//! the scope's anchor names.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -51,7 +51,8 @@ pub(super) fn recheck_selection(
             value,
         });
     }
-    if let Some(scope) = foreign_rate_scope(table, set.defs(), admitted.owner.as_str()) {
+    if let Some(scope) = foreign_rate_scope(table, set.base(), set.defs(), admitted.owner.as_str())
+    {
         return Err(MountError::SharedRateScopeForeign {
             base,
             owner: owner(),

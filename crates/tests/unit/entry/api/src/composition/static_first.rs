@@ -119,6 +119,7 @@ fn site_auth() -> ProtectionGuards {
         }),
         client_writes: None,
         consumer_origin: None,
+        gateway_role: None,
     }
 }
 

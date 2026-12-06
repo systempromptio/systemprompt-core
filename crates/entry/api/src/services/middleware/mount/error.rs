@@ -99,8 +99,8 @@ pub enum MountError {
     GatewayRouteSelection { owner: ExtensionId },
 
     #[error(
-        "gateway route of {owner} declares at the own-prefixes claim, which the kernel refuses \
-         until the gateway can confine and verify such a route"
+        "gateway route of {owner} declares at the own-prefixes claim, which only a core member \
+         may"
     )]
     OwnPrefixesRefused { owner: ExtensionId },
 

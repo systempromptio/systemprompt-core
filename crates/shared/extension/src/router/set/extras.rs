@@ -31,7 +31,7 @@ use super::{RouteSet, RouteSetBuilder};
 use crate::contribute::{ContributionError, FromState, Resolved};
 use crate::protection::ProtectionLayer;
 use crate::router::decl::{
-    NamedBodyLimit, ResponseContract, RouteCondition, StepUp, TokenGateDecl,
+    NamedBodyLimit, ResponseContract, RouteCondition, StepUp, SubjectRate, TokenGateDecl,
 };
 use crate::router::shape::{BodyLimit, RouteDef, RouteMethod, RoutePath};
 
@@ -55,6 +55,7 @@ pub(super) struct Selected {
     conditions: Vec<RouteCondition>,
     named_limits: Vec<NamedBodyLimit>,
     step_ups: Vec<(RouteMethod, RoutePath, StepUp)>,
+    subject_rate: Option<SubjectRate>,
 }
 
 impl Selected {
@@ -75,6 +76,7 @@ impl Selected {
             conditions: Vec::new(),
             named_limits: Vec::new(),
             step_ups: Vec::new(),
+            subject_rate: None,
         }
     }
 }
@@ -153,6 +155,11 @@ impl RouteSet {
     }
 
     #[must_use]
+    pub const fn subject_rate(&self) -> Option<SubjectRate> {
+        self.selected.subject_rate
+    }
+
+    #[must_use]
     pub fn selects_core_only(&self) -> bool {
         self.selects_anything()
             || self.waits_on_provided()
@@ -184,6 +191,7 @@ impl RouteSet {
             || self.selected.token_gate.is_some()
             || self.selected.contract.is_some()
             || !self.selected.step_ups.is_empty()
+            || self.selected.subject_rate.is_some()
     }
 
     pub fn materialize_wraps(&self, r: &Resolved<'_>) -> Result<SetWraps, MissingDependency> {
@@ -246,6 +254,12 @@ impl<S: FromState + Clone + Send + Sync + 'static> RouteSetBuilder<S> {
     {
         self.selected.contract = Some(contract);
         self.contract = Some(state_wrap(wrap));
+        self
+    }
+
+    #[must_use]
+    pub const fn subject_rate(mut self, rate: SubjectRate) -> Self {
+        self.selected.subject_rate = Some(rate);
         self
     }
 

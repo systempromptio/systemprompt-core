@@ -4,11 +4,11 @@
 //! inbox) contributes it with `Contributions::gateway_route` under a gateway
 //! path conferral. The facade admits it and the kernel re-check refuses
 //! anything that is not a listed gateway-route shape, a route under a
-//! built-in gateway prefix, or a disabled member's route
-//! ([`gateway_routes`]). What this module adds is the gateway's own
-//! verification: every admitted route is placed behind the gateway
-//! credential check, which authenticates the bridge bearer and attaches the
-//! caller's
+//! built-in gateway prefix outside its owner's own-prefixes claim, or a
+//! disabled member's route ([`gateway_routes`]). What this module adds is the
+//! gateway's own verification: every admitted route not declared
+//! handler-verified is placed behind the gateway credential check, which
+//! authenticates the bridge bearer and attaches the caller's
 //! [`GatewayPrincipal`] to
 //! the request before the handler runs; a
 //! request whose credential is missing or rejected never reaches it. The
@@ -44,7 +44,7 @@ use axum::extract::Request;
 use axum::http::{HeaderMap, HeaderValue};
 use axum::middleware::Next;
 use axum::response::IntoResponse;
-use systemprompt_extension::router::{DynDeviceCredentials, GatewayPrincipal};
+use systemprompt_extension::router::{DynDeviceCredentials, GatewayPrincipal, GatewayVerification};
 use systemprompt_extension::{Admitted, RouteProtection};
 use systemprompt_identifiers::headers::{
     DEVICE_CREDENTIAL, DEVICE_CREDENTIAL_MAX_LEN, DEVICE_CREDENTIAL_PREFIX,
@@ -73,7 +73,12 @@ pub(crate) fn admitted_gateway_routes(
         .into_iter()
         .map(|mounted| RegisteredGatewayRoutes {
             protection: mounted.protection,
-            router: verified(mounted.router, authenticator, devices(kernel)),
+            router: match mounted.verification {
+                GatewayVerification::Kernel => {
+                    verified(mounted.router, authenticator, devices(kernel))
+                },
+                GatewayVerification::Handler => mounted.router,
+            },
         })
         .collect())
 }

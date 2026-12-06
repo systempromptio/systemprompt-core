@@ -1,5 +1,6 @@
 //! The protection layers [`super::protect`] applies, innermost first: the
-//! managed consumer's origin guard, the body limit and inner protection layers,
+//! gateway role gate, the managed consumer's origin guard, the body limit and
+//! inner protection layers,
 //! the rate limit and bearer window, the context middleware and authorization
 //! gate, and the outer protection layers with the frame-options stamp.
 //!
@@ -45,6 +46,7 @@ use crate::services::middleware::authz::authz_gate;
 use crate::services::middleware::rate_limit::{
     ContextLayer, LayerReach, RateWindow, RouterExt, layer_with,
 };
+use crate::services::middleware::role_reach::refuse_role;
 
 pub(super) fn inner_layers(
     mut router: Router,
@@ -53,6 +55,26 @@ pub(super) fn inner_layers(
     base_path: &'static str,
     reach: LayerReach,
 ) -> Result<Router, MountError> {
+    if protection
+        .layers
+        .contains(&ProtectionLayer::GatewayRoleGate)
+    {
+        let gate = layers
+            .guards
+            .gateway_role
+            .clone()
+            .ok_or(MountError::GuardUnavailable {
+                base_path,
+                layer: ProtectionLayer::GatewayRoleGate,
+            })?;
+        router = layer_with(
+            router,
+            reach,
+            axum::middleware::from_fn(move |request, next| {
+                refuse_role(gate.clone(), request, next)
+            }),
+        );
+    }
     if protection.layers.contains(&ProtectionLayer::ConsumerOrigin) {
         let guard = layers
             .guards

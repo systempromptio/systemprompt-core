@@ -37,6 +37,8 @@ mod conferrals;
 #[cfg(test)]
 mod content_http;
 #[cfg(test)]
+mod contract_words;
+#[cfg(test)]
 mod core_ids;
 #[cfg(test)]
 mod core_only_rows;

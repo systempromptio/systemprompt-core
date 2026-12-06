@@ -3,8 +3,13 @@
 //! kernel's re-check of a forged handoff, and gateway defs join the
 //! route-conflict check. A gateway route selecting a protection layer, or an
 //! install's declaring the unthrottled rate, is refused; an own-prefixes def
-//! under another member's prefix or outside every prefix is refused, and one
-//! under its own member's prefix is still refused outright.
+//! under another member's prefix or outside every prefix is refused, one under
+//! its own member's prefix is refused when the member holds no core standing,
+//! and a handler-verified declaration or a gateway shared rate scope is refused
+//! outside a core member's own-prefixes claim, standing deciding between the
+//! same holder's two declarations. A handler-verified declaration with any
+//! route not verified by its handler is refused, and an install's is refused
+//! before its defs are walked.
 
 use systemprompt_api::services::middleware::{MountError, recheck};
 use systemprompt_extension::admitted::AdmittedGatewayRoute;
@@ -12,10 +17,13 @@ use systemprompt_extension::router::{
     Allowance, BaseRef, BodyLimit, GatewayPath, GatewayRouteDecl, RouteLimits, RouteMethod,
     RouteSet, RouteSpec,
 };
-use systemprompt_extension::{AuthzPolicy, ContextKind, ProtectionLayer, RateLimit, RouteGroup};
+use systemprompt_extension::{
+    AuthzPolicy, ContextKind, HandlerVerifier, ProtectionLayer, RateLimit, RouteGroup,
+    SharedRateScope, StandingTag,
+};
 use systemprompt_identifiers::ExtensionId;
 
-use super::forge::{PLAIN_LIMITS, ProbeState, entry, forged, gateway_set, ok};
+use super::forge::{PLAIN_LIMITS, ProbeState, entry, forged, forged_standing, gateway_set, ok};
 
 fn bridge_route(paths: &[&'static str]) -> AdmittedGatewayRoute {
     let shape = entry(
@@ -204,7 +212,7 @@ fn an_own_prefix_def_outside_every_prefix_is_refused() {
 }
 
 #[test]
-fn an_own_prefix_def_under_its_members_own_prefix_is_still_refused() {
+fn an_own_prefix_def_under_its_members_own_prefix_is_refused_without_core_standing() {
     let outcome = recheck(&forged(
         vec![],
         vec![own_prefix_route("gateway-http", "/otel/probe")],
@@ -215,5 +223,147 @@ fn an_own_prefix_def_under_its_members_own_prefix_is_still_refused() {
             Err(MountError::OwnPrefixesRefused { owner }) if owner.as_str() == "gateway-http"
         ),
         "{outcome:?}"
+    );
+}
+
+#[test]
+fn a_handler_verified_declaration_outside_the_own_prefixes_claim_is_refused() {
+    let mut route = bridge_route(&["/bridge/notifications/read"]);
+    route.decl = route.decl.verified_by_handler();
+    let outcome = recheck(&forged(vec![], vec![route]));
+    assert!(
+        matches!(
+            &outcome,
+            Err(MountError::GatewayRouteSelection { owner }) if owner.as_str() == "notifications-http"
+        ),
+        "{outcome:?}"
+    );
+}
+
+fn own_core_route(
+    owner: &'static str,
+    routes: &[(&'static str, RouteSpec)],
+    by_handler: bool,
+) -> AdmittedGatewayRoute {
+    let routes: Vec<_> = routes
+        .iter()
+        .map(|(path, spec)| (http::Method::POST, *path, *spec))
+        .collect();
+    let decl = GatewayRouteDecl::new(gateway_set(
+        GatewayPath::OwnPrefixes,
+        RouteGroup::Gateway,
+        &routes,
+    ));
+    AdmittedGatewayRoute {
+        owner: ExtensionId::new(owner),
+        decl: if by_handler {
+            decl.verified_by_handler()
+        } else {
+            decl
+        },
+    }
+}
+
+fn is_selection(outcome: &Result<(), MountError>) -> bool {
+    matches!(outcome, Err(MountError::GatewayRouteSelection { .. }))
+}
+
+const GATEWAY_CREDENTIAL: RouteSpec = RouteSpec::new(
+    AuthzPolicy::handler_verified(HandlerVerifier::GatewayCredential),
+    ContextKind::HandlerResolved,
+    PLAIN_LIMITS,
+);
+
+#[test]
+fn a_gateway_scope_drawn_without_core_standing_is_refused() {
+    let traffic = RouteSpec::new(
+        AuthzPolicy::user(),
+        ContextKind::User,
+        RouteLimits {
+            rate: RateLimit::shared(SharedRateScope::GatewayTraffic),
+            body: BodyLimit::Default,
+        },
+    );
+    let draw = |standing| {
+        recheck(&forged_standing(
+            "gateway-http",
+            standing,
+            vec![own_core_route(
+                "gateway-http",
+                &[("/messages", traffic)],
+                false,
+            )],
+        ))
+    };
+    let outcome = draw(StandingTag::Install);
+    assert!(
+        matches!(
+            &outcome,
+            Err(MountError::GatewayRouteSelection { owner }) if owner.as_str() == "gateway-http"
+        ),
+        "{outcome:?}"
+    );
+    let control = draw(StandingTag::Core);
+    assert!(
+        !is_selection(&control),
+        "negative control: the same holder with core standing draws the scope, so standing \
+         decides: {control:?}"
+    );
+}
+
+#[test]
+fn a_handler_verified_declaration_with_a_route_not_verified_by_its_handler_is_refused() {
+    let public = RouteSpec::new(AuthzPolicy::public(), ContextKind::Public, PLAIN_LIMITS);
+    let declare = |routes: &[(&'static str, RouteSpec)]| {
+        recheck(&forged_standing(
+            "gateway-http",
+            StandingTag::Core,
+            vec![own_core_route("gateway-http", routes, true)],
+        ))
+    };
+    for (label, routes) in [
+        ("public", vec![("/messages", public)]),
+        (
+            "mixed",
+            vec![("/messages", GATEWAY_CREDENTIAL), ("/models", public)],
+        ),
+    ] {
+        let outcome = declare(&routes);
+        assert!(
+            matches!(
+                &outcome,
+                Err(MountError::GatewayRouteSelection { owner }) if owner.as_str() == "gateway-http"
+            ),
+            "{label}: {outcome:?}"
+        );
+    }
+    let control = declare(&[
+        ("/messages", GATEWAY_CREDENTIAL),
+        ("/models", GATEWAY_CREDENTIAL),
+    ]);
+    assert!(
+        !is_selection(&control),
+        "negative control: every route verified by its handler passes the selection check: \
+         {control:?}"
+    );
+}
+
+#[test]
+fn an_install_handler_verified_declaration_at_the_own_prefixes_claim_is_refused_before_its_defs() {
+    let outcome = recheck(&forged(
+        vec![],
+        vec![own_core_route(
+            "probe-install",
+            &[("/probe-outside", GATEWAY_CREDENTIAL)],
+            true,
+        )],
+    ));
+    assert!(
+        matches!(
+            &outcome,
+            Err(MountError::GatewayRouteSelection { owner }) if owner.as_str() == "probe-install"
+        ),
+        "a def outside every prefix would be refused OutsideClaim by the def walk; the selection \
+         refusal comes first: {outcome:?}"
     );
 }

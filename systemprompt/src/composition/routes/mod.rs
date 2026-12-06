@@ -143,7 +143,9 @@ fn admit_selection(
             value,
         });
     }
-    if let Some(scope) = foreign_rate_scope(reservations(), set.defs(), member.id.as_str()) {
+    if let Some(scope) =
+        foreign_rate_scope(reservations(), set.base(), set.defs(), member.id.as_str())
+    {
         return Err(CompositionError::SharedRateScopeForeign {
             owner: owner(),
             base,
