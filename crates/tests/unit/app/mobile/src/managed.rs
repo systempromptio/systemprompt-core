@@ -76,6 +76,7 @@ fn managed(
             pinned_manifest_key: pinned_manifest_key.map(str::to_owned),
             other_instances_allowed,
         }),
+        person: None,
     }
 }
 

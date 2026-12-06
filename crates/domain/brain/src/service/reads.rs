@@ -1,6 +1,7 @@
 //! Reads for the REST and MCP surfaces: one fact, a filtered listing, a
 //! fact's revision timeline, and the why-view (the in-context importance
-//! terms and whether recall would withhold it). Each applies recall's
+//! terms and whether recall would withhold it, read in the caller's
+//! admitted project whatever project the context names). Each applies recall's
 //! per-fact visibility; a hidden fact reads as not found. A listing reads
 //! only facts reachable through the caller's working-set keys, in keyset
 //! pages, and keeps reading until the page is full of visible facts or
@@ -45,8 +46,22 @@ fn view(caller: &BrainCaller, fact: BrainFact, workflows: &[WorkflowProfileDecl]
     }
 }
 
+fn admitted_ctx(ctx: &RecallCtx, caller: &BrainCaller) -> RecallCtx {
+    let mut admitted = ctx.clone();
+    if admitted.project != caller.project {
+        admitted.workflow = None;
+    }
+    admitted.project.clone_from(&caller.project);
+    admitted
+}
+
 impl BrainService {
     pub async fn get(&self, caller: &BrainCaller, id: &BrainFactId) -> BrainResult<BrainFact> {
+        let caller = self.admit_project(caller).await;
+        self.get_admitted(&caller, id).await
+    }
+
+    async fn get_admitted(&self, caller: &BrainCaller, id: &BrainFactId) -> BrainResult<BrainFact> {
         let fact = self
             .repos
             .facts
@@ -77,6 +92,7 @@ impl BrainService {
     }
 
     pub async fn search(&self, caller: &BrainCaller, filter: &FactFilter) -> BrainResult<FactPage> {
+        let caller = &self.admit_project(caller).await;
         let want = usize::try_from(filter.limit).unwrap_or(0);
         let mut facts = Vec::with_capacity(want);
         if want == 0 {
@@ -140,11 +156,13 @@ impl BrainService {
         id: &BrainFactId,
         ctx: &RecallCtx,
     ) -> BrainResult<FactWhy> {
-        let fact = self.get(caller, id).await?;
+        let caller = self.admit_project(caller).await;
+        let fact = self.get_admitted(&caller, id).await?;
         let declared = self.declared.load().await?;
+        let ctx = admitted_ctx(ctx, &caller);
         let input = ScoreInput {
             config: &declared.importance,
-            ctx,
+            ctx: &ctx,
             subject_matched: false,
         };
         let terms = score::in_context(&fact, &input);

@@ -68,8 +68,8 @@ pub use services::{
     DEVICE_FINGERPRINT_FOREIGN_USER, DemoteResult, DeviceCertService, DevicePushError,
     DevicePushService, EnrollDeviceCertServiceParams, EnsuredApiKey, IssueApiKeyParams,
     MAX_OS_VERSION_LEN, OUTCOME_REFUSED, OUTCOME_SUCCESS, PostgresAuthEventSink, PromoteResult,
-    PurgedArchive, UpdateUserParams, UserAdminService, UserRoleAudienceResolver, UserService,
-    UsersPushTokenDirectory, UsersServiceAccounts,
+    PurgedArchive, UpdateUserParams, UserAdminReadsService, UserAdminService,
+    UserRoleAudienceResolver, UserService, UsersPushTokenDirectory, UsersServiceAccounts,
 };
 
 pub use systemprompt_traits::auth::{RoleProvider, UserProvider};

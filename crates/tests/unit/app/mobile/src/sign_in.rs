@@ -117,6 +117,7 @@ fn options(locked_instance: Option<String>) -> SignInOptions {
             pinned_manifest_key: None,
             other_instances_allowed: false,
         }),
+        person: None,
     }
 }
 

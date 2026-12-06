@@ -21,7 +21,7 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use axum::Router;
-use systemprompt_extension::router::{DynConsumerCatalog, DynGatewayOperations};
+use systemprompt_extension::router::DynGatewayOperations;
 use systemprompt_extension::{AuthzPolicy, ContextKind, RateBudget, RateLimit, RouteGroup};
 use systemprompt_models::modules::ApiPaths;
 
@@ -40,7 +40,7 @@ fn mount_gateway(
     mount: &MountCtx<'_>,
     gateway: &DynGatewayOperations,
     identity_bridge_auth: Option<Router>,
-) -> Result<(Router, Option<DynConsumerCatalog>), RouteMountError> {
+) -> Result<Router, RouteMountError> {
     let ctx = mount.ctx;
     let base = ApiPaths::GATEWAY_BASE;
     let GatewayMountParts {
@@ -48,7 +48,6 @@ fn mount_gateway(
         bridge_auth,
         bridge_release,
         public_sessions,
-        consumer_catalog,
         registered,
     } = gateway_mount_parts(
         ctx,
@@ -94,18 +93,17 @@ fn mount_gateway(
         )
         .with_rate_limit(RateLimit::new("oauth_public", RateBudget::OauthPublic)),
     )?;
-    Ok((router, consumer_catalog))
+    Ok(router)
 }
 
-pub(super) fn mount_with_features(
+pub(super) fn mount_gateway_routes(
     router: Router,
     mount: &MountCtx<'_>,
     gateway: Option<&DynGatewayOperations>,
     identity_bridge_auth: Option<Router>,
 ) -> Result<Router, RouteMountError> {
-    let (router, consumer_catalog) = match gateway {
-        Some(gateway) => mount_gateway(router, mount, gateway, identity_bridge_auth)?,
-        None => (router, None),
+    let Some(gateway) = gateway else {
+        return Ok(router);
     };
-    super::feature_mount::mount_feature_routes(router, mount, consumer_catalog)
+    mount_gateway(router, mount, gateway, identity_bridge_auth)
 }

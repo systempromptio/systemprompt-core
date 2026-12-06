@@ -2,8 +2,8 @@
 //! sources.
 //!
 //! A fact sourced from a document or one of its comments is readable when
-//! the reader holds any level on the live document, the same rule
-//! [`DocumentVisibility`](super::DocumentVisibility) applies to
+//! the reader holds any level on the live document, the grant step of the
+//! rule [`DocumentVisibility`](super::DocumentVisibility) applies to
 //! notifications. A person then reads it; an agent reads it only when
 //! the document's agent cap for that agent, acting for the reader, is above
 //! `none`, else it is `AgentCapped`. Any other subject kind is hidden, and a

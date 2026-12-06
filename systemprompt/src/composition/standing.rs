@@ -1,15 +1,16 @@
 //! A composition member's standing: core (with its terms: required, the core
-//! id it fills and the types it may substitute) or install.
+//! id whose reservation rows it holds and the types it may substitute) or
+//! install.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 use std::any::TypeId;
 
-use systemprompt_extension::reserved::{CoreId, PRIVILEGED_SHAPES};
 use systemprompt_extension::{Extension, StandingTag};
 
 use super::Conferral;
+use super::reference::{CoreId, reservations};
 
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct CoreTerms {
@@ -57,18 +58,25 @@ impl CoreTerms {
     }
 
     pub(crate) fn conferrals(self) -> impl Iterator<Item = &'static Conferral> {
-        PRIVILEGED_SHAPES
-            .iter()
-            .filter(move |shape| Some(shape.owner) == self.core)
+        let owner = self.core.map(CoreId::id);
+        reservations()
+            .shapes()
+            .filter(move |shape| Some(shape.owner) == owner)
+    }
+
+    #[cfg(feature = "cli")]
+    pub(crate) fn owner(self) -> Option<&'static str> {
+        self.core.map(CoreId::id)
     }
 
     #[cfg(feature = "cli")]
     pub(crate) fn cli(
         self,
     ) -> impl Iterator<Item = &'static systemprompt_extension::reserved::ReservedCliPath> {
-        systemprompt_extension::reserved::RESERVED_CLI_PATHS
-            .iter()
-            .filter(move |reserved| Some(reserved.owner) == self.core)
+        let owner = self.core.map(CoreId::id);
+        reservations()
+            .cli()
+            .filter(move |reserved| Some(reserved.owner) == owner)
     }
 
     pub(crate) fn substitutes(self, ty: TypeId) -> bool {

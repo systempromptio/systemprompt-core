@@ -47,9 +47,7 @@ members = [
     "unit/shared/identifiers",
     "unit/shared/provider-contracts",
     "unit/shared/template-provider",
-    "unit/shared/screens",
     "unit/shared/remote-wire",
-    "unit/shared/remote",
     # Unit tests - infra layer
     "unit/infra/cloud",
     "unit/infra/config",
@@ -62,6 +60,7 @@ members = [
     "unit/infra/security/authz",
     "unit/infra/device",
     "unit/infra/update",
+    "unit/infra/remote",
     # Unit tests - domain layer
     "unit/domain/agent",
     "unit/domain/ai",
@@ -100,6 +99,7 @@ members = [
     "unit/app/routines",
     "unit/app/issues",
     "unit/app/harness",
+    "unit/app/screens",
     # Unit tests - entry layer
     "unit/entry/agent-runs",
     "unit/entry/analytics",
@@ -328,9 +328,9 @@ systemprompt-manifest = { path = "../shared/manifest" }
 systemprompt-client = { path = "../shared/client" }
 systemprompt-mobile = { path = "../app/mobile" }
 systemprompt-template-provider = { path = "../shared/template-provider", features = ["tokio"] }
-systemprompt-screens = { path = "../shared/screens" }
+systemprompt-screens = { path = "../app/screens" }
 systemprompt-remote-wire = { path = "../shared/remote-wire" }
-systemprompt-remote = { path = "../shared/remote" }
+systemprompt-remote = { path = "../infra/remote" }
 systemprompt-database = { path = "../infra/database" }
 systemprompt-logging = { path = "../infra/logging" }
 opentelemetry-proto = { version = "0.33", default-features = false, features = ["gen-tonic-messages", "trace", "logs", "metrics"] }

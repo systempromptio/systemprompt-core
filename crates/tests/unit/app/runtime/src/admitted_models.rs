@@ -120,5 +120,9 @@ async fn an_issuer_not_provided_by_gateway_http_is_never_handed_out() {
 #[test]
 fn the_row_names_gateway_http_as_its_only_provider() {
     assert_eq!(InstallConferral::AdmittedModels.name(), "admitted-models");
-    assert_eq!(InstallConferral::AdmittedModels.provider(), "gateway-http");
+    assert_eq!(
+        systemprompt_test_fixtures::reservations()
+            .install_provider(InstallConferral::AdmittedModels),
+        Some("gateway-http")
+    );
 }

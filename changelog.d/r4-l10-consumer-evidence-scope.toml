@@ -1,0 +1,9 @@
+[root]
+section = "Breaking"
+area = "Routes"
+text = "A second shared rate scope, `SharedRateScope::ConsumerEvidence` (`consumer_evidence`, 10 per second), anchored at `/api/v1/consumer`: the managed consumer routes under `/api/v1/consumer` and `/api/v1/consumer-devices` spend one per-client budget, as their single protected mount did. It is sealed like the documents scope: an install's route drawing on it, a core member that does not hold `/api/v1/consumer`, and a gateway route are refused at admission and at the kernel re-check."
+
+[[crate]]
+name = "systemprompt-extension"
+section = "Breaking"
+text = "`SharedRateScope::ConsumerEvidence`: an exhaustive match on `SharedRateScope` breaks."

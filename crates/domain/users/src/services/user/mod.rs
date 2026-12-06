@@ -1,9 +1,10 @@
 //! User account service.
 //!
 //! [`UserService`] is the primary entry point for the users domain, delegating
-//! to [`UserRepository`] for lookups, listing and search, session management,
-//! account creation (including anonymous and federated identities), field
-//! updates, bulk operations and statistics.
+//! to [`UserRepository`] for lookups, session management, account creation
+//! (including anonymous and federated identities), field updates and bulk
+//! operations. Reads across the whole user population are
+//! `UserAdminReadsService`'s.
 //!
 //! Account merging spans every domain that keys rows on a user. The service
 //! hands the composition's admitted owner reassignments
@@ -14,6 +15,11 @@
 //! back with the source still present, so a rerun completes it. A service
 //! built without reassignments refuses to merge rather than delete a user
 //! whose rows it cannot move.
+//!
+//! A device key keeps a person's session renewing only while the deployment's
+//! API-key lifetime ceiling ([`ApiKeyLifetime`]) still admits it, the same
+//! ceiling the API routes apply; the composition root sets it with
+//! [`UserService::with_api_key_lifetime`].
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -33,11 +39,13 @@ use systemprompt_identifiers::{SessionId, UserId};
 use crate::error::Result;
 use crate::models::{User, UserActivity, UserRole, UserSession, UserStatus, UserWithSessions};
 use crate::repository::{PurgeOutcome, UpdateUserParams, UserRepository};
+use crate::services::api_key_lifetime::ApiKeyLifetime;
 
 #[derive(Clone)]
 pub struct UserService {
     pub(super) repository: Arc<UserRepository>,
     pub(super) owner_reassignments: Arc<AdmittedOwnerReassignments>,
+    pub(super) api_key_lifetime: ApiKeyLifetime,
 }
 
 impl fmt::Debug for UserService {
@@ -51,6 +59,7 @@ impl fmt::Debug for UserService {
         f.debug_struct("UserService")
             .field("repository", &self.repository)
             .field("owner_reassignments", &domains)
+            .field("api_key_lifetime", &self.api_key_lifetime)
             .finish()
     }
 }
@@ -60,7 +69,14 @@ impl UserService {
         Self {
             repository,
             owner_reassignments: Arc::default(),
+            api_key_lifetime: ApiKeyLifetime::unbounded(),
         }
+    }
+
+    #[must_use]
+    pub const fn with_api_key_lifetime(mut self, lifetime: ApiKeyLifetime) -> Self {
+        self.api_key_lifetime = lifetime;
+        self
     }
 
     #[must_use]
@@ -108,49 +124,8 @@ impl UserService {
         self.repository.get_activity(user_id).await
     }
 
-    pub async fn list(&self, limit: i64, offset: i64) -> Result<Vec<User>> {
-        self.repository.list(limit, offset).await
-    }
-
-    pub async fn list_including_anonymous(&self, limit: i64, offset: i64) -> Result<Vec<User>> {
-        self.repository
-            .list_including_anonymous(limit, offset)
-            .await
-    }
-
-    pub async fn list_all(&self) -> Result<Vec<User>> {
-        self.repository.list_all().await
-    }
-
-    pub async fn search(&self, query: &str, limit: i64) -> Result<Vec<User>> {
-        self.repository.search(query, limit).await
-    }
-
-    pub async fn search_including_anonymous(&self, query: &str, limit: i64) -> Result<Vec<User>> {
-        self.repository
-            .search_including_anonymous(query, limit)
-            .await
-    }
-
-    pub async fn count(&self) -> Result<i64> {
-        self.repository.count().await
-    }
-
-    pub async fn count_including_anonymous(&self) -> Result<i64> {
-        self.repository.count_including_anonymous().await
-    }
-
     pub async fn is_temporary_anonymous(&self, id: &UserId) -> Result<bool> {
         self.repository.is_temporary_anonymous(id).await
-    }
-
-    pub async fn list_non_anonymous_with_sessions(
-        &self,
-        limit: i64,
-    ) -> Result<Vec<UserWithSessions>> {
-        self.repository
-            .list_non_anonymous_with_sessions(limit)
-            .await
     }
 
     pub async fn list_sessions(&self, user_id: &UserId) -> Result<Vec<UserSession>> {

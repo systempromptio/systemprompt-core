@@ -31,18 +31,23 @@
 #      `systemprompt-extension` too, behind its `cli` feature (the command
 #      contract `cli::CommandDecl`), so a crate that needs neither the HTTP
 #      nor the CLI contract builds the extension crate without them.
-#   5. The shared model crates keep their order. `systemprompt-wire` (provider
-#      wire codecs) depends on no workspace crate but
+#   5. The model and device view crates keep their order. `systemprompt-wire`
+#      (provider wire codecs) depends on no workspace crate but
 #      `systemprompt-identifiers`; `systemprompt-models` (runtime models)
 #      depends on neither `systemprompt-wire` nor `systemprompt-manifest`
 #      (services manifest and profile), so the bridge, which links only
 #      `systemprompt-models` and `systemprompt-update` (itself on
 #      `systemprompt-models` alone), never pulls the codecs or the manifest in.
-#      `systemprompt-screens` depends only on
+#      The app-layer `systemprompt-screens` depends only on
 #      `systemprompt-identifiers` and `systemprompt-models`, so the screen
 #      models build for a phone without the engine or the client.
 #      `systemprompt-remote-wire` (the relay wire) depends on no workspace
 #      crate, so the relay links it without the device protocol.
+#   6. Peer edges inside the app and entry layers form a declared DAG. An
+#      app -> app edge not in APP_PEER_EDGES fails, and an entry crate depends
+#      on no other entry crate (ENTRY_PEER_EDGES is empty by design): the CLI
+#      reaches the HTTP server through the server-launch contract it defines
+#      and the facade implements, never by linking `systemprompt-api`.
 #   Rules 1 to 3 judge the device crates like every other crate, so the
 #   device-domain crates are peers of each other and of the server's domain
 #   crates, under the same empty LEGACY_DOMAIN_EDGES. Their unit taxonomy (no
@@ -162,18 +167,37 @@ for name in sorted(local):
         elif dep == "tokio" and ({"net", "full"} & set(d["features"])):
             capability.append(f"  {name} -> tokio[net]: shared crates open no sockets (inherited from the workspace tokio features)")
 
-SHARED_ONLY = {
+ONLY_DEPS = {
     "systemprompt-wire": {"systemprompt-identifiers"},
     "systemprompt-remote-wire": set(),
     "systemprompt-screens": {"systemprompt-identifiers", "systemprompt-models"},
 }
 SHARED_NEVER = {"systemprompt-models": {"systemprompt-wire", "systemprompt-manifest"}}
-for name, allowed in SHARED_ONLY.items():
+for name, allowed in ONLY_DEPS.items():
     for dep in sorted(deps.get(name, set()) - allowed):
         violations.append(f"  {name} -> {dep}: may depend only on {sorted(allowed)} among workspace crates")
 for name, banned in SHARED_NEVER.items():
     for dep in sorted(deps.get(name, set()) & banned):
         violations.append(f"  {name} -> {dep}: the runtime models crate must not depend on {dep}")
+
+APP_PEER_EDGES = {
+    ("systemprompt-documents", "systemprompt-mcp-host"),
+    ("systemprompt-documents", "systemprompt-oauth-issuance"),
+    ("systemprompt-issues", "systemprompt-documents"),
+    ("systemprompt-issues", "systemprompt-mcp-host"),
+    ("systemprompt-mcp-host", "systemprompt-runtime"),
+    ("systemprompt-scheduler", "systemprompt-runtime"),
+    ("systemprompt-harness", "systemprompt-routines"),
+    ("systemprompt-harness", "systemprompt-screens"),
+    ("systemprompt-mobile", "systemprompt-harness"),
+}
+ENTRY_PEER_EDGES = set()
+for name in sorted(local):
+    for dep in sorted(deps[name]):
+        if layer[name] == layer[dep] == "app" and (name, dep) not in APP_PEER_EDGES:
+            violations.append(f"  {name} -> {dep}: app->app edge outside the declared DAG")
+        elif layer[name] == layer[dep] == "entry" and (name, dep) not in ENTRY_PEER_EDGES:
+            violations.append(f"  {name} -> {dep}: an entry crate depends on no other entry crate")
 
 if violations:
     print("Dependencies pointing upward through the layer stack:")
@@ -190,7 +214,7 @@ if violations or cycles or capability:
     print(f"lint-layers: FAIL — {len(violations)} layer violation(s), {len(cycles)} cycle(s), {len(capability)} shared-layer capability dep(s)")
     sys.exit(1)
 
-print(f"lint-layers: OK — {len(local)} crates, no upward dependencies, no cycles, domain isolation holds, shared model crates ordered, shared layer is I/O-free")
+print(f"lint-layers: OK — {len(local)} crates, no upward dependencies, no cycles, domain isolation holds, app/entry peer edges within the declared DAG, shared model crates ordered, shared layer is I/O-free")
 '
 
 if [ "${1:-}" = "--metadata" ]; then

@@ -266,5 +266,11 @@ fn a_verbose_markdown_read_shows_the_read_only_outline() {
     let mut verbose = input(ReadView::Text);
     verbose.verbose = true;
     let text = render(&markdown(), &verbose).expect("text");
-    assert!(text.lines.iter().any(|line| line.starts_with("h[")));
+    assert!(
+        text.lines
+            .iter()
+            .any(|line| !line.starts_with("line[") && line.ends_with("| # Plan")),
+        "{:?}",
+        text.lines
+    );
 }

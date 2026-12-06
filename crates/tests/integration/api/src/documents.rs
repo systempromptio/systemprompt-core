@@ -7,11 +7,11 @@ use std::sync::Arc;
 use systemprompt_test_fixtures::AppContextSeeds as _;
 
 use anyhow::Result;
+use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::extract::State;
 use axum::http::{HeaderMap, Method, Request, StatusCode, Uri, header};
 use axum::response::IntoResponse;
-use axum::{Extension, Router};
 use base64::Engine;
 use chrono::{DateTime, Utc};
 use serde_json::{Value, json};
@@ -21,7 +21,6 @@ use systemprompt_api::services::static_content::static_files::{
     StaticContentState, serve_static_content,
 };
 use systemprompt_database::DbPool;
-use systemprompt_files_entry::http::documents::{DocumentsState, router};
 use systemprompt_models::RouteClassifier;
 use systemprompt_models::documents::content_hash;
 use systemprompt_runtime::AppContext;
@@ -33,6 +32,7 @@ use tower::ServiceExt;
 use uuid::Uuid;
 
 use super::common::{browser_page, request_context, setup_ctx, setup_drive_ctx};
+use crate::served_set::ServedDocuments;
 
 pub(super) const BOUNDARY: &str = "sp-documents-test-boundary";
 
@@ -60,10 +60,8 @@ pub(super) async fn send(app: Router, req: Request<Body>) -> Result<Reply> {
     })
 }
 
-pub(super) fn app(state: &DocumentsState, user: &AuthedFixture) -> Router {
-    browser_page(router(state.clone())).layer(Extension(
-        request_context(user.user_id.as_str()).with_browser_session(),
-    ))
+pub(super) fn app(state: &ServedDocuments, user: &AuthedFixture) -> Router {
+    browser_page(state.documents(request_context(user.user_id.as_str()).with_browser_session()))
 }
 
 pub(super) fn request(method: Method, uri: &str) -> axum::http::request::Builder {
@@ -77,14 +75,14 @@ pub(super) fn json_request(method: Method, uri: &str, body: &Value) -> Request<B
         .expect("request")
 }
 
-pub(super) async fn fixture() -> Result<(DbPool, Arc<AppContext>, DocumentsState)> {
+pub(super) async fn fixture() -> Result<(DbPool, Arc<AppContext>, ServedDocuments)> {
     let (pool, ctx) = setup_ctx().await?;
     let state = crate::common::documents_state(&ctx)?;
     Ok((pool, ctx, state))
 }
 
 pub(super) async fn create_markdown(
-    state: &DocumentsState,
+    state: &ServedDocuments,
     owner: &AuthedFixture,
 ) -> Result<Value> {
     let body = json!({
@@ -109,7 +107,7 @@ pub(super) fn head_of(created: &Value) -> String {
 }
 
 pub(super) async fn put_content(
-    state: &DocumentsState,
+    state: &ServedDocuments,
     owner: &AuthedFixture,
     id: &str,
     base: &str,
@@ -728,7 +726,6 @@ fn foreign_authority(ctx: &AppContext) -> Result<systemprompt_security::Deployme
 #[tokio::test]
 async fn a_signed_download_link_reads_only_its_document_revision() -> Result<()> {
     use systemprompt_documents::download::{DOWNLOAD_AUDIENCE, DOWNLOAD_TTL, download_purpose};
-    use systemprompt_files_entry::http::documents::with_download_tokens;
     use systemprompt_identifiers::{DocumentId, DocumentRevisionId};
 
     let (pool, ctx, state) = fixture().await?;
@@ -737,7 +734,7 @@ async fn a_signed_download_link_reads_only_its_document_revision() -> Result<()>
     let other = create_markdown(&state, &owner).await?;
     let (id, revision) = (id_of(&created), head_of(&created));
     let purpose = download_purpose(&DocumentId::new(&id), &DocumentRevisionId::new(&revision));
-    let tokenised = with_download_tokens(router(state.clone()), state.clone());
+    let tokenised = state.documents(request_context(owner.user_id.as_str()));
     let fetch = |doc: String, token: String| {
         send(
             tokenised.clone(),
@@ -787,7 +784,7 @@ async fn a_signed_download_link_reads_only_its_document_revision() -> Result<()>
     );
 
     let session = send(
-        with_download_tokens(app(&state, &owner), state.clone()),
+        app(&state, &owner),
         request(Method::GET, &format!("/{id}/content"))
             .body(Body::empty())
             .expect("request"),
@@ -807,7 +804,7 @@ async fn the_mounted_content_route_takes_a_download_link_and_refuses_no_credenti
     use systemprompt_identifiers::{DocumentId, DocumentRevisionId};
     use systemprompt_manifest::profile::RateLimitsConfig;
     use systemprompt_test_fixtures::{
-        ensure_test_bootstrap, fixture_app_context_with_config, fixture_config, test_db_pool,
+        ensure_test_bootstrap, fixture_app_context_with_extensions, fixture_config, test_db_pool,
     };
 
     let bootstrap = ensure_test_bootstrap();
@@ -815,7 +812,8 @@ async fn the_mounted_content_route_takes_a_download_link_and_refuses_no_credenti
     let mut config = fixture_config(&bootstrap.database_url);
     config.rate_limits = RateLimitsConfig::disabled();
     config.trusted_proxies = Vec::new();
-    let ctx = fixture_app_context_with_config(config).await?;
+    let ctx = fixture_app_context_with_extensions(config, crate::common::reference_admitted(&[])?)
+        .await?;
     let server = setup_api_server(
         &ctx,
         systemprompt_api::services::server::routes::Composed {
@@ -868,7 +866,7 @@ async fn the_mounted_preview_frames_same_origin_and_keeps_its_sandbox_policy() -
     use systemprompt_api::services::server::{ReadinessState, setup_api_server};
     use systemprompt_manifest::profile::RateLimitsConfig;
     use systemprompt_test_fixtures::{
-        ensure_test_bootstrap, fixture_app_context_with_config, fixture_config, test_db_pool,
+        ensure_test_bootstrap, fixture_app_context_with_extensions, fixture_config, test_db_pool,
     };
 
     let bootstrap = ensure_test_bootstrap();
@@ -876,7 +874,8 @@ async fn the_mounted_preview_frames_same_origin_and_keeps_its_sandbox_policy() -
     let mut config = fixture_config(&bootstrap.database_url);
     config.rate_limits = RateLimitsConfig::disabled();
     config.trusted_proxies = Vec::new();
-    let ctx = fixture_app_context_with_config(config).await?;
+    let ctx = fixture_app_context_with_extensions(config, crate::common::reference_admitted(&[])?)
+        .await?;
     let server = setup_api_server(
         &ctx,
         systemprompt_api::services::server::routes::Composed {
@@ -924,12 +923,14 @@ async fn the_mounted_preview_frames_same_origin_and_keeps_its_sandbox_policy() -
 
 #[tokio::test]
 async fn patch_moves_into_a_folder_and_an_explicit_null_moves_to_the_root() -> Result<()> {
-    use systemprompt_files_entry::http::documents::folders_router;
+    use systemprompt_files_entry::http::documents::folders_routes;
 
-    let (pool, _ctx, state) = fixture().await?;
+    let (pool, ctx, state) = fixture().await?;
     let owner = seed_bridge_credential(&pool, "docs-move").await?;
     let id = id_of(&create_markdown(&state, &owner).await?);
-    let folders = browser_page(folders_router(state.clone())).layer(Extension(
+    let folders = browser_page(crate::served_set::served_set(
+        &ctx,
+        folders_routes(),
         request_context(owner.user_id.as_str()).with_browser_session(),
     ));
     let folder = send(
@@ -972,8 +973,7 @@ async fn a_disabled_store_mounts_no_document_or_drive_route() -> Result<()> {
     use systemprompt_files::DocumentsConfig;
     use systemprompt_manifest::profile::RateLimitsConfig;
     use systemprompt_test_fixtures::{
-        fixture_admitted, fixture_app_context_on_bootstrap, fixture_config,
-        init_documents_bootstrap,
+        fixture_app_context_on_bootstrap, fixture_config, init_documents_bootstrap,
     };
 
     let bootstrap = init_documents_bootstrap(DocumentsConfig {
@@ -983,7 +983,12 @@ async fn a_disabled_store_mounts_no_document_or_drive_route() -> Result<()> {
     let mut config = fixture_config(&bootstrap.database_url);
     config.rate_limits = RateLimitsConfig::disabled();
     config.trusted_proxies = Vec::new();
-    let ctx = fixture_app_context_on_bootstrap(&bootstrap, config, fixture_admitted()).await?;
+    let ctx = fixture_app_context_on_bootstrap(
+        &bootstrap,
+        config,
+        crate::common::reference_admitted(&[])?,
+    )
+    .await?;
     let pool = ctx.db_pool().clone();
     let server = setup_api_server(
         &ctx,
@@ -997,7 +1002,11 @@ async fn a_disabled_store_mounts_no_document_or_drive_route() -> Result<()> {
     .map_err(|e| anyhow::anyhow!("setup_api_server failed: {e}"))?;
     let device = seed_bridge_credential(&pool, "docs-disabled").await?;
 
-    for uri in ["/api/v1/documents", "/api/v1/document-folders"] {
+    for (uri, expected) in [
+        ("/.well-known/agent-cards", StatusCode::OK),
+        ("/api/v1/documents", StatusCode::NOT_FOUND),
+        ("/api/v1/document-folders", StatusCode::NOT_FOUND),
+    ] {
         let mut req = bridge(&device, Method::GET, uri)
             .header(header::HOST, "127.0.0.1")
             .header(header::USER_AGENT, "documents-test/1.0")
@@ -1007,7 +1016,7 @@ async fn a_disabled_store_mounts_no_document_or_drive_route() -> Result<()> {
             "203.0.113.9:40000".parse::<SocketAddr>().expect("addr"),
         ));
         let reply = send(server.clone(), req).await?;
-        assert_eq!(reply.status, StatusCode::NOT_FOUND, "{uri}");
+        assert_eq!(reply.status, expected, "{uri}");
     }
 
     let manifest = send(

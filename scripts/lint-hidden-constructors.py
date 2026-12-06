@@ -7,6 +7,13 @@ handoff the kernel mounts and dispatches from; only the facade
 verified gateway caller; only the API kernel's gateway verifier
 (`crates/entry/api/src/routes/gateway/registered.rs`) calls it, after the
 request authenticator accepted the bearer.
+`AdminAuthority`'s hidden constructors prove the authority an estate-wide
+admin read requires without a verified administrator: `__from_operator` only
+in an operator CLI command tree, and `__from_system` only in a scheduled job
+(none yet; every reference fails). An admin handler needs no row here: it
+builds the proof with `AdminAuthority::from_admin` from the `AdminPrincipal`
+that only the security crate's request authenticator constructs. The gate
+scans core only; a crate outside core can call the hidden constructors.
 A call or any other reference (a function pointer) anywhere else in the root
 workspace's production source fails.
 
@@ -21,8 +28,10 @@ aliases either crate whole, fails: a glob or alias re-exports every such
 function. An `extern crate` of either crate in the facade fails too.
 
 This gate binds core only; `crates/tests` (a separate workspace whose
-acceptance tests forge handoffs on purpose) is not scanned. Installs are
-bound by the kernel's re-check instead.
+acceptance tests forge handoffs on purpose) is not scanned. An install binary
+that links the kernel crates and builds its own handoff carries its own
+reservation table: the kernel's re-check binds it only to that table, so
+forging needs the composition root, which a library extension cannot reach.
 
 Usage: lint-hidden-constructors.py [ROOT]
   ROOT   repository root to scan (default: this repository; fixtures pass one)
@@ -38,6 +47,8 @@ FACADE = "systemprompt"
 ALLOWED = {
     "__from_facade": (FACADE,),
     "__from_kernel": ("crates/entry/api/src/routes/gateway/registered.rs",),
+    "__from_operator": ("crates/entry/identity/src/cli", "crates/entry/files/src/cli"),
+    "__from_system": (),
 }
 SCANNED = ("crates", FACADE)
 EXCLUDED = ("crates/tests",)

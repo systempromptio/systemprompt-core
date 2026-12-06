@@ -2,13 +2,13 @@ use anyhow::Result;
 use axum::body::Body;
 use axum::http::{Method, StatusCode};
 use serde_json::{Value, json};
-use systemprompt_files_entry::http::documents::DocumentsState;
 use systemprompt_test_fixtures::{AuthedFixture, seed_bridge_credential};
 use uuid::Uuid;
 
 use super::documents::{Reply, app, create_markdown, fixture, id_of, json_request, request, send};
+use crate::served_set::ServedDocuments;
 
-async fn get(state: &DocumentsState, user: &AuthedFixture, uri: &str) -> Result<Reply> {
+async fn get(state: &ServedDocuments, user: &AuthedFixture, uri: &str) -> Result<Reply> {
     send(
         app(state, user),
         request(Method::GET, uri)
@@ -37,7 +37,7 @@ fn assert_refused(reply: &Reply) {
 }
 
 async fn share_view(
-    state: &DocumentsState,
+    state: &ServedDocuments,
     owner: &AuthedFixture,
     id: &str,
     to: &AuthedFixture,

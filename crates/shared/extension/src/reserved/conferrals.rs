@@ -1,30 +1,36 @@
-//! The closed table of sealed conferrals.
+//! The conferral vocabulary: the name of a sealed conferral row, the row
+//! itself, the kernel's own rows and the closed table of install conferrals.
 //!
 //! A conferral lets the route state, and the commands, of exactly one named
-//! core member read a
-//! value another core member provided sealed, or a sealed host seed (the
-//! provider is then [`CoreId::Kernel`]). Each row names the provider's id and
-//! the holding [`CoreId`]; nothing else carries a sealed member value across
-//! a member boundary at runtime. A host seed's row is recorded by the host
-//! that seeds it (`Dependencies::with_sealed_conferred`). A provider declares
-//! its row with `Contributions::provide_conferred`; the kernel refuses the
-//! provide unless the provider has core standing and is the row's provider, and
-//! every read through a route set's resolution re-checks the row against the
-//! reading owner and its standing ([`conferral_admits`]), so a forged row, a
-//! forged provider or an install holder reads nothing. A row whose holder is
-//! [`CoreId::Kernel`] names a member value only the kernel itself reads (the
-//! held-call ledger, read by the kernel's MCP proxy, which checks the row):
-//! no member's route state or command reads it. The same ledger reaches the
-//! document routes as its own type under its own row (`drive-held-writes`,
-//! held by the files surface), so each holder reads only its own value.
+//! core member read a value another core member provided sealed, or a sealed
+//! host seed (the provider is then [`KERNEL_OWNER`]). Each [`SealedConferral`]
+//! names the row, the provider's id and the holder's id; nothing else carries
+//! a sealed member value across a member boundary at runtime. The rows a
+//! member provides or holds are written by the composition and handed to the
+//! kernel in the admission handoff's [`Reservations`](super::Reservations);
+//! the kernel's own rows are named here. A host seed's row is recorded by the
+//! host that seeds it (`Dependencies::with_sealed_conferred`), with the
+//! holder the handed table names. A provider declares a provide under a row
+//! name with `Contributions::provide_conferred`; the composition and the
+//! kernel refuse the provide unless the provider has core standing and is the
+//! row's provider, and every read through a route set's or command's
+//! resolution re-checks the row against the reading owner and its standing
+//! (`Reservations::conferral_admits`), so a forged row, a forged provider or
+//! an install holder reads nothing. The row the kernel itself holds
+//! ([`HELD_CALL_LEDGER_ROW`]) names a member value only the kernel's MCP
+//! proxy reads, which checks the row: no member's route state or command reads
+//! it. The same ledger reaches the document routes as its own type under its
+//! own row, so each holder reads only its own value.
 //!
 //! The second table, [`INSTALL_CONFERRALS`], names the capabilities core
 //! confers on any admitted member, install standing included, that declared
-//! the row (`Contributions::conferral`, `Contributions::token_audience`). A
-//! row names its issuer's core provider; the issuer is sealed, no member
-//! reads it, and the kernel refuses any other member's provide of its type.
-//! A member reads only its own handle, through its provide fns, factories and
-//! slot builds (`Resolved::member_cipher`, `Resolved::share_tokens`,
+//! the row (`Contributions::conferral`, `Contributions::token_audience`). The
+//! kernel issues four of them itself ([`InstallConferral::kernel_issued`]);
+//! the composition names the core provider of each other row
+//! ([`InstallProvider`]). The issuer is sealed, no member reads it, and the
+//! kernel refuses any other member's provide of its type. A member reads only
+//! its own handle, through its provide fns, factories and slot builds
+//! (`Resolved::member_cipher`, `Resolved::share_tokens`,
 //! `Resolved::git_source_sync`, `Resolved::token_minter`,
 //! `Resolved::broker_calls`, `Resolved::admitted_models`,
 //! `Resolved::agent_invoker`, `Resolved::document_grants`); a command's or a
@@ -44,130 +50,77 @@ use systemprompt_traits::{
     MemberCipher, ShareTokenSigner,
 };
 
-use super::CoreId;
+use crate::router::ProvidedValue;
 
-/// One row of [`SEALED_CONFERRALS`].
+/// The name of a sealed conferral row.
+///
+/// A provider declares its provide under it and the composition's table
+/// gives it a provider and a holder.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum ConferralRow {
-    GatewayEngines,
-    GatewayAtRest,
-    GatewaySessionMint,
-    GatewayProviderCredentials,
-    IdentityTokenAuthority,
-    DocumentLinkTokens,
-    IdentitySigningKeys,
-    IdentitySignInSessions,
-    IdentityOAuthRepositories,
-    GatewayManifestSigner,
-    BridgeReleaseSource,
-    GatewaySettings,
-    BridgeEventStream,
-    DriveTokens,
-    IdentityOwnerReassignments,
-    IdentityPluginTokens,
-    AgentSecretPresence,
-    HeldCallLedger,
-    DriveHeldWrites,
-}
+pub struct ConferralName(&'static str);
 
-/// One sealed value its core provider confers on one core holder.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct SealedConferral {
-    pub row: ConferralRow,
-    pub provider: &'static str,
-    pub holder: CoreId,
-}
-
-pub const SEALED_CONFERRALS: &[SealedConferral] = &[
-    ConferralRow::GatewayEngines.entry(),
-    ConferralRow::GatewayAtRest.entry(),
-    ConferralRow::GatewaySessionMint.entry(),
-    ConferralRow::GatewayProviderCredentials.entry(),
-    ConferralRow::IdentityTokenAuthority.entry(),
-    ConferralRow::DocumentLinkTokens.entry(),
-    ConferralRow::IdentitySigningKeys.entry(),
-    ConferralRow::IdentitySignInSessions.entry(),
-    ConferralRow::IdentityOAuthRepositories.entry(),
-    ConferralRow::GatewayManifestSigner.entry(),
-    ConferralRow::BridgeReleaseSource.entry(),
-    ConferralRow::GatewaySettings.entry(),
-    ConferralRow::BridgeEventStream.entry(),
-    ConferralRow::DriveTokens.entry(),
-    ConferralRow::IdentityOwnerReassignments.entry(),
-    ConferralRow::IdentityPluginTokens.entry(),
-    ConferralRow::AgentSecretPresence.entry(),
-    ConferralRow::HeldCallLedger.entry(),
-    ConferralRow::DriveHeldWrites.entry(),
-];
-
-impl ConferralRow {
+impl ConferralName {
     #[must_use]
-    pub const fn name(self) -> &'static str {
-        match self {
-            Self::GatewayEngines => "gateway-engines",
-            Self::GatewayAtRest => "gateway-at-rest",
-            Self::GatewaySessionMint => "gateway-session-mint",
-            Self::GatewayProviderCredentials => "gateway-provider-credentials",
-            Self::IdentityTokenAuthority => "identity-token-authority",
-            Self::DocumentLinkTokens => "document-link-tokens",
-            Self::IdentitySigningKeys => "identity-signing-keys",
-            Self::IdentitySignInSessions => "identity-sign-in-sessions",
-            Self::IdentityOAuthRepositories => "identity-oauth-repositories",
-            Self::GatewayManifestSigner => "gateway-manifest-signer",
-            Self::BridgeReleaseSource => "bridge-release-source",
-            Self::GatewaySettings => "gateway-settings",
-            Self::BridgeEventStream => "bridge-event-stream",
-            Self::DriveTokens => "drive-tokens",
-            Self::IdentityOwnerReassignments => "identity-owner-reassignments",
-            Self::IdentityPluginTokens => "identity-plugin-tokens",
-            Self::AgentSecretPresence => "agent-secret-presence",
-            Self::HeldCallLedger => "held-call-ledger",
-            Self::DriveHeldWrites => "drive-held-writes",
-        }
+    pub const fn new(name: &'static str) -> Self {
+        Self(name)
     }
 
     #[must_use]
-    pub const fn entry(self) -> SealedConferral {
-        let (provider, holder) = match self {
-            Self::GatewayEngines
-            | Self::GatewayAtRest
-            | Self::GatewayManifestSigner
-            | Self::BridgeReleaseSource
-            | Self::GatewaySettings
-            | Self::BridgeEventStream => ("gateway", CoreId::GatewayHttp),
-            Self::GatewaySessionMint => ("users", CoreId::GatewayHttp),
-            Self::GatewayProviderCredentials => ("ai", CoreId::GatewayHttp),
-            Self::IdentityTokenAuthority
-            | Self::IdentitySigningKeys
-            | Self::IdentityOwnerReassignments => (CoreId::Kernel.id(), CoreId::IdentityHttp),
-            Self::IdentityOAuthRepositories | Self::IdentityPluginTokens => {
-                ("oauth", CoreId::IdentityHttp)
-            },
-            Self::IdentitySignInSessions => ("users", CoreId::IdentityHttp),
-            Self::DocumentLinkTokens | Self::DriveTokens => ("documents", CoreId::FilesHttp),
-            Self::AgentSecretPresence => ("agent", CoreId::AgentHttp),
-            Self::HeldCallLedger => ("agent_runs", CoreId::Kernel),
-            Self::DriveHeldWrites => ("agent_runs", CoreId::FilesHttp),
-        };
-        SealedConferral {
-            row: self,
+    pub const fn as_str(self) -> &'static str {
+        self.0
+    }
+}
+
+pub const HELD_CALL_LEDGER_ROW: ConferralName = ConferralName::new("held-call-ledger");
+pub const SIGNING_KEYS_ROW: ConferralName = ConferralName::new("identity-signing-keys");
+pub const TOKEN_AUTHORITY_ROW: ConferralName = ConferralName::new("identity-token-authority");
+pub const OWNER_REASSIGNMENTS_ROW: ConferralName =
+    ConferralName::new("identity-owner-reassignments");
+
+/// One sealed value its provider confers on one holder, both named by
+/// extension id.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SealedConferral {
+    pub row: &'static str,
+    pub provider: &'static str,
+    pub holder: &'static str,
+}
+
+impl SealedConferral {
+    #[must_use]
+    pub const fn new(row: ConferralName, provider: &'static str, holder: &'static str) -> Self {
+        Self {
+            row: row.as_str(),
             provider,
             holder,
         }
     }
 }
 
-#[must_use]
-pub fn conferral_named(name: &str) -> Option<&'static SealedConferral> {
-    SEALED_CONFERRALS
-        .iter()
-        .find(|entry| entry.row.name() == name)
+/// The sealed conferral row the composition binds a provided-value mount
+/// condition to: the set is mounted only while that row's value is provided.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ConditionRow {
+    pub value: ProvidedValue,
+    pub row: &'static str,
 }
 
-#[must_use]
-pub fn conferral_admits(name: &str, provider: &str, holder: &str) -> bool {
-    conferral_named(name)
-        .is_some_and(|entry| entry.provider == provider && entry.holder.id() == holder)
+impl ConditionRow {
+    #[must_use]
+    pub const fn new(value: ProvidedValue, row: ConferralName) -> Self {
+        Self {
+            value,
+            row: row.as_str(),
+        }
+    }
+}
+
+/// The core provider the composition names for one install conferral the
+/// kernel does not issue itself.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct InstallProvider {
+    pub row: InstallConferral,
+    pub provider: &'static str,
 }
 
 /// One capability of [`INSTALL_CONFERRALS`].
@@ -210,16 +163,11 @@ impl InstallConferral {
     }
 
     #[must_use]
-    pub const fn provider(self) -> &'static str {
-        match self {
-            Self::MemberCipher | Self::ShareTokens | Self::ScopedTokens | Self::BrokerCalls => {
-                CoreId::Kernel.id()
-            },
-            Self::GitSourceSync => "managed_resources",
-            Self::AdmittedModels => CoreId::GatewayHttp.id(),
-            Self::AgentInvocations => CoreId::AgentHttp.id(),
-            Self::DocumentGrants => "documents",
-        }
+    pub const fn kernel_issued(self) -> bool {
+        matches!(
+            self,
+            Self::MemberCipher | Self::ShareTokens | Self::ScopedTokens | Self::BrokerCalls
+        )
     }
 
     #[must_use]

@@ -3,11 +3,15 @@
 
 The API mount (`crates/entry/api/src/services/middleware/mount/`) and the
 CLI kernel (`crates/entry/cli/src/kernel/`) decide privileges by owner. An
-owner is a typed `ExtensionId` compared with `CoreId::id()`, never a Rust
-type name and never a string spelled at the comparison. So these trees may
-not name `type_name` at all, may not hold a string literal equal to a
-`CoreId` id (read from `crates/shared/extension/src/reserved/mod.rs`), and
-may not compare `.as_str()` with a string literal.
+owner is a typed `ExtensionId` compared with an owner id read from the
+composition's reservation table, never a Rust type name and never a string
+spelled at the comparison. So these trees may not name `type_name` at all,
+may not hold a string literal equal to a core member id that holds
+reservation rows (the composition's `CoreId` ids, read from
+`systemprompt/src/composition/reference/core_id.rs`) or to the kernel's
+owner id (`KERNEL_OWNER`, read from
+`crates/shared/extension/src/reserved/mod.rs`), and may not compare
+`.as_str()` with a string literal.
 
 Usage: lint-kernel-identity.py [ROOT]
   ROOT   repository root to scan (default: this repository; fixtures pass one)
@@ -20,11 +24,28 @@ sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
 from rust_tokens import located, rust_files  # noqa: E402
 
 KERNEL_TREES = ("crates/entry/api/src/services/middleware/mount", "crates/entry/cli/src/kernel")
+CORE_IDS = "systemprompt/src/composition/reference/core_id.rs"
 RESERVED = "crates/shared/extension/src/reserved/mod.rs"
 
 
+def kernel_owner(root):
+    path = Path(root) / RESERVED
+    if not path.is_file():
+        return None
+    tokens = located(path.read_text())
+    for i, (kind, value, _line) in enumerate(tokens):
+        if (kind, value) == ("id", "KERNEL_OWNER"):
+            for later in tokens[i + 1:i + 8]:
+                if later[0] == "str":
+                    return later[1]
+    return None
+
+
 def core_ids(root):
-    tokens = located((Path(root) / RESERVED).read_text())
+    path = Path(root) / CORE_IDS
+    if not path.is_file():
+        return set()
+    tokens = located(path.read_text())
     ids = set()
     for i in range(len(tokens) - 4):
         if [t[:2] for t in tokens[i:i + 3]] == [("id", "Self"), ("p", ":"), ("p", ":")] and tokens[i + 4][:2] == ("p", "="):
@@ -37,7 +58,11 @@ def core_ids(root):
 def findings(root):
     ids = core_ids(root)
     if not ids:
-        return [f"  {RESERVED}: no CoreId ids found; the gate cannot judge owner literals"]
+        return [f"  {CORE_IDS}: no CoreId ids found; the gate cannot judge owner literals"]
+    kernel = kernel_owner(root)
+    if kernel is None:
+        return [f"  {RESERVED}: no KERNEL_OWNER found; the gate cannot judge owner literals"]
+    ids.add(kernel)
     found = []
     for rel, path in rust_files(root, KERNEL_TREES):
         tokens = located(path.read_text())

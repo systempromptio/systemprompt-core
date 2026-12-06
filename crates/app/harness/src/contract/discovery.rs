@@ -8,7 +8,7 @@ use std::fmt;
 use std::sync::Arc;
 
 use systemprompt_engine::run::extension::{EnabledExtensions, Resolved, admitted, resolve};
-use systemprompt_identifiers::engine::ExtensionId;
+use systemprompt_identifiers::ExtensionId;
 use systemprompt_provider_contracts::Dependencies;
 
 use super::appliers::MemberRoster;

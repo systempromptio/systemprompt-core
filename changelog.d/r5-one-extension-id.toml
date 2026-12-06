@@ -1,0 +1,34 @@
+[root]
+section = "Breaking"
+area = "Extensions"
+text = "One `ExtensionId` (`systemprompt_identifiers::ExtensionId`) names an extension everywhere: the database ledgers, the profile's disabled list, the device engine and harness, a manifest's `host_extensions` and the services tree's `external_agents.<host>.extensions`. A registry id is any non-blank string; an id at the device and bridge edge (the services tree's `extensions`, the signed manifest's `host_extensions`, a host offer's `admitted_extensions` and `extension_id!` literals) is a kebab-case slug, refused when malformed and dropped by the lenient manifest reader. The serialised form is the same JSON string."
+
+[[crate]]
+name = "systemprompt-identifiers"
+section = "Breaking"
+text = "`engine::ExtensionId` and `engine::ExtensionLiteral` are removed; `ExtensionId` is the one extension id and the `extension` module is public. `ExtensionId::{is_slug, try_new_slug, MAX_SLUG_LEN}` and the `extension::slug` serde helpers (`deserialize`, `deserialize_vec`, `deserialize_map`) carry the slug rule; `extension_id!` yields a `const` `ExtensionId` and refuses a literal that is not a slug while compiling. Migrate `engine::ExtensionId::parse(s)` to `ExtensionId::try_new_slug(s)`; the error type `IdError` becomes `IdValidationError`. With `sqlx`, `ExtensionId` binds as TEXT and `TEXT[]`."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Breaking"
+text = "`bridge::ids::HostExtensionId` and its `bridge::manifest` re-export are removed; `SignedManifest::host_extensions` and `HostOffer::Served::admitted_extensions` carry `systemprompt_identifiers::ExtensionId`, read under the slug rule. The wire form is unchanged."
+
+[[crate]]
+name = "systemprompt-manifest"
+section = "Breaking"
+text = "`ExternalAgentConfig::extensions` and `ServicesConfig::instance_host_extensions` carry `ExtensionId`; `extensions` is read under the slug rule."
+
+[[crate]]
+name = "systemprompt-engine"
+section = "Breaking"
+text = "`run::ExtensionId` and `run::extension::ExtensionId` re-export `systemprompt_identifiers::ExtensionId`."
+
+[[crate]]
+name = "systemprompt-harness"
+section = "Breaking"
+text = "`extension::ExtensionId` re-exports `systemprompt_identifiers::ExtensionId`."
+
+[[crate]]
+name = "systemprompt-device"
+section = "Breaking"
+text = "`protocol::manifest::Manifest::extensions_for` returns `&[ExtensionId]`; the lenient reader drops a `host_extensions` id that is not a slug."

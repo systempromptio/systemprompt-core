@@ -1,0 +1,34 @@
+[root]
+section = "Fixed"
+area = "Phone runs"
+text = "A Remote run of several turns streams every turn live: the client reader follows the session across its turns, shows each turn's `RUN_FINISHED` as an event under that turn, and ends when the session is finished or released, so later turns no longer appear only through the read-back."
+
+[[crate]]
+name = "systemprompt-client"
+section = "Changed"
+text = "`SessionStream` no longer ends at a `RUN_FINISHED` or `RUN_ERROR` event: it yields the event and reads on into the session's next turn, and ends at the server's `end` frame, when dropped, or with one error. A stream of a session that is not finished, including an idle or offline device session, stays open across turns until it is."
+
+[[crate]]
+name = "systemprompt-client"
+section = "Changed"
+text = "`PhoneClient::new` sets a 45-second read timeout, three of the server's SSE keep-alive intervals, so a session stream whose connection went silent fails as a transport error and is resumed within the reconnect budget."
+
+[[crate]]
+name = "systemprompt-agent-runs-entry"
+section = "Changed"
+text = "The session stream sends its `end` frame for a released session as well as a finished one, after draining the log once more so an event committed just before that state is still sent; a session whose state can no longer be read for its owner ends the stream at once."
+
+[[crate]]
+name = "systemprompt-harness"
+section = "Fixed"
+text = "A run's followed stream reads every turn of a Remote session; the transcript read-back sits in the session's last turn."
+
+[[crate]]
+name = "systemprompt-client"
+section = "Breaking"
+text = "`SessionStream` does not end at a `RUN_FINISHED` or `RUN_ERROR` event: a consumer that treats the first terminal event as the end of the stream stops reading too early and must read to the end of the stream, which closes at the server's `end` frame, when dropped, or with one error. A stream of a session that is not finished stays open until it is, so a consumer that awaited end-of-stream after the first turn waits for the session's last turn."
+
+[[crate]]
+name = "systemprompt-client"
+section = "Breaking"
+text = "`PhoneClient::new` sets a 45-second read timeout on its HTTP client; a request of any kind on that client whose connection is silent for longer fails as a transport error."

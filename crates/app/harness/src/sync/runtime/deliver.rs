@@ -68,13 +68,20 @@ async fn deliver_bindings<I: Instance>(
         let Some(receipt_id) = outbox.binding_receipt(index, clock.now()) else {
             continue;
         };
+        let Some(host) = outbox
+            .entries
+            .get(index)
+            .map(|entry| entry.receipt.host.clone())
+        else {
+            continue;
+        };
         for session in outbox.pending_sessions(index) {
             let Some(left) = remaining(deadline) else {
                 return false;
             };
             let request = SessionBindingRequest {
                 receipt_id: receipt_id.clone(),
-                host: systemprompt_models::feedback::EvaluatorClient::Harness,
+                host: host.clone(),
                 session_id: session.clone(),
             };
             let answer = match timeout(left, instance.post_session_binding(device, &request)).await

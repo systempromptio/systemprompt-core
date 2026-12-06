@@ -1,0 +1,44 @@
+[root]
+section = "Breaking"
+area = "Reservations"
+text = "The kernel's reservation tables name no core member. `systemprompt-extension` keeps the reservation mechanism and the kernel's own rows; every row a core member holds (reserved paths, privileged shapes, reserved CLI paths, sealed conferral rows and the providers of the install conferrals) is written by the reference composition and handed to the kernel as one sealed `Reservations` table inside `Admitted` and `DeclaredCommands`, which the API mount, the CLI registry and the runtime kernel re-check against. Every core member's paths stay reserved in every build. Migrate: replace `reserved::RESERVED_PATHS`, `PRIVILEGED_SHAPES`, `RESERVED_CLI_PATHS` and `SEALED_CONFERRALS` with `systemprompt::composition::reservations()` (`.paths()`, `.shapes()`, `.cli()`, `.conferrals()`) or `Admitted::reservations()`; replace `CoreId::X.id()` with the member's extension id; provide a conferred value under its row name with `provide_conferred(ConferralName::new(\"row\"), f)`."
+
+[[crate]]
+name = "systemprompt-extension"
+section = "Breaking"
+text = "Removed `reserved::{CoreId, RESERVED_PATHS, PRIVILEGED_SHAPES, RESERVED_CLI_PATHS, SEALED_CONFERRALS, ConferralRow, conferral_named, conferral_admits, RELAY_AUTH_ROUTES, CONTENT_GENERATE_ROUTES, CONTENT_LINK_ANALYTICS_ROUTES, CONTENT_REDIRECT_ROUTES, MCP_REGISTRY_ROUTES, AGENT_REGISTRY_ROUTES}` and `InstallConferral::provider`. Added `reserved::{Reservations, ReservationParts, KERNEL_OWNER, KERNEL_PATHS, KERNEL_SHAPES, KERNEL_CLI_PATHS, AGENTS_RATE, RoutePin, Method, ConferralName, InstallProvider, HELD_CALL_LEDGER_ROW, SIGNING_KEYS_ROW, TOKEN_AUTHORITY_ROW, OWNER_REASSIGNMENTS_ROW}`, `InstallConferral::kernel_issued`, `ReservedPath::{prefix, subtree, exact}`, `Admitted::reservations` and `DeclaredCommands::reservations`. `ReservedPath`, `PrivilegedShape` and `ReservedCliPath` name their owner by extension id (`&'static str`); `SealedConferral` names its row, provider and holder by string. `AdmittedParts` gains `reservations`, `DeclaredCommandParts` gains `reservations` (with `cli`), `AdmittedCommand::core` is `Option<&'static str>`. `Contributions::provide_conferred` and `provide_conferred_after_governance` take a `ConferralName`; `ProvideEntry::conferral` returns one. `refused_reservation`, `reserved_answering`, `reserved_below`, `shadows_reserved_literal`, `reserved_prefix_of` and `BasePath::reserved_prefix` take the `Reservations` table, and a holder is an `Option<&str>` owner id."
+
+[[crate]]
+name = "systemprompt"
+section = "Added"
+text = "`composition::reservations()`, the reservation table of the reference composition, the same in every build. `CORE_MEMBER_IDS` spells `relay-http` once, through the composition's core member vocabulary. Admission refuses a conferred provide whose row the table does not give its member (`CompositionError::UnlistedConferral`)."
+
+[[crate]]
+name = "systemprompt-api"
+section = "Breaking"
+text = "`MountLayers` gains `reservations`; `MountError::PrivilegeOwnerMismatch::expected` is the owner id (`&'static str`)."
+
+[[crate]]
+name = "systemprompt-cli"
+section = "Breaking"
+text = "`RegistryError::ReservedPath::owner` and `ResolvedCommand::core` are owner ids (`&'static str`); `ResolvedCommand` gains `identity_plane`, and `MemberHost` serves the identity settings only to a core-standing owner marked `holding_identity_plane` by the dispatch."
+
+[[crate]]
+name = "systemprompt-runtime"
+section = "Breaking"
+text = "`kernel_state` takes the admission handoff's `Reservations`; the kernel inserts the handoff's table sealed before any member provide runs and records each conferred value's holder from it."
+
+[[crate]]
+name = "systemprompt-extension"
+section = "Breaking"
+text = "`reserved::ReservationError` is new. `Reservations::checked()` refuses a duplicate conferral row name, a provider or holder that is not a core member id, and a row whose provider is its holder."
+
+[[crate]]
+name = "systemprompt-runtime"
+section = "Breaking"
+text = "`KernelError` gains `Reservations` (from `ReservationError`) and `UnlistedCoreMember { owner }`. The kernel refuses to boot when a member is admitted with core standing and the handoff's table does not list its id; a binary that builds its own handoff lists every core-standing member it admits."
+
+[[crate]]
+name = "systemprompt-cli"
+section = "Breaking"
+text = "`RegistryError` gains `Reservations` (from `ReservationError`); `CommandRegistry::build` refuses a handoff whose table fails `Reservations::checked()`."

@@ -4,14 +4,14 @@ use systemprompt_brain::notice_visibility::FactNoticeVisibility;
 use systemprompt_brain::service::FACT_SUBJECT;
 use systemprompt_extension::brain::SourceVerdict;
 use systemprompt_extension::{ResourceVisibility, Visibility};
-use systemprompt_identifiers::{BrainFactId, UserId};
+use systemprompt_identifiers::{BrainFactId, DocumentFolderId, UserId};
 use systemprompt_models::brain::FactScope;
 use systemprompt_models::notifications::SubjectRef;
 
 use crate::events::{Landed, entered, price};
 use crate::fakes::Access;
 use crate::harness::{Harness, Setup};
-use crate::plane::{PRICING, kind};
+use crate::plane::{PRICING, apply_finance_for_its_lead_only, kind};
 
 const SEEN: Visibility = Visibility::Visible {
     excerpt_allowed: true,
@@ -123,6 +123,73 @@ async fn a_document_fact_notice_is_hidden_from_a_reader_whose_access_is_revoked_
         verdicts(&visibility, id.as_str(), std::slice::from_ref(&owner)).await,
         vec![Visibility::Hidden],
         "a reader whose source check fails gets no notice"
+    );
+    h.finish().await;
+}
+
+#[tokio::test]
+async fn a_foldered_document_fact_notice_reaches_the_folders_members_and_no_one_else() {
+    let h = Harness::with("brain_notice_folder", Setup::confirming()).await;
+    apply_finance_for_its_lead_only(&h.pg).await;
+    let author = h.user("author", &[]).await;
+    let member = h.user("member", &[]).await;
+    let stranger = h.user("stranger", &[]).await;
+    let admin = h.user("admin", &["admin"]).await;
+    let folder = DocumentFolderId::generate();
+    let doc = Landed::new().in_folder(folder.clone());
+    h.model
+        .push(serde_json::json!([price("widget", "emea", "900")]));
+    h.emit(&doc.event(&author)).await;
+    h.drain().await;
+    let id = h.fact_ids("widget").await.remove(0);
+    h.projects.grant(folder.as_str(), &author);
+    h.projects.grant(folder.as_str(), &member);
+    let visibility = FactNoticeVisibility::new(Arc::new(h.service.clone()));
+
+    assert_eq!(
+        verdicts(
+            &visibility,
+            id.as_str(),
+            &[
+                stranger.clone(),
+                author.clone(),
+                admin.clone(),
+                member.clone()
+            ]
+        )
+        .await,
+        vec![Visibility::Hidden, SEEN, Visibility::Hidden, SEEN],
+        "the folder's author and member get the notice; a stranger and an admin outside the folder do not"
+    );
+
+    h.projects.fail(folder.as_str());
+    assert_eq!(
+        verdicts(&visibility, id.as_str(), &[author.clone(), member.clone()]).await,
+        vec![Visibility::Hidden, Visibility::Hidden],
+        "a failed membership check hides the notice from everyone"
+    );
+    h.finish().await;
+}
+
+#[tokio::test]
+async fn a_folderless_document_fact_notice_still_reaches_only_its_author() {
+    let h = Harness::with("brain_notice_folderless", Setup::confirming()).await;
+    let author = h.user("author", &[]).await;
+    let reader = h.user("reader", &[]).await;
+    let doc = Landed::new();
+    h.model
+        .push(serde_json::json!([price("widget", "emea", "900")]));
+    h.emit(&doc.event(&author)).await;
+    h.drain().await;
+    let id = h.fact_ids("widget").await.remove(0);
+    h.projects
+        .grant(DocumentFolderId::generate().as_str(), &reader);
+    let visibility = FactNoticeVisibility::new(Arc::new(h.service.clone()));
+
+    assert_eq!(
+        verdicts(&visibility, id.as_str(), &[author.clone(), reader.clone()]).await,
+        vec![SEEN, Visibility::Hidden],
+        "a folderless fact is its author's; membership of another folder adds nothing"
     );
     h.finish().await;
 }

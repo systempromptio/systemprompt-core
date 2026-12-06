@@ -121,7 +121,9 @@ use systemprompt_models::{ContentConfigRaw, late_pair};
 use super::conferred::{KernelTokenMinters, with_secret_issuers};
 use super::kernel_binders::{ApiKernelBinders, ApiLateBinders, KernelBinders};
 use systemprompt_extension::ConferralsWithheld;
-use systemprompt_extension::reserved::ConferralRow;
+use systemprompt_extension::reserved::{
+    ConferralName, Reservations, SIGNING_KEYS_ROW, TOKEN_AUTHORITY_ROW,
+};
 use systemprompt_governance::authz::GovernanceDecisionRepository;
 use systemprompt_identifiers::ExtensionId;
 use systemprompt_manifest::ConfigView;
@@ -197,35 +199,51 @@ fn minter_issuer(seed: &ApiKernelSeed<'_>) -> DynConferralIssuer<dyn ScopedToken
     ))
 }
 
-pub fn kernel_state(seed: ApiKernelSeed<'_>) -> (Dependencies, ApiKernelBinders) {
+fn conferred_on(reservations: Reservations, row: ConferralName) -> Option<Conferred> {
+    reservations.holder_of(row).map(|holder| Conferred {
+        holder: ExtensionId::new(holder),
+        row: row.as_str(),
+    })
+}
+
+fn with_host_conferred<T: std::any::Any + Send + Sync>(
+    state: Dependencies,
+    value: T,
+    conferred: Option<Conferred>,
+) -> Dependencies {
+    match conferred {
+        Some(conferred) => state.with_sealed_conferred(value, conferred),
+        None => state.with_sealed(value),
+    }
+}
+
+pub fn kernel_state(
+    seed: ApiKernelSeed<'_>,
+    reservations: Reservations,
+) -> (Dependencies, ApiKernelBinders) {
     let (agent_dispatch_cell, agent_dispatch) = late_pair::<dyn AgentDispatch>();
     let (messaging_cell, messaging) = late_pair::<dyn MessagingDispatcher>();
     let minter = minter_issuer(&seed);
     let secrets = Arc::clone(&seed.base.secrets);
     let (base, base_binders) = base_kernel_state(seed.base);
-    let mut state = with_secret_issuers(base, &*secrets)
-        .reserving::<ConferralsWithheld>()
-        .with_sealed_conferred(
-            seed.signing_keys.clone(),
-            Conferred {
-                holder: ExtensionId::new(ConferralRow::IdentitySigningKeys.entry().holder.id()),
-                row: ConferralRow::IdentitySigningKeys.name(),
-            },
-        )
-        .with_sealed_conferred(
-            Arc::clone(seed.token_authority),
-            Conferred {
-                holder: ExtensionId::new(ConferralRow::IdentityTokenAuthority.entry().holder.id()),
-                row: ConferralRow::IdentityTokenAuthority.name(),
-            },
-        )
-        .with_sealed(Arc::clone(seed.spawner))
-        .with_sealed(seed.child_secrets)
-        .with(seed.signing_keys.verification_keys().clone())
-        .with_sealed(seed.at_rest_pepper)
-        .with_sealed(minter)
-        .with_sealed(messaging_cell)
-        .with_sealed(agent_dispatch_cell);
+    let state = with_secret_issuers(base, &*secrets).reserving::<ConferralsWithheld>();
+    let state = with_host_conferred(
+        state,
+        seed.signing_keys.clone(),
+        conferred_on(reservations, SIGNING_KEYS_ROW),
+    );
+    let mut state = with_host_conferred(
+        state,
+        Arc::clone(seed.token_authority),
+        conferred_on(reservations, TOKEN_AUTHORITY_ROW),
+    )
+    .with_sealed(Arc::clone(seed.spawner))
+    .with_sealed(seed.child_secrets)
+    .with(seed.signing_keys.verification_keys().clone())
+    .with_sealed(seed.at_rest_pepper)
+    .with_sealed(minter)
+    .with_sealed(messaging_cell)
+    .with_sealed(agent_dispatch_cell);
     match seed.content_config {
         Some(config) => state.insert(Arc::clone(config)),
         None => state.reserve::<Arc<ContentConfigRaw>>(),

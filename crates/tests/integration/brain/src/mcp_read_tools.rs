@@ -95,6 +95,7 @@ async fn search_matches_statement_or_subject_text_and_scope() {
 async fn why_scores_a_visible_fact() {
     let h = Harness::with("brain_mcp_why", Setup::confirming()).await;
     let seeded = seed(&h).await;
+    h.projects.hold(&seeded.reader, PROJECT);
     let tools = tools(&h);
     let (why, summary) = WhyHandler { tools: &tools }
         .handle(
@@ -114,6 +115,7 @@ async fn why_scores_a_visible_fact() {
 async fn a_recall_preview_over_seeded_facts_injects_a_block() {
     let h = Harness::with("brain_mcp_preview", Setup::confirming()).await;
     let seeded = seed(&h).await;
+    h.projects.hold(&seeded.reader, PROJECT);
     let tools = tools(&h);
     let (preview, summary) = RecallPreviewHandler { tools: &tools }
         .handle(

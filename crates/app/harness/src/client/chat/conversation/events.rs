@@ -188,11 +188,19 @@ fn fold(state: &mut ConversationState, event: SessionCustomEvent) {
             state
                 .artifacts
                 .retain(|held| held.artifact_id != artifact.artifact_id);
+            let body = artifact.body.and_then(|body| {
+                serde_json::from_value(body)
+                    .inspect_err(|error| {
+                        tracing::warn!(artifact = %artifact.artifact_id, %error, "an artifact body could not be read");
+                    })
+                    .ok()
+            });
             state.artifacts.push(ArtifactRef {
                 artifact_id: artifact.artifact_id,
                 kind: artifact.kind,
                 title: artifact.title,
                 version: artifact.version,
+                body,
             });
         },
         SessionCustomEvent::DeskRequested(requested) => request_desk(state, requested),

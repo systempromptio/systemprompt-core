@@ -3,6 +3,7 @@ use sqlx::PgPool;
 use std::collections::BTreeMap;
 use systemprompt_extension::bridge_catalog::IssuedConsumerCredential;
 use systemprompt_identifiers::{ConsumerInstallationId, DeviceCertId, NativeSessionId, UserId};
+use systemprompt_marketplace::managed::consumer::PlanHost;
 use systemprompt_marketplace::managed::{
     AssetDigest, AssetFile, ManagedRepository, NewResource, NewRevision, PublicationAction,
     PublicationRequest, ResourceKind, RevisionFiles, SnapshotProvenance, SourceSpec,
@@ -202,7 +203,10 @@ async fn fixture_with(
                 &credential.credential,
                 &request.resource_id,
                 &request.publication_id,
-                request.host,
+                PlanHost {
+                    client: request.host.clone(),
+                    catalog: &systemprompt_models::bridge::host::HostCatalog::bridge_hosts(),
+                },
             )
             .await
             .expect("installation plan");
@@ -236,12 +240,16 @@ impl Fixture {
     pub async fn receipt_binding(&self) -> SessionBindingRequest {
         let receipt = self
             .repo
-            .record_consumer_receipt(&self.credential.credential, &self.request)
+            .record_consumer_receipt(
+                &self.credential.credential,
+                &self.request,
+                &systemprompt_models::bridge::host::HostCatalog::bridge_hosts(),
+            )
             .await
             .expect("receipt");
         SessionBindingRequest {
             receipt_id: receipt.receipt_id,
-            host: self.request.host,
+            host: self.request.host.clone(),
             session_id: NativeSessionId::new("session"),
         }
     }

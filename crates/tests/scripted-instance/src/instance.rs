@@ -19,7 +19,7 @@ use systemprompt_models::bridge::manifest::PhoneMemberPolicy;
 use systemprompt_models::documents::client::{DriveComment, DriveFolder, DrivePerson, DriveUpload};
 use systemprompt_models::notifications::{CollapseKey, Notification, PushCategory, PushPayload};
 use systemprompt_models::sessions::{
-    ExecutionMode, InstanceModePolicy, ScheduleSummary, TurnIndex,
+    ExecutionMode, InstanceModePolicy, ScheduleSummary, SessionState, TurnIndex,
 };
 use tokio::net::TcpListener;
 use tokio::sync::{oneshot, watch};
@@ -42,7 +42,7 @@ use crate::routes::brain::BrainStore;
 use crate::routes::drive::DriveStore;
 use crate::routes::release::HarnessRelease;
 use crate::script::ModelScript;
-use crate::state::{InstanceState, lock};
+use crate::state::{InstanceState, PersonGrant, lock};
 use crate::token::Keys;
 use crate::user::{TestPat, TestUser};
 use crate::verdict::VerdictScript;
@@ -488,6 +488,7 @@ impl ScriptedInstanceBuilder {
             open_streams: AtomicUsize::new(0),
             refusing: AtomicBool::new(false),
             key_rotated: AtomicBool::new(false),
+            person: Mutex::new(PersonGrant::default()),
         });
 
         let app = router::router(Arc::clone(&state), self.mounted);
@@ -675,6 +676,15 @@ impl ScriptedInstance {
         };
         held.script.events.push(ScriptedEvent { turn, event });
         held.delivered = false;
+        true
+    }
+
+    pub fn set_session_state(&self, context_id: &ContextId, state: SessionState) -> bool {
+        let mut mobile = lock(&self.state.mobile);
+        let Some(held) = mobile.sessions.get_mut(context_id.as_str()) else {
+            return false;
+        };
+        held.script.summary.state = state;
         true
     }
 

@@ -2,15 +2,14 @@
 //!
 //! The registry is built from the composition's [`DeclaredCommands`] and the
 //! kernel's own contributed built-ins, before the profile is loaded. Every
-//! entry that claims a
-//! [`RESERVED_CLI_PATHS`](systemprompt_extension::reserved::RESERVED_CLI_PATHS)
-//! path, or requests a [`KernelGrant`] or makes a [`CommandClaim`], is
-//! re-checked here whatever handed it over: the path's listed [`CoreId`] must
-//! own it, every requested grant and every listed claim must be listed for that
-//! path, and no owner may hold reserved paths under two core ids. The
+//! entry that claims a reserved CLI path of the handoff's
+//! [`Reservations`] table, or requests a [`KernelGrant`] or makes a
+//! [`CommandClaim`], is re-checked here: the path's listed owner id must own
+//! it, every requested grant and every listed claim must be listed for that
+//! path, and no owner may hold reserved paths under two owner ids. The
 //! owner is bound to its standing as well as its id: a member entry holds a
-//! reserved path only when the core id the composition stamped from the
-//! member's core terms is the path's owner, so a handoff naming a core id
+//! reserved path only when the owner id the composition stamped from the
+//! member's core terms is the path's owner, so a handoff naming an owner id
 //! without that standing is refused. A
 //! command attaches under a kernel group or under another entry, and never
 //! shadows an existing subcommand; a kernel command declared under a member's
@@ -28,9 +27,9 @@
 
 use clap::{ArgMatches, Command};
 use systemprompt_extension::cli::{
-    CommandClaim, CommandDecl, KernelGrant, ParsedCommand, REGISTERED_DISPLAY_ORDER,
+    CommandClaim, CommandDecl, GrantedPlane, KernelGrant, ParsedCommand, REGISTERED_DISPLAY_ORDER,
 };
-use systemprompt_extension::reserved::CoreId;
+use systemprompt_extension::reserved::{KERNEL_OWNER, Reservations};
 use systemprompt_extension::{DeclaredCommands, StandingTag};
 use systemprompt_identifiers::ExtensionId;
 
@@ -50,7 +49,7 @@ pub enum CommandOwner {
 impl std::fmt::Display for CommandOwner {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::Kernel => f.write_str(CoreId::Kernel.id()),
+            Self::Kernel => f.write_str(KERNEL_OWNER),
             Self::Member(id) => f.write_str(id.as_str()),
         }
     }
@@ -59,7 +58,7 @@ impl std::fmt::Display for CommandOwner {
 #[derive(Debug, Clone)]
 pub struct RegistryEntry {
     owner: CommandOwner,
-    core: Option<CoreId>,
+    core: Option<&'static str>,
     decl: CommandDecl,
 }
 
@@ -74,11 +73,11 @@ impl RegistryEntry {
         &self.decl
     }
 
-    fn holds(&self, core: CoreId) -> bool {
+    fn holds(&self, owner: &str) -> bool {
         match &self.owner {
-            CommandOwner::Kernel => core == CoreId::Kernel,
+            CommandOwner::Kernel => owner == KERNEL_OWNER,
             CommandOwner::Member(id) => {
-                core != CoreId::Kernel && id.as_str() == core.id() && self.core == Some(core)
+                owner != KERNEL_OWNER && id.as_str() == owner && self.core == Some(owner)
             },
         }
     }
@@ -103,7 +102,8 @@ pub fn kernel_commands() -> Vec<CommandDecl> {
 #[derive(Debug, Clone)]
 pub struct ResolvedCommand {
     pub owner: CommandOwner,
-    pub core: Option<CoreId>,
+    pub core: Option<&'static str>,
+    pub identity_plane: bool,
     pub path: Vec<&'static str>,
     pub parsed: ParsedCommand,
 }
@@ -116,7 +116,7 @@ impl ResolvedCommand {
         };
         let core = self
             .core
-            .is_some_and(|core| core != CoreId::Kernel && core.id() == id.as_str());
+            .is_some_and(|core| core != KERNEL_OWNER && core == id.as_str());
         Some((
             id,
             if core {
@@ -132,6 +132,7 @@ impl ResolvedCommand {
 #[derive(Debug, Clone)]
 pub struct CommandRegistry {
     entries: Vec<RegistryEntry>,
+    reservations: Reservations,
 }
 
 impl CommandRegistry {
@@ -144,7 +145,7 @@ impl CommandRegistry {
             .filter(|decl| attaches_under_kernel_or(declared, decl))
             .map(|decl| RegistryEntry {
                 owner: CommandOwner::Kernel,
-                core: Some(CoreId::Kernel),
+                core: Some(KERNEL_OWNER),
                 decl: *decl,
             })
             .collect();
@@ -153,9 +154,13 @@ impl CommandRegistry {
             core: command.core,
             decl: command.decl,
         }));
+        let reservations = declared.reservations().checked()?;
         refuse_duplicates(&entries)?;
-        recheck_reserved(&entries)?;
-        Ok(Self { entries })
+        recheck_reserved(reservations, &entries)?;
+        Ok(Self {
+            entries,
+            reservations,
+        })
     }
 
     pub fn entries(&self) -> &[RegistryEntry] {
@@ -221,9 +226,17 @@ impl CommandRegistry {
             }
             .into());
         }
+        let identity_plane = entry.core.is_some_and(|core| {
+            core != KERNEL_OWNER
+                && matches!(&entry.owner, CommandOwner::Member(id) if id.as_str() == core)
+                && self
+                    .reservations
+                    .cli_grants(core, KernelGrant::ConfigPlaneWriter(GrantedPlane::Identity))
+        });
         Ok(Some(ResolvedCommand {
             owner: entry.owner.clone(),
             core: entry.core,
+            identity_plane,
             path: entry.decl.path(),
             parsed: parsed.granted(entry.decl.grants(), entry.decl.claims()),
         }))

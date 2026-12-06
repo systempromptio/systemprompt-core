@@ -120,6 +120,7 @@ scripts/*
 !scripts/test-db.sh
 !scripts/lint-module-order.py
 !scripts/test-lint-module-order.py
+!scripts/test-lint-owned-tasks.py
 !scripts/lint-platform-confinement.py
 !scripts/lint-environment-effects.py
 !scripts/environment-effects-exemptions.txt
@@ -312,6 +313,7 @@ rustc-ice-*.txt
 !scripts/lint-json-value.sh
 !scripts/lint-tracing-messages.sh
 !scripts/lint-table-ownership.sh
+!scripts/extension-readable-views.txt
 !scripts/sql-vocabularies.txt
 !scripts/lint-swallowed-errors.sh
 !scripts/lint-unbounded-bodies.sh

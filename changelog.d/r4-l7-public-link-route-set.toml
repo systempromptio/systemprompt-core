@@ -1,0 +1,19 @@
+[root]
+section = "Breaking"
+area = "Routes"
+text = "The anonymous public-link open (`GET|POST /s/{token}`) is a `files-http` route set, admitted and re-checked with the composition, with its previous public policy, no request context, `documents` rate scope on the content budget and role group, mounted only while `files.documents.enabled` is on; the reference composition lists a privileged shape for it. The document, folder and upload routes read the sealed `files-http` host value, so the API builds no second copy of the user provider and client-address resolver."
+
+[[crate]]
+name = "systemprompt-extension"
+section = "Breaking"
+text = "`FilesHostHandles` is removed and `FilesRouteState` loses `host`. `DocumentRoutes` loses `public_link`. `FilesSurfaceError::MissingUserProvider` is removed; a withheld host is a `FilesSurfaceError::Resolve`."
+
+[[crate]]
+name = "systemprompt-api"
+section = "Breaking"
+text = "`routes::documents` (with `files_host_handles`) is removed."
+
+[[crate]]
+name = "systemprompt-files-entry"
+section = "Breaking"
+text = "New `http::documents::public_link::public_link_routes`. `PublicLinkState` implements `FromState`, and `public_link::router` is removed. `DocumentsState::build` reads the sealed `FilesHttpHost`."

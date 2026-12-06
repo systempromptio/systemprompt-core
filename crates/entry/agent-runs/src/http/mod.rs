@@ -127,8 +127,5 @@ pub(crate) fn contribute(c: &mut Contributions<'_>) {
         .routes(routes())
         .routes(sessions::session_routes())
         .routes(sessions::approval_routes())
-        .gateway_route(GatewayRouteDecl {
-            limits: sessions::BRIDGE_SESSION_LIMITS,
-            router: sessions::bridge_session_routes(),
-        });
+        .gateway_route(GatewayRouteDecl::new(sessions::bridge_session_routes()));
 }

@@ -1,10 +1,13 @@
-//! The three sign-in paths and the exchange each ends in: choosing a path,
-//! the browser redirect, the passkey answer, the pairing code, the code
-//! redemption and the established session.
+//! The three sign-in paths and the exchange each ends in.
+//!
+//! Choosing a path, the browser redirect (with the person's PKCE challenge
+//! when the app names its `person_ui` client), the passkey answer, the pairing
+//! code, the code redemption and the established session.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+use systemprompt_device::accounts::{PersonHold, PersonPkce};
 use systemprompt_device::protocol::{OneTimeCode, Pat};
 use systemprompt_identifiers::SessionToken;
 use url::Url;
@@ -39,6 +42,12 @@ impl SignIn {
                     .append_pair("code_challenge", &pkce.challenge())
                     .append_pair("code_challenge_method", "S256");
                 flow.pkce = Some(pkce);
+                flow.person = None;
+                if let Some(client) = &self.settings.person {
+                    let person = PersonPkce::generate();
+                    url = client.device_link_page(url, person.challenge());
+                    flow.person = Some(person);
+                }
                 SignInStep::Browser { url }
             },
             SignInPath::Passkey => {
@@ -88,7 +97,10 @@ impl SignIn {
             .filter(|_| same_target && state_matches)
             .ok_or(SignInFault::ForeignRedirect)?;
         flow.pkce = None;
-        self.exchange(flow, SignInPath::Browser, &code).await
+        let person = flow.person.take();
+        let discovered = flow.discovered.as_ref().ok_or(SignInFault::OutOfStep)?;
+        self.redeem(discovered, SignInPath::Browser, &code, person)
+            .await
     }
 
     pub(super) async fn passkey_answered(
@@ -132,7 +144,7 @@ impl SignIn {
         code: &str,
     ) -> Result<Option<Session>, SignInFault> {
         let discovered = flow.discovered.as_ref().ok_or(SignInFault::OutOfStep)?;
-        self.redeem(discovered, path, code).await
+        self.redeem(discovered, path, code, None).await
     }
 
     pub(super) async fn redeem(
@@ -140,23 +152,29 @@ impl SignIn {
         discovered: &Discovered,
         path: SignInPath,
         code: &str,
+        person: Option<PersonPkce>,
     ) -> Result<Option<Session>, SignInFault> {
         self.cell.update(|state| {
             state.step = SignInStep::Exchanging { path: Some(path) };
             state.phase = Phase::Waiting;
         });
         let code = OneTimeCode::new(code).map_err(|_empty| SignInFault::ForeignRedirect)?;
-        let pat = discovered
+        let exchanged = discovered
             .instance
             .exchange_code(&code, self.settings.app.device_name.as_deref())
             .await
-            .map_err(|error| exchange_fault(&error))?
-            .pat;
+            .map_err(|error| exchange_fault(&error))?;
+        let pat = exchanged.pat;
         self.platform
             .vault
             .keep(&discovered.facts.address, &pat)
             .map_err(SignInFault::Vault)?;
-        self.establish(discovered, Some(path), &pat).await.map(Some)
+        let person = self
+            .opened_person(discovered, &pat, person.zip(exchanged.ui_code))
+            .await;
+        self.establish(discovered, Some(path), &pat, person)
+            .await
+            .map(Some)
     }
 
     pub(super) async fn establish(
@@ -164,6 +182,7 @@ impl SignIn {
         discovered: &Discovered,
         path: Option<SignInPath>,
         pat: &Pat,
+        person: Option<PersonHold>,
     ) -> Result<Session, SignInFault> {
         self.cell.update(|state| {
             state.step = SignInStep::Exchanging { path };
@@ -193,6 +212,7 @@ impl SignIn {
             product_features: self.settings.product_features.clone(),
             sign_in: self.cell.clone(),
             paths: self.paths(),
+            person,
         })
         .await;
         if let Some(established) = &self.established {

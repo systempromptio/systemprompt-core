@@ -25,25 +25,7 @@
 mod documents;
 mod error;
 mod extension_mount;
-#[cfg(feature = "bridge")]
-mod feature_mount;
-#[cfg(not(feature = "bridge"))]
-mod feature_mount {
-    #[expect(
-        clippy::unnecessary_wraps,
-        reason = "every route group mounted here is behind a cargo feature"
-    )]
-    pub(super) fn mount_feature_routes(
-        router: axum::Router,
-        _mount: &super::protocol::MountCtx<'_>,
-        _consumer_catalog: Option<systemprompt_extension::router::DynConsumerCatalog>,
-    ) -> Result<axum::Router, super::RouteMountError> {
-        Ok(router)
-    }
-}
 mod gateway;
-#[cfg(feature = "bridge")]
-mod managed;
 mod oauth_mount;
 mod protocol;
 pub mod role;
@@ -52,13 +34,15 @@ mod static_setup;
 use axum::Router;
 use std::sync::Arc;
 use systemprompt_extension::RouteGroup;
+use systemprompt_extension::reserved::Reservations;
 use systemprompt_manifest::profile::NodeRole;
 
 use crate::routes::admin::services::RefreshLock;
 pub(super) use error::RouteMountError;
+pub use extension_mount::carries_composition_extensions;
 pub(crate) use oauth_mount::identity_bridge_auth;
+pub use protocol::Composed;
 use protocol::MountCtx;
-pub use protocol::{Composed, WEBHOOK_RATE};
 use systemprompt_extension::router::DynGatewayOperations;
 use systemprompt_runtime::AppContext;
 use systemprompt_traits::{DynIpBanStore, StartupEventSender};
@@ -125,7 +109,7 @@ fn build_routes(
 
     install_metrics(ctx, &composed)?;
 
-    let layers = mount_layers(ctx, role)?;
+    let layers = mount_layers(ctx, role, composed.admitted.reservations())?;
     let refresh_lock = RefreshLock::default();
 
     let mount = MountCtx {
@@ -135,78 +119,56 @@ fn build_routes(
         composed,
     };
     let identity = oauth_mount::identity_routes(&mount)?;
-    let (identity_wellknown, identity_passkey, identity_accounts, identity_bridge_auth) =
-        if let Some(routes) = identity {
-            if serves(RouteGroup::Oauth) {
-                router = oauth_mount::mount_oauth(
-                    router,
-                    &mount,
-                    oauth_mount::IdentityOauthRoutes {
-                        public: routes.oauth_public,
-                        authenticated: routes.oauth_authenticated,
-                        revocation: routes.oauth_revocation,
-                        sso: routes.sso,
-                    },
-                )?;
-            }
-            (
-                Some(routes.wellknown),
-                Some(routes.passkey_link_page),
-                Some((routes.sessions, routes.api_keys)),
-                Some(routes.bridge_auth),
-            )
-        } else {
-            (None, None, None, None)
-        };
-    let agent = protocol::agent_routes(&mount)?;
+    let (identity_wellknown, identity_api_keys, identity_bridge_auth) = match identity {
+        Some(mounted) => (
+            Some(mounted.wellknown),
+            Some(mounted.api_keys),
+            Some(mounted.bridge_auth),
+        ),
+        None => (None, None, None),
+    };
     if serves(RouteGroup::Agent) {
-        router = protocol::mount_agent(router, &mount, agent.webhook)?;
+        router = protocol::mount_agent(router, &mount)?;
     }
     if serves(RouteGroup::McpAndStream) {
         router = protocol::mount_mcp(router, &mount)?;
-        router = protocol::mount_stream(router, &mount, agent.stream)?;
     }
-    router = protocol::mount_agent_cards(router, &mount, agent.cards)?;
     if serves(RouteGroup::ContentAndMisc) {
-        let (sessions, api_keys) = identity_accounts.unzip();
-        router = mount_content(router, &mount, api_keys)?;
-        if let Some(sessions) = sessions {
-            router = oauth_mount::mount_sessions(router, &mount, sessions)?;
-        }
+        router = mount_content(router, &mount, identity_api_keys)?;
     }
     if serves(RouteGroup::InternalLinks) {
         router = documents::mount_internal_links(router, &mount)?;
     }
     let gateway = gateway.filter(|_| serves(RouteGroup::Gateway));
-    router = gateway::mount_with_features(router, &mount, gateway, identity_bridge_auth)?;
+    router = gateway::mount_gateway_routes(router, &mount, gateway, identity_bridge_auth)?;
     crate::services::agent_dispatch::bind_dispatchers(ctx)
         .map_err(|source| RouteMountError::initialization("messaging_dispatcher", source))?;
     router = extension_mount::mount_extension_routes(router, &mount, &refresh_lock, events)?;
     router = mount_discovery(router, &mount, identity_wellknown)?;
-    if serves(RouteGroup::Oauth)
-        && let Some(page) = identity_passkey
-    {
-        router = oauth_mount::mount_passkey_link_page(router, &mount, page)?;
-    }
 
     router = router.layer(axum::Extension(refresh_lock));
     finish_router(router, &mount, events)
 }
 
-fn mount_layers(ctx: &AppContext, role: NodeRole) -> Result<MountLayers, RouteMountError> {
+fn mount_layers(
+    ctx: &AppContext,
+    role: NodeRole,
+    reservations: Reservations,
+) -> Result<MountLayers, RouteMountError> {
     let jwt_extractor = JwtContextExtractor::from_kernel(ctx.kernel().state())?;
     let limits = if role.shares_process_ownership() {
         RateLimitState::from_context(ctx)?.unmetered()
     } else {
         RateLimitState::from_context(ctx)?
     };
-    let body_ceiling = ctx
+    let config = ctx
         .kernel()
         .state()
-        .get::<Arc<systemprompt_manifest::Config>>()?
-        .max_route_body_bytes;
+        .get::<Arc<systemprompt_manifest::Config>>()?;
     Ok(MountLayers {
-        body_ceiling,
+        body_ceiling: config.max_route_body_bytes,
+        ui_session: config.ui_session,
+        reservations,
         limits,
         public: PublicContextMiddleware::new(),
         user: UserOnlyContextMiddleware::new(jwt_extractor.clone()),

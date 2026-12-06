@@ -11,7 +11,8 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use url::{Host, Url};
+use systemprompt_models::net::is_loopback_url;
+use url::Url;
 
 use crate::error::{OauthError, OauthResult, ValidationError};
 
@@ -53,7 +54,7 @@ fn validate_one(application_type: &str, uri: &str) -> OauthResult<()> {
 
     match scheme {
         "https" => Ok(()),
-        "http" if is_loopback(&parsed) => Ok(()),
+        "http" if is_loopback_url(&parsed) => Ok(()),
         "http" => Err(OauthError::Validation(
             ValidationError::RedirectUriInsecureHttp {
                 uri: uri.to_owned(),
@@ -84,13 +85,4 @@ pub fn validate_client_metadata_uri(field: &str, value: Option<&str>) -> OauthRe
         }));
     }
     Ok(())
-}
-
-pub fn is_loopback(url: &Url) -> bool {
-    match url.host() {
-        Some(Host::Domain(domain)) => domain.eq_ignore_ascii_case("localhost"),
-        Some(Host::Ipv4(ip)) => ip.is_loopback(),
-        Some(Host::Ipv6(ip)) => ip.is_loopback(),
-        None => false,
-    }
 }

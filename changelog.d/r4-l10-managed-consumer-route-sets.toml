@@ -1,0 +1,24 @@
+[root]
+section = "Changed"
+area = "Routes"
+text = "The managed consumer routes (`/api/v1/consumer`: the installation bundle, receipts and session bindings; `/api/v1/consumer-devices/enrollment`) are two `marketplace-http` route sets mounted by the kernel, with the protection the API mount applied before: handler-verified by the managed device credential, the shared consumer evidence throttle (10 per second across both bases), the 1 MiB body limit, the origin guard innermost (a cookie-bearing unsafe request whose `Origin` is not the API's is refused with 403, and every response is marked `no-store`) and the consumer problem-details normaliser outermost. They exist only in a server built with the `bridge` feature and only while `gateway-http` provides the consumer catalogue on the sealed `consumer-catalog` row; without it they are not mounted (404). Every caller's answer is unchanged."
+
+[[crate]]
+name = "systemprompt-extension"
+section = "Breaking"
+text = "Removed: `router::{ManagedSurface, DynManagedSurface, ManagedRouteState, ManagedRoutes, ConsumerNormalizer}`; `router::{ConsumerCatalog, DynConsumerCatalog}` stay. New `ProtectionLayer::ConsumerOrigin` and `ProvidedValue::ConsumerCatalog`: an exhaustive match on either breaks."
+
+[[crate]]
+name = "systemprompt-api"
+section = "Breaking"
+text = "`ProtectionGuards` gains `consumer_origin: Option<ConsumerOriginGuard>` (a full struct literal breaks); new `ConsumerOriginGuard`. A set selecting `ProtectionLayer::ConsumerOrigin` without the guard is refused `GuardUnavailable`."
+
+[[crate]]
+name = "systemprompt-marketplace-entry"
+section = "Breaking"
+text = "New `http::{consumer_routes, consumer_device_routes}`; `ManagedConsumerState` is resolved from the member's route state (`FromState`) and loses `new` and its external-URL field. Removed: `http::ManagedHttpSurface`, `http::managed::routes`, `http::managed::consumer::router` and `http::managed::origin` (the origin check is the kernel's `ConsumerOrigin` word)."
+
+[[crate]]
+name = "systemprompt"
+section = "Changed"
+text = "The reference table gains the `marketplace-http` shapes at `/api/v1/consumer` and `/api/v1/consumer-devices` (managed role group, handler-verified by the managed device credential, the consumer evidence scope, 1 MiB) and binds the consumer-catalogue condition to the `consumer-catalog` row."

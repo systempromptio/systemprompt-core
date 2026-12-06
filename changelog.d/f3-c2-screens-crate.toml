@@ -1,7 +1,7 @@
 [root]
 section = "Added"
 area = "Screens"
-text = "The screen models are the crate `systemprompt-screens` (`crates/shared/screens`), which depends only on `systemprompt-identifiers` and `systemprompt-models`, so the views that read them build for Android and iOS."
+text = "The screen models are the crate `systemprompt-screens` (`crates/app/screens`), which depends only on `systemprompt-identifiers` and `systemprompt-models`, so the views that read them build for Android and iOS."
 
 [[crate]]
 name = "systemprompt-screens"

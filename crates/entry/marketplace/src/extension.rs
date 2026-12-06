@@ -11,13 +11,16 @@
 //! [`MarketplaceHttpSettings`](crate::http::MarketplaceHttpSettings) its own
 //! provide fn builds from the configuration and the system admin.
 //!
-//! It also provides the open
-//! [`DynManagedSurface`](systemprompt_extension::router::DynManagedSurface)
-//! the API builds the device-credential consumer routes under `/api/v1`
-//! from; the API keeps their protection (handler-verified by the managed
-//! device credential, the `consumer_evidence` limit) between the member's
-//! origin guard and contract normaliser. With `marketplace-http` disabled the
-//! consumer routes are not mounted (404).
+//! It also contributes the two managed consumer route sets at
+//! `/api/v1/consumer` and `/api/v1/consumer-devices` in the managed role
+//! group ([`crate::http::managed`]), handler-verified by the managed device
+//! credential under the shared consumer evidence rate scope and the 1 MiB body
+//! limit, with the kernel's consumer origin guard and the managed consumer
+//! response contract. Their state reads the consumer catalogue `gateway-http`
+//! provides on the sealed `consumer-catalog` row conferred on this member;
+//! without it, or in a server built without the `bridge` feature, they are not
+//! mounted (404), and with `marketplace-http` disabled they are not mounted
+//! either.
 //!
 //! With `cli` it contributes the `core marketplace`, `core plugins` and
 //! `core skills` groups under the kernel's `core` group, each requesting
@@ -77,18 +80,13 @@ mod routes {
     use systemprompt_marketplace::MarketplaceCache;
     use systemprompt_marketplace::managed::ManagedRepository;
 
-    use systemprompt_extension::router::DynManagedSurface;
-
-    use crate::http::{ManagedHttpSurface, MarketplaceHttpSettings, public_routes};
+    use crate::http::{
+        MarketplaceHttpSettings, consumer_device_routes, consumer_routes, public_routes,
+    };
 
     pub(super) fn contribute(c: &mut Contributions<'_>) {
         c.requires::<Arc<ManagedRepository>>()
             .requires::<Arc<MarketplaceCache>>()
-            .provide(
-                |_r: &Resolved<'_>| -> Result<DynManagedSurface, ProvideError> {
-                    Ok(Arc::new(ManagedHttpSurface))
-                },
-            )
             .provide(
                 |r: &Resolved<'_>| -> Result<MarketplaceHttpSettings, ProvideError> {
                     let config = r.get::<Arc<Config>>()?;
@@ -98,7 +96,9 @@ mod routes {
                     ))
                 },
             )
-            .routes(public_routes());
+            .routes(public_routes())
+            .routes(consumer_routes())
+            .routes(consumer_device_routes());
     }
 }
 

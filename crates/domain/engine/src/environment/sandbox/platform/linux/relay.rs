@@ -9,21 +9,25 @@ use std::io;
 use std::net::TcpListener as StdListener;
 use std::os::fd::OwnedFd;
 
+use systemprompt_traits::OwnedTask;
 use tokio::net::{TcpListener, TcpStream};
 use tokio::runtime::Handle;
-use tokio::task::{JoinHandle, JoinSet};
+use tokio::task::JoinSet;
 
 pub(super) fn start(
     runtime: &Handle,
     listener: OwnedFd,
     host: String,
     port: u16,
-) -> io::Result<JoinHandle<()>> {
+) -> io::Result<OwnedTask<()>> {
     let listener = StdListener::from(listener);
     listener.set_nonblocking(true)?;
     let _entered = runtime.enter();
     let listener = TcpListener::from_std(listener)?;
-    Ok(runtime.spawn(serve(listener, host, port)))
+    Ok(OwnedTask::spawn(
+        "sandbox-relay",
+        serve(listener, host, port),
+    ))
 }
 
 async fn serve(listener: TcpListener, host: String, port: u16) {

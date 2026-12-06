@@ -16,8 +16,10 @@ User-policy handler modules are found two ways:
   defining `fn handler`, preferring the one whose path names the module
   segments;
 * the routers `crates/entry/api` mounts with `AuthzPolicy::user()` or
-  `AuthzPolicy::authenticated()` through `declare`/`RouteProtection`
-  (`USER_ROUTERS` below, each with the mount that makes it user-policy).
+  `AuthzPolicy::authenticated()` through `declare`/`RouteProtection`, and the
+  member route sets declared under `AuthzPolicy::authenticated()`
+  (`USER_ROUTERS` below, each with the declaration that makes it
+  user-policy).
 
 In those modules a finding is a call to a method in `ID_ONLY` or any name
 ending in `AdminRepository`. A user-directory read (`find_by_id` on
@@ -38,18 +40,18 @@ ROOT = Path(__file__).resolve().parents[1]
 ID_ONLY = ("find_by_id", "get_by_id", "list_all", "find_run")
 
 USER_ROUTERS = (
-    ("crates/entry/files/src/http/issues", "documents.rs mount_files: issues under AuthzPolicy::user()"),
+    ("crates/entry/files/src/http/issues", "issues_routes: ISSUES under AuthzPolicy::user()"),
     ("crates/entry/files/src/http/documents", "documents.rs mount_files: user gate on documents and folders"),
     ("crates/entry/files/src/http/uploads", "documents.rs mount_files: user gate on uploads"),
-    ("crates/entry/identity/src/http/oauth/client", "oauth_mount.rs: authenticated router under AuthzPolicy::user()"),
-    ("crates/entry/identity/src/http/oauth/endpoints/introspect.rs", "oauth_mount.rs: authenticated router"),
-    ("crates/entry/identity/src/http/oauth/endpoints/logout.rs", "oauth_mount.rs: authenticated router"),
-    ("crates/entry/identity/src/http/oauth/endpoints/userinfo.rs", "oauth_mount.rs: authenticated router"),
-    ("crates/entry/identity/src/http/oauth/endpoints/revoke.rs", "oauth_mount.rs: revocation router"),
-    ("crates/entry/identity/src/http/users", "oauth_mount.rs mount_sessions: AuthzPolicy::user()"),
-    ("crates/entry/agent/src/http/stream", "protocol/stream.rs: STREAM_BASE under AuthzPolicy::user()"),
-    ("crates/entry/agent/src/http/webhook", "protocol/agent.rs: WEBHOOK under AuthzPolicy::authenticated()"),
-    ("crates/entry/mcp/src/http/executions.rs", "protocol/mcp.rs: executions under AuthzPolicy::authenticated()"),
+    ("crates/entry/identity/src/http/oauth/client", "authenticated_routes: OAUTH_USER under AuthzPolicy::user()"),
+    ("crates/entry/identity/src/http/oauth/endpoints/introspect.rs", "authenticated_routes: OAUTH_USER"),
+    ("crates/entry/identity/src/http/oauth/endpoints/logout.rs", "authenticated_routes: OAUTH_USER"),
+    ("crates/entry/identity/src/http/oauth/endpoints/userinfo.rs", "authenticated_routes: OAUTH_USER"),
+    ("crates/entry/identity/src/http/oauth/endpoints/revoke.rs", "revocation_routes: OAUTH_REVOKE"),
+    ("crates/entry/identity/src/http/users", "sessions_routes: SESSIONS under AuthzPolicy::user()"),
+    ("crates/entry/agent/src/http/stream", "stream_routes: STREAM_BASE under AuthzPolicy::user()"),
+    ("crates/entry/agent/src/http/webhook", "webhook_routes: WEBHOOK under AuthzPolicy::authenticated()"),
+    ("crates/entry/mcp/src/http/executions.rs", "executions_routes: under AuthzPolicy::authenticated()"),
 )
 
 ROUTE = re.compile(

@@ -58,6 +58,7 @@ fn graph_ref(subject: &SubjectKey) -> GraphRef {
 
 impl BrainService {
     pub async fn graph(&self, caller: &BrainCaller, query: &GraphQuery) -> BrainResult<BrainGraph> {
+        let caller = &self.admit_project(caller).await;
         let (facts, scanned_out) = match &query.subject {
             None => self.graph_scan(caller, query).await?,
             Some(subject) => self.graph_around(caller, query, subject).await?,

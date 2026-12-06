@@ -46,7 +46,7 @@ which the template pins until `future` builds again).
 
 | # | Symptom at boot | Cause | Fix |
 |---|---|---|---|
-| A1 | `knowledge-http mounts under reserved prefix /api/v1/admin/knowledge` | `systemprompt/src/composition/reference.rs` declared the member `CoreTerms::OPTIONAL`; the privileged shape for that subtree names `CoreId::KnowledgeHttp`, so the conferral was never matched | `CoreTerms::conferred(CoreId::KnowledgeHttp)` (`ee050a9cde`) |
+| A1 | `knowledge-http mounts under reserved prefix /api/v1/admin/knowledge` | `systemprompt/src/composition/reference/mod.rs` declared the member `CoreTerms::OPTIONAL`; the privileged shape for that subtree names `CoreId::KnowledgeHttp`, so the conferral was never matched | `CoreTerms::conferred(CoreId::KnowledgeHttp)` (`ee050a9cde`) |
 | A2 | `documents failed to provide LivePages … no ServicesState dependency`, in every command and the server | `crates/app/documents/src/provides.rs` read `ServicesState`, a seed the kernel seals only after providers resolve | read `ServicesView`, as every sibling provider does (`ed07481182`) |
 | A3 | MCP server process exits: `relay-http failed to provide RelayHttpState … no TokenAuthority` | `crates/entry/relay/src/extension.rs` required the token authority in a context (the MCP host) that serves no HTTP | withhold the state there (`2fab1e4154`) |
 | A4 | `route group at '/api/v1/knowledge' declares a … body limit above the profile ceiling` | the knowledge asset upload declared 25 MiB; a core member's own byte limit was refused outright (only install members were let through to the profile ceiling), and 25 MiB also exceeds the default ceiling | 16 MiB (`3c6619c24e`), and a core member's route limit is held to `server.max_route_body_bytes` like an install member's (the commit after it) |
@@ -59,7 +59,7 @@ Also observed:
   and `client/sessions.rs:56` passes `&str` to
   `ApiPaths::bridge_session_events(&ContextId)`. A typed-id change in
   `shared` landed without its callers. Re-check at the current head.
-- **A6. The rule in A4 is asymmetric by accident.** `mount/admitted.rs`
+- **A6. The rule in A4 is asymmetric by accident.** `mount/admitted/mod.rs`
   trusted an install member with a byte limit and refused a core member the
   same thing. Core standing was strictly weaker than install standing there.
 - **A7. Verification claims are local.** Phase commits record "N tests pass in
@@ -106,7 +106,7 @@ core.
 
 | Template | Core original | State |
 |---|---|---|
-| `ui-components/src/{table,form,data_list,chart}/mod.rs` (`TableColumn`, `FormField`, `FieldKind`, `FieldValue`, `DataItem`, `Chart*`) and a **second** copy in `ui-views/src/artifact/model.rs` | `crates/shared/screens/src/store/artifact.rs` | three layers, two hand conversions, both held by `check-duplicate-types.allow` |
+| `ui-components/src/{table,form,data_list,chart}/mod.rs` (`TableColumn`, `FormField`, `FieldKind`, `FieldValue`, `DataItem`, `Chart*`) and a **second** copy in `ui-views/src/artifact/model.rs` | `crates/app/screens/src/store/artifact.rs` | three layers, two hand conversions, both held by `check-duplicate-types.allow` |
 | `ui-views/src/slides/geometry.rs` (`SLIDE_WIDTH`, `SLIDE_HEIGHT`, `DeckFrame`) | `crates/domain/drive/src/collab/deck/mod.rs` | comment admits the copy |
 | `ui-views/src/sheet/model.rs` (`SheetCellInput`, `SheetLine`, `SheetCellWrite`) | `collab/sheet.rs` (`LiveSheetCell`, `SheetAxis`, `LiveCellWrite`) | host files exist only to convert |
 | `ui-views/src/editor/collab` (`CollabPushRefusal`, `CollabMode`) | `drive/src/client/collab_session.rs`, `collab_wire.rs` (`CollabRefusal`, `CollabJoinMode`) | re-typed |

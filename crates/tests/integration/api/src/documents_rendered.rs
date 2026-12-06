@@ -8,13 +8,12 @@ use std::sync::Arc;
 use systemprompt_test_fixtures::AppContextSeeds as _;
 
 use anyhow::Result;
+use axum::Router;
 use axum::body::Body;
 use axum::http::{Method, StatusCode, header};
-use axum::{Extension, Router};
 use serde_json::json;
 use systemprompt_database::DbPool;
 use systemprompt_files::{DocumentsConfig, RemoteOrigin, RenderedHtmlConfig, RenderedHtmlTier};
-use systemprompt_files_entry::http::documents::DocumentsState;
 use systemprompt_models::documents::content_hash;
 use systemprompt_test_fixtures::{
     AuthedFixture, ensure_test_bootstrap, fixture_admitted, fixture_app_context_on_bootstrap,
@@ -26,12 +25,13 @@ use super::common::request_context;
 use super::documents::{
     Reply, app, create_markdown, head_of, id_of, json_request, put_content, request, send,
 };
+use crate::served_set::ServedDocuments;
 
 const DESIGNED: &str = "<!doctype html><html><head><style>body{background:#123456}</style>\
                         <script>window.ran=1</script></head><body><div class=\"hero\"><h1>Deck</h1>\
                         </div></body></html>";
 
-async fn configured(rendered_html: RenderedHtmlConfig) -> Result<(DbPool, DocumentsState)> {
+async fn configured(rendered_html: RenderedHtmlConfig) -> Result<(DbPool, ServedDocuments)> {
     let bootstrap = init_documents_bootstrap(DocumentsConfig {
         enabled: true,
         rendered_html,
@@ -42,7 +42,7 @@ async fn configured(rendered_html: RenderedHtmlConfig) -> Result<(DbPool, Docume
     Ok((ctx.db_pool().clone(), crate::common::documents_state(&ctx)?))
 }
 
-async fn designed_page(state: &DocumentsState, owner: &AuthedFixture) -> Result<String> {
+async fn designed_page(state: &ServedDocuments, owner: &AuthedFixture) -> Result<String> {
     let body = json!({
         "template_id": "blank-html",
         "name": format!("deck-{}.html", Uuid::new_v4().simple()),
@@ -57,7 +57,7 @@ async fn designed_page(state: &DocumentsState, owner: &AuthedFixture) -> Result<
     Ok(id)
 }
 
-async fn rendered(state: &DocumentsState, user: &AuthedFixture, id: &str) -> Result<Reply> {
+async fn rendered(state: &ServedDocuments, user: &AuthedFixture, id: &str) -> Result<Reply> {
     let req = request(Method::GET, &format!("/{id}/rendered"))
         .body(Body::empty())
         .expect("request");
@@ -212,20 +212,20 @@ async fn a_document_with_agent_content_is_served_under_the_agent_tier() -> Resul
     Ok(())
 }
 
-fn uploads(state: &DocumentsState, user: &AuthedFixture, person: bool) -> Router {
+fn uploads(state: &ServedDocuments, user: &AuthedFixture, person: bool) -> Router {
     let ctx = request_context(user.user_id.as_str());
     let ctx = if person {
         ctx.with_browser_session()
     } else {
         ctx
     };
-    systemprompt_files_entry::http::uploads::router(state.clone()).layer(Extension(ctx))
+    state.uploads(ctx)
 }
 
 /// Uploads `page` through the upload routes, as the person or as their
 /// agent, and imports it as the person.
 async fn imported_page(
-    state: &DocumentsState,
+    state: &ServedDocuments,
     owner: &AuthedFixture,
     uploaded_by_person: bool,
     page: &str,
@@ -331,14 +331,15 @@ async fn the_mounted_rendered_route_is_framed_by_the_app_alone_and_needs_a_sessi
     use axum::extract::ConnectInfo;
     use systemprompt_api::services::server::{ReadinessState, setup_api_server};
     use systemprompt_manifest::profile::RateLimitsConfig;
-    use systemprompt_test_fixtures::fixture_app_context_with_config;
+    use systemprompt_test_fixtures::fixture_app_context_with_extensions;
 
     let bootstrap = ensure_test_bootstrap();
     let pool = test_db_pool().await;
     let mut config = fixture_config(&bootstrap.database_url);
     config.rate_limits = RateLimitsConfig::disabled();
     config.trusted_proxies = Vec::new();
-    let ctx = fixture_app_context_with_config(config).await?;
+    let ctx = fixture_app_context_with_extensions(config, crate::common::reference_admitted(&[])?)
+        .await?;
     let server = setup_api_server(
         &ctx,
         systemprompt_api::services::server::routes::Composed {

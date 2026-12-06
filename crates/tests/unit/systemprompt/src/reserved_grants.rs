@@ -2,14 +2,14 @@ use systemprompt_cli::kernel::{CommandRegistry, RegistryError, kernel_commands};
 use systemprompt_extension::DeclaredCommands;
 use systemprompt_extension::admitted::{AdmittedCommand, DeclaredCommandParts};
 use systemprompt_extension::cli::{CommandDecl, GrantedPlane, KernelGrant};
-use systemprompt_extension::reserved::{CoreId, RESERVED_CLI_PATHS};
 use systemprompt_identifiers::ExtensionId;
 
 use crate::cli_probe::{CloudGroup, ProbeGroup};
+use crate::probe::core_owner;
 
-fn rows_listing(grant: KernelGrant) -> Vec<(CoreId, Vec<&'static str>)> {
-    RESERVED_CLI_PATHS
-        .iter()
+fn rows_listing(grant: KernelGrant) -> Vec<(&'static str, Vec<&'static str>)> {
+    systemprompt::composition::reservations()
+        .cli()
         .filter(|row| row.grants.contains(&grant))
         .map(|row| (row.owner, row.path.to_vec()))
         .collect()
@@ -20,25 +20,26 @@ fn the_services_tree_grant_is_listed_only_on_the_agent_marketplace_and_mcp_paths
     assert_eq!(
         rows_listing(KernelGrant::ServicesTree),
         vec![
-            (CoreId::AgentHttp, vec!["admin", "agents"]),
-            (CoreId::MarketplaceHttp, vec!["core", "marketplace"]),
-            (CoreId::MarketplaceHttp, vec!["core", "plugins"]),
-            (CoreId::MarketplaceHttp, vec!["core", "skills"]),
-            (CoreId::McpHttp, vec!["plugins", "mcp"]),
+            ("agent-http", vec!["admin", "agents"]),
+            ("marketplace-http", vec!["core", "marketplace"]),
+            ("marketplace-http", vec!["core", "plugins"]),
+            ("marketplace-http", vec!["core", "skills"]),
+            ("mcp-http", vec!["plugins", "mcp"]),
         ]
     );
 }
 
 #[test]
-fn the_caller_session_grant_is_listed_only_on_the_mcp_agent_and_issues_paths() {
+fn the_caller_session_grant_is_listed_only_on_the_mcp_agent_issues_and_documents_paths() {
     assert_eq!(
         rows_listing(KernelGrant::CallerSession),
         vec![
-            (CoreId::AgentHttp, vec!["admin", "agents"]),
-            (CoreId::AgentHttp, vec!["core", "contexts"]),
-            (CoreId::AgentHttp, vec!["core", "artifacts"]),
-            (CoreId::Issues, vec!["admin", "issues"]),
-            (CoreId::McpHttp, vec!["plugins", "mcp"]),
+            ("agent-http", vec!["admin", "agents"]),
+            ("agent-http", vec!["core", "contexts"]),
+            ("agent-http", vec!["core", "artifacts"]),
+            ("files-http", vec!["admin", "documents"]),
+            ("issues", vec!["admin", "issues"]),
+            ("mcp-http", vec!["plugins", "mcp"]),
         ]
     );
 }
@@ -47,7 +48,7 @@ fn the_caller_session_grant_is_listed_only_on_the_mcp_agent_and_issues_paths() {
 fn the_session_context_grant_is_listed_only_on_core_contexts() {
     assert_eq!(
         rows_listing(KernelGrant::SessionContext),
-        vec![(CoreId::AgentHttp, vec!["core", "contexts"])]
+        vec![("agent-http", vec!["core", "contexts"])]
     );
 }
 
@@ -55,15 +56,16 @@ fn the_session_context_grant_is_listed_only_on_core_contexts() {
 fn the_boot_profile_grant_is_listed_only_on_cloud() {
     assert_eq!(
         rows_listing(KernelGrant::BootProfile),
-        vec![(CoreId::Cloud, vec!["cloud"])]
+        vec![("cloud", vec!["cloud"])]
     );
 }
 
 fn forged_cloud(request: &'static [KernelGrant]) -> DeclaredCommands {
     DeclaredCommands::__from_facade(DeclaredCommandParts {
+        reservations: systemprompt::composition::reservations(),
         commands: vec![AdmittedCommand {
-            owner: ExtensionId::new(CoreId::Cloud.id()),
-            core: Some(CoreId::Cloud),
+            owner: ExtensionId::new("cloud"),
+            core: Some("cloud"),
             decl: CommandDecl::group::<CloudGroup>().requesting(request),
         }],
     })
@@ -108,8 +110,8 @@ fn the_signing_keys_grant_is_listed_only_on_admin_keys_and_admin_bridge() {
     assert_eq!(
         rows_listing(KernelGrant::SigningKeys),
         vec![
-            (CoreId::IdentityHttp, vec!["admin", "keys"]),
-            (CoreId::IdentityHttp, vec!["admin", "bridge"]),
+            ("identity-http", vec!["admin", "keys"]),
+            ("identity-http", vec!["admin", "bridge"]),
         ]
     );
 }
@@ -118,7 +120,7 @@ fn the_signing_keys_grant_is_listed_only_on_admin_keys_and_admin_bridge() {
 fn the_identity_plane_writer_grant_is_listed_only_on_admin_users() {
     assert_eq!(
         rows_listing(KernelGrant::ConfigPlaneWriter(GrantedPlane::Identity)),
-        vec![(CoreId::IdentityHttp, vec!["admin", "users"])]
+        vec![("identity-http", vec!["admin", "users"])]
     );
 }
 
@@ -131,9 +133,10 @@ fn every_granted_plane_is_a_kernel_grant() {
 
 fn forged_at(owner: &str, request: &'static [KernelGrant]) -> DeclaredCommands {
     DeclaredCommands::__from_facade(DeclaredCommandParts {
+        reservations: systemprompt::composition::reservations(),
         commands: vec![AdmittedCommand {
             owner: ExtensionId::new(owner),
-            core: CoreId::for_id(owner),
+            core: core_owner(owner),
             decl: CommandDecl::group::<ProbeGroup>().requesting(request),
         }],
     })
@@ -159,7 +162,7 @@ fn an_install_requesting_an_identity_grant_is_refused() {
 #[test]
 fn the_identity_member_requesting_an_identity_grant_off_its_rows_is_refused() {
     let error = CommandRegistry::build(
-        &forged_at(CoreId::IdentityHttp.id(), &[KernelGrant::SigningKeys]),
+        &forged_at("identity-http", &[KernelGrant::SigningKeys]),
         &kernel_commands(),
     )
     .expect_err("the probe path is no identity row");

@@ -15,7 +15,6 @@ use axum::http::{Request, StatusCode, header};
 use systemprompt_api::services::server::routes::Composed;
 use systemprompt_api::services::server::{ReadinessState, setup_api_server};
 use systemprompt_extension::admitted::AdmittedGatewayRoute;
-use systemprompt_extension::reserved::{CoreId, PRIVILEGED_SHAPES};
 use systemprompt_extension::router::{
     Allowance, BaseRef, GatewayPath, GatewayPrincipal, GatewayRouteDecl, RouteSet, RouteSpec,
 };
@@ -55,10 +54,10 @@ async fn whoami(principal: Option<axum::Extension<GatewayPrincipal>>) -> String 
 }
 
 fn bridge_route() -> AdmittedGatewayRoute {
-    let shape = PRIVILEGED_SHAPES
-        .iter()
+    let shape = systemprompt::composition::reservations()
+        .shapes()
         .find(|e| {
-            e.owner == CoreId::NotificationsHttp
+            e.owner == "notifications-http"
                 && e.base == BaseRef::Gateway(GatewayPath::BridgeNotifications)
                 && e.allowance == Allowance::GatewayRoute
         })
@@ -66,12 +65,11 @@ fn bridge_route() -> AdmittedGatewayRoute {
     let spec = RouteSpec::new(shape.shape.policy, shape.shape.context, shape.shape.limits);
     AdmittedGatewayRoute {
         owner: ExtensionId::new("notifications-http"),
-        decl: GatewayRouteDecl {
-            limits: shape.shape.limits,
-            router: RouteSet::gateway::<ProbeState>(GatewayPath::BridgeNotifications, shape.group)
+        decl: GatewayRouteDecl::new(
+            RouteSet::gateway::<ProbeState>(GatewayPath::BridgeNotifications, shape.group)
                 .route(http::Method::GET, GATEWAY_RELATIVE_WHOAMI, whoami, spec)
                 .build(),
-        },
+        ),
     }
 }
 

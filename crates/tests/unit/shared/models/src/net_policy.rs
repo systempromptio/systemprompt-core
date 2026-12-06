@@ -1,17 +1,16 @@
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
 use systemprompt_models::net::{
-    LoopbackPolicy, OutboundUrlError, is_loopback_host, pin_resolved, validate_outbound_url,
+    LoopbackPolicy, OutboundUrlError, is_loopback_url, pin_resolved, validate_outbound_url,
     validate_outbound_url_with_trust,
 };
 
 mod loopback_policy_tests {
     use super::*;
 
-    const LOOPBACK_URLS: [&str; 7] = [
+    const LOOPBACK_URLS: [&str; 6] = [
         "https://localhost/h",
         "https://LOCALHOST./h",
-        "https://api.localhost/h",
         "https://127.0.0.1/h",
         "https://127.8.9.10/h",
         "https://[::1]/h",
@@ -92,11 +91,29 @@ mod loopback_policy_tests {
     }
 
     #[test]
-    fn loopback_host_detection_covers_names_and_literals() {
+    fn a_name_under_localhost_is_refused_under_either_policy() {
+        for policy in [LoopbackPolicy::Allow, LoopbackPolicy::Deny] {
+            assert!(matches!(
+                validate_outbound_url("https://api.localhost/h", policy),
+                Err(OutboundUrlError::Loopback { host }) if host == "api.localhost"
+            ));
+        }
+        for policy in [LoopbackPolicy::Allow, LoopbackPolicy::Deny] {
+            assert!(matches!(
+                validate_outbound_url("http://api.localhost/h", policy),
+                Err(OutboundUrlError::Loopback { host }) if host == "api.localhost"
+            ));
+        }
+    }
+
+    #[test]
+    fn loopback_url_detection_covers_names_and_literals() {
         let url = url::Url::parse("https://a.b.localhost/").expect("url");
-        assert!(is_loopback_host(&url.host().expect("host")));
+        assert!(!is_loopback_url(&url));
         let url = url::Url::parse("https://localhost.example/").expect("url");
-        assert!(!is_loopback_host(&url.host().expect("host")));
+        assert!(!is_loopback_url(&url));
+        let url = url::Url::parse("https://LocalHost./").expect("url");
+        assert!(is_loopback_url(&url));
     }
 }
 

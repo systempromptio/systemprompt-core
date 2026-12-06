@@ -2,15 +2,14 @@
 //! domain owns.
 //!
 //! A core default that reads one domain and serves another (the user-role
-//! audience resolver users owns, the document and issue visibilities and the
-//! document source access and content files owns, the held-call and
-//! schedule visibilities agent runs owns, the fact visibility brain owns) is
-//! provided by its owning member
-//! into the extension state as a `CoreSeam<dyn Trait, Kind>`. The
-//! consuming member's slot reads it with `r.optional` and appends it after
+//! audience resolver users owns, the document source access, folder-project
+//! membership and document source content files owns) is provided by its
+//! owning member into the extension state as a `CoreSeam<dyn Trait, Kind>`.
+//! The consuming member's slot reads it with `r.optional` and appends it after
 //! the contributed seams, so a disabled owner leaves the default absent and
 //! neither domain names the other. The kind marker keeps two defaults of one
-//! trait (the document and the issue visibility) distinct state entries.
+//! trait distinct state entries. A kind names no member: the state records
+//! the member that provided each value.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -55,71 +54,18 @@ impl<T: ?Sized, K> fmt::Debug for CoreSeam<T, K> {
     }
 }
 
-/// A core seam kind, naming the member that provides the seam.
-pub trait CoreSeamKind {
-    const OWNER: &'static str;
-}
-
-/// The user-role audience resolver the `users` member provides.
+/// The user-role audience resolver kind.
 #[derive(Debug, Clone, Copy)]
 pub enum RoleAudience {}
 
-impl CoreSeamKind for RoleAudience {
-    const OWNER: &'static str = "users";
-}
-
-/// The document, folder and comment visibility the `files` member provides.
-#[derive(Debug, Clone, Copy)]
-pub enum DocumentVisibility {}
-
-impl CoreSeamKind for DocumentVisibility {
-    const OWNER: &'static str = "files";
-}
-
-/// The issue-report visibility the `files` member provides.
-#[derive(Debug, Clone, Copy)]
-pub enum IssueVisibility {}
-
-impl CoreSeamKind for IssueVisibility {
-    const OWNER: &'static str = "files";
-}
-
-/// The held-call and session visibility the `agent_runs` member provides.
-#[derive(Debug, Clone, Copy)]
-pub enum HeldCallVisibility {}
-
-impl CoreSeamKind for HeldCallVisibility {
-    const OWNER: &'static str = "agent_runs";
-}
-
-/// The schedule visibility the `agent_runs` member provides.
-#[derive(Debug, Clone, Copy)]
-pub enum ScheduleVisibility {}
-
-impl CoreSeamKind for ScheduleVisibility {
-    const OWNER: &'static str = "agent_runs";
-}
-
-/// The brain fact visibility the `brain` member provides.
-#[derive(Debug, Clone, Copy)]
-pub enum BrainFactVisibility {}
-
-impl CoreSeamKind for BrainFactVisibility {
-    const OWNER: &'static str = "brain";
-}
-
-/// The document-sourced fact access the `files` member provides.
+/// The document-sourced fact access kind.
 #[derive(Debug, Clone, Copy)]
 pub enum DocumentSourceAccess {}
 
-impl CoreSeamKind for DocumentSourceAccess {
-    const OWNER: &'static str = "files";
-}
+/// The folder-project membership kind.
+#[derive(Debug, Clone, Copy)]
+pub enum FolderProjectMembership {}
 
-/// The document and comment source reader the `files` member provides.
+/// The document and comment source reader kind.
 #[derive(Debug, Clone, Copy)]
 pub enum DocumentSourceContent {}
-
-impl CoreSeamKind for DocumentSourceContent {
-    const OWNER: &'static str = "files";
-}

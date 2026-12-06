@@ -16,7 +16,9 @@ use zeroize::Zeroizing;
 
 use crate::protocol::UiCode;
 
-pub(crate) struct PersonPkce {
+/// The PKCE pair of one person sign-in: the verifier, kept in memory and
+/// zeroised, and the S256 challenge the device-link page carries.
+pub struct PersonPkce {
     verifier: Zeroizing<String>,
     challenge: String,
 }
@@ -27,7 +29,8 @@ pub(crate) struct PersonGrant {
 }
 
 impl PersonPkce {
-    pub(crate) fn generate() -> Self {
+    #[must_use]
+    pub fn generate() -> Self {
         let verifier = Zeroizing::new(format!(
             "{}{}",
             Uuid::new_v4().simple(),
@@ -40,7 +43,8 @@ impl PersonPkce {
         }
     }
 
-    pub(crate) fn challenge(&self) -> &str {
+    #[must_use]
+    pub fn challenge(&self) -> &str {
         &self.challenge
     }
 

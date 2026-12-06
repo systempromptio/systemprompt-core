@@ -1,15 +1,25 @@
 //! `/api/v1/document-folders`: listing, creating, renaming, moving,
-//! setting the agent edit policy of, and deleting folders, and the router
-//! that serves them with their sharing, inheritance and agent-cap routes. A
-//! remote role sends no folder write ([`role_hold::refuse_role_writes`]).
+//! setting the agent edit policy of, and deleting folders, with their sharing,
+//! inheritance and agent-cap routes.
+//!
+//! [`folders_routes`] is the route set the `files-http` member contributes:
+//! the user gate with a person's UI session context and the `documents` rate
+//! scope on the content budget, in the content-and-misc role group, mounted
+//! while `files.documents.enabled` is on. It selects the session cookie's
+//! same-origin scope and the role hold (no folder route maps a role write, so
+//! a remote role sends none), and the RFC 9470 recent sign-in step-up on the
+//! delete, grant, revoke, inherit and agent-cap writes. Each handler runs as
+//! the request's actor ([`actor_scope::act`]).
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 use axum::extract::{Path, Query, State};
-use axum::http::StatusCode;
+use axum::handler::Handler;
+use axum::http::{Method, StatusCode};
+use axum::middleware::from_fn;
 use axum::response::{IntoResponse, Response};
-use axum::{Extension, Json, Router, routing};
+use axum::{Extension, Json};
 use serde::Deserialize;
 use systemprompt_files::documents::service::{FolderUpdateRequest, NewFolderRequest};
 use systemprompt_identifiers::DocumentFolderId;
@@ -21,39 +31,124 @@ use super::caller::caller;
 use super::items::{FolderTarget, folder_target};
 use super::listing::ListQuery;
 use super::views::FolderJson;
-use super::{
-    DocumentsState, actor_scope, agent_cap, folder_inherit, folder_sharing, role_hold, step_up_of,
-};
+use super::{DocumentsState, actor_scope, agent_cap, folder_inherit, folder_sharing};
 use systemprompt_documents::http::error::DocumentsResult;
+use systemprompt_extension::router::{
+    ApiBase, BasePath, BodyLimit, RouteCondition, RouteLimits, RouteSet, RouteSetBuilder,
+    RouteSpec, StepUp, StepUpWindow,
+};
+use systemprompt_extension::{
+    AuthzPolicy, ContextKind, ProtectionLayer, RateBudget, RateLimit, RouteGroup,
+};
 
-pub fn folders_router(state: DocumentsState) -> Router {
-    let stepped_up = step_up_of(&state);
-    Router::new()
-        .route("/", routing::get(list).post(create))
+const FOLDERS: RouteSpec = RouteSpec::new(
+    AuthzPolicy::user(),
+    ContextKind::UserUi,
+    RouteLimits {
+        rate: RateLimit::new("documents", RateBudget::Content),
+        body: BodyLimit::Default,
+    },
+);
+
+const RECENT_SIGN_IN: StepUp = StepUp::RecentSignIn(StepUpWindow::UiSession);
+
+#[must_use]
+pub fn folders_routes() -> RouteSet {
+    let folders = RouteSet::at::<DocumentsState>(
+        BasePath::Api(ApiBase::DocumentFolders),
+        RouteGroup::ContentAndMisc,
+    )
+    .layer(ProtectionLayer::SameOriginActorScope)
+    .layer(ProtectionLayer::RoleHold)
+    .when(RouteCondition::DocumentsEnabled);
+    folder_sharing_routes(folder_item_routes(folders)).build()
+}
+
+fn folder_item_routes(folders: RouteSetBuilder<DocumentsState>) -> RouteSetBuilder<DocumentsState> {
+    folders
         .route(
+            Method::GET,
+            "/",
+            list.layer(from_fn(actor_scope::act)),
+            FOLDERS,
+        )
+        .route(
+            Method::POST,
+            "/",
+            create.layer(from_fn(actor_scope::act)),
+            FOLDERS,
+        )
+        .route(
+            Method::PATCH,
             "/{id}",
-            routing::patch(update).merge(stepped_up(routing::delete(delete))),
+            update.layer(from_fn(actor_scope::act)),
+            FOLDERS,
         )
         .route(
-            "/{id}/grants",
-            routing::get(folder_sharing::list_grants).merge(stepped_up(
-                routing::post(folder_sharing::share).delete(folder_sharing::revoke),
-            )),
+            Method::DELETE,
+            "/{id}",
+            delete.layer(from_fn(actor_scope::act)),
+            FOLDERS,
         )
-        .route("/{id}/access", routing::get(folder_sharing::access))
+        .step_up(RECENT_SIGN_IN)
         .route(
-            "/{id}/inherit",
-            routing::get(folder_inherit::get_inherit)
-                .merge(stepped_up(routing::put(folder_inherit::put_inherit))),
-        )
-        .route(
+            Method::GET,
             "/{id}/agent-cap",
-            routing::get(agent_cap::get_folder)
-                .merge(stepped_up(routing::put(agent_cap::put_folder))),
+            agent_cap::get_folder.layer(from_fn(actor_scope::act)),
+            FOLDERS,
         )
-        .route_layer(axum::middleware::from_fn(role_hold::refuse_role_writes))
-        .route_layer(axum::middleware::from_fn(actor_scope::scope))
-        .with_state(state)
+        .route(
+            Method::PUT,
+            "/{id}/agent-cap",
+            agent_cap::put_folder.layer(from_fn(actor_scope::act)),
+            FOLDERS,
+        )
+        .step_up(RECENT_SIGN_IN)
+}
+
+fn folder_sharing_routes(
+    folders: RouteSetBuilder<DocumentsState>,
+) -> RouteSetBuilder<DocumentsState> {
+    folders
+        .route(
+            Method::GET,
+            "/{id}/grants",
+            folder_sharing::list_grants.layer(from_fn(actor_scope::act)),
+            FOLDERS,
+        )
+        .route(
+            Method::POST,
+            "/{id}/grants",
+            folder_sharing::share.layer(from_fn(actor_scope::act)),
+            FOLDERS,
+        )
+        .step_up(RECENT_SIGN_IN)
+        .route(
+            Method::DELETE,
+            "/{id}/grants",
+            folder_sharing::revoke.layer(from_fn(actor_scope::act)),
+            FOLDERS,
+        )
+        .step_up(RECENT_SIGN_IN)
+        .route(
+            Method::GET,
+            "/{id}/access",
+            folder_sharing::access.layer(from_fn(actor_scope::act)),
+            FOLDERS,
+        )
+        .route(
+            Method::GET,
+            "/{id}/inherit",
+            folder_inherit::get_inherit.layer(from_fn(actor_scope::act)),
+            FOLDERS,
+        )
+        .route(
+            Method::PUT,
+            "/{id}/inherit",
+            folder_inherit::put_inherit.layer(from_fn(actor_scope::act)),
+            FOLDERS,
+        )
+        .step_up(RECENT_SIGN_IN)
 }
 
 fn folder(raw: &str) -> DocumentsResult<DocumentFolderId> {

@@ -3,10 +3,10 @@
 //! here and inserted sealed as one [`ConferralDeclarations`].
 //!
 //! A declared token audience is refused when its namespace is a core audience
-//! (`mcp`, `api`, …) or a core member id, and unless it is in the member's own
-//! namespace (`<member-id>:<name>`, the name 1 to 64 characters of
-//! `[a-z0-9._-]`), is not a core audience, and is not an audience the
-//! runtime configuration accepts (`jwt_audiences`,
+//! (`mcp`, `api`, …) or a core member id of the handoff's reservation table,
+//! and unless it is in the member's own namespace (`<member-id>:<name>`, the
+//! name 1 to 64 characters of `[a-z0-9._-]`), is not a core audience, and is
+//! not an audience the runtime configuration accepts (`jwt_audiences`,
 //! `allowed_resource_audiences`); a declared scope is refused when it is a
 //! core permission (`admin` among them) or is not 1 to 64 characters of
 //! `[a-z0-9._:-]`. Each refusal names the member, the value and the reason,
@@ -20,7 +20,7 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use systemprompt_extension::reserved::{CoreId, InstallConferral};
+use systemprompt_extension::reserved::{InstallConferral, Reservations};
 use systemprompt_extension::{
     BuiltState, ConferralDeclarations, ConferralsWithheld, MemberConferrals, Resolved,
 };
@@ -36,9 +36,14 @@ const NAME_MAX: usize = 64;
 
 const RESERVED_HOP_NAMESPACES: &[&str] = &["owner-hop", "mcp"];
 
-fn audience_refusal(owner: &str, audience: &str, config: Option<&Config>) -> Option<&'static str> {
+fn audience_refusal(
+    reservations: Reservations,
+    owner: &str,
+    audience: &str,
+    config: Option<&Config>,
+) -> Option<&'static str> {
     if is_core_audience(owner)
-        || CoreId::ALL.iter().any(|core| core.id() == owner)
+        || reservations.is_core_id(owner)
         || RESERVED_HOP_NAMESPACES.contains(&owner)
     {
         return Some("a core audience or core member id is never an audience namespace");
@@ -86,12 +91,15 @@ fn scope_refusal(scope: &str) -> Option<&'static str> {
 }
 
 fn admitted_audiences(
+    reservations: Reservations,
     owner: &systemprompt_identifiers::ExtensionId,
     declared: &[TokenAudienceGrant],
     config: Option<&Config>,
 ) -> Result<(), KernelError> {
     for grant in declared {
-        if let Some(reason) = audience_refusal(owner.as_str(), &grant.audience, config) {
+        if let Some(reason) =
+            audience_refusal(reservations, owner.as_str(), &grant.audience, config)
+        {
             return Err(KernelError::ConferredAudience {
                 owner: owner.clone(),
                 audience: grant.audience.clone(),
@@ -116,6 +124,7 @@ fn admitted_audiences(
 
 pub(super) fn declarations(
     built: &BuiltState,
+    reservations: Reservations,
     r: &Resolved<'_>,
 ) -> Result<ConferralDeclarations, KernelError> {
     let config = r.optional::<Arc<Config>>();
@@ -137,7 +146,7 @@ pub(super) fn declarations(
             });
         }
         let audiences = member.sink.declared_token_audiences();
-        admitted_audiences(&member.owner, audiences, config.as_deref())?;
+        admitted_audiences(reservations, &member.owner, audiences, config.as_deref())?;
         declared.insert(
             member.owner.clone(),
             MemberConferrals {

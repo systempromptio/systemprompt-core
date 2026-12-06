@@ -1,37 +1,100 @@
 //! The id-addressed view of a projection and the translation of ops back to
 //! codec paths.
 //!
+//! An op names a node by its id; a target that is no node's id but is a
+//! Markdown outline path (`block[N]`, `row[N]`, `cell[N]`) of a node holding
+//! another id (a stale `block[3]` after a block was inserted above it) is
+//! refused as an unknown node, never resolved by position onto whichever node
+//! sits at that path now.
+//!
+//! [`with_ids`] gives a node a stored id only when the stored entry's `hash8`
+//! equals the node's: nodes in document order take the first unused entry of
+//! the same path family (the path without its indices) and hash, entries in
+//! their stored document order, so equal nodes keep their order. A node no
+//! entry matches stays unlabelled (its id is its path, with no [`PATH_ATTR`]):
+//! an op naming it by a Markdown outline path is refused as unknown, a live
+//! seed keeps its own id for it, and it never donates an id when carried
+//! forward, so the next landing mints a fresh one. A stored id whose node is
+//! gone names nothing. A projection whose nodes all match their stored paths
+//! and hashes is labelled exactly as by path.
+//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet, VecDeque};
 
 use systemprompt_identifiers::DocumentNodeId;
 use systemprompt_models::documents::{EditOp, NodeTarget, Projection, ProjectionNode};
 
+use crate::documents::error::DocumentsError;
 use crate::documents::models::NodeIdEntry;
 
 pub const PATH_ATTR: &str = "path";
 
 #[must_use]
 pub fn with_ids(mut projection: Projection, entries: &[NodeIdEntry]) -> Projection {
-    let ids: HashMap<&str, &DocumentNodeId> = entries
-        .iter()
-        .map(|entry| (entry.path.as_str(), &entry.node_id))
-        .collect();
+    let mut ids = StoredIds::of(entries);
     for node in &mut projection.root {
-        relabel(node, &ids);
+        relabel(node, &mut ids);
     }
     projection
 }
 
-fn relabel(node: &mut ProjectionNode, ids: &HashMap<&str, &DocumentNodeId>) {
-    if let Some(id) = ids.get(node.id.as_str()) {
-        let path = std::mem::replace(&mut node.id, (*id).clone());
+#[must_use]
+pub fn unlabelled(node: &ProjectionNode) -> bool {
+    !node.attrs.contains_key(PATH_ATTR)
+}
+
+fn relabel(node: &mut ProjectionNode, ids: &mut StoredIds<'_>) {
+    if let Some(id) = ids.take(node) {
+        let path = std::mem::replace(&mut node.id, id.clone());
         node.attrs.insert(PATH_ATTR.to_owned(), path.to_string());
     }
     for child in &mut node.children {
         relabel(child, ids);
+    }
+}
+
+fn family(path: &str) -> String {
+    let mut out = String::with_capacity(path.len());
+    let mut index = false;
+    for c in path.chars() {
+        match c {
+            '[' => index = true,
+            ']' => index = false,
+            _ if !index => out.push(c),
+            _ => {},
+        }
+    }
+    out
+}
+
+struct StoredIds<'a> {
+    entries: &'a [NodeIdEntry],
+    by_key: HashMap<String, HashMap<&'a str, VecDeque<usize>>>,
+}
+
+impl<'a> StoredIds<'a> {
+    fn of(entries: &'a [NodeIdEntry]) -> Self {
+        let mut by_key: HashMap<String, HashMap<&'a str, VecDeque<usize>>> = HashMap::new();
+        for (index, entry) in entries.iter().enumerate() {
+            by_key
+                .entry(family(entry.path.as_str()))
+                .or_default()
+                .entry(entry.hash8.as_str())
+                .or_default()
+                .push_back(index);
+        }
+        Self { entries, by_key }
+    }
+
+    fn take(&mut self, node: &ProjectionNode) -> Option<&'a DocumentNodeId> {
+        let index = self
+            .by_key
+            .get_mut(family(node.id.as_str()).as_str())?
+            .get_mut(node.hash8.as_str())?
+            .pop_front()?;
+        Some(&self.entries[index].node_id)
     }
 }
 
@@ -42,26 +105,63 @@ pub fn path_of(node: &ProjectionNode) -> &str {
         .map_or_else(|| node.id.as_str(), String::as_str)
 }
 
-#[must_use]
-pub fn to_paths(ops: Vec<EditOp>, ids: &Projection) -> Vec<EditOp> {
-    let paths: HashMap<&DocumentNodeId, DocumentNodeId> = ids
-        .nodes()
-        .map(|node| (&node.id, DocumentNodeId::new(path_of(node))))
-        .collect();
-    let path = |id: DocumentNodeId| paths.get(&id).cloned().unwrap_or(id);
-    let target = |target: NodeTarget| match target {
-        NodeTarget::Id(id) => NodeTarget::Id(path(id)),
-        quote @ NodeTarget::Find(_) => quote,
-    };
-    ops.into_iter()
-        .map(|op| match op {
+pub fn to_paths(ops: Vec<EditOp>, ids: &Projection) -> Result<Vec<EditOp>, DocumentsError> {
+    let paths = IdPaths::of(ids);
+    ops.into_iter().map(|op| paths.op(op)).collect()
+}
+
+fn is_outline_path(id: &str) -> bool {
+    ["block[", "row[", "cell["]
+        .iter()
+        .any(|prefix| id.starts_with(prefix))
+        && !id.contains('/')
+}
+
+struct IdPaths<'a> {
+    by_id: HashMap<&'a DocumentNodeId, DocumentNodeId>,
+    positions: HashSet<&'a str>,
+}
+
+impl<'a> IdPaths<'a> {
+    fn of(ids: &'a Projection) -> Self {
+        let mut by_id = HashMap::new();
+        let mut positions = HashSet::new();
+        for node in ids.nodes() {
+            let refused = unlabelled(node) && is_outline_path(node.id.as_str());
+            if !refused {
+                by_id.insert(&node.id, DocumentNodeId::new(path_of(node)));
+            }
+            positions.insert(path_of(node));
+        }
+        Self { by_id, positions }
+    }
+
+    fn path(&self, id: DocumentNodeId) -> Result<DocumentNodeId, DocumentsError> {
+        match self.by_id.get(&id) {
+            Some(path) => Ok(path.clone()),
+            None if is_outline_path(id.as_str()) && self.positions.contains(id.as_str()) => {
+                Err(DocumentsError::UnknownNode { node: id })
+            },
+            None => Ok(id),
+        }
+    }
+
+    fn target(&self, target: NodeTarget) -> Result<NodeTarget, DocumentsError> {
+        Ok(match target {
+            NodeTarget::Id(id) => NodeTarget::Id(self.path(id)?),
+            quote @ NodeTarget::Find(_) => quote,
+        })
+    }
+
+    fn op(&self, op: EditOp) -> Result<EditOp, DocumentsError> {
+        Ok(match op {
             EditOp::ReplaceText {
                 node,
                 expected_hash,
                 text,
                 content_as,
             } => EditOp::ReplaceText {
-                node: target(node),
+                node: self.target(node)?,
                 expected_hash,
                 text,
                 content_as,
@@ -72,7 +172,7 @@ pub fn to_paths(ops: Vec<EditOp>, ids: &Projection) -> Vec<EditOp> {
                 text,
                 content_as,
             } => EditOp::InsertAfter {
-                node: target(node),
+                node: self.target(node)?,
                 kind,
                 text,
                 content_as,
@@ -81,7 +181,7 @@ pub fn to_paths(ops: Vec<EditOp>, ids: &Projection) -> Vec<EditOp> {
                 node,
                 expected_hash,
             } => EditOp::Delete {
-                node: target(node),
+                node: self.target(node)?,
                 expected_hash,
             },
             EditOp::InsertSlide {
@@ -90,23 +190,25 @@ pub fn to_paths(ops: Vec<EditOp>, ids: &Projection) -> Vec<EditOp> {
                 title,
                 body,
             } => EditOp::InsertSlide {
-                after: after.map(path),
+                after: after.map(|id| self.path(id)).transpose()?,
                 layout,
                 title,
                 body,
             },
             EditOp::MoveShape { node, x, y } => EditOp::MoveShape {
-                node: path(node),
+                node: self.path(node)?,
                 x,
                 y,
             },
             EditOp::ResizeShape { node, w, h } => EditOp::ResizeShape {
-                node: path(node),
+                node: self.path(node)?,
                 w,
                 h,
             },
-            EditOp::DeleteShape { node } => EditOp::DeleteShape { node: path(node) },
+            EditOp::DeleteShape { node } => EditOp::DeleteShape {
+                node: self.path(node)?,
+            },
             other => other,
         })
-        .collect()
+    }
 }

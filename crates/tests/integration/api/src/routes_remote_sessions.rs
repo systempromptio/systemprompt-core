@@ -865,6 +865,7 @@ async fn an_owner_at_the_per_user_cap_is_refused_and_bundles_are_not_provisioned
     .await?;
     assert_eq!(status, StatusCode::TOO_MANY_REQUESTS, "{body}");
     assert_eq!(body["error_key"], REMOTE_USER_AT_LIMIT, "{body}");
+    assert_eq!(body["at_limit"], json!({ "held": 1, "limit": 1 }), "{body}");
     let bundle = json!({
         "message_id": MessageId::generate().as_str(),
         "agent": "developer_agent",
@@ -925,6 +926,7 @@ async fn a_configured_per_user_cap_of_three_admits_the_third_and_refuses_the_fou
     .await?;
     assert_eq!(status, StatusCode::TOO_MANY_REQUESTS, "{body}");
     assert_eq!(body["error_key"], REMOTE_USER_AT_LIMIT, "{body}");
+    assert_eq!(body["at_limit"], json!({ "held": 3, "limit": 3 }), "{body}");
     Ok(())
 }
 

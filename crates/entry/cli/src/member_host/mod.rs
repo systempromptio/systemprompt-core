@@ -13,7 +13,6 @@ use systemprompt_extension::cli::{
     CommandError, CommandHost, CommandOutput, DeploymentSigningKeys, DescribedCommand,
     GrantedPlane, IdentityCliSettings, KernelGrant, Prompter, ServicesTree,
 };
-use systemprompt_extension::reserved::CoreId;
 use systemprompt_extension::{Resolved, StandingTag};
 use systemprompt_loader::load_boot::load_boot_from_path;
 use systemprompt_manifest::{Config, Profile};
@@ -34,32 +33,30 @@ use crate::kernel::{KernelHost, KernelSigningKeys, TargetAdmissionError, admit_t
 /// The host a member's registered command runs against.
 ///
 /// It is the command context with the grants the registry conferred on that
-/// command. It serves
-/// [`CommandHost::boot_config`] and [`CommandHost::profile`] only when the
-/// command holds [`KernelGrant::BootProfile`],
-/// [`CommandHost::services_tree`] only under [`KernelGrant::ServicesTree`]
-/// and [`CommandHost::caller_session`] only under
-/// [`KernelGrant::CallerSession`], [`CommandHost::use_session_context`]
-/// only under [`KernelGrant::SessionContext`], and [`CommandHost::export_dir`]
-/// only under [`KernelGrant::LocalExport`], [`CommandHost::signing_keys`]
-/// only under [`KernelGrant::SigningKeys`] and
-/// [`CommandHost::require_writable_plane`] only under
-/// [`KernelGrant::ConfigPlaneWriter`] for that plane. Its
+/// command. It serves [`CommandHost::boot_config`] and [`CommandHost::profile`]
+/// only under [`KernelGrant::BootProfile`], [`CommandHost::services_tree`]
+/// under [`KernelGrant::ServicesTree`], [`CommandHost::caller_session`] under
+/// [`KernelGrant::CallerSession`], [`CommandHost::use_session_context`] under
+/// [`KernelGrant::SessionContext`], [`CommandHost::export_dir`] under
+/// [`KernelGrant::LocalExport`], [`CommandHost::signing_keys`] under
+/// [`KernelGrant::SigningKeys`] and [`CommandHost::require_writable_plane`]
+/// under [`KernelGrant::ConfigPlaneWriter`] for that plane. Its
 /// [`CommandHost::resolved`] is the one member-command resolver: it reads the
 /// command kernel's state but refuses every sealed seed as missing. A command
 /// holding [`KernelGrant::ConfigReconcile`] run where an application context is
 /// available also resolves the kernel-built `Arc<ConfigApplyService>`; no
 /// member resolves the application context. It serves
-/// [`CommandHost::admitted_views`] only when the command holds
-/// [`KernelGrant::TargetAdmission`]. Resolved for the command's owner
-/// ([`MemberHost::owned_by`]), its resolver also serves a value recorded under
-/// a conferral row whose core holder is that owner, and it serves
-/// [`CommandHost::identity_settings`] only to a command `identity-http` owns
-/// with core standing.
+/// [`CommandHost::admitted_views`] only under [`KernelGrant::TargetAdmission`].
+/// Resolved for the command's owner ([`MemberHost::owned_by`]), its resolver
+/// also serves a value recorded under a conferral row whose core holder is that
+/// owner, and it serves [`CommandHost::identity_settings`] only to a
+/// core-standing owner the dispatch marked
+/// [`MemberHost::holding_identity_plane`].
 pub struct MemberHost<'a> {
     ctx: &'a CommandContext,
     descriptor: CommandDescriptor,
     owner: Option<(ExtensionId, StandingTag)>,
+    identity_plane: bool,
     granted: OnceCell<Dependencies>,
 }
 
@@ -79,6 +76,7 @@ impl<'a> MemberHost<'a> {
             ctx,
             descriptor,
             owner: None,
+            identity_plane: false,
             granted: OnceCell::const_new(),
         }
     }
@@ -89,10 +87,14 @@ impl<'a> MemberHost<'a> {
         self
     }
 
-    fn owned_by_identity(&self) -> bool {
-        self.owner.as_ref().is_some_and(|(owner, standing)| {
-            *standing == StandingTag::Core && owner.as_str() == CoreId::IdentityHttp.id()
-        })
+    #[must_use]
+    pub const fn holding_identity_plane(mut self) -> Self {
+        self.identity_plane = true;
+        self
+    }
+
+    const fn owned_by_identity(&self) -> bool {
+        self.identity_plane && matches!(self.owner, Some((_, StandingTag::Core)))
     }
 
     fn serves_app_context(&self) -> bool {

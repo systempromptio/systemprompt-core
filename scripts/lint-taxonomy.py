@@ -17,24 +17,35 @@ user's machine or phone and never into an instance. The gate refuses:
   4. A crate in the production closure of the `device:mobile` crate (every
      feature of that crate enabled, optional dependencies counted only when an
      enabled feature turns them on) outside `device:device`,
-     `device:harness`, `device:screens`, the shared-layer `device:remote`
-     crates and the non-device shared crates.
+     `device:harness`, `device:screens`, `device:remote` and the non-device
+     shared crates.
   5. A workspace package with no unit row (a row listed twice fails to parse).
+  6. The host id `harness` in a `src` file of a `kernel` or `capability:<name>`
+     crate (the `systemprompt` facade, which composes the reference headless
+     role, and the device crates are exempt): a string literal whose text,
+     with escapes decoded and stripped of every character but letters and
+     digits, is `harness` (each literal alone, or the literals of the line
+     joined), or the path `EvaluatorClient::Harness`. A host is named by the
+     composition that serves it, never by the kernel or a capability.
 
 Only normal and build dependencies count. The graph is
 `cargo metadata --offline --no-deps` of the root workspace.
 
-Usage: lint-taxonomy.py [--metadata FILE] [--units FILE]
+Usage: lint-taxonomy.py [--metadata FILE] [--units FILE] [--root DIR]
   --metadata FILE   read the cargo metadata JSON from FILE (fixture graphs)
   --units FILE      read the unit table from FILE instead of scripts/units.txt
+  --root DIR        scan DIR for rule 6 instead of the repository (every file
+                    under DIR counts as tracked when DIR is not a git checkout)
 """
 import json
 from pathlib import Path
+import re
 import sys
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
 from cargo_graph import PRODUCTION_KINDS, load_metadata, packages_by_name, production_edges  # noqa: E402
+from source_names import LITERAL, NON_ALNUM, decoded, source_files  # noqa: E402
 from units import UNITS, UnitsError, load_units  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -44,9 +55,12 @@ FACADE = "facade"
 DEVICE_PREFIX = "device:"
 VIEW_UNITS = ("device:screens",)
 PHONE_UNIT = "device:mobile"
-PHONE_UNITS = (PHONE_UNIT, "device:device", "device:harness", "device:screens")
-SHARED_PHONE_UNITS = ("device:remote",)
+PHONE_UNITS = (PHONE_UNIT, "device:device", "device:harness", "device:screens", "device:remote")
 SERVER_SHARED = ("systemprompt-extension", "systemprompt-manifest")
+HOST_WORD = "harness"
+HOST_VARIANT = re.compile(r"\bEvaluatorClient\s*::\s*Harness\b")
+FACADE_PACKAGE = "systemprompt"
+PACKAGE_NAME = re.compile(r'^name\s*=\s*"([^"]+)"', re.MULTILINE)
 
 
 def device_crates(units):
@@ -116,7 +130,7 @@ def phone_rule(pkgs, units):
         unit = units.get(name, "")
         if unit in PHONE_UNITS:
             return True
-        return layer[name] == SHARED and (unit in SHARED_PHONE_UNITS or not unit.startswith(DEVICE_PREFIX))
+        return layer[name] == SHARED and not unit.startswith(DEVICE_PREFIX)
 
     refused = set()
     for phone in phones:
@@ -147,22 +161,83 @@ def phone_rule(pkgs, units):
     ]
 
 
-def judge(metadata, units):
+def package_dir(manifest_path):
+    """The repository-relative directory of a package from its manifest path."""
+    path = manifest_path.replace("\\", "/")
+    for marker in ("/crates/", "/bin/"):
+        if marker in path:
+            return marker.strip("/") + "/" + path.rsplit(marker, 1)[1].rsplit("/", 1)[0]
+    return FACADE_PACKAGE
+
+
+def package_dirs(pkgs, root):
+    """`{directory: package}` for the workspace packages and each crate under `bin/`."""
+    dirs = {package_dir(pkg["manifest_path"]): name for name, pkg in pkgs.items()}
+    for manifest in sorted(Path(root).glob("bin/*/Cargo.toml")):
+        found = PACKAGE_NAME.search(manifest.read_text())
+        if found:
+            dirs.setdefault(str(manifest.parent.relative_to(root)), found.group(1))
+    return dirs
+
+
+def owner_of(rel, dirs):
+    """The package whose directory holds `rel`, the longest match winning."""
+    owner = None
+    for directory, name in dirs.items():
+        if (rel == directory or rel.startswith(directory + "/")) and (
+            owner is None or len(directory) > len(owner[0])
+        ):
+            owner = (directory, name)
+    return owner[1] if owner else None
+
+
+def names_host(line):
+    """Whether `line` holds the host-id literal or the closed host variant."""
+    if HOST_VARIANT.search(line):
+        return True
+    literals = [NON_ALNUM.sub("", decoded(lit).lower()) for lit in LITERAL.findall(line)]
+    return HOST_WORD in literals or (len(literals) > 1 and "".join(literals) == HOST_WORD)
+
+
+def host_rule(pkgs, units, root):
+    """Rule 6: every `path:line` of a kernel or capability source naming the host id."""
+    dirs = package_dirs(pkgs, root)
+    found = []
+    for rel in source_files(root):
+        if "src" not in Path(rel).parts[:-1] or not rel.endswith(".rs"):
+            continue
+        owner = owner_of(rel, dirs)
+        unit = units.get(owner, "")
+        if owner == FACADE_PACKAGE or not (unit == "kernel" or unit.startswith("capability:")):
+            continue
+        try:
+            text = (Path(root) / rel).read_text()
+        except (UnicodeDecodeError, OSError):
+            continue
+        for number, line in enumerate(text.splitlines(), 1):
+            if names_host(line):
+                found.append(f"  {rel}:{number}: a {unit} crate names no host id")
+    return found
+
+
+def judge(metadata, units, root):
     pkgs = packages_by_name(metadata)
-    return edge_rules(pkgs, units) + phone_rule(pkgs, units)
+    return edge_rules(pkgs, units) + phone_rule(pkgs, units) + host_rule(pkgs, units, root)
 
 
 def main(argv):
-    metadata_path, units_path = None, UNITS
+    metadata_path, units_path, root = None, UNITS, ROOT
     args = list(argv)
     while args:
         flag = args.pop(0)
-        if flag in ("--metadata", "--units") and args:
+        if flag in ("--metadata", "--units", "--root") and args:
             value = Path(args.pop(0))
             if flag == "--metadata":
                 metadata_path = value
-            else:
+            elif flag == "--units":
                 units_path = value
+            else:
+                root = value
         else:
             print(__doc__.split("Usage:")[1].strip(), file=sys.stderr)
             return 2
@@ -173,12 +248,12 @@ def main(argv):
         print("lint-taxonomy: FAIL — scripts/units.txt does not parse")
         return 1
     metadata = json.loads(metadata_path.read_text()) if metadata_path else load_metadata(ROOT / "Cargo.toml")
-    found = judge(metadata, units)
+    found = judge(metadata, units, root)
     if found:
         print("\n".join(found))
         print(f"lint-taxonomy: FAIL — {len(found)} taxonomy violation(s)")
         return 1
-    print(f"lint-taxonomy: OK — {len(device_crates(units))} device crates, every package has one unit")
+    print(f"lint-taxonomy: OK — {len(device_crates(units))} device crates, every package has one unit and no kernel or capability source names a host id")
     return 0
 
 

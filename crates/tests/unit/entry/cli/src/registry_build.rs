@@ -16,7 +16,6 @@ use systemprompt_extension::cli::{
     CliCommandGroup, CliCommandLeaf, CommandDecl, CommandDescriptor, CommandError, CommandHost,
     CommandOutput, CommandParent, DataImpact, DescribeCommand, KernelGrant, parents,
 };
-use systemprompt_extension::reserved::CoreId;
 use systemprompt_identifiers::ExtensionId;
 
 macro_rules! group {
@@ -90,6 +89,7 @@ impl CommandParent for NoSuchParent {
 
 fn declared(commands: Vec<(&str, CommandDecl)>) -> DeclaredCommands {
     DeclaredCommands::__from_facade(DeclaredCommandParts {
+        reservations: systemprompt_test_fixtures::reservations(),
         commands: commands
             .into_iter()
             .map(|(owner, decl)| AdmittedCommand {
@@ -253,7 +253,7 @@ fn a_member_at_the_kernels_reserved_path_is_refused() {
     assert!(matches!(
         error,
         RegistryError::ReservedPath {
-            owner: CoreId::Kernel,
+            owner: "kernel",
             ..
         }
     ));

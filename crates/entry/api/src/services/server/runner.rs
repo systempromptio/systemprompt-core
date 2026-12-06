@@ -17,7 +17,7 @@ use anyhow::{Context, Result};
 use std::sync::Arc;
 use systemprompt_events::EventRouter;
 use systemprompt_extension::contribute::ContributionSink;
-use systemprompt_extension::reserved::CoreId;
+use systemprompt_extension::reserved::KERNEL_OWNER;
 use systemprompt_identifiers::ExtensionId;
 use systemprompt_manifest::Config;
 use systemprompt_manifest::services::SystemAdmin;
@@ -203,7 +203,7 @@ fn start_runner_services(ctx: &AppContext, brain: Option<Arc<dyn RunnerService>>
             .provider_of::<systemprompt_extension::brain::DynBrainConsumerStart>()
         {
             Some(DependencyProvider::Extension(owner)) => owner.clone(),
-            _ => ExtensionId::new(CoreId::Kernel.id()),
+            _ => ExtensionId::new(KERNEL_OWNER),
         };
         spawn_runner_service(ctx, &owner, consumer)?;
         tracing::info!(service = "brain", "runner service started");

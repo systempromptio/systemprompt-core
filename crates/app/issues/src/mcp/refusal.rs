@@ -10,9 +10,11 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use rmcp::ErrorData as McpError;
-use rmcp::model::{CallToolResult, ContentBlock};
+use rmcp::model::CallToolResult;
 use serde::Serialize;
-use systemprompt_extension::mcp::{REFUSAL_CLASS_KEY, RefusalClass};
+use systemprompt_extension::mcp::{
+    RefusalClass, refusal_content, refusal_tool_result, refused, tagged_content,
+};
 use systemprompt_files::issues::IssuesError;
 use systemprompt_models::auth::AuthenticatedUser;
 use systemprompt_models::execution::context::RequestContext;
@@ -33,6 +35,21 @@ pub enum IssueRefusalCode {
 
 impl IssueRefusalCode {
     #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Forbidden => "forbidden",
+            Self::Disabled => "disabled",
+            Self::InvalidParams => "invalid_params",
+            Self::RateLimited => "rate_limited",
+            Self::NotFound => "not_found",
+            Self::NotActive => "not_active",
+            Self::AttachmentsFull => "attachments_full",
+            Self::UploadNotReady => "upload_not_ready",
+            Self::UploadsUnavailable => "uploads_unavailable",
+        }
+    }
+
+    #[must_use]
     pub const fn class(self) -> RefusalClass {
         match self {
             Self::Forbidden => RefusalClass::Forbidden,
@@ -47,20 +64,13 @@ impl IssueRefusalCode {
 
 #[must_use]
 pub fn refusal(code: IssueRefusalCode, message: impl Into<String>) -> McpError {
-    // JSON: a refusal's structuredContent is its free-form contract field.
-    let data = serde_json::json!({ "code": code, REFUSAL_CLASS_KEY: code.class() });
-    McpError::invalid_params(message.into(), Some(data))
+    refused(message, Some(refusal_content(code.as_str(), code.class())))
 }
 
 #[must_use]
 pub fn refusal_result(error: &McpError) -> Option<CallToolResult> {
-    let data = error
-        .data
-        .as_ref()
-        .filter(|data| data.get("code").is_some_and(serde_json::Value::is_string))?;
-    let mut result = CallToolResult::error(vec![ContentBlock::text(error.message.to_string())]);
-    result.structured_content = Some(data.clone());
-    Some(result)
+    let content = tagged_content(error)?;
+    Some(refusal_tool_result(error, content.clone()))
 }
 
 #[must_use]

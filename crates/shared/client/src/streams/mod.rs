@@ -3,8 +3,8 @@
 //! [`PhoneClient::session_stream`] opens the session's server-sent event
 //! stream and yields each event as a [`ClientSessionEvent`], in order. The
 //! consumer tracks the cursor of the last event it yielded. When the
-//! connection drops, ends before a terminal event or an `end` frame, or
-//! carries the server's `error` frame, it reconnects after a
+//! connection drops, ends before an `end` frame, or carries the server's
+//! `error` frame, it reconnects after a
 //! bounded, doubling backoff with `Last-Event-ID` set to that cursor: an
 //! event at or before the cursor is never yielded twice, and an event that
 //! does not follow the cursor is reported as a gap rather than passed on.
@@ -14,13 +14,17 @@
 //! connection drops and returns to zero with the next event, so a follower
 //! can say the stream is reconnecting rather than guess it.
 //!
-//! The stream ends after a terminal event (`RUN_FINISHED` or `RUN_ERROR`),
-//! after the server's `end` frame, which a server sends once the session
-//! is finished and its whole log has been sent, or with one error: a refused
-//! credential, a refusal, or a protocol failure is yielded once and never
-//! retried; a transport failure is retried until the [`StreamPolicy`] budget of
-//! consecutive attempts without an event is spent. Dropping the stream cancels
-//! it and closes its connection.
+//! The stream follows the session across its turns: a turn's `RUN_FINISHED`
+//! or `RUN_ERROR` is yielded as the event that closes that turn, under its
+//! turn index, and the stream reads on into the next turn. It ends after the
+//! server's `end` frame, which a server sends once the session is finished
+//! or released and its whole log has been sent, when it is dropped, or with
+//! one error: a refused credential, a refusal, or a protocol failure is
+//! yielded once and never retried; a transport failure is retried until the
+//! [`StreamPolicy`] budget of consecutive attempts without an event is spent.
+//! Dropping the stream cancels it and closes its connection. A stream of a
+//! session that is not finished, including an idle or offline device
+//! session, stays open across turns until it is.
 //!
 //! A frame is read by its event name: `session_event` (or no name) is an
 //! event, `end` ends the stream, `error` (the server failed to read the

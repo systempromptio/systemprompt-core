@@ -24,6 +24,7 @@ struct Fixture {
     owner: UserId,
     client: OAuthClientFixture,
     token: RefreshTokenId,
+    session: SessionId,
 }
 
 async fn user(ctx: &AppContext) -> anyhow::Result<UserId> {
@@ -45,6 +46,7 @@ async fn fixture() -> anyhow::Result<Fixture> {
     let owner = user(&ctx).await?;
     let client = seed_oauth_client(&pool, &owner).await?;
     let token = RefreshTokenId::new(format!("rt-{}", Uuid::new_v4().simple()));
+    let session = SessionId::generate();
     repo(&ctx)
         .store_refresh_token(RefreshTokenParams {
             token_id: &token,
@@ -59,6 +61,7 @@ async fn fixture() -> anyhow::Result<Fixture> {
                 "fam-{}",
                 Uuid::new_v4().simple()
             ))),
+            session_id: &session,
         })
         .await?;
     Ok(Fixture {
@@ -66,12 +69,17 @@ async fn fixture() -> anyhow::Result<Fixture> {
         owner,
         client,
         token,
+        session,
     })
 }
 
 fn caller_context(caller: &UserId) -> RequestContext {
+    caller_in(SessionId::generate(), caller)
+}
+
+fn caller_in(session: SessionId, caller: &UserId) -> RequestContext {
     RequestContext::new(
-        SessionId::generate(),
+        session,
         TraceId::new("revoke-refresh"),
         ContextId::generate(),
         AgentName::system(),
@@ -80,7 +88,11 @@ fn caller_context(caller: &UserId) -> RequestContext {
 }
 
 fn ui_caller(caller: &UserId, client: Option<&ClientId>) -> RequestContext {
-    let ctx = caller_context(caller)
+    ui_caller_in(SessionId::generate(), caller, client)
+}
+
+fn ui_caller_in(session: SessionId, caller: &UserId, client: Option<&ClientId>) -> RequestContext {
+    let ctx = caller_in(session, caller)
         .with_user_type(UserType::Admin)
         .with_ui_session(chrono::Utc::now().timestamp());
     match client {
@@ -108,9 +120,14 @@ fn app_as(ctx: &AppContext, caller: RequestContext) -> Router {
             next.run(req).await
         }
     };
-    revocation_router(&crate::common::identity_view(&ctx))
+    revocation_router()
         .layer(middleware::from_fn(inject))
-        .with_state(state)
+        .with_state(
+            systemprompt_identity_entry::http::oauth::OAuthRouteState::new(
+                state,
+                crate::common::identity_view(&ctx),
+            ),
+        )
         .layer(axum::Extension(crate::common::edge_view(&ctx)))
 }
 
@@ -260,8 +277,21 @@ async fn a_ui_session_without_a_client_id_revokes_nothing() -> anyhow::Result<()
 #[tokio::test]
 async fn a_ui_session_revokes_the_refresh_token_of_its_own_grant() -> anyhow::Result<()> {
     let f = fixture().await?;
-    let status = ui_revoke(&f, ui_caller(&f.owner, Some(&f.client.client_id))).await?;
+    let caller = ui_caller_in(f.session.clone(), &f.owner, Some(&f.client.client_id));
+    let status = ui_revoke(&f, caller).await?;
     assert_eq!(status, StatusCode::OK);
     assert!(!held(&f).await?);
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_ui_session_cannot_revoke_another_family_of_its_own_client() -> anyhow::Result<()> {
+    let f = fixture().await?;
+    let status = ui_revoke(&f, ui_caller(&f.owner, Some(&f.client.client_id))).await?;
+    assert_eq!(status, StatusCode::OK);
+    assert!(
+        held(&f).await?,
+        "a ui caller reaches only the family that minted its bearer"
+    );
     Ok(())
 }

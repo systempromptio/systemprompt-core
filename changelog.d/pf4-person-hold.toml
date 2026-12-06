@@ -1,0 +1,14 @@
+[[crate]]
+name = "systemprompt-device"
+section = "Added"
+text = "`accounts::PersonHold`: one person's UI session held outside the account store, as a phone holds it. `PersonHold::open(PersonHoldParts, PersonPkce, UiCode)` redeems the device link's `ui_code` and keeps the refresh token through the caller's `PersonKeep`; `restore` finds a kept one; renewals run one at a time with the device's PAT; `call(&PersonRequest)` sends the UI-session token to a `PersonRoute` only and refuses any other path before anything is sent (`PersonCallError::NotPersonRoute`); `sign_out` forgets the kept token, then revokes the family and reports `PersonSignOut { revoked, forgotten }`. `PersonPkce` is public. Added `SpClient::revoke_ui_session`."
+
+[[crate]]
+name = "systemprompt-device"
+section = "Breaking"
+text = "`SpClient::refresh_ui_session` takes the device's `&Pat` and presents it beside the refresh token, as the instance requires for a device-bound UI session; the account renewal passes the account's PAT."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Added"
+text = "`bridge::person_routes::PersonRoute`: the closed list of routes a device sends a person's UI session to (revocation, documents, uploads, document folders), and `PersonRoute::admitting`, which refuses any other path and any path with a dot segment, an encoded dot or slash, or a backslash."

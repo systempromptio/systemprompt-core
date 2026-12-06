@@ -7,7 +7,7 @@
 
 use std::sync::Arc;
 
-use systemprompt_extension::reserved::{ConferralRow, CoreId, SEALED_CONFERRALS};
+use systemprompt_extension::reserved::{ConferralName, HELD_CALL_LEDGER_ROW, SealedConferral};
 use systemprompt_extension::{Resolved, StandingTag};
 use systemprompt_identifiers::ExtensionId;
 use systemprompt_runtime::AppContext;
@@ -19,16 +19,19 @@ async fn context() -> Arc<AppContext> {
     systemprompt_test_fixtures::test_app_context(&test_database_url()).await
 }
 
+const DRIVE_HELD_WRITES_ROW: ConferralName = ConferralName::new("drive-held-writes");
+
+fn listed(row: ConferralName) -> &'static SealedConferral {
+    systemprompt_test_fixtures::reservations()
+        .conferral(row.as_str())
+        .unwrap_or_else(|| panic!("{} is a row of the reservation table", row.as_str()))
+}
+
 #[test]
 fn the_row_names_agent_runs_as_provider_and_the_kernel_as_holder() {
-    let entry = ConferralRow::HeldCallLedger.entry();
+    let entry = listed(HELD_CALL_LEDGER_ROW);
     assert_eq!(entry.provider, "agent_runs");
-    assert_eq!(entry.holder, CoreId::Kernel);
-    assert!(
-        SEALED_CONFERRALS
-            .iter()
-            .any(|listed| listed.row == ConferralRow::HeldCallLedger)
-    );
+    assert_eq!(entry.holder, "kernel");
 }
 
 #[tokio::test]
@@ -40,8 +43,8 @@ async fn the_ledger_is_sealed_conferred_on_the_kernel_and_read_by_no_member() {
     let conferred = state
         .conferral_of::<DynHeldCallLedger>()
         .expect("the ledger is conferred");
-    assert_eq!(conferred.row, ConferralRow::HeldCallLedger.name());
-    assert_eq!(conferred.holder.as_str(), CoreId::Kernel.id());
+    assert_eq!(conferred.row, HELD_CALL_LEDGER_ROW.as_str());
+    assert_eq!(conferred.holder.as_str(), "kernel");
     assert!(
         state.get::<DynHeldCallLedger>().is_ok(),
         "the kernel reads it"
@@ -61,14 +64,9 @@ async fn the_ledger_is_sealed_conferred_on_the_kernel_and_read_by_no_member() {
 
 #[test]
 fn the_drive_writes_row_names_agent_runs_as_provider_and_the_files_surface_as_holder() {
-    let entry = ConferralRow::DriveHeldWrites.entry();
+    let entry = listed(DRIVE_HELD_WRITES_ROW);
     assert_eq!(entry.provider, "agent_runs");
-    assert_eq!(entry.holder, CoreId::FilesHttp);
-    assert!(
-        SEALED_CONFERRALS
-            .iter()
-            .any(|listed| listed.row == ConferralRow::DriveHeldWrites)
-    );
+    assert_eq!(entry.holder, "files-http");
 }
 
 #[tokio::test]
@@ -77,7 +75,7 @@ async fn the_drive_writes_ledger_is_read_by_the_files_surface_alone() {
     let kernel = ctx.kernel().as_ref();
     let state = kernel.state();
     assert!(state.is_sealed::<DriveHeldWrites>());
-    let files = ExtensionId::new(CoreId::FilesHttp.id());
+    let files = ExtensionId::new("files-http");
     assert!(
         kernel
             .route_scoped(&files, StandingTag::Core, &[])

@@ -8,7 +8,9 @@
 //! before it returns the read half. With the brain disabled nothing is
 //! composed and the cell stays unbound. Recall and the
 //! service judge a fact's source by the built seams' source access; without
-//! one every sourced fact is hidden.
+//! one every sourced fact is hidden. Both admit a named project through one
+//! [`ProjectAdmission`] over the built seams' folder-project membership and
+//! the governance subject cell, under the consumer's source timeout.
 //!
 //! [`BrainService`]: crate::service::BrainService
 //! [`BrainRecallService`]: crate::recall::BrainRecallService
@@ -17,17 +19,20 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use std::sync::Arc;
+use std::time::Duration;
 
 use systemprompt_database::DbPool;
 use systemprompt_events::services::durable::OutboxConsumer;
 use systemprompt_extension::brain::{FactRecallSource, SourceAccess};
 use systemprompt_extension::notifications::DynNotificationSink;
 use systemprompt_extension::{Resolved, SlotError};
+use systemprompt_governance::authz::SubjectSourceCell;
 use systemprompt_identifiers::InstanceId;
 use systemprompt_manifest::profile::BrainProfile;
 
 use crate::contract::BrainSeams;
 use crate::handle::{BrainHandle, BrainHandleParts, BrainHandleSlot};
+use crate::membership::ProjectAdmission;
 use crate::outcomes::OutcomeService;
 use crate::recall::{BrainRecallService, BrainRecallStore, DeclaredSource, PlaneDeclaredSource};
 use crate::service::{BrainService, NoSourceAccess};
@@ -55,11 +60,17 @@ pub(crate) fn bind_handle(
         .source_access
         .clone()
         .unwrap_or_else(|| Arc::new(NoSourceAccess));
+    let projects = ProjectAdmission::new(
+        seams.project_membership.clone(),
+        r.optional::<SubjectSourceCell>(),
+        Duration::from_millis(profile.consumer.source_timeout_ms),
+    );
     let service = BrainService::builder(repos.clone(), Arc::clone(&sink), Arc::clone(&profile))
         .notifications(Arc::clone(&notifications))
         .declared(Arc::clone(&declared))
         .source_access(Arc::clone(&source_access))
         .audiences(seams.audiences.clone())
+        .projects(projects.clone())
         .build();
     let store = Arc::new(BrainRecallStore::new(repos.clone(), profile.recall.stale));
     let source: Arc<dyn FactRecallSource> = Arc::<BrainRecallStore>::clone(&store);
@@ -69,6 +80,7 @@ pub(crate) fn bind_handle(
             .rerankers(seams.rerankers.clone())
             .injection_policies(seams.injection.clone())
             .audiences(seams.audiences.clone())
+            .projects(projects)
             .importance(seams.importance.clone())
             .outcomes(OutcomeService::new(
                 Arc::clone(&repos.recalls),

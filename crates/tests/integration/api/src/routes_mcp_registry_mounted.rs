@@ -20,7 +20,6 @@ use axum::extract::ConnectInfo;
 use axum::http::{Method, Request, StatusCode, header};
 use http_body_util::BodyExt;
 use systemprompt_api::services::server::{ReadinessState, setup_api_server};
-use systemprompt_extension::reserved::CoreId;
 use systemprompt_identifiers::ExtensionId;
 use systemprompt_manifest::profile::{NodeRole, RateLimitsConfig};
 use systemprompt_test_fixtures::{
@@ -92,7 +91,7 @@ async fn a_path_below_the_registry_is_not_answered_by_the_registry() -> Result<(
 
 #[tokio::test]
 async fn disabling_mcp_http_unmounts_the_registry() -> Result<()> {
-    let app = node(NodeRole::All, &[ExtensionId::new(CoreId::McpHttp.id())]).await?;
+    let app = node(NodeRole::All, &[ExtensionId::new("mcp-http")]).await?;
     let (status, body) = get(&app, REGISTRY).await?;
     assert_eq!(status, StatusCode::NOT_FOUND, "{body}");
     Ok(())

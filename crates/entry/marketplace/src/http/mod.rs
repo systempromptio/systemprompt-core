@@ -15,8 +15,9 @@
 //!   content-gated plugin bundles, without the organization's managed
 //!   resources.
 //!
-//! It also builds the managed consumer surface ([`managed`]) the API mount
-//! protects under `/api/v1` with the device credential.
+//! The member also contributes the managed consumer route sets ([`managed`])
+//! at `/api/v1/consumer` and `/api/v1/consumer-devices`, handler-verified by
+//! the device credential.
 //!
 //! Every handler reads [`MarketplaceHttpState`]: the services view and the
 //! services root, the catalogue cache and the managed repository the
@@ -37,7 +38,7 @@ pub use handlers::{
     get_marketplace, get_marketplace_yaml, list_marketplaces, serve_default_marketplace_json,
     serve_plugin_file,
 };
-pub use managed::ManagedHttpSurface;
+pub use managed::{consumer_device_routes, consumer_routes};
 
 use std::path::PathBuf;
 use std::sync::Arc;

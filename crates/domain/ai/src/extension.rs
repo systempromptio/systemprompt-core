@@ -63,6 +63,9 @@ use crate::repository::{
 use crate::schemas::{gateway_schemas, request_schemas};
 use crate::services::ProfileUsageService;
 
+const GATEWAY_PROVIDER_CREDENTIALS_ROW: ConferralName =
+    ConferralName::new("gateway-provider-credentials");
+
 #[derive(Debug, Clone, Copy, Default)]
 pub struct AiExtension;
 
@@ -101,7 +104,7 @@ impl Extension for AiExtension {
             )
             .provide_sealed(crate::provides::repositories)
             .provide_conferred(
-                ConferralRow::GatewayProviderCredentials,
+                GATEWAY_PROVIDER_CREDENTIALS_ROW,
                 crate::provides::personal_credentials,
             )
             .provide_sealed(crate::provides::personal_credential_names)

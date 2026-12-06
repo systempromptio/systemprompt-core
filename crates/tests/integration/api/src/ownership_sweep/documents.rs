@@ -1,9 +1,12 @@
+use std::sync::Arc;
+
 use anyhow::Result;
+use axum::Router;
 use axum::body::Body;
 use axum::http::{Method, Request, StatusCode};
-use axum::{Extension, Router};
 use serde_json::json;
-use systemprompt_files_entry::http::documents::{DocumentsState, folders_router};
+use systemprompt_files_entry::http::documents::folders_routes;
+use systemprompt_runtime::AppContext;
 use systemprompt_test_fixtures::{AuthedFixture, seed_bridge_credential};
 use uuid::Uuid;
 
@@ -11,9 +14,10 @@ use super::engine::{Fixture, send, sweep};
 use super::table::Family;
 use crate::common::{browser_page, request_context};
 use crate::documents::{app, create_markdown, fixture, id_of, json_request};
+use crate::served_set::ServedDocuments;
 
 struct Documents {
-    state: DocumentsState,
+    state: ServedDocuments,
     owner: AuthedFixture,
     stranger: AuthedFixture,
     id: String,
@@ -53,14 +57,17 @@ fn get(uri: &str) -> Request<Body> {
         .expect("request")
 }
 
-fn folders(state: &DocumentsState, user: &AuthedFixture) -> Router {
-    browser_page(folders_router(state.clone())).layer(Extension(
+fn folders(ctx: &AppContext, user: &AuthedFixture) -> Router {
+    browser_page(crate::served_set::served_set(
+        ctx,
+        folders_routes(),
         request_context(user.user_id.as_str()).with_browser_session(),
     ))
 }
 
 struct Folders {
-    state: DocumentsState,
+    ctx: Arc<AppContext>,
+    state: ServedDocuments,
     owner: AuthedFixture,
     stranger: AuthedFixture,
     id: String,
@@ -68,11 +75,11 @@ struct Folders {
 
 impl Fixture for Folders {
     fn owner(&self) -> Router {
-        folders(&self.state, &self.owner)
+        folders(&self.ctx, &self.owner)
     }
 
     fn stranger(&self) -> Router {
-        folders(&self.state, &self.stranger)
+        folders(&self.ctx, &self.stranger)
     }
 
     fn resource(&self) -> &str {
@@ -108,12 +115,12 @@ async fn a_second_user_is_refused_every_owned_document_route() -> Result<()> {
 
 #[tokio::test]
 async fn a_second_user_is_refused_every_owned_folder_route() -> Result<()> {
-    let (pool, _ctx, state) = fixture().await?;
+    let (pool, ctx, state) = fixture().await?;
     let owner = seed_bridge_credential(&pool, "sweep-folder-owner").await?;
     let stranger = seed_bridge_credential(&pool, "sweep-folder-stranger").await?;
     let body = json!({ "name": format!("sweep-{}", Uuid::new_v4().simple()) });
     let created = send(
-        folders(&state, &owner),
+        folders(&ctx, &owner),
         json_request(Method::POST, "/", &body),
     )
     .await?;
@@ -122,6 +129,7 @@ async fn a_second_user_is_refused_every_owned_folder_route() -> Result<()> {
     let id = created["id"].as_str().expect("folder id").to_owned();
     sweep(
         &Folders {
+            ctx,
             state,
             owner,
             stranger,

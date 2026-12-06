@@ -70,6 +70,7 @@ pub(super) async fn layers(rate_limits: RateLimitsConfig, caller: UserType) -> M
         context: Some(context(caller)),
     };
     MountLayers {
+        reservations: systemprompt_test_fixtures::reservations(),
         limits: RateLimitState::new(&config, Arc::new(UserRateLimitBucketRepository::new(&db))),
         public: PublicContextMiddleware::new(),
         user: UserOnlyContextMiddleware::new(extractor.clone()),
@@ -79,6 +80,7 @@ pub(super) async fn layers(rate_limits: RateLimitsConfig, caller: UserType) -> M
         bearer: None,
         guards: ProtectionGuards::default(),
         body_ceiling: systemprompt_manifest::profile::DEFAULT_MAX_ROUTE_BODY_BYTES,
+        ui_session: systemprompt_manifest::profile::UiSessionConfig::default(),
     }
 }
 
@@ -246,6 +248,7 @@ async fn a_protection_layer_without_its_guard_is_refused_at_mount() {
     for layer in [
         ProtectionLayer::SiteAuth,
         ProtectionLayer::RefuseFileManagedClientWrites,
+        ProtectionLayer::ConsumerOrigin,
     ] {
         let protection =
             RouteProtection::new(AuthzPolicy::public(), ContextKind::Public).with_layer(layer);
@@ -366,7 +369,7 @@ async fn the_webhook_budget_refuses_an_authenticated_caller_past_its_burst() {
         ..RateLimitsConfig::default()
     };
     let protection = RouteProtection::new(AuthzPolicy::authenticated(), ContextKind::User)
-        .with_rate_limit(systemprompt_api::services::server::routes::WEBHOOK_RATE);
+        .with_rate_limit(RateLimit::new("webhook", RateBudget::PerSecond(200)));
     let app = protect(
         ok_router(),
         &protection,

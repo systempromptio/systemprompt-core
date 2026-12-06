@@ -7,7 +7,8 @@
 //! `agent_forbidden` before the hold, however often it is sent; a body
 //! that differs from the held write, a write no `DriveWrite` expresses and
 //! another session's allow admit nothing; and every write route the routes
-//! do not map, a planted one included, refuses a role before its handler.
+//! do not map, a planted one and the upload writes included, refuses a role
+//! before its handler with the role gate's refusal.
 
 use anyhow::Result;
 use axum::body::Body;
@@ -15,8 +16,8 @@ use axum::http::{Method, StatusCode, header};
 use axum::routing::post;
 use axum::{Extension, Router};
 use serde_json::{Value, json};
-use systemprompt_files_entry::http::documents::role_hold::{MAPPED, is_mapped, refuse_unmapped};
-use systemprompt_files_entry::http::documents::{DocumentsState, folders_router, router};
+use systemprompt_extension::router::role_hold::{MAPPED, is_mapped, refuse_unmapped};
+use systemprompt_files_entry::http::documents::folders_routes;
 use systemprompt_identifiers::{CallId, ContextId, DocumentId, UserId};
 use systemprompt_models::documents::client::DriveAnchor;
 use systemprompt_models::sessions::{ApprovalDecision, DriveWrite, HELD_CALL_HEADER, role_purpose};
@@ -26,6 +27,9 @@ use tower::ServiceExt;
 use super::common::{request_context, setup_ctx};
 use super::documents::{Reply, app, create_markdown, head_of, id_of, request, send};
 use super::role_held_calls::{Ledger, decide_with, hold_with, mount, session};
+use crate::served_set::ServedDocuments;
+
+const ROLE_REFUSAL: &str = "a remote role's credential does not reach this route";
 
 pub(super) struct Write {
     pub(super) method: Method,
@@ -108,7 +112,7 @@ pub(super) fn writes(id: &str, head: &str) -> Result<Vec<Write>> {
     ])
 }
 
-pub(super) async fn fixture(label: &str) -> Result<(DocumentsState, Ledger, AuthedFixture)> {
+pub(super) async fn fixture(label: &str) -> Result<(ServedDocuments, Ledger, AuthedFixture)> {
     let (pool, ctx) = setup_ctx().await?;
     let state = crate::common::documents_state(&ctx)?;
     let owner = seed_bridge_credential(&pool, label).await?;
@@ -116,10 +120,8 @@ pub(super) async fn fixture(label: &str) -> Result<(DocumentsState, Ledger, Auth
     Ok((state, ledger, owner))
 }
 
-pub(super) fn role_app(state: &DocumentsState, owner: &UserId, context_id: &ContextId) -> Router {
-    router(state.clone()).layer(Extension(
-        request_context(owner.as_str()).with_caller_purpose(role_purpose(context_id)),
-    ))
+pub(super) fn role_app(state: &ServedDocuments, owner: &UserId, context_id: &ContextId) -> Router {
+    state.documents(request_context(owner.as_str()).with_caller_purpose(role_purpose(context_id)))
 }
 
 pub(super) async fn send_write(app: Router, write: &Write, held: Option<&CallId>) -> Result<Reply> {
@@ -182,7 +184,7 @@ fn refused_by_the_hold(reply: &Reply) -> bool {
 }
 
 pub(super) async fn unchanged(
-    state: &DocumentsState,
+    state: &ServedDocuments,
     owner: &AuthedFixture,
     created: &Value,
 ) -> Result<()> {
@@ -415,18 +417,56 @@ async fn every_unmapped_write_route_refuses_a_role_before_its_handler() -> Resul
             .body(Body::from("{}"))?;
         let reply = send(role_app(&state, &owner.user_id, &context_id), req).await?;
         assert_eq!(reply.status, StatusCode::FORBIDDEN, "{uri}");
-        assert_eq!(error_key(&reply), "write_not_holdable", "{uri}");
+        assert!(
+            reply.json().to_string().contains(ROLE_REFUSAL),
+            "{uri} is refused by the role gate: {}",
+            reply.json()
+        );
     }
 
-    let folders = folders_router(state.clone()).layer(Extension(
+    let (_pool, ctx) = setup_ctx().await?;
+    let folders = crate::served_set::served_set(
+        &ctx,
+        folders_routes(),
         request_context(owner.user_id.as_str()).with_caller_purpose(role_purpose(&context_id)),
-    ));
+    );
     let req = request(Method::POST, "/")
         .header(header::CONTENT_TYPE, "application/json")
         .body(Body::from(json!({ "name": "held" }).to_string()))?;
     let reply = send(folders, req).await?;
-    assert_eq!(reply.status, StatusCode::FORBIDDEN);
-    assert_eq!(error_key(&reply), "write_not_holdable");
+    assert_eq!(reply.status, StatusCode::FORBIDDEN, "{}", reply.json());
+    Ok(())
+}
+
+#[tokio::test]
+async fn an_upload_write_refuses_a_role_before_its_handler() -> Result<()> {
+    let (state, ledger, owner) = fixture("role-drive-upload").await?;
+    let context_id = session(&ledger, &owner.user_id).await?;
+    let uploads = state.uploads(
+        request_context(owner.user_id.as_str()).with_caller_purpose(role_purpose(&context_id)),
+    );
+    let open = json!({ "name": "held.md", "mime": "text/markdown", "size": 4, "sha256": "00" });
+    let writes = [
+        (Method::POST, "/".to_owned(), Body::from(open.to_string())),
+        (Method::DELETE, "/upload-1".to_owned(), Body::empty()),
+    ];
+    for (method, uri, body) in writes {
+        let req = request(method, &uri)
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(body)?;
+        let reply = send(uploads.clone(), req).await?;
+        assert_eq!(
+            reply.status,
+            StatusCode::FORBIDDEN,
+            "{uri}: {}",
+            reply.json()
+        );
+        assert!(
+            reply.json().to_string().contains(ROLE_REFUSAL),
+            "{uri} is refused before the upload handler: {}",
+            reply.json()
+        );
+    }
     Ok(())
 }
 
@@ -457,6 +497,7 @@ async fn a_planted_write_route_refuses_a_role_and_serves_a_read() -> Result<()> 
 
 #[test]
 fn the_mapped_routes_are_the_held_writes_and_nothing_else() {
+    assert_eq!(MAPPED.len(), 5);
     for (verb, route) in MAPPED {
         let method = Method::from_bytes(verb.as_bytes()).expect("a method");
         assert!(is_mapped(&method, route), "{verb} {route}");

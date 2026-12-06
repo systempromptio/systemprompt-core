@@ -15,8 +15,9 @@
 //!
 //! An entry keyed by a host the bridge configures names that host. An entry
 //! keyed by any other host id declares a host that configures itself: it
-//! carries `host_owned` (its product and the first bridge release able to
-//! parse its id), and the host is served only while the entry says
+//! carries `host_owned` (its product, the first bridge release able to
+//! parse its id and the skill layout its installed skills take, `claude`
+//! unless it names another), and the host is served only while the entry says
 //! `enabled: true`. A bridge-configured host is served unless its entry says
 //! `enabled: false`.
 //!
@@ -26,7 +27,7 @@
 //! capability and nothing else: a host that is not told of one runs without
 //! it, so nothing that restricts or enforces may be an extension. Only an
 //! entry that declares a host that configures itself may declare any, and
-//! each id is a kebab-case [`HostExtensionId`] refused at load when malformed.
+//! each id is a kebab-case [`ExtensionId`] slug refused at load when malformed.
 //!
 //! [`validate_catalog`] refuses an entry whose key is not a host id, and an
 //! entry that names no bridge-configured host and carries no `host_owned`
@@ -47,11 +48,10 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use serde::{Deserialize, Serialize};
-use systemprompt_identifiers::{ExternalAgentId, HostId, HostProductId};
+use systemprompt_identifiers::{ExtensionId, ExternalAgentId, HostId, HostProductId};
 use systemprompt_models::bridge::host::{
-    ConfigOwner, HookFamily, HostAppKind, HostCatalog, HostDescriptor, HostKind,
+    ConfigOwner, HookFamily, HostAppKind, HostCatalog, HostDescriptor, HostKind, SkillLayout,
 };
-use systemprompt_models::bridge::ids::HostExtensionId;
 use systemprompt_models::errors::{ServicesValidationError, ValidationSubject};
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
@@ -78,8 +78,12 @@ pub struct ExternalAgentConfig {
     pub docs_url: Option<String>,
     #[serde(default)]
     pub desktop_policy: systemprompt_models::bridge::desktop_policy::DesktopPolicy,
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub extensions: Vec<HostExtensionId>,
+    #[serde(
+        default,
+        skip_serializing_if = "Vec::is_empty",
+        deserialize_with = "systemprompt_identifiers::extension::slug::deserialize_vec"
+    )]
+    pub extensions: Vec<ExtensionId>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub host_owned: Option<HostOwnedDeclaration>,
 }
@@ -91,6 +95,8 @@ pub struct HostOwnedDeclaration {
     pub product: HostProductId,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub min_bridge_version: Option<semver::Version>,
+    #[serde(default)]
+    pub skill_layout: SkillLayout,
 }
 
 #[must_use]
@@ -155,6 +161,7 @@ impl ExternalAgentConfig {
             config_owner: ConfigOwner::Host,
             min_bridge_version: declared.min_bridge_version.clone(),
             hook_family: HookFamily::HostOwned,
+            skill_layout: declared.skill_layout,
         })
     }
 

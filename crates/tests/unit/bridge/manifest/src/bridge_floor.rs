@@ -150,6 +150,7 @@ fn host_owned_descriptor(id: &str, floor: Option<semver::Version>) -> HostDescri
         config_owner: ConfigOwner::Host,
         min_bridge_version: floor,
         hook_family: HookFamily::HostOwned,
+        skill_layout: systemprompt_models::bridge::host::SkillLayout::Claude,
     }
 }
 

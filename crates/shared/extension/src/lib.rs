@@ -135,10 +135,11 @@ pub use brain::{
     AnalysisWindow, BrainAnalysis, BrainAnalysisError, BrainExtractError, BrainModelClient,
     BrainModelError, BrainSinkError, BrainValidateError, EventFilter, FactExtractor,
     FactRecallSource, FactRetriever, FactValidator, FilterVerdict, ImportanceModel, InjectedFact,
-    InjectionPolicy, MemoryRecall, OutcomeSignal, OutcomeSignalError, RecallBlock,
-    RecallConversation, RecallError, RecallObservation, RecallOutcome, RecallPrincipal,
-    RecallReceipt, RecallRequest, ReuseHint, SkipReason, SourceAccess, SourceAccessError,
-    SourceContent, SourceContentError, SourceVerdict, ValidationVerdict, WithheldSummary,
+    InjectionPolicy, MemoryRecall, OutcomeSignal, OutcomeSignalError, ProjectMembership,
+    ProjectMembershipError, RecallBlock, RecallConversation, RecallError, RecallObservation,
+    RecallOutcome, RecallPrincipal, RecallReceipt, RecallRequest, ReuseHint, SkipReason,
+    SourceAccess, SourceAccessError, SourceContent, SourceContentError, SourceVerdict,
+    ValidationVerdict, WithheldSummary,
 };
 #[cfg(feature = "sqlx")]
 pub use brain::{BrainSink, DynBrainSink};
@@ -171,14 +172,15 @@ pub use notifications::{
     ChannelError, DynNotificationInbox, InboxError, Membership, NotificationAudienceError,
     NotificationAudienceResolver, NotificationChannel, NotificationInbox, NotificationRouter,
     NotificationRouterError, NotificationSinkError, PublishPolicy, PublishPolicyError,
-    PublishVerdict, ResourceVisibility, Visibility, VisibilityError,
+    PublishVerdict, ResourceVisibility, Visibility, VisibilityError, VisibilitySeams,
+    VisibilitySlot, VisibilitySlotBuilder,
 };
 #[cfg(feature = "sqlx")]
 pub use notifications::{DynNotificationSink, NotificationSink};
 pub use projection::{AdmittedProjections, DrainTarget, ProjectionDrain};
 pub use protection::{
     ContextKind, ProtectionLayer, RateBudget, RateLimit, RouteGroup, RouteProtection,
-    SiteAuthConfig,
+    SharedRateScope, SiteAuthConfig,
 };
 pub use purge::{OrphanSweep, PurgeDeclaration, PurgeFilter, PurgePredicate, UserPurgeTable};
 pub use reassignment::{OwnerReassignment, ReassignAction};
@@ -211,7 +213,7 @@ pub mod prelude {
     pub use crate::gateway_guard::{
         GatewayDenyKind, GatewayDenyReason, GatewayGuardRequest, GatewayGuards, GatewayRequestGuard,
     };
-    pub use crate::reserved::ConferralRow;
+    pub use crate::reserved::ConferralName;
     pub use crate::retention::{RetentionDecl, RetentionHold, RetentionHoldError, RetentionTarget};
     pub use crate::seed::Seed;
     #[cfg(feature = "router")]

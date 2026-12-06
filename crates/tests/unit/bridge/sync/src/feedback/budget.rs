@@ -143,7 +143,7 @@ fn an_acknowledged_receipt_for_the_same_publication_is_evidence_on_file() {
     let key = outbox.enqueue(receipt).unwrap();
     assert!(
         !outbox
-            .has_acknowledged_receipt(EvaluatorClient::Codex, &publication())
+            .has_acknowledged_receipt(&EvaluatorClient::Codex, &publication())
             .unwrap(),
         "queued is not acknowledged"
     );
@@ -160,12 +160,12 @@ fn an_acknowledged_receipt_for_the_same_publication_is_evidence_on_file() {
         .unwrap();
     assert!(
         outbox
-            .has_acknowledged_receipt(EvaluatorClient::Codex, &publication())
+            .has_acknowledged_receipt(&EvaluatorClient::Codex, &publication())
             .unwrap()
     );
     assert!(
         !outbox
-            .has_acknowledged_receipt(EvaluatorClient::ClaudeCode, &publication())
+            .has_acknowledged_receipt(&EvaluatorClient::ClaudeCode, &publication())
             .unwrap(),
         "another host's receipt is not this host's"
     );
@@ -173,7 +173,7 @@ fn an_acknowledged_receipt_for_the_same_publication_is_evidence_on_file() {
     newer.bundle_digest = systemprompt_bridge::ids::Sha256Digest::try_new("1".repeat(64)).unwrap();
     assert!(
         !outbox
-            .has_acknowledged_receipt(EvaluatorClient::Codex, &newer)
+            .has_acknowledged_receipt(&EvaluatorClient::Codex, &newer)
             .unwrap(),
         "a new bundle digest needs new evidence"
     );

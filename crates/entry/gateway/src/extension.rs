@@ -13,7 +13,11 @@
 //! context repository — and, sealed, the issuer of the `admitted-models`
 //! install conferral (per-caller model admission, answered inside core),
 //! provided early so an install's own early provide reads it (core members
-//! resolve before install members). The
+//! resolve before install members). Once the host seeds are sealed it provides
+//! the consumer catalogue (the marketplace candidate a consumer's bridge
+//! manifest resolves to) conferred on `marketplace-http` under the
+//! `consumer-catalog` row; without the bridge views or the gateway engines it
+//! is withheld and the managed consumer routes are not mounted. The
 //! API mount resolves the surface's state scoped to this member, so the
 //! engines, at-rest material and session mint reach it only through their
 //! conferral rows.
@@ -70,10 +74,10 @@ mod surface {
     use systemprompt_manifest::Config;
     use systemprompt_users::{ApiKeyLifetime, ApiKeyService, UserRepository};
 
-    use crate::http::GatewayHttpSurface;
     use crate::http::bridge::BridgeRepositories;
     use crate::http::bridge::admitted_models::AdmittedModelsIssuer;
     use crate::http::state::{GatewayApiKeys, GatewayHttpRepositories};
+    use crate::http::{GatewayHttpSurface, consumer_catalog};
     use systemprompt_oauth::repository::{BridgeHostPrefsRepository, BridgeSessionRepository};
 
     pub(super) fn contribute(c: &mut Contributions<'_>) {
@@ -84,8 +88,11 @@ mod surface {
         )
         .provide_sealed_after_governance(repositories)
         .provide_sealed_after_host_seeds(host_handles)
+        .provide_conferred_after_host_seeds(CONSUMER_CATALOG_ROW, consumer_catalog)
         .provide_sealed(AdmittedModelsIssuer::provide);
     }
+
+    const CONSUMER_CATALOG_ROW: ConferralName = ConferralName::new("consumer-catalog");
 
     fn host_handles(r: &Resolved<'_>) -> Result<Arc<GatewayHostHandles>, ProvideError> {
         Ok(Arc::new(GatewayHostHandles::resolve(r)?))

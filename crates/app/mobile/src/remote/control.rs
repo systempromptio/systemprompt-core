@@ -10,11 +10,11 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use std::fmt;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use systemprompt_identifiers::engine::{PermissionId, QuestionId, SessionId};
+use systemprompt_traits::OwnedTask;
 
 use super::connection::{RemoteConnection, RemoteSignal};
 use super::link::{DesktopLink, LinkEvent, RemoteAnswer, RemoteRequest};
@@ -28,7 +28,7 @@ struct Inner {
     model: Mutex<PairedModel>,
     connection: Mutex<RemoteConnection>,
     listener: Mutex<Option<Arc<dyn RemoteListener>>>,
-    following: AtomicBool,
+    follower: Mutex<Option<OwnedTask<()>>>,
 }
 
 /// The phone's session to its paired desktop.
@@ -49,6 +49,12 @@ fn held<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
+impl Drop for RemoteControl {
+    fn drop(&mut self) {
+        drop(held(&self.inner.follower).take());
+    }
+}
+
 impl RemoteControl {
     #[must_use]
     pub fn new(link: Arc<dyn DesktopLink>, paired: bool) -> Arc<Self> {
@@ -63,7 +69,7 @@ impl RemoteControl {
                 model: Mutex::new(PairedModel::default()),
                 connection: Mutex::new(connection),
                 listener: Mutex::new(None),
-                following: AtomicBool::new(false),
+                follower: Mutex::new(None),
             }),
         })
     }
@@ -155,14 +161,16 @@ impl Inner {
     // Why: one follower reads the link at a time; a second connect finds it
     // running and starts none.
     fn follow_on(self: &Arc<Self>) {
-        if self.following.swap(true, Ordering::AcqRel) {
+        let mut follower = held(&self.follower);
+        if follower.as_ref().is_some_and(|task| !task.is_finished()) {
             return;
         }
-        match runtime::runtime() {
-            Ok(runtime) => {
-                runtime.spawn(Arc::clone(self).follow());
-            },
-            Err(_gone) => self.following.store(false, Ordering::Release),
+        if let Ok(runtime) = runtime::runtime() {
+            let _entered = runtime.enter();
+            *follower = Some(OwnedTask::spawn(
+                "remote-follower",
+                Arc::clone(self).follow(),
+            ));
         }
     }
 
@@ -177,7 +185,6 @@ impl Inner {
                 }
             }
         }
-        self.following.store(false, Ordering::Release);
     }
 }
 

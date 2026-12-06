@@ -122,7 +122,10 @@ fn builds_a_sorted_fully_verified_receipt() {
     assert_eq!(receipt.runtime_files[1].path, "SKILL.md");
     assert_eq!(receipt.files[0].content_check, ReadbackStatus::Verified);
     assert!(receipt.fully_verified());
-    assert_eq!(receipt.host, EvaluatorClient::Harness);
+    assert_eq!(
+        receipt.host,
+        EvaluatorClient::Host(systemprompt_identifiers::HostId::new("harness"))
+    );
 }
 
 #[test]
@@ -155,7 +158,7 @@ fn decodes_acknowledgements_and_bindings() {
     assert_eq!(binding.id.as_str(), "b-1");
     let body = SessionBindingRequest {
         receipt_id: ack.receipt_id,
-        host: EvaluatorClient::Harness,
+        host: EvaluatorClient::Host(systemprompt_identifiers::HostId::new("harness")),
         session_id: NativeSessionId::new(session_uuid_string("ses_1")),
     };
     let json = serde_json::to_value(&body).unwrap();

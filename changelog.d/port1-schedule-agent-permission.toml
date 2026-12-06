@@ -22,3 +22,8 @@ text = "`sso::permissions_for_roles`. Migrate: call `BaseRoles::permissions_for`
 name = "systemprompt-mobile"
 section = "Breaking"
 text = "The `SchedulePauseReason` binding enum gains `AgentNotPermitted`; generated bindings that switch over it exhaustively add the case."
+
+[[crate]]
+name = "systemprompt-oauth-issuance"
+section = "Breaking"
+text = "`sso::permissions_for_roles` is removed. Migrate to `BaseRoles::permissions_for` in `systemprompt-models`."

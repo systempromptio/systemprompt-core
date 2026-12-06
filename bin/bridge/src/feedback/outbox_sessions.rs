@@ -10,7 +10,7 @@ use systemprompt_identifiers::InstallationReceiptId;
 impl Outbox {
     pub fn queue_session(
         &self,
-        host: systemprompt_models::feedback::EvaluatorClient,
+        host: &systemprompt_models::feedback::EvaluatorClient,
         session: &str,
     ) -> Result<()> {
         if session.is_empty() || session.len() > 512 {
@@ -43,7 +43,7 @@ impl Outbox {
             if !verified {
                 return Err(FeedbackError::Scope);
             }
-            let session_key = serde_json::to_string(&(entry.request.host, session))?;
+            let session_key = serde_json::to_string(&(&entry.request.host, session))?;
             if state.completed_sessions.contains(&session_key) {
                 return Ok(());
             }
@@ -110,7 +110,7 @@ fn compact_completed(state: &mut State) -> Result<()> {
 
 fn bind_session(
     state: &mut State,
-    host: systemprompt_models::feedback::EvaluatorClient,
+    host: &systemprompt_models::feedback::EvaluatorClient,
     session: &str,
     session_key: String,
 ) -> Result<()> {
@@ -133,7 +133,7 @@ fn bind_session(
     for pending in state
         .pending_installations
         .values()
-        .filter(|pending| pending.host == host && !pending.superseded)
+        .filter(|pending| pending.host == *host && !pending.superseded)
     {
         if newest.get(&pending.publication.resource_id) == Some(&pending.publication.generation) {
             publications.push(pending.publication.publication_id.clone());
@@ -142,7 +142,7 @@ fn bind_session(
     for entry in state
         .entries
         .values_mut()
-        .filter(|entry| entry.request.host == host)
+        .filter(|entry| entry.request.host == *host)
     {
         if newest.get(&entry.request.resource_id) != Some(&entry.request.generation) {
             continue;
@@ -175,13 +175,13 @@ fn bind_session(
 
 fn newest_generations(
     state: &State,
-    host: systemprompt_models::feedback::EvaluatorClient,
+    host: &systemprompt_models::feedback::EvaluatorClient,
 ) -> BTreeMap<systemprompt_identifiers::ManagedResourceId, i64> {
     let mut newest: BTreeMap<_, i64> = BTreeMap::new();
     for entry in state
         .entries
         .values()
-        .filter(|entry| entry.request.host == host)
+        .filter(|entry| entry.request.host == *host)
     {
         newest
             .entry(entry.request.resource_id.clone())
@@ -191,7 +191,7 @@ fn newest_generations(
     for pending in state
         .pending_installations
         .values()
-        .filter(|pending| pending.host == host && !pending.superseded)
+        .filter(|pending| pending.host == *host && !pending.superseded)
     {
         newest
             .entry(pending.publication.resource_id.clone())

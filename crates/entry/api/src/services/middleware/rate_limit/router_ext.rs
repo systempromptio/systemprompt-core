@@ -9,12 +9,12 @@ use std::sync::Arc;
 
 use axum::Router;
 use axum::extract::Request;
-use systemprompt_extension::{AuthzPolicy, LoaderError};
+use systemprompt_extension::{AuthzPolicy, LoaderError, SharedRateScope};
 
 use super::bearer::{BearerWindow, bearer_user_rate_limit};
-use super::global::global_user_rate_limit;
-use super::throttle::{Keying, Throttle, throttle};
-use super::{ContextLayer, IdentityOrTrustedIpKey, RateLimitState};
+use super::global::{GlobalUserLimit, global_user_rate_limit};
+use super::throttle::{Throttle, throttle};
+use super::{ContextLayer, RateLimitState};
 use crate::services::middleware::authz::authz_gate;
 use crate::services::middleware::jwt::JwtContextExtractor;
 
@@ -80,6 +80,13 @@ pub trait RouterExt<S>: Sized {
         reach: LayerReach,
     ) -> Result<Self, LoaderError>;
 
+    fn with_shared_rate_limit_reaching(
+        self,
+        limits: &RateLimitState,
+        scope: SharedRateScope,
+        reach: LayerReach,
+    ) -> Self;
+
     fn with_auth_reaching<L: ContextLayer>(
         self,
         auth: L,
@@ -107,32 +114,27 @@ where
         scope: &'static str,
         reach: LayerReach,
     ) -> Result<Self, LoaderError> {
-        let rate_config = &limits.config;
-        if rate_config.disabled {
+        if limits.config.disabled {
             return Ok(self);
         }
-
-        let (replenish, burst_u32) = limits.limiter_shape(per_second);
-        let local = Throttle::new(
-            replenish,
-            burst_u32,
-            Keying::IdentityOrIp(IdentityOrTrustedIpKey::new(Arc::clone(
-                &limits.trusted_proxies,
-            ))),
-        );
-
+        let local = limits.client_throttle(per_second);
         let global = limits.global_limit(per_second, scope);
+        Ok(charged(self, global, local, reach))
+    }
 
-        let router = layer_with(
-            self,
-            reach,
-            axum::middleware::from_fn_with_state(global, global_user_rate_limit),
-        );
-        Ok(layer_with(
-            router,
-            reach,
-            axum::middleware::from_fn_with_state(local, throttle),
-        ))
+    fn with_shared_rate_limit_reaching(
+        self,
+        limits: &RateLimitState,
+        scope: SharedRateScope,
+        reach: LayerReach,
+    ) -> Self {
+        if limits.config.disabled {
+            return self;
+        }
+        let per_second = scope.budget().per_second(&limits.config);
+        let local = limits.shared_throttle(scope);
+        let global = limits.global_limit(per_second, scope.scope());
+        charged(self, global, local, reach)
     }
 
     fn with_auth_reaching<L: ContextLayer>(
@@ -178,4 +180,25 @@ where
             axum::middleware::from_fn_with_state(window, bearer_user_rate_limit),
         )
     }
+}
+
+fn charged<S>(
+    router: Router<S>,
+    global: GlobalUserLimit,
+    local: Arc<Throttle>,
+    reach: LayerReach,
+) -> Router<S>
+where
+    S: Clone + Send + Sync + 'static,
+{
+    let router = layer_with(
+        router,
+        reach,
+        axum::middleware::from_fn_with_state(global, global_user_rate_limit),
+    );
+    layer_with(
+        router,
+        reach,
+        axum::middleware::from_fn_with_state(local, throttle),
+    )
 }

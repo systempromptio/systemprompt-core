@@ -46,7 +46,7 @@ use ipnet::IpNet;
 use std::net::SocketAddr;
 use std::sync::Arc;
 use systemprompt_extension::LoaderError;
-use systemprompt_extension::reserved::CoreId;
+use systemprompt_extension::reserved::KERNEL_OWNER;
 use systemprompt_identifiers::ExtensionId;
 use systemprompt_manifest::Config;
 use systemprompt_runtime::AppContext;
@@ -96,7 +96,7 @@ impl SessionMiddleware {
                 .state()
                 .get::<Arc<Config>>()
                 .map_err(|source| LoaderError::MissingProvider {
-                    extension: ExtensionId::new(CoreId::Kernel.id()),
+                    extension: ExtensionId::new(KERNEL_OWNER),
                     source,
                 })?,
         );

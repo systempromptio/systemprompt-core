@@ -24,7 +24,7 @@ use systemprompt_models::bridge::instance::{BridgeDiscovery, DISCOVERY_CONTRACT}
 use systemprompt_models::bridge::session::{Capabilities, Health};
 use systemprompt_models::documents::BRIDGE_DEVICE_AUDIENCE;
 
-use super::{bearer, refuse, refuse_as, session, unauthorized};
+use super::{bearer, person, refuse, refuse_as, session, unauthorized};
 use crate::access::PairingRefusal;
 use crate::state::{Admitted, InstanceState, Redemption};
 use crate::token::{DEVICE_TOKEN_USE, SESSION_USE, TOKEN_TTL_SECS};
@@ -73,6 +73,7 @@ pub(crate) async fn device_link(
     State(state): State<Arc<InstanceState>>,
     Query(query): Query<BTreeMap<String, String>>,
 ) -> Response {
+    person::note_challenge(&state, &query);
     let Some(redirect) = query.get("redirect") else {
         return Json(json!({ "code": state.issue_code() })).into_response();
     };
@@ -99,7 +100,7 @@ pub(crate) async fn code_to_pat(
     }
     Json(DevicePatResponse {
         pat: state.pat.as_str().to_owned(),
-        ui_code: None,
+        ui_code: person::ui_code(&state),
     })
     .into_response()
 }

@@ -17,9 +17,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use super::external_agent::external_agent_host;
 use super::{ExternalAgentConfig, MarketplaceConfig, PluginConfig, ServicesConfig};
-use systemprompt_identifiers::HostId;
+use systemprompt_identifiers::{ExtensionId, HostId};
 use systemprompt_models::bridge::host::{HostCatalog, HostKind, InstanceHosts};
-use systemprompt_models::bridge::ids::HostExtensionId;
 use systemprompt_models::plugin::ComponentSource;
 
 impl ServicesConfig {
@@ -100,7 +99,7 @@ impl ServicesConfig {
     }
 
     #[must_use]
-    pub fn instance_host_extensions(&self) -> BTreeMap<HostId, Vec<HostExtensionId>> {
+    pub fn instance_host_extensions(&self) -> BTreeMap<HostId, Vec<ExtensionId>> {
         self.host_owned_agents()
             .into_iter()
             .filter(|(_, agent)| agent.enabled && !agent.extensions.is_empty())

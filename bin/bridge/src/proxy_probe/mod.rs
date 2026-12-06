@@ -173,10 +173,5 @@ pub fn host_is_loopback(host: &str) -> bool {
     let Ok(authority) = host.parse::<::http::uri::Authority>() else {
         return false;
     };
-    let name = authority.host().trim_matches(|c| c == '[' || c == ']');
-    if name.eq_ignore_ascii_case("localhost") {
-        return true;
-    }
-    name.parse::<std::net::IpAddr>()
-        .is_ok_and(|ip| ip.is_loopback())
+    systemprompt_models::net::is_loopback_host(authority.host())
 }

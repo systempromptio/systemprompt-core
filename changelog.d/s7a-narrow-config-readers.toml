@@ -2,3 +2,8 @@
 section = "Breaking"
 area = "Security"
 text = "`SsoHookContext` carries `EdgeConfigView` instead of the runtime `Config`, and the session middleware holds its cookie policy; `SessionCookie::from_config` is removed (use `SessionCookie::for_external_url`)."
+
+[[crate]]
+name = "systemprompt-oauth-issuance"
+section = "Breaking"
+text = "`SsoHookContext::config` is replaced by `SsoHookContext::edge`, an `EdgeConfigView`. Migrate a hook that reads the runtime `Config` to read the edge view."

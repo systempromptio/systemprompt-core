@@ -91,6 +91,7 @@ async fn layers(guards: ProtectionGuards) -> MountLayers {
     let config = fixture_config("postgres://localhost/static-first");
     let db = test_db_pool().await;
     MountLayers {
+        reservations: systemprompt_test_fixtures::reservations(),
         limits: RateLimitState::new(&config, Arc::new(UserRateLimitBucketRepository::new(&db))),
         public: PublicContextMiddleware::new(),
         user: UserOnlyContextMiddleware::new(NoContext),
@@ -100,6 +101,7 @@ async fn layers(guards: ProtectionGuards) -> MountLayers {
         bearer: None,
         guards,
         body_ceiling: systemprompt_manifest::profile::DEFAULT_MAX_ROUTE_BODY_BYTES,
+        ui_session: systemprompt_manifest::profile::UiSessionConfig::default(),
     }
 }
 
@@ -116,6 +118,7 @@ fn site_auth() -> ProtectionGuards {
             cookie: SessionCookie::for_external_url("http://localhost:8080"),
         }),
         client_writes: None,
+        consumer_origin: None,
     }
 }
 

@@ -1,0 +1,9 @@
+[root]
+section = "Fixed"
+area = "Phone bindings"
+text = "The Kotlin binding of `RunSchedules` generates: its method that closes the open schedule no longer shares a name with `AutoCloseable.close()`."
+
+[[crate]]
+name = "systemprompt-mobile"
+section = "Breaking"
+text = "`RunSchedules::close` is renamed `close_schedule`."

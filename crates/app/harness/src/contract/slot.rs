@@ -9,7 +9,7 @@
 use std::collections::BTreeMap;
 use std::fmt::Display;
 
-use systemprompt_identifiers::engine::ExtensionId;
+use systemprompt_identifiers::ExtensionId;
 
 use super::error::{DeviceSlotError, ProvideError};
 use super::resolved::DeviceResolved;

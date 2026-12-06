@@ -22,17 +22,18 @@ use systemprompt::reference;
 use systemprompt::traits::EscalationDelivery;
 use systemprompt::users::SessionRepository;
 use systemprompt_extension::brain::{
-    SourceAccess, SourceAccessError, SourceContent, SourceContentError, SourceVerdict,
+    ProjectMembership, ProjectMembershipError, SourceAccess, SourceAccessError, SourceContent,
+    SourceContentError, SourceVerdict,
 };
 use systemprompt_extension::contribute::build_slot;
-use systemprompt_extension::reserved::CoreId;
 use systemprompt_extension::router::{
     Allowance, ApiBase, BasePath, BaseRef, GatewayPath, RouteSpec,
 };
 use systemprompt_extension::{
     Admitted, AudienceResolvers, BuiltState, EventFilter, FactoryError, FilterVerdict, Membership,
     NotificationAudienceError, NotificationAudienceResolver, NotificationRouter, Resolved,
-    ResourceVisibility, RouteGroup, Slot, SlotError, Visibility, VisibilityError,
+    ResourceVisibility, RouteGroup, Slot, SlotError, Visibility, VisibilityError, VisibilitySeams,
+    VisibilitySlot,
 };
 use systemprompt_identifiers::{ExtensionId, InstanceId, UserId};
 use systemprompt_manifest::profile::{BrainProfile, NotificationsProfile};
@@ -41,12 +42,12 @@ use systemprompt_models::brain::{FactSource, SourceText};
 use systemprompt_models::notifications::{AudienceSubject, SubjectRef};
 use systemprompt_provider_contracts::Dependencies;
 use systemprompt_traits::core_seam::{
-    BrainFactVisibility, DocumentSourceAccess, DocumentSourceContent, DocumentVisibility,
-    HeldCallVisibility, IssueVisibility, RoleAudience, ScheduleVisibility,
+    DocumentSourceAccess, DocumentSourceContent, FolderProjectMembership, RoleAudience,
 };
 use systemprompt_traits::{CoreSeam, DynSessionTelemetry};
 
 use crate::probe::{Counter, Probe, build, kernel_with, profile, shape};
+use crate::visibility_slot::with_core_seams;
 
 struct NamedFilter(&'static str);
 
@@ -139,6 +140,11 @@ fn built_over<S: Slot>(
 where
     S::Built: Clone,
 {
+    let seed = if seed.find::<Arc<VisibilitySeams>>().is_some() {
+        seed
+    } else {
+        with_core_seams(seed, Vec::new())
+    };
     let kernel = kernel_with(with_audiences(seed, admitted.built())?);
     let resolved = kernel.resolved();
     let mut inputs = Vec::new();
@@ -309,16 +315,20 @@ fn bridge_notifications_gateway_route_carries_the_bearer_window() {
     let route = routes[0];
     assert_eq!(route.decl.path(), Some(GatewayPath::BridgeNotifications));
     assert!(
-        route.decl.limits.rate.bearer_window,
-        "the admitted limits carry the bearer window"
+        route
+            .decl
+            .router
+            .defs()
+            .iter()
+            .all(|def| def.spec.limits.rate.bearer_window),
+        "every admitted def's limits carry the bearer window"
     );
 
     let listed = shape(
-        CoreId::NotificationsHttp,
+        "notifications-http",
         BaseRef::Gateway(GatewayPath::BridgeNotifications),
         Allowance::GatewayRoute,
     );
-    assert_eq!(route.decl.limits, listed.shape.limits);
     assert_eq!(route.decl.router.group(), listed.group);
     let listed_spec = RouteSpec::new(
         listed.shape.policy,
@@ -418,31 +428,49 @@ impl SourceAccess for StubAccess {
     }
 }
 
+struct StubMembership;
+
+#[async_trait::async_trait]
+impl ProjectMembership for StubMembership {
+    async fn members(
+        &self,
+        _: &str,
+        readers: &[UserId],
+        _: &RequestActor,
+    ) -> Result<Vec<bool>, ProjectMembershipError> {
+        Ok(vec![false; readers.len()])
+    }
+}
+
 fn with_owner_seams(mut seed: Dependencies, users: bool, files: bool) -> Dependencies {
     if users {
         let roles: Arc<dyn NotificationAudienceResolver> = Arc::new(StubAudience);
         seed.insert(CoreSeam::<dyn NotificationAudienceResolver, RoleAudience>::new(roles));
     }
     if files {
-        let documents: Arc<dyn ResourceVisibility> = Arc::new(StubVisibility(&["document"]));
-        let issues: Arc<dyn ResourceVisibility> = Arc::new(StubVisibility(&["issue_report"]));
         let content: Arc<dyn SourceContent> = Arc::new(StubSource);
         let access: Arc<dyn SourceAccess> = Arc::new(StubAccess);
-        seed.insert(CoreSeam::<dyn ResourceVisibility, DocumentVisibility>::new(
-            documents,
-        ));
-        seed.insert(CoreSeam::<dyn ResourceVisibility, IssueVisibility>::new(
-            issues,
-        ));
         seed.insert(CoreSeam::<dyn SourceContent, DocumentSourceContent>::new(
             content,
         ));
         seed.insert(CoreSeam::<dyn SourceAccess, DocumentSourceAccess>::new(
             access,
         ));
+        let membership: Arc<dyn ProjectMembership> = Arc::new(StubMembership);
+        seed.insert(CoreSeam::<dyn ProjectMembership, FolderProjectMembership>::new(membership));
     }
-    seed
+    let visibilities = if files {
+        let documents: Arc<dyn ResourceVisibility> = Arc::new(StubVisibility(DOCUMENT_KINDS));
+        let issues: Arc<dyn ResourceVisibility> = Arc::new(StubVisibility(ISSUE_KINDS));
+        vec![(DOCUMENT_KINDS, documents), (ISSUE_KINDS, issues)]
+    } else {
+        Vec::new()
+    };
+    with_core_seams(seed, visibilities)
 }
+
+const DOCUMENT_KINDS: &[&str] = &["document"];
+const ISSUE_KINDS: &[&str] = &["issue_report"];
 
 fn notification_seams(users: bool, files: bool) -> NotificationSeams {
     let seed = with_owner_seams(slot_seed(), users, files);
@@ -508,6 +536,7 @@ fn the_brain_core_defaults_follow_their_owners() {
     assert_eq!(sources, ["stub-source"]);
     assert_eq!(enabled.audiences.len(), 1);
     assert!(enabled.source_access.is_some());
+    assert!(enabled.project_membership.is_some());
 
     let disabled = brain_seams(false, false);
     assert!(
@@ -521,6 +550,10 @@ fn the_brain_core_defaults_follow_their_owners() {
     assert!(
         disabled.source_access.is_none(),
         "the brain hides sourced facts"
+    );
+    assert!(
+        disabled.project_membership.is_none(),
+        "no files member, no caller is a member of a folder project"
     );
 }
 
@@ -547,37 +580,49 @@ fn the_owning_members_provide_the_core_seams() {
         >()),
         ["users"]
     );
-    assert_eq!(
-        provider_of(TypeId::of::<
-            CoreSeam<dyn ResourceVisibility, HeldCallVisibility>,
-        >()),
-        ["agent_runs"]
-    );
     for ty in [
-        TypeId::of::<CoreSeam<dyn ResourceVisibility, DocumentVisibility>>(),
-        TypeId::of::<CoreSeam<dyn ResourceVisibility, IssueVisibility>>(),
         TypeId::of::<CoreSeam<dyn SourceContent, DocumentSourceContent>>(),
         TypeId::of::<CoreSeam<dyn SourceAccess, DocumentSourceAccess>>(),
+        TypeId::of::<CoreSeam<dyn ProjectMembership, FolderProjectMembership>>(),
     ] {
         assert_eq!(provider_of(ty), ["files"]);
     }
-    assert_eq!(
-        provider_of(TypeId::of::<
-            CoreSeam<dyn ResourceVisibility, ScheduleVisibility>,
-        >()),
-        ["agent_runs"],
-        "a failed fire's notice is about a schedule, so its visibility has a provider"
-    );
-    assert_eq!(
-        provider_of(TypeId::of::<
-            CoreSeam<dyn ResourceVisibility, BrainFactVisibility>,
-        >()),
-        ["brain"],
-        "a dispute or review notice is about a fact, so its visibility has a provider"
-    );
     assert!(
-        provider_of(TypeId::of::<CoreSeam<dyn ResourceVisibility, RoleAudience>>()).is_empty(),
+        provider_of(TypeId::of::<CoreSeam<dyn SourceAccess, RoleAudience>>()).is_empty(),
         "negative control: a kind nobody provides has no provider"
+    );
+}
+
+#[test]
+fn the_owning_members_declare_the_core_visibility_kinds() {
+    let admitted = build(reference()).expect("the reference composition admits");
+    let declared: Vec<(&str, Vec<&str>)> = admitted
+        .built()
+        .members()
+        .filter_map(|member| {
+            let kinds: Vec<&str> = member
+                .sink
+                .slots()
+                .iter()
+                .filter_map(|record| {
+                    record.inspect::<VisibilitySlot, _>(|slot| slot.kinds().collect::<Vec<_>>())
+                })
+                .flatten()
+                .collect();
+            (!kinds.is_empty()).then_some((member.owner.as_str(), kinds))
+        })
+        .collect();
+    assert_eq!(
+        declared,
+        [
+            (
+                "files",
+                vec!["document", "folder", "comment", "issue_report"]
+            ),
+            ("brain", vec!["brain_fact"]),
+            ("agent_runs", vec!["approval", "session", "schedule"]),
+        ],
+        "each subject kind a core notice is about has exactly one seam, declared by its owner"
     );
 }
 

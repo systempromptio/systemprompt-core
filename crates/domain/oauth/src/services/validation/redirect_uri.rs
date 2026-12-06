@@ -8,9 +8,8 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use systemprompt_models::AuthRequestError;
+use systemprompt_models::net::is_loopback_url;
 use url::Url;
-
-use super::registration_redirect::is_loopback;
 
 pub fn validate_redirect_uri(
     registered_uris: &[String],
@@ -46,14 +45,14 @@ fn matches_loopback_any_port(registered_uris: &[String], requested_uri: &str) ->
     let Ok(requested) = Url::parse(requested_uri) else {
         return false;
     };
-    if requested.scheme() != "http" || !is_loopback(&requested) {
+    if requested.scheme() != "http" || !is_loopback_url(&requested) {
         return false;
     }
 
     registered_uris.iter().any(|registered| {
         Url::parse(registered).is_ok_and(|reg| {
             reg.scheme() == "http"
-                && is_loopback(&reg)
+                && is_loopback_url(&reg)
                 && reg.host() == requested.host()
                 && reg.path() == requested.path()
                 && reg.query() == requested.query()

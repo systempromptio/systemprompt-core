@@ -54,12 +54,13 @@ mod providers;
 mod reference;
 mod routes;
 mod standing;
+mod visibility;
 
 pub use declared::Declared;
 use declared::DeclaredMember;
 pub(super) use standing::{CoreTerms, Member, Standing};
 
-pub use reference::{CORE_MEMBER_IDS, reference};
+pub use reference::{CORE_MEMBER_IDS, reference, reservations};
 
 pub(super) type Conferral = PrivilegedShape;
 
@@ -204,11 +205,16 @@ impl Composition {
         ));
         #[cfg(not(feature = "cloud"))]
         let cloud: Option<systemprompt_extension::cli::DynCloudAccess> = None;
+        let server: systemprompt_cli::DynServerLauncher =
+            std::sync::Arc::new(crate::api::ApiServerLauncher);
         systemprompt_cli::run_composed(
             systemprompt_models::BuildIdentity::core(),
             &commands,
             secrets,
-            cloud,
+            systemprompt_cli::CliServices {
+                cloud,
+                server: Some(server),
+            },
             move |extensions: Option<&systemprompt_manifest::ExtensionsConfig>| {
                 match extensions {
                     Some(extensions) => declared.admit(extensions),

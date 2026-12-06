@@ -1,8 +1,16 @@
 //! Tool-execution lookup.
 //!
-//! `GET /executions/{id}` returns one execution's input
+//! `GET /api/v1/mcp/executions/{id}` returns one execution's input
 //! and output to the user it belongs to (or an admin). An execution owned by
 //! another user answers exactly like a missing one, so ids cannot be probed.
+//!
+//! [`executions_routes`] is the route set the `mcp-http` member contributes:
+//! authenticated, a user request context, the `mcp` rate scope and budget
+//! and the default body limit, in the MCP-and-stream role group. Its base is
+//! the member's reserved subtree nested in the kernel's `/api/v1/mcp`
+//! namespace, beside the MCP proxy's `/{service_name}/...` routes. It is
+//! mounted only while the kernel holds the MCP proxy backends, so it is absent
+//! with the proxy.
 //!
 //! The ledger is the `ToolUsageRepository` the member builds in its provide
 //! fn ([`crate::extension`]).
@@ -11,17 +19,26 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use axum::extract::{Extension, Path, State};
+use axum::http::Method;
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use axum::{Json, Router};
 use serde::Serialize;
 use std::sync::Arc;
-use systemprompt_extension::router::ApiHttpError;
+use systemprompt_extension::router::{
+    ApiBase, ApiHttpError, BasePath, BodyLimit, RouteCondition, RouteLimits, RouteSet, RouteSpec,
+};
+use systemprompt_extension::{
+    AuthzPolicy, ContextKind, FromState, MissingDependency, RateBudget, RateLimit, Resolved,
+    RouteGroup,
+};
 use systemprompt_identifiers::{McpExecutionId, McpServerId, McpToolName, UserId};
 use systemprompt_mcp::repository::ToolUsageRepository;
 use systemprompt_models::auth::UserType;
 use systemprompt_models::modules::ApiPaths;
 use systemprompt_models::{ApiError, RequestContext};
+
+use super::McpHttpRepositories;
 
 #[derive(Debug, Serialize)]
 pub struct ToolExecutionResponse {
@@ -37,9 +54,38 @@ pub struct ToolExecutionResponse {
     pub status: String,
 }
 
+const EXECUTIONS: RouteSpec = RouteSpec::new(
+    AuthzPolicy::authenticated(),
+    ContextKind::User,
+    RouteLimits {
+        rate: RateLimit::new("mcp", RateBudget::Mcp),
+        body: BodyLimit::Default,
+    },
+);
+
 #[derive(Clone, Debug)]
 pub struct ExecutionsState {
     pub repo: Arc<ToolUsageRepository>,
+}
+
+impl FromState for ExecutionsState {
+    fn from_state(r: &Resolved<'_>) -> Result<Self, MissingDependency> {
+        let repositories = r.get::<Arc<McpHttpRepositories>>()?;
+        Ok(Self {
+            repo: Arc::clone(&repositories.tool_usage),
+        })
+    }
+}
+
+#[must_use]
+pub fn executions_routes() -> RouteSet {
+    RouteSet::at::<ExecutionsState>(
+        BasePath::Api(ApiBase::McpExecutions),
+        RouteGroup::McpAndStream,
+    )
+    .when(RouteCondition::McpProxyBackends)
+    .route(Method::GET, "/{id}", handle_get_execution, EXECUTIONS)
+    .build()
 }
 
 pub fn executions_router(repo: Arc<ToolUsageRepository>) -> Router {

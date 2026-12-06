@@ -54,13 +54,10 @@
 //! core-family refusal is what keeps a core path's bearer from it.
 //!
 //! The body-limit check sees only the group-level limit a declaration
-//! carries. A few routes set their own `DefaultBodyLimit` inside their
-//! router, which this module does not see: the document content routes (the
-//! configured `files.documents` limit, `routes/documents/mod.rs`), the bridge
-//! drive routes (the same limit, `routes/documents/drive.rs`), the upload
-//! part `PUT` (the configured part size plus slack, `routes/uploads/mod.rs`)
-//! and the managed consumer (1 MiB, `routes/managed/consumer/mod.rs`). They
-//! are reviewed at those sites.
+//! carries. The live-page broker sets its own `DefaultBodyLimit` inside its
+//! router, which this module does not see (`files/src/http/live_pages`); it
+//! is reviewed at that site. The document content routes and the upload part
+//! `PUT` declare named body limits their route sets resolve.
 //!
 //! A group its node role does not serve is logged at `info`.
 //!
@@ -76,9 +73,11 @@ mod recheck;
 mod reserved_guard;
 mod site_fallback;
 
-pub use admitted::{MountedGatewayRoute, gateway_routes, mount_admitted, protection_of};
+pub use admitted::{
+    MountedGatewayRoute, RoutePlan, gateway_routes, mount_admitted, protection_of, route_plan,
+};
 pub use error::MountError;
-pub use guards::{ClientWritesGuard, ProtectionGuards, SiteAuthGuard};
+pub use guards::{ClientWritesGuard, ConsumerOriginGuard, ProtectionGuards, SiteAuthGuard};
 pub use kernel_routes::{KernelRoutes, gateway_protection, path_under};
 pub use recheck::recheck;
 pub use site_fallback::{
@@ -88,9 +87,10 @@ pub use site_fallback::{
 use std::sync::Arc;
 
 use axum::Router;
-use systemprompt_extension::reserved::{PRIVILEGED_SHAPES, WEB_ROOT_BASE_PATH};
+use systemprompt_extension::reserved::{KERNEL_SHAPES, Reservations, WEB_ROOT_BASE_PATH};
 use systemprompt_extension::router::{Allowance, BaseRef, BodyLimit};
 use systemprompt_extension::{ContextKind, RouteGroup, RouteProtection};
+use systemprompt_manifest::profile::UiSessionConfig;
 
 use self::layers::{authenticated, inner_layers, outer_layers, rate_limited};
 use crate::services::middleware::context::{
@@ -113,6 +113,8 @@ pub struct MountLayers {
     pub bearer: Option<Arc<JwtContextExtractor>>,
     pub guards: ProtectionGuards,
     pub body_ceiling: usize,
+    pub reservations: Reservations,
+    pub ui_session: UiSessionConfig,
 }
 
 impl std::fmt::Debug for MountLayers {
@@ -246,7 +248,7 @@ fn check_body_limit(
 }
 
 fn admits_body_limit(base_path: &str, declared: usize) -> bool {
-    PRIVILEGED_SHAPES.iter().any(|entry| {
+    KERNEL_SHAPES.iter().any(|entry| {
         entry.allowance == Allowance::BodyLimit
             && entry.shape.limits.body == BodyLimit::Agent
             && matches!(entry.base, BaseRef::Path(base) if base.path() == base_path)

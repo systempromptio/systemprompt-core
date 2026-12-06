@@ -14,6 +14,11 @@
 //! as the write's own check did; a hard rule or cap refuses before the hook
 //! is asked on either path.
 //!
+//! `authorized_document` and `authorize_create` are `decide_document` and
+//! `decide_create` under `Decision::Audited`, and a move's own check is
+//! `move_decision`, so a held write is judged by the same code its write
+//! runs.
+//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
@@ -24,11 +29,12 @@ use systemprompt_models::sessions::DriveWrite;
 
 use super::DocumentService;
 use crate::documents::access::{AccessTarget, MoveTarget};
+use crate::documents::agents::AgentCap;
 use crate::documents::error::DocumentsError;
 use crate::documents::models::Document;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Decision {
+pub(super) enum Decision {
     Probe,
     Audited,
 }
@@ -76,21 +82,32 @@ impl DocumentService {
             DriveWrite::Move {
                 document_id,
                 folder_id,
-            } => {
-                let current = self
-                    .decide_document(who, document_id, (DocumentAction::Own, decision), trace)
-                    .await?;
-                self.decide_create(who, folder_id.as_ref(), decision, trace)
-                    .await?;
-                self.access
-                    .check_move(who, MoveTarget::Document(&current), folder_id.as_ref())
-                    .await
-                    .map(drop)
-            },
+            } => self
+                .move_decision(who, document_id, (folder_id.as_ref(), decision), trace)
+                .await
+                .map(drop),
         }
     }
 
-    async fn decide_document(
+    pub(super) async fn move_decision(
+        &self,
+        who: &AuthenticatedUser,
+        document: &DocumentId,
+        (folder, decision): (Option<&DocumentFolderId>, Decision),
+        trace: &TraceId,
+    ) -> Result<(Document, Option<AgentCap>), DocumentsError> {
+        let current = self
+            .decide_document(who, document, (DocumentAction::Own, decision), trace)
+            .await?;
+        self.decide_create(who, folder, decision, trace).await?;
+        let pin = self
+            .access
+            .check_move(who, MoveTarget::Document(&current), folder)
+            .await?;
+        Ok((current, pin))
+    }
+
+    pub(super) async fn decide_document(
         &self,
         who: &AuthenticatedUser,
         document: &DocumentId,
@@ -107,7 +124,7 @@ impl DocumentService {
             .ok_or_else(|| DocumentsError::not_found("document", document))
     }
 
-    async fn decide_create(
+    pub(super) async fn decide_create(
         &self,
         who: &AuthenticatedUser,
         folder: Option<&DocumentFolderId>,

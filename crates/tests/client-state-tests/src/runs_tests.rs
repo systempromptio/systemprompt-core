@@ -69,7 +69,7 @@ fn request() -> StartRemoteSessionRequest {
 
 #[tokio::test]
 async fn scenario_08_a_run_is_queued_once_and_watched_to_its_end() {
-    let (context_id, script) = script(SessionState::Running, None, false);
+    let (context_id, script) = script(SessionState::Released, None, false);
     let instance = ScriptedInstance::builder()
         .session(script)
         .start()
@@ -272,9 +272,9 @@ async fn a_remote_run_of_two_turns_shows_each_message_once() {
         texts,
         [
             ("The first turn said this.".to_owned(), 0),
-            ("The second turn said this.".to_owned(), 0),
+            ("The second turn said this.".to_owned(), 1),
         ],
-        "the stream ends at the first RUN_FINISHED, so the read-back sits in the turn of that event"
+        "the stream reads both turns, so the read-back sits in the last turn"
     );
 }
 

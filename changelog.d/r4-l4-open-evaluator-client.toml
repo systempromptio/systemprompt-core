@@ -1,0 +1,39 @@
+[root]
+section = "Breaking"
+area = "Evaluator client"
+text = "`EvaluatorClient::Harness` is replaced by `EvaluatorClient::Host(HostId)`, a host that configures itself named by its id; the wire and stored bytes are unchanged (`\"harness\"` stays `\"harness\"`). The SKILL.md layout of an installation plan comes from the host's `HostDescriptor::skill_layout`, so a host-owned host is planned only when the instance's host catalog declares it; one it does not declare is refused with `ManagedError::Invalid`. A host-owned `external_agents` entry may set `host_owned.skill_layout` (`claude`, `kebab_name` or `authored_name`; default `claude`). No stored check constraint is widened."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Breaking"
+text = "`EvaluatorClient` loses `Copy`, its `Harness` variant and `const fn as_str`; it gains `Host(HostId)` and `Hash`; `as_str`, `accepts` take `&self`; `ALL` lists the five bridge products; serde reads and writes one string through `wire_name`/`from_wire`; `HostDescriptor` gains `skill_layout: SkillLayout` (struct-literal break)."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Added"
+text = "`bridge::host::SkillLayout`, `HostKind::skill_layout` and `EvaluatorClient::{wire_name, from_wire, skill_layout}`."
+
+[[crate]]
+name = "systemprompt-manifest"
+section = "Added"
+text = "`HostOwnedDeclaration::skill_layout`, defaulted to `claude`."
+
+[[crate]]
+name = "systemprompt-marketplace"
+section = "Breaking"
+text = "`ManagedRepository::{consumer_installation_plan, record_consumer_receipt}` take the instance's `&HostCatalog`; `consumer::host_key` takes `&EvaluatorClient` and is no longer `const`."
+
+[[crate]]
+name = "systemprompt-marketplace-entry"
+section = "Breaking"
+text = "`http::managed::consumer::instance_serves` takes `&EvaluatorClient`."
+
+[[crate]]
+name = "systemprompt-manifest"
+section = "Breaking"
+text = "`HostOwnedDeclaration` gains the public field `skill_layout: SkillLayout`; a struct literal sets it (`SkillLayout::default()` is `claude`)."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Breaking"
+text = "`HostCatalog::is_reserved` also refuses an id equal to the wire name of a named evaluator client (such as `open-code`) that is not a bridge host id, so a host-owned declaration with that id is refused with `HostCatalogError::Reserved`. Rename the declared host."

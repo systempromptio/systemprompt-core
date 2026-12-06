@@ -54,9 +54,10 @@ use axum::routing::{get, post};
 use systemprompt_database::DbPool;
 use systemprompt_extension::bridge_catalog::DynBridgeCatalogSource;
 use systemprompt_extension::router::{
-    DynGatewayKeyPurposes, GatewayRouteState, GatewaySurface, GatewaySurfaceError,
-    GatewaySurfaceRoutes,
+    DynConsumerCatalog, DynGatewayKeyPurposes, GatewayRouteState, GatewaySurface,
+    GatewaySurfaceError, GatewaySurfaceRoutes,
 };
+use systemprompt_extension::{ProvideError, Resolved};
 use systemprompt_gateway::protocol::inbound::InboundAdapter;
 use systemprompt_gateway::protocol::inbound::anthropic_messages::AnthropicMessagesInbound;
 use systemprompt_gateway::protocol::inbound::openai_chat::OpenAiChatInbound;
@@ -135,7 +136,6 @@ impl GatewaySurface for GatewayHttpSurface {
             traffic,
             principal_bound: credential_routes,
             bridge_release,
-            consumer_catalog: bridge.as_ref().map(bridge::consumer_catalog),
             key_purposes: Some(key_purposes),
             public_sessions: sessions::public_router(sessions::SessionsState {
                 mint: session_mint,
@@ -146,8 +146,26 @@ impl GatewaySurface for GatewayHttpSurface {
     }
 }
 
+pub fn consumer_catalog(r: &Resolved<'_>) -> Result<DynConsumerCatalog, ProvideError> {
+    let (Some(own), Some(host), Some(_engines)) = (
+        r.optional::<Arc<GatewayHttpRepositories>>(),
+        r.optional::<Arc<GatewayHostHandles>>(),
+        r.optional::<Arc<GatewayEngines>>(),
+    ) else {
+        return Err(ProvideError::Withheld);
+    };
+    match bridge_state(r, &own, &host) {
+        Ok(Some(bridge)) => Ok(bridge::consumer_catalog(&bridge)),
+        Ok(None) => Err(ProvideError::Withheld),
+        Err(error) => {
+            tracing::warn!(error = %error, "consumer catalogue withheld");
+            Err(ProvideError::Withheld)
+        },
+    }
+}
+
 fn bridge_state(
-    resolved: &systemprompt_extension::prelude::Resolved<'_>,
+    resolved: &Resolved<'_>,
     own: &GatewayHttpRepositories,
     host: &GatewayHostHandles,
 ) -> Result<Option<BridgeRouteState>, GatewaySurfaceError> {

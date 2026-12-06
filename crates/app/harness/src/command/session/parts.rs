@@ -1,6 +1,7 @@
 //! How the session projection writes one stored part or streamed delta:
 //! assistant text as a start, deltas and an end, a finished tool call whole
-//! with its output, reasoning as it grows, and each artifact version once.
+//! with its output, reasoning as it grows, and each artifact version once
+//! from its part and once, with its body, from the store's write.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -13,7 +14,7 @@ use systemprompt_models::agui::{
     TextMessageStartPayload, ToolCallArgsPayload, ToolCallEndPayload, ToolCallResultPayload,
     ToolCallStartPayload,
 };
-use systemprompt_models::session::{MessageWithParts, Part, PartBody, Role, ToolState};
+use systemprompt_models::session::{Artifact, MessageWithParts, Part, PartBody, Role, ToolState};
 use systemprompt_models::sessions::{
     ArtifactUpdatedPayload, ReasoningPayload, RemoteRoleLine, SessionCustomEvent, ToolOutputPayload,
 };
@@ -61,11 +62,29 @@ impl SessionProjection {
                         kind: kind.as_str().to_owned(),
                         title: title.clone(),
                         version: *version,
+                        body: None,
                     },
                 ))
             },
             _ => Vec::new(),
         }
+    }
+
+    pub(super) fn artifact(&mut self, artifact: &Artifact) -> Vec<RemoteRoleLine> {
+        let key = (artifact.id.clone(), artifact.version);
+        if !self.bodies.insert(key.clone()) {
+            return Vec::new();
+        }
+        self.artifacts.insert(key);
+        custom(&SessionCustomEvent::ArtifactUpdated(
+            ArtifactUpdatedPayload {
+                artifact_id: artifact.id.clone(),
+                kind: artifact.kind().as_str().to_owned(),
+                title: artifact.title.clone(),
+                version: artifact.version,
+                body: ArtifactUpdatedPayload::capped_body(&artifact.body),
+            },
+        ))
     }
 
     fn text(&mut self, part: &PartId, text: &str) -> Vec<RemoteRoleLine> {

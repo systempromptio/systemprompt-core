@@ -9,10 +9,12 @@ use systemprompt_identifiers::ExtensionId;
 use systemprompt_identifiers::error::IdValidationError;
 use systemprompt_manifest::DisabledExtension;
 
+#[cfg(feature = "api")]
+use systemprompt_extension::SharedRateScope;
 #[cfg(feature = "cli")]
 use systemprompt_extension::cli::{CommandClaim, KernelGrant};
 #[cfg(feature = "api")]
-use systemprompt_extension::router::{Allowance, BasePath, BaseRef};
+use systemprompt_extension::router::{Allowance, BasePath, BaseRef, ProvidedValue};
 
 #[derive(Debug, thiserror::Error)]
 pub enum CompositionError {
@@ -88,11 +90,53 @@ pub enum CompositionError {
          base or the web root, without a conferral"
     )]
     ServiceNotAdmitted { owner: ExtensionId, base: BasePath },
+    #[cfg(feature = "api")]
+    #[error(
+        "{owner} selects a protection layer, token gate, response contract, step-up, \
+         provided-value condition, named body limit or the unthrottled rate at {base:?}, which only \
+         a core member may select"
+    )]
+    SelectionByInstall { owner: ExtensionId, base: BasePath },
+    #[cfg(feature = "api")]
+    #[error(
+        "{owner} selects a protection layer, token gate, response contract, step-up, \
+         provided-value condition, named body limit or the unthrottled rate at {base:?}, which it \
+         does not hold"
+    )]
+    SelectionOnUnownedBase { owner: ExtensionId, base: BasePath },
+    #[cfg(feature = "api")]
+    #[error(
+        "{owner} waits at {base:?} on the {value:?} value, whose conferral row it does not hold"
+    )]
+    ConditionRowUnheld {
+        owner: ExtensionId,
+        base: BasePath,
+        value: ProvidedValue,
+    },
+    #[cfg(feature = "api")]
+    #[error(
+        "{owner} draws on the {scope:?} shared rate scope at {base:?}, whose anchor base it does \
+         not hold"
+    )]
+    SharedRateScopeForeign {
+        owner: ExtensionId,
+        base: BasePath,
+        scope: SharedRateScope,
+    },
+    #[cfg(feature = "api")]
+    #[error("{owner} declares a token gate at {base:?} that a route's verifier does not name")]
+    TokenGateMismatch { owner: ExtensionId, base: BasePath },
     #[error("{owner} mounts under reserved prefix {prefix}")]
     ReservedPrefix {
         owner: ExtensionId,
         prefix: &'static str,
     },
+    #[error(
+        "{owner} gateway route selects a protection layer, token gate, response contract or \
+         step-up, waits on a provided value, draws on a shared rate scope, or declares a named \
+         body limit or the unthrottled rate without core standing"
+    )]
+    GatewayRouteSelection { owner: ExtensionId },
     #[error("{owner} gateway route without conferral")]
     UnlistedGatewayRoute { owner: ExtensionId },
     #[error("{owner} gateway route shadows built-in {builtin}")]
@@ -140,6 +184,11 @@ pub enum CompositionError {
     ReservedCliPath {
         owner: ExtensionId,
         path: &'static [&'static str],
+    },
+    #[error("{owner} provides under conferral row {row}, which no reservation row gives it")]
+    UnlistedConferral {
+        owner: ExtensionId,
+        row: &'static str,
     },
     #[error("{leaf} attaches under {parent:?}, which nothing provides")]
     ParentMissing {

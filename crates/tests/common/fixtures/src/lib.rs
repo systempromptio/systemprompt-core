@@ -17,6 +17,7 @@ pub mod brain;
 pub mod catalog;
 pub mod cli;
 pub mod composed;
+pub mod core_listing;
 pub mod credential;
 pub mod db;
 pub mod disposable_db;
@@ -52,6 +53,7 @@ pub mod usage;
 pub mod user;
 
 pub use seeds::AppContextSeeds;
+pub use systemprompt::composition::reservations;
 pub mod web_config;
 
 pub use agent::{
@@ -95,6 +97,7 @@ pub use composed::{
     gateway_resolved_kernel, host_probe_admitted, offline_resolved_kernel, probe_admitted,
     resolved_kernel, ComposedParts, Probe,
 };
+pub use core_listing::reservations_listing;
 pub use credential::{
     seed_admin_credential, seed_bridge_client_credential, seed_bridge_credential,
     seed_bridge_device_credential, seed_drive_credential, seed_fixture_owners,

@@ -2,6 +2,9 @@
 //! trashing and untrashing it, copying it, handing it to another owner and
 //! restoring an earlier revision as a new one.
 //!
+//! [`DriveClient::check_held_write`] asks whether a held write would reach
+//! its hold, before its owner is asked about it.
+//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
@@ -14,6 +17,7 @@ use systemprompt_models::documents::client::{
     CopyDocumentRequest, DriveCreated, DriveDocument, DriveFolder, EditRequest, FolderInherit,
     FolderInheritRequest, MoveTarget, TransferRequest, UpdateDocumentRequest, UpdateFolderRequest,
 };
+use systemprompt_models::sessions::DriveWrite;
 
 use super::DriveClient;
 use super::types::EditOutcome;
@@ -25,6 +29,7 @@ const TRASH: &str = "DELETE /api/v1/documents/{id}";
 const UNTRASH: &str = "POST /api/v1/documents/{id}/untrash";
 const COPY: &str = "POST /api/v1/documents/{id}/copy";
 const TRANSFER: &str = "POST /api/v1/documents/{id}/transfer";
+const CHECK_HELD: &str = "POST /api/v1/documents/held-writes/check";
 const UPDATE_FOLDER: &str = "PATCH /api/v1/document-folders/{id}";
 const FOLDER_INHERIT: &str = "PUT /api/v1/document-folders/{id}/inherit";
 
@@ -120,6 +125,12 @@ impl DriveClient {
     pub async fn trash(&self, id: &DocumentId) -> Result<(), DriveError> {
         let call = Call::new(Method::DELETE, self.document_url(id, &[])?, TRASH);
         self.answer(call, &[200, 204]).await.map(|_| ())
+    }
+
+    pub async fn check_held_write(&self, write: &DriveWrite) -> Result<(), DriveError> {
+        let url = self.url(ApiPaths::DOCUMENTS, &["held-writes", "check"])?;
+        let call = Call::new(Method::POST, url, CHECK_HELD).json(write)?;
+        self.answer(call, &[204]).await.map(drop)
     }
 
     pub async fn untrash(&self, id: &DocumentId) -> Result<DriveDocument, DriveError> {

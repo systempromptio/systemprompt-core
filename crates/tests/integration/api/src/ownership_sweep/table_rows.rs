@@ -7,27 +7,36 @@ use super::table::Payload::{Built, Empty, Json, Multipart, Raw};
 use super::table::Shape::{CallerScoped, Create, Forbidden, Listing, NotFound};
 use super::table::{Row, free, owned, owned_at};
 
-const DOC: &str = "files/http/documents/mod.rs::router";
-const COMMENTS: &str = "files/http/documents/mod.rs::with_comments";
+const DOC_ITEMS: &str = "files/http/documents/routes/items.rs::item_routes";
+const DOC_CONTENT: &str = "files/http/documents/routes/items.rs::item_content_routes";
+const DOC_EXPORT: &str = "files/http/documents/routes/items.rs::item_export_routes";
+const DOC_ACCESS: &str = "files/http/documents/routes/access.rs::access_routes";
+const DOC_GRANTS: &str = "files/http/documents/routes/access.rs::grant_routes";
+const DOC_VIEWS: &str = "files/http/documents/routes/review.rs::view_routes";
+const DOC_COMMENTS: &str = "files/http/documents/routes/review.rs::comment_routes";
+const DOC_PROPOSALS: &str = "files/http/documents/routes/review.rs::proposal_routes";
+const DOC_EXTERNAL: &str = "files/http/documents/routes/mod.rs::external_routes";
+const DOC_COLLAB: &str = "files/http/documents/routes/mod.rs::with_collab";
 const LIVE: &str = "files/http/live_pages/mod.rs::router";
-const COLLAB: &str = "files/http/documents/mod.rs::with_collab";
-const EXTERNAL: &str = "files/http/documents/external.rs::with_public_links";
-const VIEWS: &str = "files/http/documents/mod.rs::with_views";
-const FOLDER: &str = "files/http/documents/folders.rs::folders_router";
+const FOLDER_ITEMS: &str = "files/http/documents/folders.rs::folder_item_routes";
+const FOLDER_SHARING: &str = "files/http/documents/folders.rs::folder_sharing_routes";
 const DRIVE: &str = "files/http/drive/mod.rs::router";
-const UPLOAD: &str = "files/http/uploads/mod.rs::routes";
-const ISSUE: &str = "files/http/issues/mod.rs::router";
+const UPLOAD: &str = "files/http/uploads/mod.rs::uploads_routes";
+const ISSUE_SET: &str = "files/http/issues/mod.rs::issues_routes";
 const RUN: &str = "agent-runs/http/mod.rs::routes";
 const CONTEXT: &str = "agent/http/mod.rs::contexts_routes";
 const WEBHOOK: &str = "agent/http/webhook/mod.rs::router";
+const WEBHOOK_SET: &str = "agent/http/webhook/mod.rs::webhook_routes";
 const TASK: &str = "agent/http/mod.rs::tasks_routes";
 const ARTIFACT: &str = "agent/http/mod.rs::artifacts_routes";
 const EXECUTION: &str = "mcp/http/executions.rs::executions_router";
+const EXECUTION_SET: &str = "mcp/http/executions.rs::executions_routes";
 const NOTIFY: &str = "notifications/http/mod.rs::user_routes";
 const BRIDGE_NOTIFY: &str = "notifications/http/mod.rs::bridge_routes";
 const BYOK: &str = "gateway/http/provider_credentials.rs::routes";
 const BRAIN: &str = "brain/http/mount.rs::user_routes";
 const CLIENTS: &str = "identity/http/oauth/clients.rs::router";
+const CLIENTS_SET: &str = "identity/http/oauth/routes.rs::authenticated_routes";
 const SESSION: &str = "agent-runs/http/sessions/mod.rs::record_routes";
 const REMOTE: &str = "agent-runs/http/sessions/mod.rs::remote_routes";
 const SCHEDULE: &str = "agent-runs/http/sessions/mod.rs::schedule_routes";
@@ -47,6 +56,7 @@ const LIVE_TOOL: &str = r#"{"server":"crm","tool":"lookup"}"#;
 const FACT_NOTE: &str = r#"{"reason":"sweep"}"#;
 const CONTROL: &str = r#"{"command":{"kind":"cancel"}}"#;
 const DECISION: &str = r#"{"decision":{"kind":"allow"}}"#;
+const HELD_CHECK: &str = r#"{"op":"rename","document_id":"$ID","name":"sweep.md"}"#;
 
 fn context_event(_context: &str) -> String {
     serde_json::to_string(&systemprompt_models::ContextEvent::System(
@@ -57,79 +67,80 @@ fn context_event(_context: &str) -> String {
 
 #[rustfmt::skip]
 pub(super) const OWNED: &[Row] = &[
-    owned(DOC, "GET", r#""/""#, Documents, Listing, Empty),
-    owned(DOC, "POST", r#""/""#, Documents, Create, Json("{}")),
-    owned(DOC, "POST", r#""/import""#, Documents, Create, Json("{}")),
-    owned(DOC, "GET", r#""/{id}""#, Documents, NotFound, Empty),
-    owned(DOC, "HEAD", r#""/{id}""#, Documents, NotFound, Empty),
-    owned(DOC, "PATCH", r#""/{id}""#, Documents, NotFound, Json(r#"{"name":"renamed.md"}"#)),
-    owned(DOC, "DELETE", r#""/{id}""#, Documents, NotFound, Empty),
-    owned(DOC, "GET", r#""/{id}/content""#, Documents, NotFound, Empty),
-    owned(DOC, "HEAD", r#""/{id}/content""#, Documents, NotFound, Empty),
-    owned(DOC, "PUT", r#""/{id}/content""#, Documents, NotFound, Raw),
-    owned(DOC, "POST", r#""/{id}/edits""#, Documents, NotFound, Json(r#"{"ops":[{"op":"append_markdown","markdown":"x"}]}"#)),
-    owned(DOC, "GET", r#""/{id}/read""#, Documents, NotFound, Empty),
-    owned(DOC, "GET", r#""/{id}/thumbnail""#, Documents, NotFound, Empty),
-    owned(DOC, "HEAD", r#""/{id}/thumbnail""#, Documents, NotFound, Empty),
-    owned(DOC, "GET", r#""/{id}/live""#, Documents, NotFound, Empty),
-    owned(DOC, "POST", r#""/{id}/collab/awareness""#, Documents, NotFound, Json(r##"{"color":"#336699","mode":"viewing"}"##)),
-    owned(COMMENTS, "GET", r#""/{id}/comments""#, Documents, NotFound, Empty),
-    owned(COMMENTS, "POST", r#""/{id}/comments""#, Documents, NotFound, Json(r#"{"body":"x"}"#)),
-    owned(COMMENTS, "POST", r#""/{id}/comments/{comment_id}/resolve""#, Documents, NotFound, Empty),
-    owned(COMMENTS, "POST", r#""/{id}/comments/{comment_id}/reopen""#, Documents, NotFound, Empty),
-    owned(COMMENTS, "PATCH", r#""/{id}/comments/{comment_id}""#, Documents, NotFound, Json(r#"{"body":"x"}"#)),
-    owned(COMMENTS, "DELETE", r#""/{id}/comments/{comment_id}""#, Documents, NotFound, Empty),
-    owned(DOC, "GET", r#""/{id}/export/docx""#, Documents, NotFound, Empty),
-    owned(DOC, "GET", r#""/{id}/export/markdown""#, Documents, NotFound, Empty),
-    owned_at(DOC, "GET", r#""/{id}/media""#, "/{id}/media?ref=x", (Documents, NotFound, Empty)),
-    owned(DOC, "GET", r#""/{id}/access""#, Documents, NotFound, Empty),
-    owned(DOC, "GET", r#""/{id}/agent-cap""#, Documents, NotFound, Empty),
-    owned(DOC, "PUT", r#""/{id}/agent-cap""#, Documents, NotFound, Json(r#"{"cap":null}"#)),
-    owned(DOC, "POST", r#""/{id}/transfer""#, Documents, NotFound, Json(r#"{"transfer_to":"$CALLER"}"#)),
-    owned(DOC, "DELETE", r#""/{id}/grants/all""#, Documents, NotFound, Empty),
-    owned(DOC, "POST", r#""/{id}/untrash""#, Documents, NotFound, Empty),
-    owned(DOC, "POST", r#""/{id}/copy""#, Documents, NotFound, Json("{}")),
-    owned(DOC, "POST", r#""/{id}/access-requests""#, Documents, NotFound, Json(r#"{"level":"view"}"#)),
-    owned(DOC, "POST", r#""/{id}/access-requests/{rid}/grant""#, Documents, NotFound, Empty),
-    owned(DOC, "POST", r#""/{id}/access-requests/{rid}/decline""#, Documents, NotFound, Empty),
-    owned(DOC, "GET", r#""/{id}/revisions""#, Documents, NotFound, Empty),
-    owned(DOC, "GET", r#""/{id}/proposals""#, Documents, NotFound, Empty),
-    owned(DOC, "GET", r#""/{id}/proposals/{pid}""#, Documents, NotFound, Empty),
-    owned(DOC, "POST", r#""/{id}/proposals/{pid}/accept""#, Documents, NotFound, Json("{}")),
-    owned(DOC, "POST", r#""/{id}/proposals/{pid}/reject""#, Documents, NotFound, Json("{}")),
-    owned(VIEWS, "GET", r#""/{id}/projection""#, Documents, NotFound, Empty),
-    owned(VIEWS, "GET", r#""/{id}/preview""#, Documents, NotFound, Empty),
-    owned(VIEWS, "GET", r#""/{id}/rendered""#, Documents, NotFound, Empty),
-    owned(VIEWS, "HEAD", r#""/{id}/rendered""#, Documents, NotFound, Empty),
-    owned(DOC, "GET", r#""/{id}/grants""#, Documents, NotFound, Empty),
-    owned(DOC, "POST", r#""/{id}/grants""#, Documents, NotFound, Json(SHARE)),
-    owned_at(DOC, "DELETE", r#""/{id}/grants""#, "/{id}/grants?grant_id={grant}", (Documents, NotFound, Empty)),
-    owned(EXTERNAL, "GET", r#""/{id}/public-links""#, Documents, NotFound, Empty),
-    owned(EXTERNAL, "POST", r#""/{id}/public-links""#, Documents, NotFound, Json("{}")),
-    owned_at(EXTERNAL, "DELETE", r#""/{id}/public-links/{link_id}""#, "/{id}/public-links/8f14e45f-ceea-4e7a-9d3f-6a1e2b4c5d60", (Documents, NotFound, Empty)),
-    owned(EXTERNAL, "GET", r#""/{id}/invites""#, Documents, NotFound, Empty),
-    owned(EXTERNAL, "POST", r#""/{id}/invites""#, Documents, NotFound, Json(r#"{"email":"sweep@example.com","level":"view"}"#)),
-    owned_at(EXTERNAL, "DELETE", r#""/{id}/invites/{invite_id}""#, "/{id}/invites/8f14e45f-ceea-4e7a-9d3f-6a1e2b4c5d61", (Documents, NotFound, Empty)),
-    owned(DOC, "GET", r#""/{id}/presence""#, Documents, NotFound, Empty),
-    owned(DOC, "PUT", r#""/{id}/presence""#, Documents, NotFound, Json(r#"{"state":"viewing"}"#)),
-    owned(DOC, "POST", r#""/{id}/lock""#, Documents, NotFound, Json(r#"{"holder_id":"sweep"}"#)),
-    owned_at(DOC, "DELETE", r#""/{id}/lock""#, "/{id}/lock?holder_id=sweep", (Documents, NotFound, Empty)),
-    owned(COLLAB, "POST", r#""/{id}/collab/join""#, Documents, NotFound, Json(r#"{"mode":"edit"}"#)),
-    owned_at(COLLAB, "POST", r#""/{id}/collab/updates""#, "/{id}/collab/updates?session_id=8f14e45f-ceea-4e7a-9d3f-6a1e2b4c5d60", (Documents, NotFound, Raw)),
-    owned(COLLAB, "POST", r#""/{id}/collab/leave""#, Documents, NotFound, Json(r#"{"session_id":"8f14e45f-ceea-4e7a-9d3f-6a1e2b4c5d60"}"#)),
-    owned(COLLAB, "POST", r#""/{id}/collab/cursor""#, Documents, NotFound, Json(r#"{"session_id":"8f14e45f-ceea-4e7a-9d3f-6a1e2b4c5d60","cursor":{}}"#)),
-    owned(FOLDER, "GET", r#""/""#, Folders, Listing, Empty),
-    owned(FOLDER, "POST", r#""/""#, Folders, Create, Json(r#"{"name":"x"}"#)),
-    owned(FOLDER, "PATCH", r#""/{id}""#, Folders, NotFound, Json(r#"{"name":"renamed"}"#)),
-    owned(FOLDER, "DELETE", r#""/{id}""#, Folders, NotFound, Empty),
-    owned(FOLDER, "GET", r#""/{id}/grants""#, Folders, NotFound, Empty),
-    owned(FOLDER, "POST", r#""/{id}/grants""#, Folders, NotFound, Json(SHARE)),
-    owned_at(FOLDER, "DELETE", r#""/{id}/grants""#, "/{id}/grants?grant_id={grant}", (Folders, NotFound, Empty)),
-    owned(FOLDER, "GET", r#""/{id}/access""#, Folders, NotFound, Empty),
-    owned(FOLDER, "GET", r#""/{id}/agent-cap""#, Folders, NotFound, Empty),
-    owned(FOLDER, "PUT", r#""/{id}/agent-cap""#, Folders, NotFound, Json(r#"{"cap":null}"#)),
-    owned(FOLDER, "GET", r#""/{id}/inherit""#, Folders, NotFound, Empty),
-    owned(FOLDER, "PUT", r#""/{id}/inherit""#, Folders, NotFound, Json(r#"{"inherit_grants":false}"#)),
+    owned(DOC_ITEMS, "GET", r#""/""#, Documents, Listing, Empty),
+    owned(DOC_ITEMS, "POST", r#""/""#, Documents, Create, Json("{}")),
+    owned(DOC_ITEMS, "POST", r#""/import""#, Documents, Create, Json("{}")),
+    owned(DOC_ITEMS, "POST", r#""/held-writes/check""#, Documents, NotFound, Json(HELD_CHECK)),
+    owned(DOC_ITEMS, "GET", r#""/{id}""#, Documents, NotFound, Empty),
+    owned(DOC_ITEMS, "HEAD", r#""/{id}""#, Documents, NotFound, Empty),
+    owned(DOC_ITEMS, "PATCH", r#""/{id}""#, Documents, NotFound, Json(r#"{"name":"renamed.md"}"#)),
+    owned(DOC_ITEMS, "DELETE", r#""/{id}""#, Documents, NotFound, Empty),
+    owned(DOC_CONTENT, "GET", r#""/{id}/content""#, Documents, NotFound, Empty),
+    owned(DOC_CONTENT, "HEAD", r#""/{id}/content""#, Documents, NotFound, Empty),
+    owned(DOC_CONTENT, "PUT", r#""/{id}/content""#, Documents, NotFound, Raw),
+    owned(DOC_CONTENT, "POST", r#""/{id}/edits""#, Documents, NotFound, Json(r#"{"ops":[{"op":"append_markdown","markdown":"x"}]}"#)),
+    owned(DOC_CONTENT, "GET", r#""/{id}/read""#, Documents, NotFound, Empty),
+    owned(DOC_CONTENT, "GET", r#""/{id}/thumbnail""#, Documents, NotFound, Empty),
+    owned(DOC_CONTENT, "HEAD", r#""/{id}/thumbnail""#, Documents, NotFound, Empty),
+    owned(DOC_CONTENT, "GET", r#""/{id}/live""#, Documents, NotFound, Empty),
+    owned(DOC_CONTENT, "POST", r#""/{id}/collab/awareness""#, Documents, NotFound, Json(r##"{"color":"#336699","mode":"viewing"}"##)),
+    owned(DOC_COMMENTS, "GET", r#""/{id}/comments""#, Documents, NotFound, Empty),
+    owned(DOC_COMMENTS, "POST", r#""/{id}/comments""#, Documents, NotFound, Json(r#"{"body":"x"}"#)),
+    owned(DOC_COMMENTS, "POST", r#""/{id}/comments/{comment_id}/resolve""#, Documents, NotFound, Empty),
+    owned(DOC_COMMENTS, "POST", r#""/{id}/comments/{comment_id}/reopen""#, Documents, NotFound, Empty),
+    owned(DOC_COMMENTS, "PATCH", r#""/{id}/comments/{comment_id}""#, Documents, NotFound, Json(r#"{"body":"x"}"#)),
+    owned(DOC_COMMENTS, "DELETE", r#""/{id}/comments/{comment_id}""#, Documents, NotFound, Empty),
+    owned(DOC_EXPORT, "GET", r#""/{id}/export/docx""#, Documents, NotFound, Empty),
+    owned(DOC_EXPORT, "GET", r#""/{id}/export/markdown""#, Documents, NotFound, Empty),
+    owned_at(DOC_EXPORT, "GET", r#""/{id}/media""#, "/{id}/media?ref=x", (Documents, NotFound, Empty)),
+    owned(DOC_ACCESS, "GET", r#""/{id}/access""#, Documents, NotFound, Empty),
+    owned(DOC_ACCESS, "GET", r#""/{id}/agent-cap""#, Documents, NotFound, Empty),
+    owned(DOC_ACCESS, "PUT", r#""/{id}/agent-cap""#, Documents, NotFound, Json(r#"{"cap":null}"#)),
+    owned(DOC_ACCESS, "POST", r#""/{id}/transfer""#, Documents, NotFound, Json(r#"{"transfer_to":"$CALLER"}"#)),
+    owned(DOC_ACCESS, "DELETE", r#""/{id}/grants/all""#, Documents, NotFound, Empty),
+    owned(DOC_EXPORT, "POST", r#""/{id}/untrash""#, Documents, NotFound, Empty),
+    owned(DOC_EXPORT, "POST", r#""/{id}/copy""#, Documents, NotFound, Json("{}")),
+    owned(DOC_GRANTS, "POST", r#""/{id}/access-requests""#, Documents, NotFound, Json(r#"{"level":"view"}"#)),
+    owned(DOC_GRANTS, "POST", r#""/{id}/access-requests/{rid}/grant""#, Documents, NotFound, Empty),
+    owned(DOC_GRANTS, "POST", r#""/{id}/access-requests/{rid}/decline""#, Documents, NotFound, Empty),
+    owned(DOC_PROPOSALS, "GET", r#""/{id}/revisions""#, Documents, NotFound, Empty),
+    owned(DOC_PROPOSALS, "GET", r#""/{id}/proposals""#, Documents, NotFound, Empty),
+    owned(DOC_PROPOSALS, "GET", r#""/{id}/proposals/{pid}""#, Documents, NotFound, Empty),
+    owned(DOC_PROPOSALS, "POST", r#""/{id}/proposals/{pid}/accept""#, Documents, NotFound, Json("{}")),
+    owned(DOC_PROPOSALS, "POST", r#""/{id}/proposals/{pid}/reject""#, Documents, NotFound, Json("{}")),
+    owned(DOC_VIEWS, "GET", r#""/{id}/projection""#, Documents, NotFound, Empty),
+    owned(DOC_VIEWS, "GET", r#""/{id}/preview""#, Documents, NotFound, Empty),
+    owned(DOC_VIEWS, "GET", r#""/{id}/rendered""#, Documents, NotFound, Empty),
+    owned(DOC_VIEWS, "HEAD", r#""/{id}/rendered""#, Documents, NotFound, Empty),
+    owned(DOC_GRANTS, "GET", r#""/{id}/grants""#, Documents, NotFound, Empty),
+    owned(DOC_GRANTS, "POST", r#""/{id}/grants""#, Documents, NotFound, Json(SHARE)),
+    owned_at(DOC_GRANTS, "DELETE", r#""/{id}/grants""#, "/{id}/grants?grant_id={grant}", (Documents, NotFound, Empty)),
+    owned(DOC_EXTERNAL, "GET", r#""/{id}/public-links""#, Documents, NotFound, Empty),
+    owned(DOC_EXTERNAL, "POST", r#""/{id}/public-links""#, Documents, NotFound, Json("{}")),
+    owned_at(DOC_EXTERNAL, "DELETE", r#""/{id}/public-links/{link_id}""#, "/{id}/public-links/8f14e45f-ceea-4e7a-9d3f-6a1e2b4c5d60", (Documents, NotFound, Empty)),
+    owned(DOC_EXTERNAL, "GET", r#""/{id}/invites""#, Documents, NotFound, Empty),
+    owned(DOC_EXTERNAL, "POST", r#""/{id}/invites""#, Documents, NotFound, Json(r#"{"email":"sweep@example.com","level":"view"}"#)),
+    owned_at(DOC_EXTERNAL, "DELETE", r#""/{id}/invites/{invite_id}""#, "/{id}/invites/8f14e45f-ceea-4e7a-9d3f-6a1e2b4c5d61", (Documents, NotFound, Empty)),
+    owned(DOC_GRANTS, "GET", r#""/{id}/presence""#, Documents, NotFound, Empty),
+    owned(DOC_GRANTS, "PUT", r#""/{id}/presence""#, Documents, NotFound, Json(r#"{"state":"viewing"}"#)),
+    owned(DOC_GRANTS, "POST", r#""/{id}/lock""#, Documents, NotFound, Json(r#"{"holder_id":"sweep"}"#)),
+    owned_at(DOC_GRANTS, "DELETE", r#""/{id}/lock""#, "/{id}/lock?holder_id=sweep", (Documents, NotFound, Empty)),
+    owned(DOC_COLLAB, "POST", r#""/{id}/collab/join""#, Documents, NotFound, Json(r#"{"mode":"edit"}"#)),
+    owned_at(DOC_COLLAB, "POST", r#""/{id}/collab/updates""#, "/{id}/collab/updates?session_id=8f14e45f-ceea-4e7a-9d3f-6a1e2b4c5d60", (Documents, NotFound, Raw)),
+    owned(DOC_COLLAB, "POST", r#""/{id}/collab/leave""#, Documents, NotFound, Json(r#"{"session_id":"8f14e45f-ceea-4e7a-9d3f-6a1e2b4c5d60"}"#)),
+    owned(DOC_COLLAB, "POST", r#""/{id}/collab/cursor""#, Documents, NotFound, Json(r#"{"session_id":"8f14e45f-ceea-4e7a-9d3f-6a1e2b4c5d60","cursor":{}}"#)),
+    owned(FOLDER_ITEMS, "GET", r#""/""#, Folders, Listing, Empty),
+    owned(FOLDER_ITEMS, "POST", r#""/""#, Folders, Create, Json(r#"{"name":"x"}"#)),
+    owned(FOLDER_ITEMS, "PATCH", r#""/{id}""#, Folders, NotFound, Json(r#"{"name":"renamed"}"#)),
+    owned(FOLDER_ITEMS, "DELETE", r#""/{id}""#, Folders, NotFound, Empty),
+    owned(FOLDER_ITEMS, "GET", r#""/{id}/agent-cap""#, Folders, NotFound, Empty),
+    owned(FOLDER_ITEMS, "PUT", r#""/{id}/agent-cap""#, Folders, NotFound, Json(r#"{"cap":null}"#)),
+    owned(FOLDER_SHARING, "GET", r#""/{id}/grants""#, Folders, NotFound, Empty),
+    owned(FOLDER_SHARING, "POST", r#""/{id}/grants""#, Folders, NotFound, Json(SHARE)),
+    owned_at(FOLDER_SHARING, "DELETE", r#""/{id}/grants""#, "/{id}/grants?grant_id={grant}", (Folders, NotFound, Empty)),
+    owned(FOLDER_SHARING, "GET", r#""/{id}/access""#, Folders, NotFound, Empty),
+    owned(FOLDER_SHARING, "GET", r#""/{id}/inherit""#, Folders, NotFound, Empty),
+    owned(FOLDER_SHARING, "PUT", r#""/{id}/inherit""#, Folders, NotFound, Json(r#"{"inherit_grants":false}"#)),
     owned_at(LIVE, "GET", r#""/{id}/manifest""#, "/live-pages/{id}/manifest", (LivePages, NotFound, Empty)),
     owned_at(LIVE, "PUT", r#""/{id}/manifest""#, "/live-pages/{id}/manifest", (LivePages, NotFound, Json("{}"))),
     owned_at(LIVE, "GET", r#""/{id}/permissions""#, "/live-pages/{id}/permissions", (LivePages, NotFound, Empty)),
@@ -153,11 +164,11 @@ pub(super) const OWNED: &[Row] = &[
     owned_at(UPLOAD, "POST", "ApiPaths::uploads_relative(ApiPaths::UPLOAD_COMPLETE_ROUTE)", "/{id}/complete", (Uploads, NotFound, Empty)),
     owned(UPLOAD, "GET", r#""/{id}/content""#, Uploads, NotFound, Empty),
     owned(UPLOAD, "HEAD", r#""/{id}/content""#, Uploads, NotFound, Empty),
-    owned(ISSUE, "GET", r#""/""#, Issues, Listing, Empty),
-    owned(ISSUE, "POST", r#""/""#, Issues, Create, Json("{}")),
-    owned(ISSUE, "GET", r#""/{id}""#, Issues, NotFound, Empty),
-    owned(ISSUE, "POST", r#""/{id}/attachments""#, Issues, NotFound, Json(r#"{"file_name":"a.txt","mime":"text/plain","size":6,"sha256":"25be323556dad377abb57fe7ec8c4b99a6527f488dda28d0c9b686528659c909"}"#)),
-    owned(ISSUE, "POST", r#""/{id}/attachments/{upload_id}""#, Issues, NotFound, Empty),
+    owned(ISSUE_SET, "GET", r#""/""#, Issues, Listing, Empty),
+    owned(ISSUE_SET, "POST", r#""/""#, Issues, Create, Json("{}")),
+    owned(ISSUE_SET, "GET", r#""/{id}""#, Issues, NotFound, Empty),
+    owned(ISSUE_SET, "POST", r#""/{id}/attachments""#, Issues, NotFound, Json(r#"{"file_name":"a.txt","mime":"text/plain","size":6,"sha256":"25be323556dad377abb57fe7ec8c4b99a6527f488dda28d0c9b686528659c909"}"#)),
+    owned(ISSUE_SET, "POST", r#""/{id}/attachments/{upload_id}""#, Issues, NotFound, Empty),
     owned(RUN, "POST", r#""/""#, AgentRuns, Create, Json("{}")),
     owned(RUN, "GET", r#""/{id}""#, AgentRuns, NotFound, Empty),
     owned(RUN, "POST", r#""/{id}/cancel""#, AgentRuns, NotFound, Empty),
@@ -175,6 +186,7 @@ pub(super) const OWNED: &[Row] = &[
     owned(CONTEXT, "POST", r#""/{context_id}/notifications""#, Contexts, NotFound, Json(r#"{"jsonrpc":"2.0","method":"notifications/taskStatusUpdate","params":{"agentId":"a","taskId":"t","status":{"state":"completed"},"task":{"id":"t"}}}"#)),
     owned(CONTEXT, "POST", r#""/{context_id}/events""#, Contexts, NotFound, Built(context_event)),
     owned_at(WEBHOOK, "POST", r#""/broadcast""#, "/broadcast", (Webhooks, Forbidden, Json(r#"{"event_type":"task_created","entity_id":"e","context_id":"$ID","user_id":"$CALLER"}"#))),
+    owned_at(WEBHOOK_SET, "POST", r#""/broadcast""#, "/broadcast", (Webhooks, Forbidden, Json(r#"{"event_type":"task_created","entity_id":"e","context_id":"$ID","user_id":"$CALLER"}"#))),
     owned(TASK, "GET", r#""/""#, Tasks, Listing, Empty),
     owned(TASK, "GET", r#""/{task_id}""#, Tasks, NotFound, Empty),
     owned(TASK, "DELETE", r#""/{task_id}""#, Tasks, NotFound, Empty),
@@ -184,6 +196,7 @@ pub(super) const OWNED: &[Row] = &[
     owned(ARTIFACT, "GET", r#""/{artifact_id}""#, Artifacts, NotFound, Empty),
     owned(ARTIFACT, "GET", r#""/{artifact_id}/ui""#, Artifacts, NotFound, Empty),
     owned(EXECUTION, "GET", r#""/executions/{id}""#, McpExecutions, NotFound, Empty),
+    owned_at(EXECUTION_SET, "GET", r#""/{id}""#, "/executions/{id}", (McpExecutions, NotFound, Empty)),
     owned(NOTIFY, "GET", r#""/""#, Notifications, Listing, Empty),
     owned(NOTIFY, "GET", r#""/unread""#, Notifications, CallerScoped, Empty),
     owned_at(NOTIFY, "POST", "ApiPaths::notifications_relative(ApiPaths::NOTIFICATIONS_READ)", "/read", (Notifications, CallerScoped, Json(r#"{"ids":["$ID"]}"#))),
@@ -228,6 +241,11 @@ pub(super) const OWNED: &[Row] = &[
     owned_at(CLIENTS, "GET", r#""/{client_id}""#, "/clients/{client_id}", (OAuthClients, NotFound, Empty)),
     owned_at(CLIENTS, "PUT", r#""/{client_id}""#, "/clients/{client_id}", (OAuthClients, NotFound, Json(r#"{"name":"taken over","redirect_uris":["https://attacker.invalid/cb"],"scopes":["user"]}"#))),
     owned_at(CLIENTS, "DELETE", r#""/{client_id}""#, "/clients/{client_id}", (OAuthClients, NotFound, Empty)),
+    owned_at(CLIENTS_SET, "GET", r#""/clients""#, "/clients", (OAuthClients, Listing, Empty)),
+    owned_at(CLIENTS_SET, "POST", r#""/clients""#, "/clients", (OAuthClients, Create, Json("{}"))),
+    owned_at(CLIENTS_SET, "GET", r#""/clients/{client_id}""#, "/clients/{client_id}", (OAuthClients, NotFound, Empty)),
+    owned_at(CLIENTS_SET, "PUT", r#""/clients/{client_id}""#, "/clients/{client_id}", (OAuthClients, NotFound, Json(r#"{"name":"taken over","redirect_uris":["https://attacker.invalid/cb"],"scopes":["user"]}"#))),
+    owned_at(CLIENTS_SET, "DELETE", r#""/clients/{client_id}""#, "/clients/{client_id}", (OAuthClients, NotFound, Empty)),
     owned(SESSION, "GET", r#""/""#, Sessions, Listing, Empty),
     owned(REMOTE, "POST", r#""/remote""#, Sessions, Create, Json("{}")),
     owned(SESSION, "GET", r#""/{context_id}""#, Sessions, NotFound, Empty),

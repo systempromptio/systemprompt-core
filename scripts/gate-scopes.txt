@@ -68,7 +68,7 @@ check-test-shards           global  cheap    release 0.3s; every crates/tests pa
 lint-capability-cfg         global  cheap    errors  0.3s; crates/ (minus crates/tests) token scan against the capability features of units.txt and the facade
 lint-domain-protocol-deps   global  cheap    sql     0.1s; the cargo dependency graph
 lint-capability-deps        global  cheap    sql     0.1s; the cargo dependency graph against the units of units.txt
-lint-kernel-identity        global  cheap    errors  0.1s; the api mount and cli kernel trees against the CoreId ids
+lint-kernel-identity        global  cheap    errors  0.1s; the api mount and cli kernel trees against the composition CoreId ids and KERNEL_OWNER
 lint-contributions-surface  global  cheap    errors  0.1s; the Contributions impl in shared/extension contribute/mod.rs
 lint-hidden-constructors    global  cheap    errors  0.3s; crates/ (minus crates/tests) and systemprompt/ token scan
 lint-no-inventory           global  cheap    errors  0.3s; crates/ (minus crates/tests) and systemprompt/ token scan

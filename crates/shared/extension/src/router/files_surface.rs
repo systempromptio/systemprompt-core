@@ -4,18 +4,19 @@
 //! The `files-http` member contributes a [`FilesSurface`]: one builder the
 //! API mount calls with the route-scoped state of `files-http`
 //! ([`FilesRouteState`]). The member owns the handlers; the API owns the
-//! layering around what the builder returns. The document and upload routers
-//! are two-stage: the API protects [`TokenGatedRoutes::user_routes`] with the
+//! layering around what the builder returns. The live-page router is
+//! two-stage: the API protects [`TokenGatedRoutes::user_routes`] with the
 //! user gate, hands the protected router to [`TokenGatedRoutes::token_gate`]
-//! (a download or upload link token admits a request before it reaches the
-//! user gate) and mounts the result handler-verified with the documents
-//! rate limit outermost.
+//! (the document download gate, which answers a signed content link before
+//! the user gate) and mounts the result handler-verified with the shared
+//! documents rate scope outermost. The document and upload routes are the
+//! member's route sets.
 //!
 //! [`FilesRouteState::resolved`] is the kernel resolution scoped to
-//! `files-http`: it serves the open state and the sealed values conferred on
-//! `files-http` (the document link token view) and nothing else sealed.
-//! [`FilesHostHandles`] carries the live process handles the kernel state
-//! does not hold. [`DriveSurface`] builds the bridge Drive feed the API
+//! `files-http`: it serves the open state, the values `files-http` provided
+//! (its sealed host value among them) and the sealed values conferred on
+//! `files-http` (the document link token view), and nothing else sealed.
+//! [`DriveSurface`] builds the bridge Drive feed the API
 //! mounts under the gateway from the same route-scoped resolution.
 //!
 //! The `documents` member provides, sealed, the one [`DocumentsKernel`] of
@@ -39,12 +40,11 @@ use axum::Router;
 use axum::extract::ConnectInfo;
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
-use systemprompt_traits::{BoxedSource, UserProvider};
+use systemprompt_traits::BoxedSource;
 
 use crate::{MissingDependency, Resolved};
 
-/// Builds the document, upload and issue handler routes from the
-/// `files-http` route state.
+/// Builds the live-page broker routes from the `files-http` route state.
 pub trait FilesSurface: Send + Sync + std::fmt::Debug {
     fn build(&self, state: FilesRouteState<'_>) -> Result<FilesRoutes, FilesSurfaceError>;
 }
@@ -69,40 +69,14 @@ pub type ClientIpResolver =
 #[derive(Debug)]
 pub struct FilesRouteState<'a> {
     pub resolved: Resolved<'a>,
-    pub host: FilesHostHandles,
 }
 
-/// The live process handles the files surface reads that the kernel state
-/// does not hold: the user provider that resolves a caller's current roles
-/// and the server's one client-address resolver.
-#[derive(Clone)]
-pub struct FilesHostHandles {
-    pub users: Option<Arc<dyn UserProvider>>,
-    pub client_ip: ClientIpResolver,
-}
-
-impl std::fmt::Debug for FilesHostHandles {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("FilesHostHandles").finish_non_exhaustive()
-    }
-}
-
-/// What a [`FilesSurface`] builds: the document routers when the document
-/// store is enabled, and the issue router.
+/// What a [`FilesSurface`] builds: the live-page broker's token-gated router,
+/// still to be protected and mounted by the API, when the document store is
+/// enabled and the live-page broker is provided.
 #[derive(Debug)]
 pub struct FilesRoutes {
-    pub documents: Option<DocumentRoutes>,
-    pub issues: Router,
-}
-
-/// The document store's routers, each still to be protected and mounted by
-/// the API.
-#[derive(Debug)]
-pub struct DocumentRoutes {
-    pub documents: TokenGatedRoutes,
-    pub uploads: TokenGatedRoutes,
-    pub public_link: Router,
-    pub folders: Router,
+    pub live_pages: Option<TokenGatedRoutes>,
 }
 
 pub type TokenGate = Box<dyn FnOnce(Router) -> Router + Send>;
@@ -132,8 +106,6 @@ pub enum FilesSurfaceError {
     Resolve(#[from] MissingDependency),
     #[error("the files routes need the document store")]
     Unbound,
-    #[error("the document routes need a user provider")]
-    MissingUserProvider,
     #[error("the document routes need the document store enabled")]
     Disabled,
     #[error("the document folder entities do not reconcile")]

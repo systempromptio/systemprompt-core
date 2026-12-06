@@ -2,23 +2,22 @@
 //! upload from open to content, aborts and refusals.
 
 use anyhow::{Context, Result};
+use axum::Router;
 use axum::body::Body;
 use axum::http::{Method, Request, StatusCode, header};
-use axum::{Extension, Router};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
-use systemprompt_files_entry::http::documents::DocumentsState;
-use systemprompt_files_entry::http::uploads::router;
 use systemprompt_test_fixtures::{AuthedFixture, seed_bridge_credential};
 use tower::ServiceExt;
 use uuid::Uuid;
 
 use super::common::{read_json, request_context, setup_ctx};
+use crate::served_set::ServedDocuments;
 
 pub(super) const PAYLOAD: &[u8] = b"hello upload world\n";
 
-fn authed(state: &DocumentsState, user: &AuthedFixture) -> Router {
-    router(state.clone()).layer(Extension(request_context(user.user_id.as_str())))
+fn authed(state: &ServedDocuments, user: &AuthedFixture) -> Router {
+    state.uploads(request_context(user.user_id.as_str()))
 }
 
 fn request(method: Method, uri: &str, body: Body) -> Result<Request<Body>> {
@@ -42,7 +41,7 @@ fn sha(bytes: &[u8]) -> String {
         .collect()
 }
 
-pub(super) async fn open(state: &DocumentsState, user: &AuthedFixture) -> Result<String> {
+pub(super) async fn open(state: &ServedDocuments, user: &AuthedFixture) -> Result<String> {
     let body = json!({
         "name": format!("notes-{}.txt", Uuid::new_v4().simple()),
         "mime": "text/plain",
@@ -202,14 +201,20 @@ async fn aborts_strangers_and_bad_ids_are_refused() -> Result<()> {
     assert!(status.is_client_error(), "{status}");
 
     let (status, _) = call(
-        router(state.clone()),
+        state.anonymous_uploads(),
         Method::GET,
         &format!("/{id}"),
         Body::empty(),
     )
     .await?;
     assert_eq!(status, StatusCode::UNAUTHORIZED);
-    let (status, _) = call(router(state.clone()), Method::POST, "/", Body::from("{}")).await?;
+    let (status, _) = call(
+        state.anonymous_uploads(),
+        Method::POST,
+        "/",
+        Body::from("{}"),
+    )
+    .await?;
     assert!(status.is_client_error(), "{status}");
 
     let (status, _) = call(

@@ -78,9 +78,10 @@ impl DocumentService {
             let Some(ops) = derive_ops(&base.ids, &carried) else {
                 return Ok(None);
             };
-            let Ok(rebuilt) =
-                codec.apply(&base_bytes, &base.paths, &to_paths(ops.clone(), &base.ids))
-            else {
+            let Ok(paths) = to_paths(ops.clone(), &base.ids) else {
+                return Ok(None);
+            };
+            let Ok(rebuilt) = codec.apply(&base_bytes, &base.paths, &paths) else {
                 return Ok(None);
             };
             if leaves(&codec.project(&rebuilt)?) != leaves(&uploaded)

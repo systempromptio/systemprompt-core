@@ -108,7 +108,13 @@ fn oauth_disabled_refuses_the_members_declaring_bearer_routes() {
         "{members:?}"
     );
     assert!(
-        !members.iter().any(|member| member.as_str() == "mcp-http"),
+        members.iter().any(|member| member.as_str() == "mcp-http"),
+        "the authenticated execution read names mcp-http: {members:?}"
+    );
+    assert!(
+        !members
+            .iter()
+            .any(|member| member.as_str() == "marketplace-http"),
         "a member with public routes only is not named: {members:?}"
     );
     reference()

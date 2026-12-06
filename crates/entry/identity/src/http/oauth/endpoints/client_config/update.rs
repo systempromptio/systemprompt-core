@@ -3,7 +3,7 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use axum::extract::{Extension, Path};
+use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Json, Response};
 use std::sync::Arc;
@@ -21,7 +21,7 @@ use systemprompt_oauth::services::validation::{
 
 pub async fn update_client_configuration(
     OAuthRepo(repository): OAuthRepo,
-    Extension(config): Extension<Arc<IdentityConfigView>>,
+    State(config): State<Arc<IdentityConfigView>>,
     Path(client_id): Path<String>,
     headers: HeaderMap,
     Json(request): Json<DynamicRegistrationRequest>,

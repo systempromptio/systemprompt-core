@@ -29,12 +29,14 @@ async fn webauthn_app() -> anyhow::Result<Router> {
         ctx.user_provider().expect("user"),
         systemprompt_test_fixtures::test_oauth_signing(),
     );
-    Ok(public_router(
-        std::sync::Arc::new(systemprompt_oauth_issuance::JwksCache::new()),
-        &crate::common::identity_view(&ctx),
-    )
-    .with_state(state)
-    .layer(axum::Extension(crate::common::edge_view(&ctx))))
+    Ok(public_router()
+        .with_state(
+            systemprompt_identity_entry::http::oauth::OAuthRouteState::new(
+                state,
+                crate::common::identity_view(&ctx),
+            ),
+        )
+        .layer(axum::Extension(crate::common::edge_view(&ctx))))
 }
 
 #[tokio::test]

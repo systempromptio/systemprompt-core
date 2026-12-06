@@ -1,10 +1,14 @@
 //! The reference composition admits `files-http` as its conferral describes:
-//! no route set (`/api/v1/files` stays reserved to the kernel), the
-//! `core files` group with no grants, and a requirement on the
-//! `Arc<FileRepository>` the `files` member provides. Deleting a file is
-//! destructive and the read commands preserve data. A profile disabling
-//! `files-http` refuses `core files` at dispatch; one disabling `files`
-//! refuses boot, since `files` is a required member.
+//! the document, upload, issue, public-link and folder route sets and none at
+//! `/api/v1/files` (it stays reserved to the kernel), the `core files` group
+//! with no grants, the `admin documents` group with the caller-session grant,
+//! and requirements
+//! on the `Arc<FileRepository>` the `files` member provides and the
+//! `DocumentsHandlesSlot` the `documents` member provides. Deleting a file and
+//! granting document access are destructive and the read commands preserve
+//! data. A profile disabling `files-http` refuses `core files` and `admin
+//! documents` at dispatch; one disabling `files` refuses boot, since `files` is
+//! a required member.
 
 use std::sync::Arc;
 
@@ -51,19 +55,31 @@ fn resolved(args: &[&str]) -> ResolvedCommand {
 }
 
 #[test]
-fn files_http_holds_no_route_set() {
+fn files_http_holds_the_document_upload_issue_public_link_and_folder_route_sets() {
     let admitted = admitted();
-    assert!(
-        admitted
-            .routes()
-            .iter()
-            .all(|set| set.owner.as_str() != OWNER),
-        "files-http contributes no routes"
+    let mut bases: Vec<&str> = admitted
+        .routes()
+        .iter()
+        .filter(|set| set.owner.as_str() == OWNER)
+        .map(|set| set.set.base().path())
+        .collect();
+    bases.sort_unstable();
+    assert_eq!(
+        bases,
+        [
+            "/api/v1/document-folders",
+            "/api/v1/documents",
+            "/api/v1/issues",
+            "/api/v1/uploads",
+            "/s"
+        ],
+        "files-http contributes its document, upload, issue, public-link and folder sets and no \
+         set at /api/v1/files"
     );
 }
 
 #[test]
-fn files_http_requires_the_file_repository() {
+fn files_http_requires_the_file_repository_and_the_document_store() {
     let admitted = admitted();
     let member = admitted
         .built()
@@ -78,14 +94,15 @@ fn files_http_requires_the_file_repository() {
         .collect();
     assert_eq!(
         required,
-        [std::any::type_name::<
-            Arc<systemprompt::files::FileRepository>,
-        >()]
+        [
+            std::any::type_name::<Arc<systemprompt::files::FileRepository>>(),
+            std::any::type_name::<systemprompt::files::documents::DocumentsHandlesSlot>(),
+        ]
     );
 }
 
 #[test]
-fn files_http_declares_core_files_without_grants() {
+fn files_http_declares_core_files_without_grants_and_admin_documents_with_one() {
     let declared = reference()
         .declare()
         .expect("the reference composition declares");
@@ -96,7 +113,10 @@ fn files_http_declares_core_files_without_grants() {
         .filter(|command| command.owner.as_str() == OWNER)
         .map(|command| (command.decl.path(), command.decl.grants().len()))
         .collect();
-    assert_eq!(owned, [(vec!["core", "files"], 0)]);
+    assert_eq!(
+        owned,
+        [(vec!["core", "files"], 0), (vec!["admin", "documents"], 1)]
+    );
 }
 
 #[test]
@@ -104,6 +124,9 @@ fn deleting_a_file_is_destructive_and_the_reads_preserve_data() {
     let delete = describe(&["core", "files", "delete", "f", "--yes"]);
     assert!(delete.is_destructive());
     assert_eq!(delete.data_impact(), DataImpact::Destructive);
+    let grant = describe(&["admin", "documents", "grant", "--from-file", "grants.tsv"]);
+    assert!(grant.is_destructive(), "a grant changes privilege");
+    assert_eq!(grant.data_impact(), DataImpact::Destructive);
     for args in [
         ["core", "files", "list"].as_slice(),
         &["core", "files", "stats"],
@@ -120,6 +143,10 @@ fn deleting_a_file_is_destructive_and_the_reads_preserve_data() {
 #[test]
 fn a_profile_disabling_files_http_refuses_core_files_at_dispatch() {
     let command = resolved(&["core", "files", "list"]);
+    assert!(
+        !command.identity_plane,
+        "files-http holds no identity plane"
+    );
     let error = refuse_disabled(&command, &profile(&[OWNER]))
         .expect_err("the profile disables the command's owner");
     assert!(matches!(
@@ -131,6 +158,18 @@ fn a_profile_disabling_files_http_refuses_core_files_at_dispatch() {
         refuse_disabled(&command, &profile(&[])).is_ok(),
         "negative control"
     );
+}
+
+#[test]
+fn a_profile_disabling_files_http_refuses_admin_documents_at_dispatch() {
+    let command = resolved(&["admin", "documents", "grant", "--from-file", "grants.tsv"]);
+    let error = refuse_disabled(&command, &profile(&[OWNER]))
+        .expect_err("the profile disables the command's owner");
+    assert!(matches!(
+        error,
+        CliRunError::CommandDisabled { path, owner }
+            if path == ["admin", "documents"] && owner.as_str() == OWNER
+    ));
 }
 
 #[test]

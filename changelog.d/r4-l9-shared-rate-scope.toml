@@ -1,0 +1,19 @@
+[root]
+section = "Breaking"
+area = "Routes"
+text = "A route may draw on a named shared rate scope (`RateLimit::shared(SharedRateScope::Documents)`): the kernel resolves one per-client throttle per scope, so a route set and a hand-mounted router, or two route sets, that name the scope spend one budget. A route that names only the same scope text through `RateLimit::new` keeps a throttle of its own. A scope belongs to the member holding its anchor base (`/api/v1/documents` for the documents scope): an install's route drawing on one is refused, a core member's route drawing on a scope whose anchor base it does not hold is refused (`SharedRateScopeForeign`) at admission and at the kernel re-check, and a gateway route drawing on one is refused."
+
+[[crate]]
+name = "systemprompt-extension"
+section = "Breaking"
+text = "`RateLimit` gains `shared_scope: Option<SharedRateScope>` (a full struct literal breaks) and `RateLimit::shared`. New `SharedRateScope`, `router::shared_scope_base`, `router::foreign_rate_scope` and `RouteSet::shares_rate_scope`; `RouteSet::selects_core_only` counts a shared rate scope."
+
+[[crate]]
+name = "systemprompt-api"
+section = "Breaking"
+text = "`RouterExt` gains `with_shared_rate_limit_reaching` (an implementation outside the crate breaks). `MountError::SharedRateScopeForeign`."
+
+[[crate]]
+name = "systemprompt"
+section = "Breaking"
+text = "`CompositionError::SharedRateScopeForeign`."

@@ -8,10 +8,15 @@ use systemprompt_models::modules::ApiPaths;
 use super::shape::BasePath;
 
 /// The gateway paths a gateway route may claim; an install holds none.
+///
+/// `OwnPrefixes` claims the built-in gateway prefixes the claiming member
+/// holds in the reservation table: each def lies under one of them and under
+/// none another member holds.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum GatewayPath {
     BridgeNotifications,
     BridgeSessions,
+    OwnPrefixes,
 }
 
 impl GatewayPath {
@@ -20,6 +25,7 @@ impl GatewayPath {
         match self {
             Self::BridgeNotifications => ApiPaths::BRIDGE_NOTIFICATIONS,
             Self::BridgeSessions => ApiPaths::BRIDGE_SESSIONS,
+            Self::OwnPrefixes => ApiPaths::GATEWAY_BASE,
         }
     }
 }

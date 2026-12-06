@@ -16,6 +16,7 @@ mod api_key_session;
 mod banned_ip;
 mod credential_inventory;
 mod device_cert;
+mod device_key;
 mod device_push;
 mod federated_identity;
 mod rate_limit_bucket;

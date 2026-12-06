@@ -5,23 +5,23 @@
 use std::time::Duration;
 
 use anyhow::{Context, Result};
+use axum::Router;
 use axum::body::Body;
 use axum::http::{Method, Request, StatusCode, header};
 use axum::response::Response;
-use axum::{Extension, Router};
 use http_body_util::BodyExt;
 use serde_json::{Value, json};
-use systemprompt_files_entry::http::documents::{DocumentsState, folders_router, router};
+use systemprompt_files_entry::http::documents::folders_routes;
 use systemprompt_test_fixtures::{AuthedFixture, seed_bridge_credential};
 use tower::ServiceExt;
 use uuid::Uuid;
 
 use super::common::{browser_page, read_json, request_context, setup_ctx};
+use super::served_set::served_set;
+use crate::served_set::ServedDocuments;
 
-fn app(base: Router, user: &AuthedFixture) -> Router {
-    browser_page(base).layer(Extension(
-        request_context(user.user_id.as_str()).with_browser_session(),
-    ))
+fn app(state: &ServedDocuments, user: &AuthedFixture) -> Router {
+    browser_page(state.documents(request_context(user.user_id.as_str()).with_browser_session()))
 }
 
 async fn send(app: Router, method: Method, uri: &str, body: Option<Value>) -> Result<Response> {
@@ -37,18 +37,18 @@ async fn send(app: Router, method: Method, uri: &str, body: Option<Value>) -> Re
 }
 
 async fn json_call(
-    state: &DocumentsState,
+    state: &ServedDocuments,
     user: &AuthedFixture,
     method: Method,
     uri: &str,
     body: Option<Value>,
 ) -> Result<(StatusCode, Value)> {
-    let response = send(app(router(state.clone()), user), method, uri, body).await?;
+    let response = send(app(state, user), method, uri, body).await?;
     let status = response.status();
     Ok((status, read_json(response).await?))
 }
 
-async fn create_html(state: &DocumentsState, owner: &AuthedFixture) -> Result<String> {
+async fn create_html(state: &ServedDocuments, owner: &AuthedFixture) -> Result<String> {
     let body = json!({
         "template_id": "blank-html",
         "name": format!("cap-{}.html", Uuid::new_v4().simple()),
@@ -141,9 +141,9 @@ async fn the_owner_reads_sets_and_clears_a_document_agent_cap() -> Result<()> {
 #[tokio::test]
 async fn the_owner_sets_a_folder_agent_cap() -> Result<()> {
     let (pool, ctx) = setup_ctx().await?;
-    let state = crate::common::documents_state(&ctx)?;
     let owner = seed_bridge_credential(&pool, "cap-folder").await?;
-    let folders = || app(folders_router(state.clone()), &owner);
+    let caller = request_context(owner.user_id.as_str()).with_browser_session();
+    let folders = || browser_page(served_set(&ctx, folders_routes(), caller.clone()));
     let name = format!("cap-folder-{}", Uuid::new_v4().simple());
     let created = send(folders(), Method::POST, "/", Some(json!({"name": name}))).await?;
     assert_eq!(created.status(), StatusCode::CREATED);
@@ -212,7 +212,7 @@ async fn the_live_channel_opens_ready_and_carries_awareness() -> Result<()> {
     assert!(published["expires_at"].is_string(), "{published}");
 
     let response = send(
-        app(router(state.clone()), &owner),
+        app(&state, &owner),
         Method::GET,
         &format!("/{id}/live"),
         None,
@@ -225,12 +225,12 @@ async fn the_live_channel_opens_ready_and_carries_awareness() -> Result<()> {
     assert!(seen.contains(&id), "{seen}");
 
     let uri = format!("/{id}/live?last_event_id=garbage");
-    let response = send(app(router(state.clone()), &owner), Method::GET, &uri, None).await?;
+    let response = send(app(&state, &owner), Method::GET, &uri, None).await?;
     assert_eq!(response.status(), StatusCode::OK);
     first_frames(response).await?;
 
     let response = send(
-        app(router(state.clone()), &stranger),
+        app(&state, &stranger),
         Method::GET,
         &format!("/{id}/live"),
         None,
@@ -273,12 +273,12 @@ async fn binary_collab_updates_need_a_session_in_the_query() -> Result<()> {
             .header(header::CONTENT_TYPE, "application/octet-stream")
             .body(Body::from(vec![0_u8, 1, 2, 3]))
     };
-    let response = app(router(state.clone()), &owner)
+    let response = app(&state, &owner)
         .oneshot(binary(format!("/{id}/collab/updates"))?)
         .await?;
     assert_eq!(response.status(), StatusCode::BAD_REQUEST);
 
-    let response = app(router(state.clone()), &owner)
+    let response = app(&state, &owner)
         .oneshot(binary(format!(
             "/{id}/collab/updates?session_id={session}"
         ))?)

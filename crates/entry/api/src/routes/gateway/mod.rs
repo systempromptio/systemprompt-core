@@ -1,9 +1,11 @@
 //! LLM gateway mount: the layering around the routes the `gateway-http` and
 //! `identity-http` members build.
 //!
-//! `gateway_mount_parts` calls the `gateway-http` member's
-//! [`GatewaySurface`](systemprompt_extension::router::GatewaySurface) with
-//! that member's route-scoped state and hands the server its parts: the
+//! `gateway_mount_parts` calls the
+//! [`GatewaySurface`](systemprompt_extension::router::GatewaySurface) with the
+//! route-scoped state of the member the reservation table names as holder of
+//! the gateway root prefix (`gateway-http` in the reference composition) and
+//! hands the server its parts: the
 //! inference and bridge traffic, the principal-bound routes (placed behind
 //! `registered::verified`, the kernel's gateway verifier), the public session
 //! mint, the bridge credential exchange `identity-http` builds, and every
@@ -30,12 +32,16 @@
 //! upstream fetch on the operator's token, and a small fixed per-address rate
 //! bounds what an anonymous address can spend.
 //!
-//! The bridge Drive routes are the `files-http` member's
-//! [`DriveSurface`](systemprompt_extension::router::DriveSurface), built
-//! with that member's route-scoped state: they hold the `DynDriveTokens` view
+//! The bridge Drive routes are the
+//! [`DriveSurface`](systemprompt_extension::router::DriveSurface) of the
+//! member the reservation table names as holder of the Drive prefixes
+//! (`files-http`), built with that member's route-scoped state: they hold the
+//! `DynDriveTokens` view
 //! the `documents` member confers on `files-http`, never the token
 //! authority, and do not depend on `gateway-http`'s standing. They are
-//! mounted when `files-http` is admitted and the document store is enabled.
+//! mounted when that member is admitted and the document store is enabled. A
+//! prefix no member holds, or whose holder is not admitted with core standing,
+//! mounts nothing.
 //!
 //! [`gateway_operations`] reads the `gateway` member's sealed
 //! [`GatewayOperations`](systemprompt_extension::router::GatewayOperations);
@@ -54,12 +60,11 @@ pub mod registered;
 use std::sync::Arc;
 
 use axum::Router;
-use systemprompt_extension::Admitted;
-use systemprompt_extension::reserved::CoreId;
 use systemprompt_extension::router::{
-    DynConsumerCatalog, DynDriveSurface, DynGatewayOperations, DynGatewaySurface,
-    FilesSurfaceError, GatewayRouteState, GatewaySurfaceError, GatewaySurfaceRoutes,
+    DynDriveSurface, DynGatewayOperations, DynGatewaySurface, FilesSurfaceError, GatewayRouteState,
+    GatewaySurfaceError, GatewaySurfaceRoutes,
 };
+use systemprompt_extension::{Admitted, StandingTag};
 use systemprompt_identifiers::ExtensionId;
 use systemprompt_models::auth::DynRequestAuthenticator;
 use systemprompt_provider_contracts::DependencyProvider;
@@ -68,32 +73,41 @@ use systemprompt_runtime::{AppContext, Kernel};
 use self::builtin::confined;
 use crate::services::middleware::{RoleGatewayGate, role_gateway_gate};
 
+const TRAFFIC_PREFIX: &str = "/";
+const DRIVE_PREFIX: &str = "/bridge/drive/manifest";
+
+fn core_holder(admitted: &Admitted, prefix: &str) -> Option<ExtensionId> {
+    admitted
+        .reservations()
+        .gateway_prefix_owner(prefix)
+        .map(ExtensionId::new)
+        .filter(|owner| admitted.built().standing_of(owner) == Some(StandingTag::Core))
+}
+
 fn surface_routes(
     admitted: &Admitted,
     kernel: &Kernel,
 ) -> Result<GatewaySurfaceRoutes, GatewaySurfaceError> {
-    let owner = ExtensionId::new(CoreId::GatewayHttp.id());
-    let (Some(standing), Some(surface)) = (
-        admitted.built().standing_of(&owner),
+    let (Some(owner), Some(surface)) = (
+        core_holder(admitted, TRAFFIC_PREFIX),
         kernel.state().find::<DynGatewaySurface>(),
     ) else {
         return Ok(GatewaySurfaceRoutes::default());
     };
     surface.build(GatewayRouteState {
-        resolved: kernel.route_scoped(&owner, standing, &[]),
+        resolved: kernel.route_scoped(&owner, StandingTag::Core, &[]),
     })
 }
 
 fn drive_routes(admitted: &Admitted, kernel: &Kernel) -> Result<Router, FilesSurfaceError> {
-    let owner = ExtensionId::new(CoreId::FilesHttp.id());
-    let (Some(standing), Some(surface)) = (
-        admitted.built().standing_of(&owner),
+    let (Some(owner), Some(surface)) = (
+        core_holder(admitted, DRIVE_PREFIX),
         kernel.state().find::<DynDriveSurface>(),
     ) else {
         return Ok(Router::new());
     };
     Ok(surface
-        .build(&kernel.route_scoped(&owner, standing, &[]))?
+        .build(&kernel.route_scoped(&owner, StandingTag::Core, &[]))?
         .unwrap_or_default())
 }
 
@@ -149,7 +163,6 @@ pub(crate) fn gateway_mount_parts(
         bridge_auth: confined(gated(bridge_auth)),
         bridge_release: confined(gated(routes.bridge_release)),
         public_sessions: gated(routes.public_sessions),
-        consumer_catalog: routes.consumer_catalog,
         registered,
     })
 }
@@ -166,7 +179,7 @@ pub fn gateway_router(
     let gateway = gateway_operations(kernel).ok_or_else(|| {
         anyhow::anyhow!("the gateway member is not admitted; no gateway route is built")
     })?;
-    let bridge_auth = crate::services::server::routes::identity_bridge_auth(ctx, admitted, kernel)?
+    let bridge_auth = crate::services::server::routes::identity_bridge_auth(admitted, kernel)?
         .unwrap_or_default();
     let parts = gateway_mount_parts(ctx, admitted, kernel, bridge_auth)?;
     let builtin = parts
@@ -185,7 +198,6 @@ pub(crate) struct GatewayMountParts {
     pub(crate) bridge_auth: Router,
     pub(crate) bridge_release: Router,
     pub(crate) public_sessions: Router,
-    pub(crate) consumer_catalog: Option<DynConsumerCatalog>,
     pub(crate) registered: Vec<registered::RegisteredGatewayRoutes>,
 }
 

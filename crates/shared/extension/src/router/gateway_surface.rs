@@ -31,7 +31,6 @@ use std::sync::Arc;
 use axum::Router;
 use systemprompt_traits::BoxedSource;
 
-use super::DynConsumerCatalog;
 use crate::brain::BrainModelClient;
 use crate::{MissingDependency, Resolved};
 
@@ -61,19 +60,15 @@ pub struct GatewayRouteState<'a> {
 /// scope of their own so an anonymous download never draws on inference
 /// traffic's budget. `public_sessions` is the API-key session mint the mount
 /// places under the public gateway base with its own rate scope.
-/// `consumer_catalog` is the bridge manifest's granted-skill resolution the
-/// `marketplace-http` consumer routes read; absent when no bridge route is
-/// built, and those routes are then not mounted. `key_purposes` reads the
-/// caller purpose an API key binds, for the gate the mount places over the
-/// whole gateway surface (a remote role's credential reaches only its own
-/// routes there).
+/// `key_purposes` reads the caller purpose an API key binds, for the gate the
+/// mount places over the whole gateway surface (a remote role's credential
+/// reaches only its own routes there).
 #[derive(Default)]
 pub struct GatewaySurfaceRoutes {
     pub traffic: Router,
     pub principal_bound: Router,
     pub bridge_release: Router,
     pub public_sessions: Router,
-    pub consumer_catalog: Option<DynConsumerCatalog>,
     pub key_purposes: Option<DynGatewayKeyPurposes>,
 }
 
@@ -90,7 +85,6 @@ pub type DynGatewayKeyPurposes = Arc<dyn GatewayKeyPurposes>;
 impl std::fmt::Debug for GatewaySurfaceRoutes {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("GatewaySurfaceRoutes")
-            .field("consumer_catalog", &self.consumer_catalog.is_some())
             .field("key_purposes", &self.key_purposes.is_some())
             .finish_non_exhaustive()
     }

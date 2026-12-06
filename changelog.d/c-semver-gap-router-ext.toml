@@ -1,0 +1,9 @@
+[root]
+section = "Breaking"
+area = "API"
+text = "`RouterExt` gains the required methods `with_rate_limit_reaching` and `with_auth_reaching`, each taking a `LayerReach`. Migrate an implementor of `RouterExt` by adding both."
+
+[[crate]]
+name = "systemprompt-api"
+section = "Breaking"
+text = "`services::middleware::RouterExt` gains the required methods `with_rate_limit_reaching` and `with_auth_reaching`. Migrate an implementor by adding both; `with_rate_limit` and `with_auth` call them with `LayerReach::Router`."

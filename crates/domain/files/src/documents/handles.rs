@@ -23,7 +23,8 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use systemprompt_extension::brain::{
-    SourceAccess, SourceAccessError, SourceContent, SourceContentError, SourceVerdict,
+    ProjectMembership, ProjectMembershipError, SourceAccess, SourceAccessError, SourceContent,
+    SourceContentError, SourceVerdict,
 };
 use systemprompt_extension::{
     LateCell, NotificationAudienceResolver, ResourceVisibility, Visibility, VisibilityError,
@@ -37,7 +38,7 @@ use systemprompt_models::{AlreadyBound, LateBound};
 use super::repository::DocumentRepositories;
 use super::{
     DocumentAccessService, DocumentService, DocumentSourceAccess, DocumentSourceContent,
-    DocumentVisibility,
+    DocumentVisibility, FolderProjectMembership,
 };
 use crate::issues::{ISSUE_SUBJECT, IssueService, IssueVisibility};
 
@@ -136,7 +137,9 @@ pub fn bound_service(
     Ok(bound(slot)?.service.clone())
 }
 
-const DOCUMENT_KINDS: &[&str] = &["document", "folder", "comment"];
+pub(crate) const DOCUMENT_KINDS: &[&str] = &["document", "folder", "comment"];
+
+pub(crate) const ISSUE_KINDS: &[&str] = &[ISSUE_SUBJECT];
 
 #[derive(Debug, Clone)]
 pub(crate) struct BoundDocumentVisibility(pub(crate) DocumentsHandlesSlot);
@@ -194,7 +197,7 @@ impl std::fmt::Debug for BoundIssueVisibility {
 #[async_trait]
 impl ResourceVisibility for BoundIssueVisibility {
     fn kinds(&self) -> &'static [&'static str] {
-        &[ISSUE_SUBJECT]
+        ISSUE_KINDS
     }
 
     async fn visible(
@@ -232,6 +235,30 @@ impl SourceAccess for BoundSourceAccess {
             Arc::clone(&handles.repositories),
         )
         .readable(subject, reader, actor)
+        .await
+    }
+}
+
+#[derive(Debug, Clone)]
+pub(crate) struct BoundProjectMembership(pub(crate) DocumentsHandlesSlot);
+
+#[async_trait]
+impl ProjectMembership for BoundProjectMembership {
+    async fn members(
+        &self,
+        project: &str,
+        readers: &[UserId],
+        actor: &RequestActor,
+    ) -> Result<Vec<bool>, ProjectMembershipError> {
+        let handles = bound(&self.0).map_err(|error| ProjectMembershipError::Other {
+            kind: "folder".to_owned(),
+            source: Box::new(error),
+        })?;
+        FolderProjectMembership::new(
+            Arc::clone(&handles.access),
+            Arc::clone(&handles.repositories),
+        )
+        .members(project, readers, actor)
         .await
     }
 }

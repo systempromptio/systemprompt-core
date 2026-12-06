@@ -5,9 +5,13 @@
 //!
 //! The first manifest key is offered for trust before anything is applied
 //! (`accept_key`); a manifest signed by another key stops the sync until
-//! `accept_changed_key`. Signing out revokes the device's push token,
-//! removes the sealed credential and returns the sign-in to its options; the
-//! composition then gives out no session.
+//! `accept_changed_key`. Signing out revokes the device's push token, revokes
+//! the person's UI session on the instance, removes the sealed credentials
+//! whatever the instance answered and returns the sign-in to its options; the
+//! composition then gives out no session. `SignedOut::person` says whether
+//! the instance acknowledged the person's sign-out (an acknowledgement, not
+//! proof of revocation), and `person_session` whether a person's UI session
+//! is held.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -17,8 +21,8 @@ mod state;
 
 pub use home::{Home, HomeListener, HomeSnapshot};
 pub use state::{
-    KeyTrust, SessionListener, SessionSnapshot, SessionUser, SignedOut, SyncFault, SyncState,
-    SyncStop,
+    KeyTrust, PersonEnded, PersonSessionState, SessionListener, SessionSnapshot, SessionUser,
+    SignedOut, SyncFault, SyncState, SyncStop,
 };
 
 use std::sync::Arc;
@@ -65,6 +69,11 @@ impl Session {
     #[must_use]
     pub fn appearance(&self) -> Appearance {
         self.state().appearance
+    }
+
+    #[must_use]
+    pub fn person_session(&self) -> PersonSessionState {
+        self.signed.person_state()
     }
 
     pub async fn watch(

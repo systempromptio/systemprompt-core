@@ -44,6 +44,7 @@ async fn layers() -> MountLayers {
     let config = fixture_config("postgres://localhost/root-fallback");
     let db = test_db_pool().await;
     MountLayers {
+        reservations: systemprompt_test_fixtures::reservations(),
         limits: RateLimitState::new(&config, Arc::new(UserRateLimitBucketRepository::new(&db))),
         public: PublicContextMiddleware::new(),
         user: UserOnlyContextMiddleware::new(NoContext),
@@ -53,6 +54,7 @@ async fn layers() -> MountLayers {
         bearer: None,
         guards: ProtectionGuards::default(),
         body_ceiling: systemprompt_manifest::profile::DEFAULT_MAX_ROUTE_BODY_BYTES,
+        ui_session: systemprompt_manifest::profile::UiSessionConfig::default(),
     }
 }
 

@@ -3,7 +3,7 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use systemprompt_models::net::OutboundUrlError;
+use systemprompt_models::net::{OutboundUrlError, is_loopback_url};
 
 use super::{AuthorizeParamError, SelfOrigins};
 
@@ -35,19 +35,15 @@ pub(super) fn validate_resource_uri(
     }
 
     let host = url.host_str().unwrap_or_default().to_ascii_lowercase();
-    let host_is_loopback_name = host == "localhost";
-    let last_label = host.rsplit('.').next();
-    let host_is_mdns_suffix = matches!(last_label, Some("local" | "internal"));
-    if host_is_loopback_name || host_is_mdns_suffix {
+    if is_loopback_url(&url) {
         return Err(AuthorizeParamError::Invalid(format!(
-            "Resource URI host '{host}' is an internal or private network address"
+            "Resource URI host '{host}' is an internal or private (loopback) network address"
         )));
     }
-    if let Some(url::Host::Ipv4(ip)) = url.host()
-        && ip.is_loopback()
-    {
+    let last_label = host.rsplit('.').next();
+    if matches!(last_label, Some("local" | "internal")) {
         return Err(AuthorizeParamError::Invalid(format!(
-            "Resource URI host '{ip}' is an internal or private (loopback) network address"
+            "Resource URI host '{host}' is an internal or private network address"
         )));
     }
     match systemprompt_models::net::validate_outbound_url(

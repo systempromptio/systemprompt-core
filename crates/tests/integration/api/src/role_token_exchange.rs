@@ -52,12 +52,14 @@ fn token_endpoint(ctx: &Arc<AppContext>) -> Router {
         ctx.user_provider().expect("users"),
         systemprompt_test_fixtures::test_oauth_signing(),
     );
-    public_router(
-        Arc::new(systemprompt_oauth_issuance::JwksCache::new()),
-        &identity_view(ctx),
-    )
-    .with_state(state)
-    .layer(axum::Extension(edge_view(ctx)))
+    public_router()
+        .with_state(
+            systemprompt_identity_entry::http::oauth::OAuthRouteState::new(
+                state,
+                identity_view(ctx),
+            ),
+        )
+        .layer(axum::Extension(edge_view(ctx)))
 }
 
 async fn owner(pool: &systemprompt_database::DbPool) -> Result<UserId> {

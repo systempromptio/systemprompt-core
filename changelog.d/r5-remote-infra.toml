@@ -1,0 +1,4 @@
+[root]
+section = "Changed"
+area = "Device"
+text = "The device protocol crate `systemprompt-remote` sits in the infrastructure layer (`crates/infra/remote`), out of the shared layer that every composition links; its name, API and facade path `systemprompt::devices::remote_protocol` are unchanged. lint-taxonomy admits a `device:remote` crate to the phone closure on any layer and still refuses each server crate it names."

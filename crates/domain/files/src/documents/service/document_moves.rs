@@ -15,11 +15,10 @@ use systemprompt_identifiers::{DocumentFolderId, DocumentId, TraceId};
 use systemprompt_models::auth::AuthenticatedUser;
 use systemprompt_models::documents::DocumentAction;
 
+use super::held_writes::Decision;
 use super::name_conflicts::name_taken;
 use super::support::{document_name, join_path};
 use super::{AgentCapTarget, DocumentService};
-use crate::documents::access::MoveTarget;
-use crate::documents::agents::AgentCap;
 use crate::documents::error::DocumentsError;
 use crate::documents::models::Document;
 use crate::documents::repository::PathMove;
@@ -72,7 +71,9 @@ impl DocumentService {
         (name, folder): (Option<&str>, Option<&DocumentFolderId>),
         trace: &TraceId,
     ) -> Result<Document, DocumentsError> {
-        let (current, pin) = self.move_authority(who, document, folder, trace).await?;
+        let (current, pin) = self
+            .move_decision(who, document, (folder, Decision::Audited), trace)
+            .await?;
         let name = name
             .map(|name| document_name(name, current.format))
             .transpose()?;
@@ -98,23 +99,5 @@ impl DocumentService {
                 .await?;
         }
         self.hinted_after(document, &who.id, before).await
-    }
-
-    async fn move_authority(
-        &self,
-        who: &AuthenticatedUser,
-        document: &DocumentId,
-        folder: Option<&DocumentFolderId>,
-        trace: &TraceId,
-    ) -> Result<(Document, Option<AgentCap>), DocumentsError> {
-        let current = self
-            .authorized_document(who, document, DocumentAction::Own, trace)
-            .await?;
-        self.authorize_create(who, folder, trace).await?;
-        let pin = self
-            .access
-            .check_move(who, MoveTarget::Document(&current), folder)
-            .await?;
-        Ok((current, pin))
     }
 }

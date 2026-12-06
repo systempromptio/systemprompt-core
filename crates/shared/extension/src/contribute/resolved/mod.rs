@@ -28,11 +28,13 @@
 //! ([`Resolved::__route_scoped`] names the set's owner and its admitted
 //! standing). No route set's state reads a host-sealed seed, whatever its
 //! owner's standing: a route set reads what its member built in a provide fn.
-//! A member value or a host seed recorded under a reserved conferral row
-//! (`reserved::SEALED_CONFERRALS`; a host seed's provider is the kernel) is
-//! the one exception: it is served to the state of the route set whose owner
-//! is that row's core holder, with core standing; the row is re-checked
-//! against the provider, the holder and the standing on every read.
+//! A member value or a host seed recorded under a sealed conferral row (a row
+//! of the composition's `reserved::Reservations` table, which the kernel
+//! inserts sealed; a host seed's provider is the kernel) is the one exception:
+//! it is served to the state of the route set whose owner is that row's core
+//! holder, with core standing; the row is re-checked against the table's
+//! provider and holder and the standing on every read, and a state without
+//! the table serves no conferred value.
 //!
 //! A kernel handle is not reachable through a public method. It is read only
 //! through [`Handed<K>`](super::handles::Handed)'s [`FromState`] impl, which
@@ -55,7 +57,7 @@ use systemprompt_traits::{BackgroundTasks, DatabaseHandle};
 use super::handles::{HandleId, KernelHandle};
 use super::member::{MemberResolved, MemberScope};
 use super::standing::StandingTag;
-use crate::reserved::{CoreId, conferral_admits};
+use crate::reserved::{KERNEL_OWNER, Reservations};
 
 use self::withhold::{install_withholds, provider_id};
 
@@ -237,9 +239,7 @@ impl Resolved<'_> {
                 provider != viewer.owner
                     && !self.conferred_on_viewer::<T>(provider.as_str(), viewer)
             },
-            Some(DependencyProvider::Host) => {
-                !self.conferred_on_viewer::<T>(CoreId::Kernel.id(), viewer)
-            },
+            Some(DependencyProvider::Host) => !self.conferred_on_viewer::<T>(KERNEL_OWNER, viewer),
             None => true,
         }
     }
@@ -249,10 +249,11 @@ impl Resolved<'_> {
         provider: &str,
         viewer: RouteViewer<'_>,
     ) -> bool {
+        let holder = viewer.owner.as_str();
         viewer.standing == StandingTag::Core
             && self.state.conferral_of::<T>().is_some_and(|conferred| {
-                &conferred.holder == viewer.owner
-                    && conferral_admits(conferred.row, provider, viewer.owner.as_str())
+                conferred.holder.as_str() == holder
+                    && Reservations::admits_in(self.state, conferred.row, provider, holder)
             })
     }
 

@@ -46,7 +46,7 @@ pub(super) fn authenticate_hook_track(
             enrollment.outbox_path(&root),
             crate::feedback::outbox::OutboxScope::from_enrollment(&enrollment),
         );
-        if let Err(error) = outbox.queue_session(host, session) {
+        if let Err(error) = outbox.queue_session(&host, session) {
             tracing::debug!(%error, "Hook native session awaits binding");
         }
     }

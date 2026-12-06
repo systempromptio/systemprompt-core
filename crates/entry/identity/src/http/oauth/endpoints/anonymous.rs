@@ -4,7 +4,7 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use axum::Json;
-use axum::extract::{Extension, State};
+use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use serde::{Deserialize, Serialize};
@@ -114,7 +114,7 @@ fn build_session_service(
 
 pub async fn generate_anonymous_token(
     State(state): State<OAuthState>,
-    Extension(config): Extension<Arc<IdentityConfigView>>,
+    State(config): State<Arc<IdentityConfigView>>,
     ClientIp(caller_ip): ClientIp,
     headers: HeaderMap,
     Json(req): Json<AnonymousTokenRequest>,

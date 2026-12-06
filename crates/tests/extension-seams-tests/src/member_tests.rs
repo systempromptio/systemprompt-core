@@ -15,15 +15,13 @@ use systemprompt::harness::extension::{
 };
 use systemprompt::harness::governance::{Governance, GovernanceExtension};
 use systemprompt::harness::members::core_members;
-use systemprompt_identifiers::ContextId;
-use systemprompt_identifiers::engine::{
-    DestinationKey, ExtensionId, RunExecutorKind, SettingsSectionId,
-};
+use systemprompt_identifiers::engine::{DestinationKey, RunExecutorKind, SettingsSectionId};
+use systemprompt_identifiers::{ContextId, ExtensionId};
 
 use crate::support::{MemorySettings, context, host};
 
 fn owner() -> ExtensionId {
-    ExtensionId::parse("fixture").expect("extension id")
+    ExtensionId::try_new("fixture").expect("extension id")
 }
 
 fn kind() -> RunExecutorKind {
@@ -103,7 +101,7 @@ struct TwinMember;
 
 impl SpExtension for TwinMember {
     fn metadata(&self) -> ExtensionMetadata {
-        ExtensionMetadata::new(ExtensionId::parse("fixture-twin").expect("id"), "twin")
+        ExtensionMetadata::new(ExtensionId::try_new("fixture-twin").expect("id"), "twin")
     }
 
     fn contribute(&self, c: &mut DeviceContributions<'_>) {
@@ -215,8 +213,9 @@ async fn an_executor_kind_two_members_contribute_is_refused() {
     let root = tempfile::tempdir().expect("root");
     let (ctx, _) = open(root.path());
     let cancel = CancellationToken::new();
-    let twin =
-        SpExtensionRegistration::of::<TwinMember>(ExtensionId::parse("fixture-twin").expect("id"));
+    let twin = SpExtensionRegistration::of::<TwinMember>(
+        ExtensionId::try_new("fixture-twin").expect("id"),
+    );
     assert!(matches!(
         assembled(&ctx, &[twin], core_seeds(&cancel).with(FixtureSeed)),
         Err(DeviceSlotError::Duplicate { .. })
@@ -236,7 +235,7 @@ fn admitted_ids(enabled: Option<&EnabledExtensions>) -> Vec<ExtensionId> {
 
 #[test]
 fn the_instance_enablement_admits_the_member_only_when_it_names_it() {
-    let other = EnabledExtensions::from_iter([ExtensionId::parse("drive").expect("id")]);
+    let other = EnabledExtensions::from_iter([ExtensionId::try_new("drive").expect("id")]);
     let fixture = EnabledExtensions::from_iter([owner()]);
     assert!(!admitted_ids(None).contains(&owner()));
     assert!(admitted_ids(None).contains(&GovernanceExtension::ID));

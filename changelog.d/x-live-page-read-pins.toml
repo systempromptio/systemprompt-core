@@ -1,0 +1,14 @@
+[root]
+section = "Breaking"
+area = "Documents"
+text = "A live-page call skips the per-call approval only when the operator lists the tool in the server's `reads` as `{tool, schema}` pinned to the digest of the input schema the server now lists, the server says `readOnlyHint: true` without `destructiveHint: true` (an unannotated tool is a write, per the MCP defaults), and the viewer is within the server's `reads_per_minute` on that document (absent: 0, every call a write); past the budget the call answers `approval_required`. The budget is counted on each node, so N nodes allow up to N × `reads_per_minute`. A `reads` entry the server's `tools` does not allow, or a tool named twice, refuses the policy file. A listed read whose pin is absent or stale runs as a write and logs the digest the server lists. The call audit records the input hash and the path (`read` or `approved`). Migrate `reads: [tool]` to `reads: [{tool, schema}]` and set `reads_per_minute`."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Breaking"
+text = "`McpToolHint::admits_read` holds only for `ReadOnly`. `LivePagesPolicy::lists_read` takes the listed schema digest; added `LivePagesPolicy::{names_read, reads_per_minute}`, `LivePagesPolicyError::{ReadNotAllowed, Duplicate}` and `documents::live_pages::schema_digest`."
+
+[[crate]]
+name = "systemprompt-documents"
+section = "Breaking"
+text = "`ListedTool` gains `schema: Option<String>`; `LivePages::reads` takes a `&ListedTool`; added `LivePages::take_read` and `CallPath`; `ToolCallAudit` gains `input_hash` and `path`, stored by migration 001 on `live_page_tool_calls`."

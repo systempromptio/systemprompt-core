@@ -37,7 +37,7 @@ struct StatsRow {
 }
 
 impl UserRepository {
-    pub async fn count_by_status(&self) -> Result<Vec<(String, i64)>> {
+    pub(crate) async fn count_by_status(&self) -> Result<Vec<(String, i64)>> {
         let deleted_status = UserStatus::Deleted.as_str();
         let rows = sqlx::query_as!(
             StatusCount,
@@ -59,7 +59,7 @@ impl UserRepository {
             .collect())
     }
 
-    pub async fn count_by_role(&self) -> Result<Vec<(String, i64)>> {
+    pub(crate) async fn count_by_role(&self) -> Result<Vec<(String, i64)>> {
         let deleted_status = UserStatus::Deleted.as_str();
         let rows = sqlx::query_as!(
             RoleCount,
@@ -81,7 +81,7 @@ impl UserRepository {
             .collect())
     }
 
-    pub async fn get_stats(&self) -> Result<UserStats> {
+    pub(crate) async fn get_stats(&self) -> Result<UserStats> {
         let deleted_status = UserStatus::Deleted.as_str();
         let row = sqlx::query_as!(
             StatsRow,

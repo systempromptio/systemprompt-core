@@ -1,11 +1,10 @@
 use std::collections::BTreeMap;
 
-use systemprompt_identifiers::{HostId, HostProductId};
+use systemprompt_identifiers::{ExtensionId, HostId, HostProductId};
 use systemprompt_models::bridge::host::{
     ConfigOwner, HookFamily, HostAppKind, HostCatalog, HostCatalogError, HostDescriptor, HostKind,
     HostProduct,
 };
-use systemprompt_models::bridge::ids::HostExtensionId;
 use systemprompt_models::bridge::manifest::{
     SignedManifest, manifest_min_bridge_version, min_bridge_version,
 };
@@ -25,6 +24,7 @@ fn fixture_host() -> HostDescriptor {
         config_owner: ConfigOwner::Host,
         min_bridge_version: Some(semver::Version::new(9, 1, 0)),
         hook_family: HookFamily::HostOwned,
+        skill_layout: systemprompt_models::bridge::host::SkillLayout::Claude,
     }
 }
 
@@ -158,11 +158,18 @@ fn a_host_owned_client_kind_round_trips_as_its_bare_id() {
 #[test]
 fn evaluator_clients_accept_their_hosts() {
     assert!(EvaluatorClient::Codex.accepts(&HostKind::CodexCli.id()));
-    assert!(EvaluatorClient::Harness.accepts(&host("harness")));
-    assert!(!EvaluatorClient::Harness.accepts(&host("fixture-host")));
+    let harness = EvaluatorClient::Host(host("harness"));
+    assert!(harness.accepts(&host("harness")));
+    assert!(!harness.accepts(&host("fixture-host")));
+    assert!(!harness.accepts(&HostKind::ClaudeCode.id()));
     assert_eq!(
         EvaluatorClient::try_from(ClientKind::Host(host("fixture-host"))).ok(),
-        None
+        Some(EvaluatorClient::Host(host("fixture-host")))
+    );
+    assert_eq!(EvaluatorClient::for_host(&host("internal")), None);
+    assert_eq!(
+        EvaluatorClient::for_host(&HostKind::OpenCodeCli.id()),
+        Some(EvaluatorClient::OpenCode)
     );
 }
 
@@ -256,8 +263,8 @@ fn host_extensions_map_a_host_id_to_its_extension_ids() {
     assert!(round.get("host_extensions").is_none());
 }
 
-fn extension(id: &str) -> HostExtensionId {
-    HostExtensionId::try_new(id).expect("kebab-case extension id")
+fn extension(id: &str) -> ExtensionId {
+    ExtensionId::try_new_slug(id).expect("kebab-case extension id")
 }
 
 #[test]
@@ -266,9 +273,9 @@ fn an_extension_id_is_kebab_case() {
         assert_eq!(extension(id).as_str(), id);
         assert_eq!(extension(id).to_string(), id);
     }
-    let longest = "a".repeat(HostExtensionId::MAX_CHARS);
-    assert!(HostExtensionId::try_new(longest.as_str()).is_ok());
-    let too_long = "a".repeat(HostExtensionId::MAX_CHARS + 1);
+    let longest = "a".repeat(ExtensionId::MAX_SLUG_LEN);
+    assert!(ExtensionId::try_new_slug(longest.as_str()).is_ok());
+    let too_long = "a".repeat(ExtensionId::MAX_SLUG_LEN + 1);
     for id in [
         "",
         "a-",
@@ -278,10 +285,13 @@ fn an_extension_id_is_kebab_case() {
         "9lives",
         "drive_sync",
         "drive sync",
+        "../x",
+        "a/b",
+        "a\u{7}b",
         too_long.as_str(),
     ] {
         assert!(
-            HostExtensionId::try_new(id).is_err(),
+            ExtensionId::try_new_slug(id).is_err(),
             "{id:?} is not kebab-case"
         );
     }
@@ -289,12 +299,63 @@ fn an_extension_id_is_kebab_case() {
 
 #[test]
 fn a_manifest_carrying_a_malformed_extension_id_does_not_deserialise() {
-    for id in ["a-", "a--b", "Drive", ""] {
+    for id in ["a-", "a--b", "Drive", "", "../x"] {
         let mut value: serde_json::Value =
             serde_json::from_str(&manifest_json(r#"["harness"]"#, "{}")).unwrap();
         value["host_extensions"] = serde_json::json!({"harness": [id]});
         let err = serde_json::from_value::<SignedManifest>(value)
             .expect_err("the reader validates what the loader validated");
         assert!(err.to_string().contains("kebab-case"), "{id:?}: {err}");
+    }
+}
+
+#[test]
+fn no_named_evaluator_client_is_reachable_as_a_host_owned_id() {
+    for named in EvaluatorClient::ALL {
+        for word in [named.wire_name().to_owned(), named.as_str().to_owned()] {
+            assert_eq!(
+                EvaluatorClient::parse(&word),
+                Some(named.clone()).filter(|c| c.as_str() == word),
+                "{word}"
+            );
+            assert_eq!(
+                EvaluatorClient::from_wire(&word),
+                Some(named.clone()).filter(|c| c.wire_name() == word),
+                "{word}"
+            );
+            if let Ok(id) = HostId::try_new(word.as_str()) {
+                assert_ne!(
+                    EvaluatorClient::for_host(&id),
+                    Some(EvaluatorClient::Host(id.clone())),
+                    "{word}"
+                );
+                assert!(
+                    HostKind::from_id(&id).is_some() || HostCatalog::is_reserved(&id),
+                    "{word} is refused as a host-owned declaration"
+                );
+            }
+        }
+    }
+    assert_eq!(EvaluatorClient::parse("open-code"), None);
+    assert!(HostCatalog::is_reserved(&host("open-code")));
+}
+
+#[test]
+fn a_host_owned_client_round_trips_through_its_wire_string() {
+    for id in ["harness", "fixture-host"] {
+        let client = EvaluatorClient::Host(host(id));
+        let wire = serde_json::to_string(&client).unwrap();
+        assert_eq!(wire, format!("\"{id}\""));
+        assert_eq!(
+            serde_json::from_str::<EvaluatorClient>(&wire).unwrap(),
+            client
+        );
+    }
+    for named in EvaluatorClient::ALL {
+        let wire = serde_json::to_string(&named).unwrap();
+        assert_eq!(
+            serde_json::from_str::<EvaluatorClient>(&wire).unwrap(),
+            named
+        );
     }
 }

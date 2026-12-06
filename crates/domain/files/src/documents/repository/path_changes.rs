@@ -11,7 +11,8 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use crate::documents::transient::retry_conflicts;
+use crate::documents::transient::DOCUMENT_CONFLICTS;
+use systemprompt_database::retry_conflicts;
 use systemprompt_identifiers::{DocumentFolderId, DocumentId, UserId};
 use systemprompt_traits::RepositoryError;
 
@@ -63,7 +64,7 @@ impl DocumentRepository {
         name: &str,
         paths: PathMove<'_>,
     ) -> RepoResult<bool> {
-        let updated = retry_conflicts(|| async move {
+        let updated = retry_conflicts(&DOCUMENT_CONFLICTS, || async move {
             sqlx::query_scalar!(
                 r#"WITH moved AS (
                    UPDATE documents SET name = $2, updated_at = now()
@@ -92,7 +93,10 @@ impl DocumentRepository {
         name: Option<&str>,
         paths: PathMove<'_>,
     ) -> RepoResult<bool> {
-        retry_conflicts(|| self.move_to_once(id, folder, name, paths)).await
+        retry_conflicts(&DOCUMENT_CONFLICTS, || {
+            self.move_to_once(id, folder, name, paths)
+        })
+        .await
     }
 
     async fn move_to_once(
@@ -161,7 +165,7 @@ impl DocumentRepository {
     }
 
     pub async fn trash(&self, id: &DocumentId, by: &UserId, from_path: &str) -> RepoResult<bool> {
-        let updated = retry_conflicts(|| async move {
+        let updated = retry_conflicts(&DOCUMENT_CONFLICTS, || async move {
             sqlx::query_scalar!(
                 r#"WITH trashed AS (
                    UPDATE documents SET deleted_at = now(), trashed_by = $2, updated_at = now()
@@ -183,7 +187,7 @@ impl DocumentRepository {
     }
 
     pub async fn restore(&self, id: &DocumentId, to_path: &str) -> RepoResult<bool> {
-        let updated = retry_conflicts(|| async move {
+        let updated = retry_conflicts(&DOCUMENT_CONFLICTS, || async move {
             sqlx::query_scalar!(
                 r#"WITH restored AS (
                    UPDATE documents SET deleted_at = NULL, trashed_by = NULL, updated_at = now()

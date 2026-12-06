@@ -47,3 +47,13 @@ text = "`ScheduledJob` carries `last_message`, the message the last successful r
 name = "systemprompt-events"
 section = "Added"
 text = "`OutboxConsumer::backlog` (`OutboxBacklog`): unprocessed rows and the oldest one's age per consumer."
+
+[[crate]]
+name = "systemprompt-ai"
+section = "Breaking"
+text = "`AiRequestToolCall` gains `tool_result_payload`. Migrate a struct literal by setting it."
+
+[[crate]]
+name = "systemprompt-scheduler"
+section = "Breaking"
+text = "`ScheduledJob` gains `last_message`. Migrate a struct literal by setting it."

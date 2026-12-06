@@ -7,7 +7,6 @@ use std::sync::Arc;
 use systemprompt_test_fixtures::AppContextSeeds as _;
 
 use base64::Engine;
-use systemprompt_extension::reserved::{ConferralRow, CoreId};
 use systemprompt_extension::{Resolved, StandingTag};
 use systemprompt_identifiers::{ExtensionId, PluginId, UserId};
 use systemprompt_runtime::AppContext;
@@ -27,7 +26,7 @@ async fn context() -> Arc<AppContext> {
 
 fn minter(ctx: &AppContext) -> DynPluginTokenMinter {
     let kernel = ctx.kernel().as_ref();
-    let owner = ExtensionId::new(CoreId::IdentityHttp.id());
+    let owner = ExtensionId::new("identity-http");
     Resolved::__member_command_owned(kernel, kernel.state(), &owner, StandingTag::Core)
         .get::<DynPluginTokenMinter>()
         .expect("an identity-http command reads the minter")
@@ -58,8 +57,8 @@ async fn the_minter_is_conferred_on_identity_http_and_withheld_from_every_other_
     let conferred = state
         .conferral_of::<DynPluginTokenMinter>()
         .expect("the minter is conferred");
-    assert_eq!(conferred.holder.as_str(), CoreId::IdentityHttp.id());
-    assert_eq!(conferred.row, ConferralRow::IdentityPluginTokens.name());
+    assert_eq!(conferred.holder.as_str(), "identity-http");
+    assert_eq!(conferred.row, "identity-plugin-tokens");
 
     let reads = |owner: &str, standing| {
         let owner = ExtensionId::new(owner);

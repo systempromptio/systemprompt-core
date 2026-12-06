@@ -1,0 +1,9 @@
+[root]
+section = "Breaking"
+area = "Routes"
+text = "The public document link path `/s` and everything below it is reserved to `files-http` in every build, so an installation can no longer admit a route under `/s`, whether or not documents are enabled. Migrate: move an install route under `/s` to the installation's own extension base."
+
+[[crate]]
+name = "systemprompt"
+section = "Breaking"
+text = "The reference composition reserves `/s` (`ApiPaths::PUBLIC_DOCUMENT_LINKS`, `Subtree`) to `files-http`."

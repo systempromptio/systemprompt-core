@@ -4,7 +4,8 @@
 //! readiness probes, and long-poll image generation, so every caller
 //! uses the same tuned timeouts, the [`BUFFERED_BODY_LIMIT_BYTES`] cap on a
 //! buffered proxy request body, plus [`validate_outbound_url`] — the
-//! single parse-time SSRF guard applied to every outbound destination.
+//! single parse-time SSRF guard applied to every outbound destination — and
+//! [`is_loopback_host`] / [`is_loopback_url`], the one loopback-host rule.
 //!
 //! Parse-time validation is a pre-filter, not the enforcement point: a
 //! hostname carries no address, so `systemprompt_client::guarded` installs a
@@ -17,13 +18,17 @@
 //! See <https://systemprompt.io> for licensing details.
 
 mod blocklist;
+mod loopback;
 mod outbound;
 mod proxy;
 
 pub use blocklist::is_blocked_ip;
+pub use loopback::{
+    is_canonical_loopback_host, is_canonical_loopback_url, is_loopback_host, is_loopback_url,
+};
 pub use outbound::{
-    LoopbackPolicy, OutboundUrlError, PinnedAddress, is_loopback_host, pin_resolved,
-    validate_outbound_url, validate_outbound_url_with_trust,
+    LoopbackPolicy, OutboundUrlError, PinnedAddress, pin_resolved, validate_outbound_url,
+    validate_outbound_url_with_trust,
 };
 pub use proxy::{ProxyEnvironment, proxy_host};
 

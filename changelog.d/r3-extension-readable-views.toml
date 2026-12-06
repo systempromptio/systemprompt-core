@@ -1,0 +1,9 @@
+[[crate]]
+name = "systemprompt-ai"
+section = "Added"
+text = "The `ai_request_facts` view: one row per gateway request with its scoping columns, `request_kind`, `actor_kind`, `offers_tools` and `thread_requests`, the read surface an extension's SQL builds on instead of `ai_requests` and `ai_request_payloads`."
+
+[[crate]]
+name = "systemprompt-mcp"
+section = "Added"
+text = "The `tool_execution_facts` view: every `tool_call_ledger` column plus `execution_context_id`, `execution_trace_id`, `payload_sha256` and `execution_input`, the read surface an extension's SQL builds on instead of `mcp_tool_executions` and `mcp_artifacts`. Both views' exact columns are published in `scripts/extension-readable-views.txt`."

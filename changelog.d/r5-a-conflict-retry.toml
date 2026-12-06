@@ -1,0 +1,14 @@
+[root]
+section = "Changed"
+area = "Database"
+text = "Conflict-retried transactions run through one helper: `retry_conflicts` re-runs a transaction aborted by a deadlock or serialization conflict under a caller's `ConflictRetry` for any error type implementing `SerializationConflict`, and `retry_transaction_conflicts` is that helper with the default policy. The documents domain keeps its five attempts, 25-400 ms jittered delay and error types."
+
+[[crate]]
+name = "systemprompt-database"
+section = "Added"
+text = "`ConflictRetry`, the `SerializationConflict` trait (implemented for `RepositoryError`) and `retry_conflicts(&ConflictRetry, transaction)`."
+
+[[crate]]
+name = "systemprompt-files"
+section = "Breaking"
+text = "`documents::transient::{retry_conflicts, TransientConflict}` are removed; `documents::transient::DOCUMENT_CONFLICTS` is the documents policy for `systemprompt_database::retry_conflicts`, and `DocumentsError` and `BlobStoreError` implement `SerializationConflict`. Migrate by calling `retry_conflicts(&DOCUMENT_CONFLICTS, ..)`."

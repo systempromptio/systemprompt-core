@@ -1,0 +1,9 @@
+[root]
+section = "Fixed"
+area = "Security"
+text = "A document notification (`document.shared`, `document.comment.mentioned`, `document.proposal.opened`) reaches a recipient only when the authz hook, asked in probe mode, allows that recipient to view the document, or for a folder share the folder, the same check a read applies; before, a recipient with a grant whose read the policy denied still received the document or folder name, the actor and the excerpt."
+
+[[crate]]
+name = "systemprompt-files"
+section = "Fixed"
+text = "`DocumentVisibility` checks each reader's document view through `DocumentAccessService::readable_levels_of` and each reader's folder view through `DocumentAccessService::readable_folder_levels_of`: the grant step, then the authz hook in probe mode (no audit row); a hook deny hides the reader, a failed lookup withholds the notice."

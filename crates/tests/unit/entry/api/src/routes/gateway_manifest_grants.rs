@@ -15,6 +15,7 @@ use axum::body::{Body, to_bytes};
 use axum::http::{HeaderMap, Request, StatusCode, header};
 use systemprompt_database::DbPool;
 use systemprompt_identifiers::{DeviceCertId, ManagedResourceId, UserId};
+use systemprompt_marketplace::managed::consumer::PlanHost;
 use systemprompt_marketplace::managed::{
     AssetDigest, AssetFile, ManagedRepository, NewResource, NewRevision, PublicationAction,
     PublicationRequest, ResourceKind, RevisionFiles, SnapshotProvenance, SourceSpec,
@@ -840,7 +841,10 @@ async fn private_consumer(label: &str) -> PrivateConsumer {
             &token,
             &resource,
             &publication.publication_id,
-            EvaluatorClient::Codex,
+            PlanHost {
+                client: EvaluatorClient::Codex,
+                catalog: &systemprompt_models::bridge::host::HostCatalog::bridge_hosts(),
+            },
         )
         .await
         .unwrap();
@@ -891,16 +895,7 @@ fn private_consumer_router(f: &PrivateConsumer) -> axum::Router {
 }
 
 fn consumer_router(ctx: &systemprompt_runtime::AppContext) -> axum::Router {
-    systemprompt_marketplace_entry::http::managed::consumer::router().with_state(
-        systemprompt_marketplace_entry::http::managed::ManagedConsumerState::new(
-            std::sync::Arc::clone(systemprompt_test_fixtures::fixture_managed_repository(ctx)),
-            ctx.services_state().view(),
-            std::sync::Arc::from(ctx.config().api_external_url.as_str()),
-            super::bridge_support::surface_routes(ctx)
-                .consumer_catalog
-                .expect("gateway-http builds the consumer catalog"),
-        ),
-    )
+    super::consumer_served::served_consumer(ctx)
 }
 async fn post_json(
     app: axum::Router,

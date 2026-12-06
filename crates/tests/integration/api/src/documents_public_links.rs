@@ -13,23 +13,24 @@ use axum::extract::connect_info::MockConnectInfo;
 use axum::http::{Method, StatusCode, header};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
-use systemprompt_api::routes::documents::files_host_handles;
 use systemprompt_files::{DocumentsConfig, ExternalSharingConfig};
-use systemprompt_files_entry::http::documents::{DocumentsState, public_link};
+use systemprompt_files_entry::http::documents::public_link;
 use systemprompt_models::documents::DocumentFormat;
 use systemprompt_runtime::AppContext;
 use systemprompt_test_fixtures::{
-    AuthedFixture, fixture_admitted, fixture_app_context_on_bootstrap, fixture_config,
-    init_documents_bootstrap, seed_bridge_credential, test_db_pool,
+    AuthedFixture, fixture_app_context_on_bootstrap, fixture_config, init_documents_bootstrap,
+    seed_bridge_credential, test_db_pool,
 };
 
+use super::common::request_context;
 use super::documents::{Reply, app, create_markdown, id_of, json_request, request, send};
+use crate::served_set::ServedDocuments;
 
 const PASSWORD: &str = "correct horse battery";
 
 pub(super) struct Instance {
     pub(super) ctx: Arc<AppContext>,
-    pub(super) state: DocumentsState,
+    pub(super) state: ServedDocuments,
     pub(super) public: Router,
 }
 
@@ -42,17 +43,13 @@ pub(super) async fn instance(sharing: ExternalSharingConfig) -> Result<Instance>
     let ctx = fixture_app_context_on_bootstrap(
         &bootstrap,
         fixture_config(&bootstrap.database_url),
-        fixture_admitted(),
+        crate::common::reference_admitted(&[])?,
     )
     .await?;
-    let public = public_link::router(
-        systemprompt_test_fixtures::documents_handles(&ctx)
-            .service
-            .clone()
-            .expect("the document store is enabled"),
-        files_host_handles(&ctx)
-            .expect("files host handles")
-            .client_ip,
+    let public = crate::served_set::served_set(
+        &ctx,
+        public_link::public_link_routes(),
+        request_context("public-link-visitor"),
     )
     .layer(MockConnectInfo(SocketAddr::from(([203, 0, 113, 7], 4000))));
     Ok(Instance {

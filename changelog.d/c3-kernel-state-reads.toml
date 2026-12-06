@@ -37,3 +37,8 @@ text = "The content catalog answers `ContentCatalogStats::has_content`; ingestio
 name = "systemprompt-mcp"
 section = "Added"
 text = "The mcp extension provides `Arc<dyn McpRegistryProvider>`."
+
+[[crate]]
+name = "systemprompt-traits"
+section = "Breaking"
+text = "`ContentCatalogStats` gains the required method `has_content(source_id, slug, locale)`. Migrate an implementor by adding it."

@@ -1,20 +1,25 @@
 //! The document store's HTTP handlers.
 //!
-//! They are contributed as the [`FilesSurface`] the API mount calls:
-//! `/api/v1/documents` (with the live-page broker under
-//! `/api/v1/documents/live-pages`),
-//! `/api/v1/document-folders`, `/api/v1/uploads`, the anonymous public-link
-//! open `/s/{token}` and `/api/v1/issues`; and as the
+//! They are contributed as the [`documents::documents_routes`] route set at
+//! `/api/v1/documents`, the [`uploads::uploads_routes`] route set at
+//! `/api/v1/uploads`, the [`issues::issues_routes`] route set at
+//! `/api/v1/issues`, the [`documents::public_link::public_link_routes`]
+//! route set at `/s` and the [`documents::folders_routes`] route set at
+//! `/api/v1/document-folders`; as the [`FilesSurface`] the API mount calls:
+//! the live-page broker under `/api/v1/documents/live-pages`, with the
+//! download gate it is reached through; and as the
 //! [`DriveSurface`](systemprompt_extension::router::DriveSurface)
 //! ([`drive::FilesDriveSurface`]) the bridge Drive feed the API mounts under
 //! the gateway.
 //!
 //! [`FilesHttpSurface::build`] reads the `files-http` route-scoped state: the
-//! open document store cell, the member's open [`FilesHttpSettings`], the
+//! open document store cell, the
 //! [`DocumentLinkTokens`](systemprompt_documents::tokens::DocumentLinkTokens)
-//! view conferred on `files-http` and the member's own
-//! [`FilesHttpRepositories`]. The layering (gates, rate limits, policies)
-//! stays the API's.
+//! view conferred on `files-http`, the conferred live-page broker and the
+//! member's own [`FilesHttpRepositories`]. The live-page layering (gates,
+//! rate limit, policies) stays the API's. The member also provides, sealed,
+//! the [`host::FilesHttpHost`]: the user provider and client-address resolver
+//! the surface and the route sets read.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -22,6 +27,7 @@
 pub mod documents;
 pub mod drive;
 mod error;
+pub mod host;
 pub mod issues;
 pub mod live_pages;
 pub mod uploads;
@@ -33,15 +39,14 @@ use systemprompt_documents::live_pages::{
     DynLivePageTools, LivePageRepository, LivePageStore, LivePageToolsUnavailable, LivePages,
 };
 use systemprompt_extension::router::{
-    DocumentRoutes, FilesRouteState, FilesRoutes, FilesSurface, FilesSurfaceError, TokenGatedRoutes,
+    FilesRouteState, FilesRoutes, FilesSurface, FilesSurfaceError, TokenGatedRoutes,
 };
+use systemprompt_extension::{MissingDependency, Resolved};
 use systemprompt_files::documents::{DocumentsHandles, DocumentsHandlesSlot, bound};
 use systemprompt_manifest::Config;
-use systemprompt_manifest::profile::UiSessionConfig;
 use systemprompt_users::UserRepository;
 
 use self::documents::DocumentsState;
-use self::issues::IssuesState;
 use self::live_pages::LivePagesState;
 
 /// The repositories the files routes read, built once in the member's
@@ -56,7 +61,6 @@ pub struct FilesHttpRepositories {
 /// application configuration by the member's provide.
 #[derive(Debug, Clone)]
 pub struct FilesHttpSettings {
-    pub ui_session: UiSessionConfig,
     pub api_external_url: Arc<str>,
 }
 
@@ -64,27 +68,22 @@ impl FilesHttpSettings {
     #[must_use]
     pub fn of(config: &Config) -> Self {
         Self {
-            ui_session: config.ui_session,
             api_external_url: Arc::from(config.api_external_url.as_str()),
         }
     }
 }
 
-/// The `files-http` member's [`FilesSurface`].
+/// The `files-http` member's [`FilesSurface`]: the live-page broker.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct FilesHttpSurface;
 
 impl FilesSurface for FilesHttpSurface {
     fn build(&self, state: FilesRouteState<'_>) -> Result<FilesRoutes, FilesSurfaceError> {
-        let issues = issues::router(IssuesState::build(&state)?);
-        let documents = match DocumentsState::build(&state)? {
-            Some(documents) => {
-                let live = live_pages_state(&state, &documents)?;
-                Some(document_routes(documents, live))
-            },
+        let live_pages = match DocumentsState::build(&state)? {
+            Some(documents) => live_pages_state(&state, &documents)?.map(live_page_routes),
             None => None,
         };
-        Ok(FilesRoutes { documents, issues })
+        Ok(FilesRoutes { live_pages })
     }
 }
 
@@ -111,30 +110,19 @@ fn live_pages_state(
     )))
 }
 
-fn document_routes(state: DocumentsState, live: Option<LivePagesState>) -> DocumentRoutes {
-    let download_gate = state.clone();
-    let upload_gate = state.clone();
-    let mut user_routes = documents::router(state.clone());
-    if let Some(live) = live {
-        user_routes = user_routes.nest(live_pages::LIVE_PAGES_PREFIX, live_pages::router(live));
+fn live_page_routes(live: LivePagesState) -> TokenGatedRoutes {
+    let download_gate = live.documents.clone();
+    TokenGatedRoutes {
+        user_routes: live_pages::router(live),
+        token_gate: Box::new(move |routes| documents::with_download_tokens(routes, download_gate)),
     }
-    DocumentRoutes {
-        documents: TokenGatedRoutes {
-            user_routes,
-            token_gate: Box::new(move |routes| {
-                documents::with_download_tokens(routes, download_gate)
-            }),
-        },
-        uploads: TokenGatedRoutes {
-            user_routes: uploads::router(state.clone()),
-            token_gate: Box::new(move |routes| uploads::with_upload_tokens(routes, upload_gate)),
-        },
-        public_link: documents::public_link::router(
-            Arc::clone(&state.service),
-            Arc::clone(&state.client_ip),
-        ),
-        folders: documents::folders_router(state),
-    }
+}
+
+pub(crate) fn handles_of(r: &Resolved<'_>) -> Result<Arc<DocumentsHandles>, MissingDependency> {
+    let slot = r.get::<DocumentsHandlesSlot>()?;
+    bound(&slot)
+        .map(Arc::clone)
+        .map_err(|_unbound| MissingDependency::of::<DocumentsHandlesSlot>())
 }
 
 pub(crate) fn files_handles(

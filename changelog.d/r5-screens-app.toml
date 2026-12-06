@@ -1,0 +1,4 @@
+[root]
+section = "Changed"
+area = "Device"
+text = "The screen models crate `systemprompt-screens` sits in the application layer (`crates/app/screens`), beside the harness that builds them, out of the shared layer; its name, API and facade path are unchanged. `systemprompt-harness -> systemprompt-screens` is a declared app peer edge."

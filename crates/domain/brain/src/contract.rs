@@ -16,11 +16,13 @@
 //! members provide as [`CoreSeam`]s: the document source reader `files`
 //! provides, after the contributed source readers; and the document source
 //! access `files` provides, as the one source access recall
-//! and the service judge a fact's source by. A default whose owner is not
-//! admitted is absent; with no source access the brain hides every sourced
-//! fact. Recall's audience resolvers are the kernel-built
-//! [`AudienceResolvers`] set every admitted member contributes to with
-//! `Contributions::audience_resolver` (the user-role resolver `users`
+//! and the service judge a fact's source by; and the folder-project
+//! membership `files` provides, which admits a folder a caller names as
+//! their project. A default whose owner is not admitted is absent; with no
+//! source access the brain hides every sourced fact, and with no membership
+//! no caller is a member of a folder project. Recall's audience resolvers are
+//! the kernel-built [`AudienceResolvers`] set every admitted member contributes
+//! to with `Contributions::audience_resolver` (the user-role resolver `users`
 //! provides last), the same set the notification pipeline reads; without it
 //! the build is refused, and a dimension no resolver handles is withheld.
 //! The capture pipeline takes the five capture seams
@@ -39,14 +41,16 @@
 use std::fmt;
 use std::sync::Arc;
 
-use systemprompt_extension::brain::{FactConsolidator, Reranker, SourceAccess};
+use systemprompt_extension::brain::{FactConsolidator, ProjectMembership, Reranker, SourceAccess};
 use systemprompt_extension::{
     AudienceResolvers, BrainAnalysis, EventFilter, FactExtractor, FactRetriever, FactValidator,
     Factory, ImportanceModel, InjectionPolicy, NotificationAudienceResolver, OutcomeSignal,
     Resolved, Slot, SlotEntry, SlotError, SlotOrder, SourceContent, build_factories,
 };
 use systemprompt_traits::CoreSeam;
-use systemprompt_traits::core_seam::{DocumentSourceAccess, DocumentSourceContent};
+use systemprompt_traits::core_seam::{
+    DocumentSourceAccess, DocumentSourceContent, FolderProjectMembership,
+};
 
 use crate::handle::BrainHandleSlot;
 use crate::pipeline::PipelineSeams;
@@ -166,6 +170,7 @@ pub struct BrainSeams {
     pub consolidators: Vec<Arc<dyn FactConsolidator>>,
     pub audiences: Vec<Arc<dyn NotificationAudienceResolver>>,
     pub source_access: Option<Arc<dyn SourceAccess>>,
+    pub project_membership: Option<Arc<dyn ProjectMembership>>,
 }
 
 impl BrainSeams {
@@ -197,6 +202,7 @@ impl fmt::Debug for BrainSeams {
             .field("consolidators", &self.consolidators.len())
             .field("audiences", &self.audiences.len())
             .field("source_access", &self.source_access.is_some())
+            .field("project_membership", &self.project_membership.is_some())
             .finish()
     }
 }
@@ -209,6 +215,9 @@ fn append_core_defaults(seams: &mut BrainSeams, r: &Resolved<'_>) -> Result<(), 
     seams.source_access = r
         .optional::<CoreSeam<dyn SourceAccess, DocumentSourceAccess>>()
         .map(|access| access.seam());
+    seams.project_membership = r
+        .optional::<CoreSeam<dyn ProjectMembership, FolderProjectMembership>>()
+        .map(|membership| membership.seam());
     Ok(())
 }
 

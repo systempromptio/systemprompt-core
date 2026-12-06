@@ -29,4 +29,4 @@ pub use hooks::{CallAugmenter, GovernorObserver, Review, ToolReviewer, add_heade
 pub use metadata::ExtensionMetadata;
 pub use resolve::{Resolved, admitted, resolve};
 pub use set::ExtensionSet;
-pub use systemprompt_identifiers::engine::ExtensionId;
+pub use systemprompt_identifiers::ExtensionId;

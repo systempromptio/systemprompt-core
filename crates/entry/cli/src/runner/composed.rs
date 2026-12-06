@@ -20,6 +20,7 @@ use super::{interrupt, run_with};
 use crate::kernel::{
     CommandOwner, CommandRegistry, RegistryError, ResolvedCommand, kernel_commands,
 };
+use crate::server_launch::DynServerLauncher;
 
 /// Admits the composition against a profile's disabled-member list.
 ///
@@ -51,11 +52,28 @@ pub enum CliRunError {
     Command(#[source] BoxedSource),
 }
 
+/// The collaborators a composition hands the CLI: cloud access and the
+/// server launcher, each absent when the binary links without it.
+#[derive(Clone, Default)]
+pub struct CliServices {
+    pub cloud: Option<DynCloudAccess>,
+    pub server: Option<DynServerLauncher>,
+}
+
+impl std::fmt::Debug for CliServices {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("CliServices")
+            .field("cloud", &self.cloud.is_some())
+            .field("server", &self.server.is_some())
+            .finish()
+    }
+}
+
 pub fn run_composed<A>(
     build: BuildIdentity,
     declared: &DeclaredCommands,
     secrets: SecretsSources,
-    cloud: Option<DynCloudAccess>,
+    services: CliServices,
     admit: A,
 ) -> Result<ExitCode, CliRunError>
 where
@@ -70,7 +88,7 @@ where
         build,
         registry,
         secrets,
-        cloud,
+        services,
         Box::new(admit),
     )));
     match interrupt::exit_code(outcome) {

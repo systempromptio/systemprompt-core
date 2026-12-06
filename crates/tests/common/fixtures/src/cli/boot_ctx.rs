@@ -117,4 +117,5 @@ pub fn identity(ctx: &CommandContext) -> MemberHost<'_> {
             .with_grant(KernelGrant::ConfigPlaneWriter(GrantedPlane::Identity)),
     )
     .owned_by(ExtensionId::new("identity-http"), StandingTag::Core)
+    .holding_identity_plane()
 }

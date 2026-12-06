@@ -12,8 +12,9 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use crate::documents::transient::retry_conflicts;
+use crate::documents::transient::DOCUMENT_CONFLICTS;
 use sqlx::{Postgres, Transaction};
+use systemprompt_database::retry_conflicts;
 use systemprompt_identifiers::{DocumentFolderId, UserId};
 
 use super::folder_locks::begin_tree_locked;
@@ -64,7 +65,7 @@ pub(super) async fn rename_in(
 
 impl DocumentFolderRepository {
     pub async fn rename(&self, id: &DocumentFolderId, name: &str) -> RepoResult<bool> {
-        retry_conflicts(|| self.rename_once(id, name)).await
+        retry_conflicts(&DOCUMENT_CONFLICTS, || self.rename_once(id, name)).await
     }
 
     async fn rename_once(&self, id: &DocumentFolderId, name: &str) -> RepoResult<bool> {
@@ -78,7 +79,7 @@ impl DocumentFolderRepository {
     }
 
     pub async fn move_to(&self, relocation: FolderRelocation<'_>) -> RepoResult<FolderMoveOutcome> {
-        retry_conflicts(|| self.move_to_once(relocation)).await
+        retry_conflicts(&DOCUMENT_CONFLICTS, || self.move_to_once(relocation)).await
     }
 
     async fn move_to_once(

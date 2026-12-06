@@ -23,15 +23,13 @@
 //!
 //! [`Slot::build`] runs with the resolution scoped to that owner's standing,
 //! and each entry's factories run scoped to the entry's own owner and
-//! standing (`build_factories`, `MemberResolved::within` over
-//! [`SlotEntry::scope`]), so an install's
+//! standing (`build_factories` over [`SlotEntry::scope`]), so an install's
 //! factory reads only what an install provide fn may read.
 //!
 //! The type-erased record ([`SlotRecord`]) is keyed by the slot's `TypeId`
-//! and carries a monomorphised build function, so the runtime can build every
-//! slot without naming any. It also names the `Arc<S::Built>` type it
-//! inserts, so admission can match a member's `requires` against the values
-//! slots build without running any member's code.
+//! and carries a monomorphised build function, so the runtime builds every
+//! slot without naming any; it names the `Arc<S::Built>` it inserts, and the
+//! composition reads a stored builder ([`SlotRecord::inspect`]) unbuilt.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -141,6 +139,11 @@ impl SlotRecord {
     #[must_use]
     pub const fn slot(&self) -> TypeId {
         self.slot
+    }
+
+    pub fn inspect<S: Slot, R>(&self, read: impl FnOnce(&S::Builder) -> R) -> Option<R> {
+        let builder = self.builder.lock().unwrap_or_else(PoisonError::into_inner);
+        builder.as_ref()?.downcast_ref::<S::Builder>().map(read)
     }
 
     #[must_use]

@@ -6,6 +6,7 @@
 use std::str::FromStr;
 
 use async_trait::async_trait;
+use chrono::Utc;
 use systemprompt_identifiers::{ApiKeyId, UserId};
 use systemprompt_traits::auth::{
     AuthProviderError, AuthResult, AuthUser, FederatedIdentityClaims, FederatedResolution,
@@ -15,6 +16,7 @@ use systemprompt_traits::auth::{
 use super::UserService;
 use crate::error::UserError;
 use crate::models::{User, UserRole};
+use crate::services::api_key_service::{extract_prefix, presents_device_key};
 
 impl From<User> for AuthUser {
     fn from(user: User) -> Self {
@@ -41,10 +43,27 @@ impl UserProvider for UserService {
     }
 
     async fn device_key_stands(&self, key: &ApiKeyId) -> AuthResult<bool> {
+        let issued_after = self.api_key_lifetime.issued_after(Utc::now());
         self.repository
-            .is_device_key_active(key)
+            .is_device_key_active(key, issued_after)
             .await
             .map_err(|e| AuthProviderError::Internal(e.into()))
+    }
+
+    async fn device_key_presented(&self, key: &ApiKeyId, presented: &str) -> AuthResult<bool> {
+        let Some(prefix) = extract_prefix(presented) else {
+            return Ok(false);
+        };
+        let record = self
+            .repository
+            .find_active_api_key_by_prefix(&prefix)
+            .await
+            .map_err(|e| AuthProviderError::Internal(e.into()))?;
+        let now = Utc::now();
+        Ok(record.is_some_and(|record| {
+            presents_device_key(&record, key, presented, now)
+                && self.api_key_lifetime.admits(record.created_at, now)
+        }))
     }
 
     async fn find_by_email(&self, email: &str) -> AuthResult<Option<AuthUser>> {

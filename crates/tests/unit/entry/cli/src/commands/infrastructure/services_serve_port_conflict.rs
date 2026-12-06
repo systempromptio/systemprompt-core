@@ -3,7 +3,9 @@
 //!
 //! The test process itself holds an ephemeral port and the profile names it,
 //! so the holder is real and never ours to signal: every path asserted here
-//! ends in the refusal, and none reaches the bind or the stop.
+//! ends in the refusal, and none reaches the bind or the stop. The context
+//! carries a launcher whose bind fails the test, since a foreground serve
+//! without one answers `NotLinked` before it reads the port.
 
 #![allow(clippy::all, clippy::pedantic, clippy::nursery, clippy::cargo)]
 
@@ -12,9 +14,11 @@ use std::sync::Arc;
 use futures::StreamExt;
 use systemprompt_cli::infrastructure::services::serve::{ServeOptions, execute_with_events};
 use systemprompt_cli::interactive::ScriptedPrompter;
-use systemprompt_cli::{CommandContext, EnvOverrides};
+use systemprompt_cli::{
+    BindRequest, BoundServer, CommandContext, DynServerLauncher, EnvOverrides, ServerLauncher,
+};
 use systemprompt_config::LoadedProfile;
-use systemprompt_extension::cli::CliConfig;
+use systemprompt_extension::cli::{BoxFuture, CliConfig, CommandError};
 use systemprompt_test_fixtures::{ReservedPort, ensure_test_bootstrap};
 use systemprompt_traits::StartupEvent;
 
@@ -44,6 +48,17 @@ fn held_port() -> Held {
     }
 }
 
+struct NeverBound;
+
+impl ServerLauncher for NeverBound {
+    fn bind(
+        &self,
+        _request: BindRequest,
+    ) -> BoxFuture<'_, Result<Box<dyn BoundServer>, CommandError>> {
+        panic!("a refused port holder never reaches the bind")
+    }
+}
+
 fn ctx(held: &Held, interactive: bool) -> CommandContext {
     let bootstrap = ensure_test_bootstrap();
     CommandContext::new(
@@ -52,6 +67,7 @@ fn ctx(held: &Held, interactive: bool) -> CommandContext {
     )
     .with_boot(Some(bootstrap.boot.clone()))
     .with_profile(Some(Arc::clone(&held.profile)))
+    .with_server_launcher(Some(Arc::new(NeverBound) as DynServerLauncher))
 }
 
 const OPTIONS: ServeOptions = ServeOptions {

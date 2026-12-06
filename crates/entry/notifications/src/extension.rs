@@ -63,16 +63,13 @@ mod routes {
     use systemprompt_extension::router::GatewayRouteDecl;
     use systemprompt_notifications::NotificationsServiceSlot;
 
-    use crate::http::{BRIDGE_LIMITS, admin_routes, bridge_routes, user_routes};
+    use crate::http::{admin_routes, bridge_routes, user_routes};
 
     pub(super) fn contribute(c: &mut Contributions<'_>) {
         c.requires::<Arc<NotificationsServiceSlot>>()
             .requires::<Arc<systemprompt_users::DevicePushService>>()
             .routes(user_routes())
             .routes(admin_routes())
-            .gateway_route(GatewayRouteDecl {
-                limits: BRIDGE_LIMITS,
-                router: bridge_routes(),
-            });
+            .gateway_route(GatewayRouteDecl::new(bridge_routes()));
     }
 }

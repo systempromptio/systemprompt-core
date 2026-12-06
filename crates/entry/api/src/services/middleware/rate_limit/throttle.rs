@@ -5,13 +5,14 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use axum::extract::{Request, State};
 use axum::http::StatusCode;
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
+use systemprompt_extension::SharedRateScope;
 use systemprompt_extension::router::ChargeRefused;
 use systemprompt_traits::OwnedTask;
 
@@ -49,6 +50,28 @@ impl Throttle {
             keying,
             _sweeper: sweeper,
         })
+    }
+}
+
+#[derive(Debug, Default)]
+pub(super) struct SharedThrottles {
+    built: Mutex<Vec<(SharedRateScope, Arc<Throttle>)>>,
+}
+
+impl SharedThrottles {
+    pub(super) fn resolve(
+        &self,
+        scope: SharedRateScope,
+        build: impl FnOnce() -> Arc<Throttle>,
+    ) -> Arc<Throttle> {
+        let mut cache = self.built.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some((_, throttle)) = cache.iter().find(|(held, _)| *held == scope) {
+            return Arc::clone(throttle);
+        }
+        let throttle = build();
+        cache.push((scope, Arc::clone(&throttle)));
+        drop(cache);
+        throttle
     }
 }
 

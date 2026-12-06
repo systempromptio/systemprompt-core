@@ -11,7 +11,8 @@
 //! pins and a stable install id (what its device fingerprint is made from) in
 //! the per-user data directory, or in the directory the caller names.
 //!
-//! On Android the credential is sealed under the Keystore key and kept as an
+//! On Android each credential (the PAT, and the person's UI-session refresh
+//! token beside it) is sealed under the Keystore key and kept as an
 //! owner-only file in the container's no-backup directory. On iOS it is an
 //! item of the app's Keychain kept on this device only, and the install id
 //! the device fingerprint is made from is another (`platform::ios`). A host
@@ -21,103 +22,76 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-mod pins {
-    use std::path::{Path, PathBuf};
-
-    use systemprompt_device::client::ManifestKey;
-    use systemprompt_device::secure::{ensure_private_dir, read_optional, write_private};
-    use systemprompt_harness::client::sign_in::{KeyPins, PinError};
-
-    const EXTENSION: &str = "pin";
-
-    #[derive(Debug)]
-    pub(crate) struct FilePins {
-        directory: PathBuf,
-    }
-
-    impl FilePins {
-        pub(crate) const fn new(directory: PathBuf) -> Self {
-            Self { directory }
-        }
-
-        fn file(&self, instance: &str) -> PathBuf {
-            let mut name = String::with_capacity(instance.len() * 2 + 4);
-            for byte in instance.as_bytes() {
-                name.push_str(&format!("{byte:02x}"));
-            }
-            self.directory
-                .join(Path::new(&name).with_extension(EXTENSION))
-        }
-    }
-
-    impl KeyPins for FilePins {
-        fn pinned(&self, instance: &str) -> Result<Option<ManifestKey>, PinError> {
-            let Some(kept) = read_optional(&self.file(instance)).map_err(|error| {
-                tracing::warn!(%error, "a pinned manifest key could not be read");
-                PinError::Unreadable
-            })?
-            else {
-                return Ok(None);
-            };
-            let text = std::str::from_utf8(&kept).map_err(|_not_text| PinError::Unreadable)?;
-            ManifestKey::from_base64(text.trim())
-                .map(Some)
-                .map_err(|_not_a_key| PinError::Unreadable)
-        }
-
-        fn pin(&self, instance: &str, key: &ManifestKey) -> Result<(), PinError> {
-            ensure_private_dir(&self.directory)
-                .and_then(|()| write_private(&self.file(instance), key.to_base64().as_bytes()))
-                .map_err(|error| {
-                    tracing::warn!(%error, "a manifest key could not be pinned");
-                    PinError::Write
-                })
-        }
-    }
-}
-
 #[cfg(target_os = "android")]
 mod android {
     use std::path::{Path, PathBuf};
     use std::sync::Arc;
 
     use systemprompt_device::platform::android::SealedFileStore;
-    use systemprompt_device::protocol::Pat;
     use systemprompt_device::protocol::names::phone_fingerprint;
+    use systemprompt_device::protocol::{Pat, RefreshToken};
     use systemprompt_device::secure::SecureError;
     use systemprompt_harness::client::sign_in::{CredentialVault, KeyPins, VaultError};
 
-    use super::pins::FilePins;
+    use crate::app::pins::FilePins;
     use crate::platform::DeviceSlice;
 
     const PINS: &str = "key-pins";
 
     const SERVICE: &str = "systemprompt-mobile-session";
+    const PERSON_SERVICE: &str = "systemprompt-mobile-person";
 
     #[derive(Debug)]
     struct FileVault {
         store: SealedFileStore,
     }
 
-    impl CredentialVault for FileVault {
-        fn keep(&self, instance: &str, pat: &Pat) -> Result<(), VaultError> {
+    impl FileVault {
+        fn put(&self, service: &str, instance: &str, text: &str) -> Result<(), VaultError> {
             self.store
-                .store(SERVICE, instance, pat.expose().as_bytes())
+                .store(service, instance, text.as_bytes())
                 .map_err(written)
         }
 
-        fn open(&self, instance: &str) -> Result<Option<Pat>, VaultError> {
-            let Some(plain) = self.store.load(SERVICE, instance).map_err(opened)? else {
+        fn get<T>(
+            &self,
+            service: &str,
+            instance: &str,
+            read: impl FnOnce(&str) -> Option<T>,
+        ) -> Result<Option<T>, VaultError> {
+            let Some(plain) = self.store.load(service, instance).map_err(opened)? else {
                 return Ok(None);
             };
             let text = std::str::from_utf8(&plain).map_err(|_not_text| VaultError::Unreadable)?;
-            Pat::new(text)
-                .map(Some)
-                .map_err(|_not_a_pat| VaultError::Unreadable)
+            read(text).map(Some).ok_or(VaultError::Unreadable)
+        }
+    }
+
+    impl CredentialVault for FileVault {
+        fn keep(&self, instance: &str, pat: &Pat) -> Result<(), VaultError> {
+            self.put(SERVICE, instance, pat.expose())
+        }
+
+        fn open(&self, instance: &str) -> Result<Option<Pat>, VaultError> {
+            self.get(SERVICE, instance, |text| Pat::new(text).ok())
         }
 
         fn forget(&self, instance: &str) -> Result<(), VaultError> {
             self.store.delete(SERVICE, instance).map_err(written)
+        }
+
+        fn keep_person(&self, instance: &str, refresh: &RefreshToken) -> Result<(), VaultError> {
+            self.put(PERSON_SERVICE, instance, refresh.expose())
+        }
+
+        fn open_person(&self, instance: &str) -> Result<Option<RefreshToken>, VaultError> {
+            self.get(PERSON_SERVICE, instance, |text| {
+                RefreshToken::new(text).ok()
+            })
+        }
+
+        fn forget_person(&self, instance: &str) -> Result<(), VaultError> {
+            self.store.delete(PERSON_SERVICE, instance).map_err(written)
         }
     }
 
@@ -176,7 +150,7 @@ mod ios {
     use systemprompt_device::protocol::names::phone_fingerprint;
     use systemprompt_harness::client::sign_in::{CredentialVault, KeyPins};
 
-    use super::pins::FilePins;
+    use crate::app::pins::FilePins;
     use crate::platform::DeviceSlice;
 
     const PINS: &str = "key-pins";
@@ -222,7 +196,7 @@ mod host {
         CredentialVault, KeyPins, MemoryPins, MemoryStore, SealedVault,
     };
 
-    use super::pins::FilePins;
+    use crate::app::pins::FilePins;
     use crate::platform::DeviceSlice;
 
     const INSTALL_ID: &str = "install-id";

@@ -48,9 +48,13 @@ pub(crate) fn user_retention(r: &Resolved<'_>) -> Result<DynUserRetention, Provi
 
 pub(crate) fn user_provider(r: &Resolved<'_>) -> Result<DynUserProvider, ProvideError> {
     let db = r.get::<DbPool>()?;
+    let config = r.get::<Arc<Config>>()?;
     Ok(Arc::new(
         UserService::new(Arc::new(UserRepository::new(&db)))
-            .with_owner_reassignments(r.get::<Arc<AdmittedOwnerReassignments>>()?),
+            .with_owner_reassignments(r.get::<Arc<AdmittedOwnerReassignments>>()?)
+            .with_api_key_lifetime(ApiKeyLifetime::from_max_days(
+                config.api_key_max_lifetime_days,
+            )),
     ))
 }
 

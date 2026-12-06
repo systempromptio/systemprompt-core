@@ -84,11 +84,22 @@ pub struct Features {
     pub disabled: Vec<PhoneFeatureId>,
 }
 
+/// What became of the person's UI session when the session ended: none was
+/// held, the instance acknowledged the sign-out (no proof of revocation), or
+/// it was only wiped here.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PersonEnded {
+    NotHeld,
+    Acknowledged,
+    LocalOnly,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SignedOut {
     pub reason: SignOutReason,
     pub credential_removed: bool,
     pub push_token_revoked: bool,
+    pub person: PersonEnded,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

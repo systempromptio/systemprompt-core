@@ -176,6 +176,7 @@ fn the_provider_requirement_follows_the_ai_members_admission() {
 
     let composition = |id: &'static str| {
         Admitted::__from_facade(AdmittedParts {
+            reservations: systemprompt_test_fixtures::reservations(),
             withheld: Vec::new(),
             members: vec![AdmittedMember {
                 secret_grants: Vec::new(),

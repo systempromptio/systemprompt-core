@@ -27,3 +27,13 @@ text = "`ContextRepository::list_records` (`ContextRecord`, with the session a c
 name = "systemprompt-mcp"
 section = "Added"
 text = "`McpArtifactRepository::find_visible` reads an artifact by id for an optional owner, and `ToolUsageRepository::list_by_ai_call_ids` reads executions by the tool calls that requested them."
+
+[[crate]]
+name = "systemprompt-ai"
+section = "Breaking"
+text = "`PreparedPayload` gains `request_body_sha256`, `request_bytes`, `request_truncated` and `offered_tools`, and `GatewayPolicyRow` gains `updated_at`. Migrate a struct literal by setting the new fields."
+
+[[crate]]
+name = "systemprompt-users"
+section = "Breaking"
+text = "`UserSession` gains `expires_at`, `revoked_at`, `session_source` and `request_count`. Migrate a struct literal by setting them."

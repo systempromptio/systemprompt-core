@@ -33,7 +33,7 @@ A member implements `Extension`: `metadata()` and one `contribute(&mut Contribut
 | `migration` | `Migration` value type for versioned extension migrations. |
 | `projection`, `retention` | Projection drains and retention declarations. |
 | `purge` | `UserPurgeTable`, `PurgePredicate` and `OrphanSweep` contributions, and their owned `PurgeDeclaration` form. |
-| `reserved` | `RESERVED_PATHS`, `BUILTIN_GATEWAY_PREFIXES`, `RESERVED_CLI_PATHS`, `PRIVILEGED_SHAPES`, `CoreId`. |
+| `reserved` | The reservation mechanism and the kernel's own rows (`KERNEL_PATHS`, `KERNEL_SHAPES`, `KERNEL_CLI_PATHS`, `BUILTIN_GATEWAY_PREFIXES`, `KERNEL_OWNER`), the conferral vocabulary (`ConferralName`, `SealedConferral`, `INSTALL_CONFERRALS`) and the sealed `Reservations` table the composition hands the kernel. |
 | `router` | Route bases, specs and shapes; with the `router` feature, `RouteSet` and the HTTP helpers capability handlers use. |
 | `seed` | `Seed`: idempotent post-migration data fixtures applied on every boot, outside migration tracking. |
 | `traits` (private, re-exported) | The `Extension` trait. |

@@ -23,3 +23,8 @@ text = "The document purge declarations use `PurgePredicate`, and the member dec
 name = "systemprompt-scheduler"
 section = "Fixed"
 text = "The archived-user retention pass purges through the admitted purge plan."
+
+[[crate]]
+name = "systemprompt-extension"
+section = "Breaking"
+text = "`LoaderError` gains `PurgeAdmission`, wrapping the `PurgeAdmissionError` that schema install returns for a refused purge declaration. Migrate an exhaustive `match` by adding the arm."

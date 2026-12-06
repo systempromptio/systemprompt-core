@@ -5,12 +5,13 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use systemprompt_extension::cli::{CommandClaim, KernelGrant};
-use systemprompt_extension::reserved::CoreId;
 
 use super::registry::CommandOwner;
 
 #[derive(Debug, thiserror::Error)]
 pub enum RegistryError {
+    #[error("the handed-over reservation table is refused")]
+    Reservations(#[from] systemprompt_extension::reserved::ReservationError),
     #[error("CLI command `{path}` is contributed by both `{first}` and `{second}`")]
     Duplicate {
         path: String,
@@ -36,13 +37,11 @@ pub enum RegistryError {
         claimant: CommandOwner,
         parent: CommandOwner,
     },
-    #[error(
-        "CLI command `{path}` is reserved for `{owner:?}` and cannot be claimed by `{claimant}`"
-    )]
+    #[error("CLI command `{path}` is reserved for `{owner}` and cannot be claimed by `{claimant}`")]
     ReservedPath {
         path: String,
         claimant: CommandOwner,
-        owner: CoreId,
+        owner: &'static str,
     },
     #[error(
         "CLI command `{path}` contributed by `{claimant}` requests `{grant}`, which the kernel \

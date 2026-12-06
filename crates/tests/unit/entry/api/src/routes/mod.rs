@@ -12,6 +12,8 @@ mod admin_services_refresh;
 mod bridge_profile_models;
 #[cfg(test)]
 mod bridge_support;
+#[cfg(test)]
+mod consumer_served;
 mod gateway_access_log_polling;
 mod gateway_auth_provision_client;
 mod gateway_auth_provision_success;
@@ -46,6 +48,7 @@ mod gateway_messages_signatures;
 mod gateway_otel_convert;
 mod gateway_otel_ingest;
 mod gateway_otel_json;
+mod gateway_prefix_holder_standing;
 mod gateway_scope_header_only;
 mod gateway_upstream_credential_refusal;
 mod gateway_upstream_status_mapping;

@@ -135,7 +135,7 @@ Forward logs off-host by one of:
 
 ## 5. Ingest and export OpenTelemetry (OTLP)
 
-The gateway exposes an OTLP ingest endpoint at `POST /otel` (and `POST /otel/{*rest}`) that decodes OTLP trace, log, and metric envelopes and persists spans and logs as rows in the `logs` table (`crates/entry/api/src/routes/gateway/otel/`). It accepts protobuf envelopes up to 4 MiB and auto-detects the envelope type. Review the gateway route authentication and restrict telemetry ingress to intended clients. The bridge enforces its local proxy origin before forwarding; that control does not restrict direct network access to the API.
+The gateway exposes an OTLP ingest endpoint at `POST /otel` (and `POST /otel/{*rest}`) that decodes OTLP trace, log, and metric envelopes and persists spans and logs as rows in the `logs` table (`crates/entry/gateway/src/http/otel/`). It accepts protobuf envelopes up to 4 MiB and auto-detects the envelope type. Review the gateway route authentication and restrict telemetry ingress to intended clients. The bridge enforces its local proxy origin before forwarding; that control does not restrict direct network access to the API.
 
 ### Export to a collector
 
@@ -159,7 +159,7 @@ One limit to account for when planning telemetry: **OTLP-ingested metrics are no
 
 ## 6. Account for SSE delivery semantics
 
-Cross-replica event delivery is durable: routed events are written to an `event_outbox` table and announced via Postgres `NOTIFY`, and peer replicas re-inject them locally (`crates/infra/events/src/services/repository.rs`). The final hop to a connected SSE client is best-effort: delivery uses a non-blocking send on a bounded per-connection channel, and on a full or closed channel the event is dropped and the connection evicted (`crates/infra/events/src/services/broadcaster.rs:136-154`). There is no per-connection replay-from-offset.
+Cross-replica event delivery is durable: routed events are written to an `event_outbox` table and announced via Postgres `NOTIFY`, and peer replicas re-inject them locally (`crates/infra/events/src/services/repository/`). The final hop to a connected SSE client is best-effort: delivery uses a non-blocking send on a bounded per-connection channel, and on a full or closed channel the event is dropped and the connection evicted (`crates/infra/events/src/services/broadcaster.rs:136-154`). There is no per-connection replay-from-offset.
 
 A slow or briefly disconnected SSE client silently misses events. SSE alone is not an at-least-once channel. Where a client must not miss state, have it re-fetch canonical state on reconnect rather than relying on the stream for catch-up.
 
@@ -192,7 +192,7 @@ Migrations follow the expand/contract contract (see [deploy-production.md](deplo
 
 ### Provider / gateway errors (502 / 429)
 
-Gateway requests to `/v1/messages` map upstream failures as follows (`crates/entry/api/src/routes/gateway/messages/dispatch/`):
+Gateway requests to `/v1/messages` map upstream failures as follows (`crates/entry/gateway/src/http/messages/dispatch/`):
 
 | Symptom | Cause | Action |
 |---------|-------|--------|
@@ -203,7 +203,7 @@ Gateway requests to `/v1/messages` map upstream failures as follows (`crates/ent
 | `502 Bad Gateway` | The upstream provider returned a non-2xx or the connection failed | Inspect the gateway access log for the upstream status and body; verify `api_key_secret` and `endpoint`. |
 | `503 Profile not ready` / API key secret not configured | The named `api_key_secret` is missing from the secrets document | Add the secret and restart the affected process. |
 
-Every gateway request is access-logged with method, path, status, and elapsed time to both stdout and the `logs` table (`crates/entry/api/src/routes/gateway/mod.rs:29-85`), keyed by an `x-systemprompt-request-id` response header for correlation.
+Every gateway request is access-logged with method, path, status, and elapsed time to both stdout and the `logs` table (`crates/app/gateway/src/audit/access_log.rs`), keyed by an `x-systemprompt-request-id` response header for correlation.
 
 ## 8. Upgrade and roll back
 

@@ -10,9 +10,7 @@ members = [
     "crates/shared/identifiers",
     "crates/shared/extension",
     "crates/shared/template-provider",
-    "crates/shared/screens",
     "crates/shared/remote-wire",
-    "crates/shared/remote",
     # Infrastructure layer
     "crates/infra/database",
     "crates/infra/logging",
@@ -25,6 +23,7 @@ members = [
     "crates/infra/loader",
     "crates/infra/device",
     "crates/infra/update",
+    "crates/infra/remote",
     # Domain layer
     "crates/domain/users",
     "crates/domain/oauth",
@@ -55,6 +54,7 @@ members = [
     "crates/app/routines",
     "crates/app/issues",
     "crates/app/harness",
+    "crates/app/screens",
     "crates/app/mobile",
     # Entry layer
     "crates/entry/api",
@@ -272,6 +272,13 @@ tempfile = "3.27"
 walkdir = "2.5"
 umya-spreadsheet = { version = "=4.0.0-beta.1", default-features = false }
 loro = { version = "=1.17.1", default-features = false }
+loro-common = { version = "=1.17.0", default-features = false }
+loro-delta = { version = "=1.13.0", default-features = false }
+loro-internal = { version = "=1.17.1", default-features = false }
+loro-kv-store = { version = "=1.17.0", default-features = false }
+loro-rle = { version = "=1.6.0", default-features = false }
+loro-thunderdome = { version = "=0.6.2", default-features = false }
+loro_fractional_index = { version = "=1.13.0", default-features = false }
 flate2 = "1.1"
 pdf-writer = "=0.15.0"
 subsetter = "=0.2.6"
@@ -390,9 +397,9 @@ systemprompt-wire = { path = "crates/shared/wire", version = "0.88.0" }
 systemprompt-manifest = { path = "crates/shared/manifest", version = "0.88.0" }
 systemprompt-client = { path = "crates/shared/client", version = "0.88.0" }
 systemprompt-template-provider = { path = "crates/shared/template-provider", version = "0.88.0" }
-systemprompt-screens = { path = "crates/shared/screens", version = "0.88.0" }
+systemprompt-screens = { path = "crates/app/screens", version = "0.88.0" }
 systemprompt-remote-wire = { path = "crates/shared/remote-wire", version = "0.88.0" }
-systemprompt-remote = { path = "crates/shared/remote", version = "0.88.0" }
+systemprompt-remote = { path = "crates/infra/remote", version = "0.88.0" }
 systemprompt-database = { path = "crates/infra/database", version = "0.88.0" }
 systemprompt-logging = { path = "crates/infra/logging", version = "0.88.0" }
 systemprompt-config = { path = "crates/infra/config", version = "0.88.0" }

@@ -10,7 +10,13 @@
 //! an axum extension: a route that enforces policy must charge the same
 //! rate-limiter budget as the gateway. The same layer carries a
 //! `ServicesRefresh` handle, so a console that authorises a caller by its own
-//! rule can run the services refresh in-process.
+//! rule can run the services refresh in-process. The routes that moved here
+//! from the server's own mount (the webhook, the event streams, the
+//! tool-execution lookup, the services-tree sync, the OAuth, SSO, session,
+//! issue, public-link, document-folder, document, upload and managed consumer
+//! routes, and the web-root sets of the well-known agent cards and the
+//! passkey-link page) never carried either extension and are placed without
+//! them; the content routes at the web root keep both.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -18,12 +24,47 @@
 use super::RouteMountError;
 use super::protocol::MountCtx;
 use axum::{Extension, Router};
-use systemprompt_extension::router::full_path;
+use systemprompt_extension::RouteGroup;
+use systemprompt_extension::admitted::AdmittedRouteSet;
+use systemprompt_extension::router::{ApiBase, BasePath, BaseRef, WebBase, full_path};
 use systemprompt_governance::policy::GovernanceEngine;
 use systemprompt_traits::{ConfigWatch, StartupEvent, StartupEventSender};
 
 use crate::routes::admin::services::{RefreshLock, ServicesRefresh};
 use crate::services::middleware::mount_admitted;
+
+const UNDECORATED_BASES: &[BaseRef] = &[
+    BaseRef::Path(BasePath::Api(ApiBase::Webhook)),
+    BaseRef::Path(BasePath::Api(ApiBase::Stream)),
+    BaseRef::Path(BasePath::Api(ApiBase::McpExecutions)),
+    BaseRef::Path(BasePath::Api(ApiBase::Sync)),
+    BaseRef::Path(BasePath::Api(ApiBase::Oauth)),
+    BaseRef::Path(BasePath::Api(ApiBase::Sso)),
+    BaseRef::Path(BasePath::Api(ApiBase::CoreUsers)),
+    BaseRef::Path(BasePath::Api(ApiBase::Issues)),
+    BaseRef::Path(BasePath::Api(ApiBase::PublicDocumentLinks)),
+    BaseRef::Path(BasePath::Api(ApiBase::DocumentFolders)),
+    BaseRef::Path(BasePath::Api(ApiBase::Documents)),
+    BaseRef::Path(BasePath::Api(ApiBase::Uploads)),
+    BaseRef::Path(BasePath::Api(ApiBase::Consumer)),
+    BaseRef::Path(BasePath::Api(ApiBase::ConsumerDevices)),
+];
+
+const UNDECORATED_AT: &[(BaseRef, RouteGroup)] = &[
+    (
+        BaseRef::Path(BasePath::Web(WebBase::Root)),
+        RouteGroup::WellKnown,
+    ),
+    (
+        BaseRef::Path(BasePath::Web(WebBase::Root)),
+        RouteGroup::Oauth,
+    ),
+];
+
+#[must_use]
+pub fn carries_composition_extensions(base: BaseRef, group: RouteGroup) -> bool {
+    !UNDECORATED_BASES.contains(&base) && !UNDECORATED_AT.contains(&(base, group))
+}
 
 pub(super) fn mount_extension_routes(
     router: Router,
@@ -37,7 +78,10 @@ pub(super) fn mount_extension_routes(
         .state()
         .get::<ConfigWatch<GovernanceEngine>>()?
         .clone();
-    let decorate = |routes: Router| {
+    let decorate = |set: &AdmittedRouteSet, routes: Router| {
+        if !carries_composition_extensions(set.set.base(), set.set.group()) {
+            return routes;
+        }
         routes
             .layer(Extension(governance.clone()))
             .layer(Extension(ServicesRefresh::new(ctx, refresh_lock.clone())))

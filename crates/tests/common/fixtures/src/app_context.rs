@@ -193,16 +193,19 @@ pub fn host_admitted() -> Admitted {
 }
 
 fn admitted_of(members: Vec<Box<dyn Extension>>) -> Admitted {
-    let members = members
+    let members: Vec<_> = members
         .iter()
         .map(|ext| {
             systemprompt_test_migrate::admitted_member(ext.as_ref(), StandingTag::Core)
                 .unwrap_or_else(|e| panic!("{} contributes: {e}", ext.metadata().id))
         })
         .collect();
+    let reservations =
+        crate::core_listing::reservations_listing(members.iter().map(|m| m.owner.as_str()));
     Admitted::__from_facade(systemprompt_extension::admitted::AdmittedParts {
         withheld: Vec::new(),
         members,
+        reservations,
         ..Default::default()
     })
 }

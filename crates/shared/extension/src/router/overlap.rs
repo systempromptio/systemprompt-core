@@ -10,9 +10,10 @@
 //! `/api/probe/{slug}`): the router refuses a second spelling of one route, so
 //! admission refuses the pair rather than the router panicking at boot.
 //!
-//! The kernel's own routes are claimed by [`RESERVED_PATHS`]: every route
-//! the kernel or a core member mounts lies under one entry, owned by the core
-//! id that mounts it. A def *reaches* an entry when any request its pattern
+//! The kernel's own routes are claimed by the reserved paths of the
+//! composition's [`Reservations`] table: every route the kernel or a core
+//! member mounts lies under one entry, owned by the extension id that mounts
+//! it. A def *reaches* an entry when any request its pattern
 //! matches falls under that entry — a parameter segment matches any segment,
 //! a catch-all every remaining path, and a service its prefix and everything
 //! below it. A def that reaches an entry its holder does not own is refused
@@ -42,7 +43,7 @@
 use super::base_ref::BaseRef;
 use super::shape::{RouteDef, RouteMethod};
 
-use crate::reserved::{CoreId, RESERVED_PATHS, ReservedPath, ReservedReach};
+use crate::reserved::{Reservations, ReservedPath, ReservedReach};
 
 /// Two admitted defs that claim one request: the same method and full path,
 /// or a service prefix covering another def's full path.
@@ -170,6 +171,10 @@ fn contained(pattern: &[Segment<'_>], entry: &ReservedPath) -> bool {
     leading && (entry.reach != ReservedReach::Exact || pattern.len() == held.len())
 }
 
+pub(super) fn row_contains(entry: &ReservedPath, path: &str) -> bool {
+    contained(&segments(path), entry)
+}
+
 fn encloses(outer: &ReservedPath, inner: &ReservedPath) -> bool {
     outer != inner && reaches(&segments(inner.path), outer)
 }
@@ -205,15 +210,16 @@ fn literal_wins(pattern: &[Segment<'_>], entry: &ReservedPath) -> bool {
 }
 
 fn first_unheld(
+    reservations: Reservations,
     patterns: &[Vec<Segment<'_>>],
-    holder: Option<CoreId>,
+    holder: Option<&str>,
 ) -> Option<&'static ReservedPath> {
     patterns.iter().find_map(|pattern| {
-        let own: Vec<&ReservedPath> = RESERVED_PATHS
-            .iter()
+        let own: Vec<&ReservedPath> = reservations
+            .paths()
             .filter(|entry| Some(entry.owner) == holder && contained(pattern, entry))
             .collect();
-        RESERVED_PATHS.iter().find(|entry| {
+        reservations.paths().find(|entry| {
             Some(entry.owner) != holder
                 && reaches(pattern, entry)
                 && !literal_wins(pattern, entry)
@@ -224,18 +230,19 @@ fn first_unheld(
 }
 
 #[must_use]
-pub fn shadows_reserved_literal(base: BaseRef, def: &RouteDef) -> bool {
+pub fn shadows_reserved_literal(reservations: Reservations, base: BaseRef, def: &RouteDef) -> bool {
     let path = full_path(base, def.path.as_str());
     let pattern = segments(&path);
-    RESERVED_PATHS
-        .iter()
+    reservations
+        .paths()
         .any(|entry| reaches(&pattern, entry) && literal_wins(&pattern, entry))
 }
 
 #[must_use]
 pub fn reserved_answering(
+    reservations: Reservations,
     request_segments: &[&str],
-    holder: Option<CoreId>,
+    holder: Option<&str>,
 ) -> Option<&'static ReservedPath> {
     let pattern: Vec<Segment<'_>> = request_segments
         .iter()
@@ -243,31 +250,35 @@ pub fn reserved_answering(
         .filter(|segment| !segment.is_empty())
         .map(Segment::Literal)
         .collect();
-    RESERVED_PATHS
-        .iter()
+    reservations
+        .paths()
         .find(|entry| Some(entry.owner) != holder && contained(&pattern, entry))
 }
 
 #[must_use]
 pub fn refused_reservation(
+    reservations: Reservations,
     base: BaseRef,
     def: &RouteDef,
-    holder: Option<CoreId>,
+    holder: Option<&str>,
 ) -> Option<&'static ReservedPath> {
     let path = full_path(base, def.path.as_str());
-    first_unheld(&patterns(&path, def.is_service()), holder)
+    first_unheld(reservations, &patterns(&path, def.is_service()), holder)
 }
 
 #[must_use]
-pub fn reserved_below(prefix: &str) -> Option<&'static ReservedPath> {
-    first_unheld(&patterns(prefix, true), None)
+pub fn reserved_below(reservations: Reservations, prefix: &str) -> Option<&'static ReservedPath> {
+    first_unheld(reservations, &patterns(prefix, true), None)
 }
 
 #[must_use]
-pub(super) fn reserved_holding(path: &str) -> Option<&'static ReservedPath> {
+pub(super) fn reserved_holding(
+    reservations: Reservations,
+    path: &str,
+) -> Option<&'static ReservedPath> {
     let pattern = segments(path);
-    RESERVED_PATHS
-        .iter()
+    reservations
+        .paths()
         .filter(|entry| entry.reach != ReservedReach::Exact && contained(&pattern, entry))
         .max_by_key(|entry| entry.path.len())
 }

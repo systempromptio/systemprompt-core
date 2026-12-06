@@ -109,6 +109,10 @@ mod role_call_proxy;
 #[cfg(test)]
 mod role_call_proxy_gaps;
 #[cfg(test)]
+mod role_drive_check;
+#[cfg(test)]
+mod role_drive_check_mounted;
+#[cfg(test)]
 mod role_drive_hold;
 #[cfg(test)]
 mod role_drive_mounted;
@@ -280,6 +284,9 @@ mod server_gateway_disabled;
 
 #[cfg(test)]
 mod common;
+
+#[cfg(test)]
+mod served_set;
 
 #[cfg(test)]
 mod oauth_register_owner_fk_present;
@@ -461,6 +468,8 @@ mod routes_oauth_clients;
 #[cfg(test)]
 mod routes_oauth_introspect_revoke;
 
+#[cfg(test)]
+mod routes_oauth_device_bound_refresh;
 #[cfg(test)]
 mod routes_oauth_device_link;
 #[cfg(test)]

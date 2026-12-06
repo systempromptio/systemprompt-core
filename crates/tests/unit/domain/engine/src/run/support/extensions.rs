@@ -10,7 +10,7 @@ use systemprompt_engine::run::{
     ResponseHead, Review, SessionEvent, ToolCall, ToolOutcome, ToolReviewer, UserPrompt,
 };
 use systemprompt_engine::tools::{Tool, ToolContext, ToolError, ToolOutput};
-use systemprompt_identifiers::engine::ExtensionId;
+use systemprompt_identifiers::ExtensionId;
 
 use super::{Scripted, text_reply, tool_reply};
 
@@ -37,7 +37,7 @@ pub(crate) struct Probe {
 impl Probe {
     pub(crate) fn new(id: &str) -> Self {
         Self {
-            metadata: ExtensionMetadata::new(ExtensionId::parse(id).unwrap(), "probe"),
+            metadata: ExtensionMetadata::new(ExtensionId::try_new(id).unwrap(), "probe"),
             tool: None,
             switch: None,
             section: None,

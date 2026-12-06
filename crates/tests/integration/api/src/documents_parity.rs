@@ -3,20 +3,20 @@
 //! router.
 
 use anyhow::Result;
+use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::http::{Method, Request, StatusCode, header};
-use axum::{Extension, Router};
 use serde_json::{Value, json};
 use systemprompt_agent::models::context::ContextKind;
 use systemprompt_agent::repository::ContextRepository;
 use systemprompt_database::DbPool;
-use systemprompt_files_entry::http::documents::{DocumentsState, router};
 use systemprompt_identifiers::{ContextId, headers};
 use systemprompt_test_fixtures::{AuthedFixture, seed_bridge_credential};
 use tower::ServiceExt;
 use uuid::Uuid;
 
 use super::common::{browser_page, request_context, setup_ctx};
+use crate::served_set::ServedDocuments;
 
 async fn send(app: Router, req: Request<Body>) -> Result<(StatusCode, Value)> {
     let resp = app.oneshot(req).await?;
@@ -25,10 +25,8 @@ async fn send(app: Router, req: Request<Body>) -> Result<(StatusCode, Value)> {
     Ok((status, serde_json::from_slice(&body).unwrap_or(Value::Null)))
 }
 
-fn app(state: &DocumentsState, user: &AuthedFixture) -> Router {
-    browser_page(router(state.clone())).layer(Extension(
-        request_context(user.user_id.as_str()).with_browser_session(),
-    ))
+fn app(state: &ServedDocuments, user: &AuthedFixture) -> Router {
+    browser_page(state.documents(request_context(user.user_id.as_str()).with_browser_session()))
 }
 
 fn empty(method: Method, uri: &str) -> Request<Body> {
@@ -48,14 +46,14 @@ fn json_request(method: Method, uri: &str, body: &Value) -> Request<Body> {
         .expect("request")
 }
 
-async fn fixture() -> Result<(DbPool, DocumentsState)> {
+async fn fixture() -> Result<(DbPool, ServedDocuments)> {
     let (pool, ctx) = setup_ctx().await?;
     let state = crate::common::documents_state(&ctx)?;
     Ok((pool, state))
 }
 
 async fn create(
-    state: &DocumentsState,
+    state: &ServedDocuments,
     owner: &AuthedFixture,
     name: &str,
 ) -> Result<(String, String)> {
@@ -313,7 +311,7 @@ async fn trash_untrash_copy_and_scoped_listing() -> Result<()> {
 }
 
 async fn edit_in_context(
-    state: &DocumentsState,
+    state: &ServedDocuments,
     user: &AuthedFixture,
     (id, head): (&str, &str),
     context: &str,

@@ -1,0 +1,9 @@
+[root]
+section = "Breaking"
+area = "Sessions"
+text = "`artifact_updated` payloads ignore fields a reader does not know, so a later field never breaks an older reader. A reader built before this release rejects a payload carrying `body`; phone and harness builds re-pin to this release once."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Breaking"
+text = "`sessions::ArtifactUpdatedPayload` no longer denies unknown fields. Readers built against an earlier release reject a payload that carries `body`; re-pin consumers to this release."

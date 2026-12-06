@@ -68,6 +68,15 @@ pub(crate) struct InstanceState {
     pub(crate) open_streams: AtomicUsize,
     pub(crate) refusing: AtomicBool,
     pub(crate) key_rotated: AtomicBool,
+    pub(crate) person: Mutex<PersonGrant>,
+}
+
+#[derive(Debug, Default)]
+pub(crate) struct PersonGrant {
+    pub(crate) challenge: Option<String>,
+    pub(crate) access: Option<String>,
+    pub(crate) refresh: Option<String>,
+    pub(crate) issued: u32,
 }
 
 pub(crate) fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {

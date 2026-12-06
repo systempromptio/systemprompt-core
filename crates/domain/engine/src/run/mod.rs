@@ -74,7 +74,8 @@ pub use session::{Admitted, CommandInput, CommandOutcome, PromptInput};
 pub use start::{
     ConfinementRefused, ProcessConfinement, RecordError, SandboxSettings, SessionStart,
 };
-pub use systemprompt_identifiers::engine::{CallId, ExtensionId, PermissionId, QuestionId};
+pub use systemprompt_identifiers::ExtensionId;
+pub use systemprompt_identifiers::engine::{CallId, PermissionId, QuestionId};
 pub use systemprompt_models::sessions::SessionIsolation;
 pub use tools::hooks::{StoreArtifacts, StoreTodos};
 pub use tools::widen::SANDBOX_WIDEN;

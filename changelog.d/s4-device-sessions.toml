@@ -57,3 +57,13 @@ text = "`SpClient::publish_session`, `session_controls` and `acknowledge_session
 name = "systemprompt-harness"
 section = "Added"
 text = "`device_sessions`: `DeviceSessions::start` (when the active account's instance admits device sessions and a device is enrolled) and `attach` publish a host's own engine session, opening its record with `session_opened` and uploading the session projection through `InstanceIngest`; a control the owner sends becomes a `ControlCommand` applied to the engine, an allow bound to its input hash."
+
+[[crate]]
+name = "systemprompt-manifest"
+section = "Breaking"
+text = "`Profile` gains `device_sessions`. Migrate a struct literal by setting it."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Breaking"
+text = "`BridgeProfileResponse` gains `model_efforts` and `device_sessions`. Migrate a struct literal by setting both."

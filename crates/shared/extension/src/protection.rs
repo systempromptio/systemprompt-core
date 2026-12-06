@@ -38,6 +38,9 @@ pub enum ContextKind {
 
 /// The per-second budget a rate limit draws: a named profile rate or a
 /// fixed rate.
+///
+/// `Unthrottled` mounts no limiter: a core member's set may declare it for a
+/// route that runs without one, and admission refuses it in an install's set.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RateBudget {
     OauthPublic,
@@ -56,6 +59,7 @@ pub enum RateBudget {
     Gateway,
     BridgeAuth,
     PerSecond(u64),
+    Unthrottled,
 }
 
 impl RateBudget {
@@ -78,17 +82,62 @@ impl RateBudget {
             Self::Gateway => config.gateway_per_second,
             Self::BridgeAuth => config.bridge_auth_per_second,
             Self::PerSecond(per_second) => per_second,
+            Self::Unthrottled => u64::MAX,
+        }
+    }
+}
+
+/// A rate-limit bucket every route naming it shares, whichever mount places
+/// the route.
+///
+/// The kernel resolves one per-client throttle per scope. A scope belongs to
+/// the member holding its anchor base, so only that member's routes name it:
+/// a route set of another member, or of an install, is refused at admission
+/// and at the kernel re-check. A route that names only the same scope text
+/// through [`RateLimit::new`] keeps a throttle of its own.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum SharedRateScope {
+    Documents,
+    ConsumerEvidence,
+}
+
+impl SharedRateScope {
+    #[must_use]
+    pub const fn scope(self) -> &'static str {
+        match self {
+            Self::Documents => "documents",
+            Self::ConsumerEvidence => "consumer_evidence",
+        }
+    }
+
+    #[must_use]
+    pub const fn budget(self) -> RateBudget {
+        match self {
+            Self::Documents => RateBudget::Content,
+            Self::ConsumerEvidence => RateBudget::PerSecond(10),
+        }
+    }
+
+    #[must_use]
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::Documents => "shared:documents",
+            Self::ConsumerEvidence => "shared:consumer_evidence",
         }
     }
 }
 
 /// A rate limit charged to a named scope, optionally also charged to the
 /// replica-shared window by the signature-verified bearer token.
+///
+/// `shared_scope` names the [`SharedRateScope`] whose one per-client
+/// throttle the route draws on; without it the route's mount builds its own.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RateLimit {
     pub scope: &'static str,
     pub budget: RateBudget,
     pub bearer_window: bool,
+    pub shared_scope: Option<SharedRateScope>,
 }
 
 impl RateLimit {
@@ -98,7 +147,28 @@ impl RateLimit {
             scope,
             budget,
             bearer_window: false,
+            shared_scope: None,
         }
+    }
+
+    #[must_use]
+    pub const fn shared(scope: SharedRateScope) -> Self {
+        Self {
+            scope: scope.scope(),
+            budget: scope.budget(),
+            bearer_window: false,
+            shared_scope: Some(scope),
+        }
+    }
+
+    #[must_use]
+    pub const fn unthrottled() -> Self {
+        Self::new("-", RateBudget::Unthrottled)
+    }
+
+    #[must_use]
+    pub const fn is_unthrottled(self) -> bool {
+        matches!(self.budget, RateBudget::Unthrottled)
     }
 
     #[must_use]
@@ -109,10 +179,28 @@ impl RateLimit {
 }
 
 /// The closed set of extra protection layers a route group can carry.
+///
+/// `SameOriginActorScope` and `RoleHold` read the authenticated request
+/// context, so the mount places them inside the user protection that builds
+/// it and outside every route's step-up. `ConsumerOrigin` sits innermost,
+/// inside the body limit: it refuses a cookie-bearing unsafe request whose
+/// `Origin` is not the API's, and marks every response `no-store`. Like
+/// every layer, any core member may select it at a base it holds; it is not
+/// sealed to `marketplace-http`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ProtectionLayer {
     RefuseFileManagedClientWrites,
     SiteAuth,
+    SameOriginActorScope,
+    RoleHold,
+    ConsumerOrigin,
+}
+
+impl ProtectionLayer {
+    #[must_use]
+    pub const fn reads_request_context(self) -> bool {
+        matches!(self, Self::SameOriginActorScope | Self::RoleHold)
+    }
 }
 
 /// A group of routes mounted together; a node's role decides which groups
@@ -136,7 +224,7 @@ pub enum RouteGroup {
 }
 
 /// Everything the host applies around a router before mounting it.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RouteProtection {
     pub policy: AuthzPolicy,
     pub context: ContextKind,

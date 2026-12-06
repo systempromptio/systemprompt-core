@@ -4,22 +4,20 @@
 //! sealed credential, the pinned manifest keys, the managed configuration, the
 //! instance's passkey ceremony, and where the phone member policy is read from.
 //!
-//! The keystore is the device's [`Sealer`] contract over a byte store, so a
-//! phone supplies its platform sealer and app-private storage and a test
-//! supplies `MemorySealer::for_tests` and [`MemoryStore`].
+//! The keystore is the device's `Sealer` contract over a byte store
+//! (`SealedVault`), so a phone supplies its platform sealer and app-private
+//! storage and a test supplies `MemorySealer::for_tests` and [`MemoryStore`].
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 use std::collections::HashMap;
 use std::fmt;
-use std::sync::Arc;
 
 use parking_lot::Mutex;
 use systemprompt_device::client::ManifestKey;
-use systemprompt_device::protocol::Pat;
 use systemprompt_device::protocol::manifest::Manifest;
-use systemprompt_device::secure::Sealer;
+use systemprompt_device::protocol::{Pat, RefreshToken};
 use systemprompt_models::bridge::manifest::PhoneMemberPolicy;
 use url::Url;
 
@@ -34,11 +32,15 @@ pub enum VaultError {
     Write,
 }
 
-/// Keeps one sealed credential per instance address.
+/// Keeps the sealed credentials of each instance address: the device's PAT,
+/// and beside it the person's UI-session refresh token when one is held.
 pub trait CredentialVault: Send + Sync + fmt::Debug {
     fn keep(&self, instance: &str, pat: &Pat) -> Result<(), VaultError>;
     fn open(&self, instance: &str) -> Result<Option<Pat>, VaultError>;
     fn forget(&self, instance: &str) -> Result<(), VaultError>;
+    fn keep_person(&self, instance: &str, refresh: &RefreshToken) -> Result<(), VaultError>;
+    fn open_person(&self, instance: &str) -> Result<Option<RefreshToken>, VaultError>;
+    fn forget_person(&self, instance: &str) -> Result<(), VaultError>;
 }
 
 /// Where sealed bytes are kept: app-private storage on a phone.
@@ -79,52 +81,6 @@ impl SealedStore for MemoryStore {
     fn remove(&self, key: &str) -> Result<(), VaultError> {
         self.entries.lock().remove(key);
         Ok(())
-    }
-}
-
-/// The credential sealed by the device's [`Sealer`] and kept in a
-/// [`SealedStore`]. Nothing but ciphertext reaches the store.
-#[derive(Debug)]
-pub struct SealedVault {
-    sealer: Arc<dyn Sealer>,
-    store: Arc<dyn SealedStore>,
-}
-
-impl SealedVault {
-    #[must_use]
-    pub fn new(sealer: Arc<dyn Sealer>, store: Arc<dyn SealedStore>) -> Self {
-        Self { sealer, store }
-    }
-}
-
-impl CredentialVault for SealedVault {
-    fn keep(&self, instance: &str, pat: &Pat) -> Result<(), VaultError> {
-        if !self.sealer.available() {
-            return Err(VaultError::Unavailable);
-        }
-        let sealed = self
-            .sealer
-            .seal(pat.expose().as_bytes())
-            .map_err(|_unsealable| VaultError::Unavailable)?;
-        self.store.put(instance, sealed)
-    }
-
-    fn open(&self, instance: &str) -> Result<Option<Pat>, VaultError> {
-        let Some(sealed) = self.store.get(instance)? else {
-            return Ok(None);
-        };
-        let plain = self
-            .sealer
-            .open(&sealed)
-            .map_err(|_unopenable| VaultError::Unreadable)?;
-        let text = std::str::from_utf8(&plain).map_err(|_not_text| VaultError::Unreadable)?;
-        Pat::new(text)
-            .map(Some)
-            .map_err(|_not_a_pat| VaultError::Unreadable)
-    }
-
-    fn forget(&self, instance: &str) -> Result<(), VaultError> {
-        self.store.remove(instance)
     }
 }
 

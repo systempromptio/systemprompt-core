@@ -253,8 +253,15 @@ pub fn principal_bound(state: &BridgeRouteState) -> Router {
     )
 }
 
-struct BridgeConsumerCatalog {
+pub struct BridgeConsumerCatalog {
     state: BridgeRouteState,
+}
+
+impl std::fmt::Debug for BridgeConsumerCatalog {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("BridgeConsumerCatalog")
+            .finish_non_exhaustive()
+    }
 }
 
 #[async_trait::async_trait]

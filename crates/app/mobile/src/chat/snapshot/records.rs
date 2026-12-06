@@ -108,10 +108,15 @@ pub struct ChatReasoning {
 }
 
 /// An artifact the agent built or changed, at its latest version.
+///
+/// `body_json` is the artifact's body as the session's `ArtifactBody` JSON
+/// when the session carried it and it is at most `ARTIFACT_BODY_CAP_BYTES`;
+/// absent, the phone shows the reference.
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
 pub struct ChatArtifact {
     pub artifact_id: ArtifactId,
     pub kind: String,
     pub title: String,
     pub version: u32,
+    pub body_json: Option<String>,
 }

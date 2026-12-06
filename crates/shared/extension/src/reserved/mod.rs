@@ -1,58 +1,108 @@
-//! The kernel's reservations: reserved paths, built-in gateway prefixes, CLI
-//! paths, the closed set of privileged route shapes, the sealed conferrals
-//! and the host-sealed seeds an install may read.
+//! The reservation mechanism and the kernel's own rows.
 //!
-//! These are paths and shapes, each privileged one named for the core member
-//! ([`CoreId`]) that alone may hold it. They are enforced whether or not any
-//! member is composed: the composition admits a member's routes and commands
-//! against them, and the API mount and CLI registry re-check every admitted
-//! entry that uses a privilege, so an admission handoff built any other way
-//! gains nothing beyond a shape listed here.
+//! The rows are the reserved paths, the built-in gateway prefixes (the
+//! composition writes the member that holds each), the core-only types
+//! ([`KERNEL_CORE_ONLY_TYPES`]; the composition writes the one member that
+//! may provide each), the kernel's CLI paths and privileged shape, the
+//! conferral vocabulary and the host-sealed seeds an install may read.
+//!
+//! A reservation row names its holder by extension id. The kernel's own rows
+//! are held by [`KERNEL_OWNER`] and live here; every row a core member holds
+//! is written by the composition and handed to the kernel inside the
+//! admission handoff as one sealed [`Reservations`] table, which also carries
+//! the kernel's rows, so no table here names a member. The rows hold whether
+//! or not their owner is composed: the composition keeps every core member's
+//! rows in every build. The composition admits a member's routes and commands
+//! against the table, and the API mount and CLI registry re-check every
+//! admitted entry that uses a privilege against the same table.
 //!
 //! Re-check, run on every admitted route set, gateway route and command that
 //! uses a privilege:
-//! 1. a [`PRIVILEGED_SHAPES`] / [`RESERVED_CLI_PATHS`] entry matches it exactly
+//! 1. a privileged shape or reserved CLI path of the table matches it exactly
 //!    (base, group, allowance, shape, routes);
-//! 2. its owner's extension id equals that entry's [`CoreId::id`];
-//! 3. no extension id holds privileged entries under two different [`CoreId`]s.
+//! 2. its owner's extension id equals that row's owner;
+//! 3. no extension id holds privileged entries under two different owners.
 //!
 //! A row nested in another owner's namespace (the kernel's or a member's) is
-//! bounded ([`nested_rows_are_bounded`], checked at compile time).
-//!
-//! The Slack and Teams shapes exist only in a build with the `slack` or
-//! `teams` feature.
+//! bounded ([`nested_rows_are_bounded`], checked at compile time over the
+//! kernel's rows here and over the whole table by the composition).
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use http::Method;
+use std::any::TypeId;
+
+pub use http::Method;
+use systemprompt_models::auth::DynTokenRevocations;
 use systemprompt_models::modules::ApiPaths;
 
-use crate::protection::RouteGroup;
-use crate::router::{Allowance, BaseRef, RouteShape};
+#[cfg(feature = "router")]
+use crate::router::{DynDocumentsKernel, DynGatewayOperations};
 
 mod cli;
 mod conferrals;
 mod install_seeds;
-mod messaging_shapes;
 mod nesting;
-mod relay_shapes;
 mod shapes;
+mod table;
 
-pub use cli::{RESERVED_CLI_PATHS, ReservedCliPath};
+pub use cli::{KERNEL_CLI_PATHS, ReservedCliPath};
 pub use conferrals::{
-    ConferralRow, INSTALL_CONFERRALS, InstallConferral, SEALED_CONFERRALS, SealedConferral,
-    conferral_admits, conferral_named,
+    ConditionRow, ConferralName, HELD_CALL_LEDGER_ROW, INSTALL_CONFERRALS, InstallConferral,
+    InstallProvider, OWNER_REASSIGNMENTS_ROW, SIGNING_KEYS_ROW, SealedConferral,
+    TOKEN_AUTHORITY_ROW,
 };
 pub use install_seeds::{INSTALL_SEEDS, InstallSeed, install_reads};
 pub use nesting::{nested_rows_are_bounded, nested_under_another_owner};
-pub use relay_shapes::RELAY_AUTH_ROUTES;
-pub use shapes::{
-    AGENT_REGISTRY_ROUTES, CONTENT_GENERATE_ROUTES, CONTENT_LINK_ANALYTICS_ROUTES,
-    CONTENT_REDIRECT_ROUTES, MCP_REGISTRY_ROUTES, PRIVILEGED_SHAPES,
-};
+pub use shapes::{AGENTS_RATE, KERNEL_SHAPES, PrivilegedShape, RoutePin};
+pub use table::{ReservationError, ReservationParts, Reservations};
 
 pub const WEB_ROOT_BASE_PATH: &str = "/";
+
+pub const KERNEL_OWNER: &str = "kernel";
+
+pub const KERNEL_CORE_ONLY_TYPES: &[TypeId] = &[
+    TypeId::of::<DynTokenRevocations>(),
+    #[cfg(feature = "router")]
+    TypeId::of::<DynGatewayOperations>(),
+    #[cfg(feature = "router")]
+    TypeId::of::<DynDocumentsKernel>(),
+];
+
+/// A built-in gateway prefix and the core member that holds it; the
+/// composition writes one row per prefix of [`BUILTIN_GATEWAY_PREFIXES`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct GatewayPrefix {
+    pub owner: &'static str,
+    pub prefix: &'static str,
+}
+
+impl GatewayPrefix {
+    #[must_use]
+    pub const fn new(owner: &'static str, prefix: &'static str) -> Self {
+        Self { owner, prefix }
+    }
+}
+
+/// A type of [`KERNEL_CORE_ONLY_TYPES`] and the one core member that may
+/// provide or build it in a slot; the composition writes one row per type.
+#[derive(Debug, Clone, Copy)]
+pub struct CoreOnlyType {
+    pub type_id: TypeId,
+    pub type_name: fn() -> &'static str,
+    pub provider: &'static str,
+}
+
+impl CoreOnlyType {
+    #[must_use]
+    pub const fn of<T: ?Sized + 'static>(provider: &'static str) -> Self {
+        Self {
+            type_id: TypeId::of::<T>(),
+            type_name: std::any::type_name::<T>,
+            provider,
+        }
+    }
+}
 
 /// How far a [`ReservedPath`] extends.
 ///
@@ -67,52 +117,57 @@ pub enum ReservedReach {
     Exact,
 }
 
-/// A path only its core owner may route, whether or not that owner is
-/// composed.
+/// A path only its owner may route, whether or not that owner is composed.
 ///
-/// A nested entry (`/api/v1/admin/notifications` inside
-/// `/api/v1/admin`) is held by its own owner; the enclosing owner keeps the
-/// rest.
+/// The owner is an extension id: [`KERNEL_OWNER`] for the kernel's own rows,
+/// a core member's id for a row the composition writes. A nested entry
+/// (`/api/v1/admin/notifications` inside `/api/v1/admin`) is held by its own
+/// owner; the enclosing owner keeps the rest.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ReservedPath {
-    pub owner: CoreId,
+    pub owner: &'static str,
     pub path: &'static str,
     pub reach: ReservedReach,
 }
 
+impl ReservedPath {
+    #[must_use]
+    pub const fn prefix(owner: &'static str, path: &'static str) -> Self {
+        Self {
+            owner,
+            path,
+            reach: ReservedReach::Prefix,
+        }
+    }
+
+    #[must_use]
+    pub const fn subtree(owner: &'static str, path: &'static str) -> Self {
+        Self {
+            owner,
+            path,
+            reach: ReservedReach::Subtree,
+        }
+    }
+
+    #[must_use]
+    pub const fn exact(owner: &'static str, path: &'static str) -> Self {
+        Self {
+            owner,
+            path,
+            reach: ReservedReach::Exact,
+        }
+    }
+}
+
 const fn kernel(path: &'static str, reach: ReservedReach) -> ReservedPath {
     ReservedPath {
-        owner: CoreId::Kernel,
+        owner: KERNEL_OWNER,
         path,
         reach,
     }
 }
 
-const fn held(owner: CoreId, path: &'static str) -> ReservedPath {
-    ReservedPath {
-        owner,
-        path,
-        reach: ReservedReach::Prefix,
-    }
-}
-
-const fn exact(owner: CoreId, path: &'static str) -> ReservedPath {
-    ReservedPath {
-        owner,
-        path,
-        reach: ReservedReach::Exact,
-    }
-}
-
-const fn subtree(owner: CoreId, path: &'static str) -> ReservedPath {
-    ReservedPath {
-        owner,
-        path,
-        reach: ReservedReach::Subtree,
-    }
-}
-
-pub const RESERVED_PATHS: &[ReservedPath] = &[
+pub const KERNEL_PATHS: &[ReservedPath] = &[
     kernel(ApiPaths::DISCOVERY, ReservedReach::Exact),
     kernel(ApiPaths::AUTH_ME, ReservedReach::Exact),
     kernel(ApiPaths::META_BASE, ReservedReach::Prefix),
@@ -120,49 +175,18 @@ pub const RESERVED_PATHS: &[ReservedPath] = &[
     kernel(ApiPaths::LEGACY_USERS_BASE, ReservedReach::Prefix),
     kernel(ApiPaths::AGENTS_BASE, ReservedReach::Prefix),
     kernel(ApiPaths::MCP_BASE, ReservedReach::Prefix),
-    kernel(ApiPaths::STREAM_BASE, ReservedReach::Prefix),
     kernel(ApiPaths::LEGACY_FILES_BASE, ReservedReach::Prefix),
     kernel(ApiPaths::SCHEDULER_BASE, ReservedReach::Prefix),
     kernel(ApiPaths::CORE_BASE, ReservedReach::Prefix),
     kernel(ApiPaths::ADMIN_BASE, ReservedReach::Prefix),
-    kernel(ApiPaths::DOCUMENTS, ReservedReach::Prefix),
-    kernel(ApiPaths::DOCUMENT_FOLDERS, ReservedReach::Prefix),
-    kernel(ApiPaths::UPLOADS, ReservedReach::Prefix),
     kernel(ApiPaths::INTERNAL_BASE, ReservedReach::Prefix),
-    kernel(ApiPaths::ISSUES, ReservedReach::Prefix),
-    kernel(ApiPaths::SYNC_BASE, ReservedReach::Prefix),
-    kernel(ApiPaths::WEBHOOK, ReservedReach::Prefix),
     kernel(ApiPaths::HEALTH, ReservedReach::Prefix),
-    kernel(ApiPaths::CONSUMER_BASE, ReservedReach::Prefix),
-    kernel(ApiPaths::GATEWAY_PUBLIC_BASE, ReservedReach::Prefix),
     kernel(ApiPaths::GATEWAY_BASE, ReservedReach::Subtree),
     kernel(ApiPaths::WELLKNOWN_BASE, ReservedReach::Prefix),
     kernel(WEB_ROOT_BASE_PATH, ReservedReach::Exact),
     kernel(ApiPaths::HEALTH_ROOT, ReservedReach::Exact),
     kernel(ApiPaths::LIVEZ, ReservedReach::Exact),
     kernel(ApiPaths::READYZ, ReservedReach::Exact),
-    kernel(ApiPaths::AUTH_LINK_PASSKEY, ReservedReach::Exact),
-    held(CoreId::ContentHttp, ApiPaths::CONTENT_BASE),
-    subtree(CoreId::ContentHttp, ApiPaths::CONTENT_REDIRECT_BASE),
-    held(CoreId::AnalyticsHttp, ApiPaths::ANALYTICS_BASE),
-    subtree(CoreId::AnalyticsHttp, ApiPaths::TRACK_BASE),
-    held(CoreId::NotificationsHttp, ApiPaths::NOTIFICATIONS),
-    subtree(CoreId::NotificationsHttp, ApiPaths::ADMIN_NOTIFICATIONS),
-    held(CoreId::AgentRunsApi, ApiPaths::AGENT_RUNS),
-    held(CoreId::AgentRunsApi, ApiPaths::SESSIONS),
-    held(CoreId::AgentRunsApi, ApiPaths::APPROVALS),
-    held(CoreId::Slack, ApiPaths::SLACK_BASE),
-    held(CoreId::Teams, ApiPaths::TEAMS_BASE),
-    held(CoreId::Cloud, ApiPaths::CLOUD_TENANTS),
-    exact(CoreId::McpHttp, ApiPaths::MCP_REGISTRY),
-    subtree(CoreId::AgentHttp, ApiPaths::CORE_CONTEXTS),
-    subtree(CoreId::AgentHttp, ApiPaths::CORE_TASKS),
-    subtree(CoreId::AgentHttp, ApiPaths::CORE_ARTIFACTS),
-    exact(CoreId::AgentHttp, ApiPaths::AGENTS_REGISTRY),
-    held(CoreId::MarketplaceHttp, ApiPaths::MARKETPLACE_BASE),
-    held(CoreId::BrainHttp, ApiPaths::BRAIN),
-    subtree(CoreId::BrainHttp, ApiPaths::ADMIN_BRAIN),
-    held(CoreId::RelayHttp, ApiPaths::RELAY_BASE),
 ];
 
 pub const BUILTIN_GATEWAY_PREFIXES: &[&str; 33] = &[
@@ -200,86 +224,3 @@ pub const BUILTIN_GATEWAY_PREFIXES: &[&str; 33] = &[
     "/bridge/drive/move",
     "/bridge/drive/token",
 ];
-
-/// The closed set of core members that may hold a privileged shape.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum CoreId {
-    ContentHttp,
-    AnalyticsHttp,
-    NotificationsHttp,
-    AgentRunsApi,
-    Slack,
-    Teams,
-    Cloud,
-    MarketplaceHttp,
-    FilesHttp,
-    McpHttp,
-    AgentHttp,
-    BrainHttp,
-    GatewayHttp,
-    IdentityHttp,
-    Issues,
-    RelayHttp,
-    Kernel,
-}
-
-impl CoreId {
-    pub const ALL: [Self; 17] = [
-        Self::ContentHttp,
-        Self::AnalyticsHttp,
-        Self::NotificationsHttp,
-        Self::AgentRunsApi,
-        Self::Slack,
-        Self::Teams,
-        Self::Cloud,
-        Self::MarketplaceHttp,
-        Self::FilesHttp,
-        Self::McpHttp,
-        Self::AgentHttp,
-        Self::BrainHttp,
-        Self::GatewayHttp,
-        Self::IdentityHttp,
-        Self::Issues,
-        Self::RelayHttp,
-        Self::Kernel,
-    ];
-
-    #[must_use]
-    pub fn for_id(id: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|core| core.id() == id)
-    }
-
-    #[must_use]
-    pub const fn id(self) -> &'static str {
-        match self {
-            Self::ContentHttp => "content-http",
-            Self::AnalyticsHttp => "analytics-http",
-            Self::NotificationsHttp => "notifications-http",
-            Self::AgentRunsApi => "agent_runs_api",
-            Self::Slack => "slack",
-            Self::Teams => "teams",
-            Self::Cloud => "cloud",
-            Self::MarketplaceHttp => "marketplace-http",
-            Self::FilesHttp => "files-http",
-            Self::McpHttp => "mcp-http",
-            Self::AgentHttp => "agent-http",
-            Self::BrainHttp => "brain-http",
-            Self::GatewayHttp => "gateway-http",
-            Self::IdentityHttp => "identity-http",
-            Self::Issues => "issues",
-            Self::RelayHttp => "relay-http",
-            Self::Kernel => "kernel",
-        }
-    }
-}
-
-/// One route shape only its core owner may hold.
-#[derive(Debug, Clone, Copy)]
-pub struct PrivilegedShape {
-    pub owner: CoreId,
-    pub base: BaseRef,
-    pub group: RouteGroup,
-    pub allowance: Allowance,
-    pub shape: RouteShape,
-    pub routes: Option<&'static [(Method, &'static str)]>,
-}

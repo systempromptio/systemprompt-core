@@ -1,0 +1,225 @@
+//! A shared rate scope is a core member's: admission refuses an install's set
+//! whose route draws on one, admits the same route under its own rate limit,
+//! and refuses a gateway declaration that draws on one. The scope belongs to
+//! the member holding its anchor base: `files-http` holds the documents
+//! scope and `analytics-http` does not; `marketplace-http` holds the consumer
+//! evidence scope and `files-http` does not. The consumer catalogue condition
+//! is `marketplace-http`'s alone, and an install selecting the consumer origin
+//! layer is refused.
+
+use systemprompt::composition::reservations;
+use systemprompt::{CompositionError, reference};
+use systemprompt_extension::router::{
+    BodyLimit, GatewayPath, GatewayRouteDecl, ProvidedValue, RouteCondition, RouteLimits, RouteSet,
+    RouteSpec, foreign_rate_scope, shared_scope_base, unheld_condition,
+};
+use systemprompt_extension::{
+    AuthzPolicy, ContextKind, ProtectionLayer, RateLimit, RouteGroup, SharedRateScope,
+};
+
+use crate::probe::{EXT_BASE, PLAIN, Probe, ProbeState, build_with, ok, profile};
+
+const SHARED: RouteSpec = RouteSpec::new(
+    AuthzPolicy::user(),
+    ContextKind::User,
+    RouteLimits {
+        rate: RateLimit::shared(SharedRateScope::Documents),
+        body: BodyLimit::Default,
+    },
+);
+
+const CONSUMER_SHARED: RouteSpec = RouteSpec::new(
+    AuthzPolicy::user(),
+    ContextKind::User,
+    RouteLimits {
+        rate: RateLimit::shared(SharedRateScope::ConsumerEvidence),
+        body: BodyLimit::Default,
+    },
+);
+
+fn install(set: fn() -> RouteSet) -> Result<(), CompositionError> {
+    build_with(Probe::new("probe-install", move |c| {
+        c.routes(set());
+    }))
+    .map(|_| ())
+}
+
+#[test]
+fn an_install_route_drawing_on_a_shared_rate_scope_is_refused() {
+    let error = install(|| {
+        RouteSet::at::<ProbeState>(EXT_BASE, RouteGroup::Extensions)
+            .route(http::Method::GET, "/x", ok, SHARED)
+            .build()
+    })
+    .expect_err("a shared rate scope is a core member's");
+    assert!(
+        matches!(
+            &error,
+            CompositionError::SelectionByInstall { owner, base }
+                if owner.as_str() == "probe-install" && *base == EXT_BASE
+        ),
+        "{error:?}"
+    );
+    install(|| {
+        RouteSet::at::<ProbeState>(EXT_BASE, RouteGroup::Extensions)
+            .route(http::Method::GET, "/x", ok, PLAIN)
+            .build()
+    })
+    .expect("negative control: the same route under its own rate limit is admitted");
+}
+
+#[test]
+fn a_gateway_declaration_drawing_on_a_shared_rate_scope_is_refused() {
+    let error = build_with(Probe::new("probe-install", |c| {
+        c.gateway_route(GatewayRouteDecl::new(
+            RouteSet::gateway::<ProbeState>(
+                GatewayPath::BridgeNotifications,
+                RouteGroup::Extensions,
+            )
+            .route(http::Method::POST, "/bridge/notifications/read", ok, SHARED)
+            .build(),
+        ));
+    }))
+    .map(|_| ())
+    .expect_err("admission refuses the gateway declaration");
+    assert!(
+        matches!(
+            &error,
+            CompositionError::GatewayRouteSelection { owner } if owner.as_str() == "probe-install"
+        ),
+        "{error:?}"
+    );
+}
+
+#[test]
+fn the_documents_scope_belongs_to_the_holder_of_the_documents_base() {
+    let admitted = reference()
+        .build(&profile(&[]))
+        .expect("the reference composition admits");
+    let table = admitted.reservations();
+    let defs = RouteSet::at::<ProbeState>(EXT_BASE, RouteGroup::Extensions)
+        .route(http::Method::GET, "/x", ok, SHARED)
+        .build();
+    assert_eq!(
+        shared_scope_base(SharedRateScope::Documents).path(),
+        "/api/v1/documents"
+    );
+    assert_eq!(foreign_rate_scope(table, defs.defs(), "files-http"), None);
+    assert_eq!(
+        foreign_rate_scope(table, defs.defs(), "analytics-http"),
+        Some(SharedRateScope::Documents)
+    );
+    let unshared = RouteSet::at::<ProbeState>(EXT_BASE, RouteGroup::Extensions)
+        .route(http::Method::GET, "/x", ok, PLAIN)
+        .build();
+    assert_eq!(
+        foreign_rate_scope(table, unshared.defs(), "analytics-http"),
+        None,
+        "a route under its own rate limit names no shared scope"
+    );
+}
+
+#[test]
+fn an_install_route_drawing_on_the_consumer_evidence_scope_is_refused() {
+    let error = install(|| {
+        RouteSet::at::<ProbeState>(EXT_BASE, RouteGroup::Extensions)
+            .route(http::Method::GET, "/x", ok, CONSUMER_SHARED)
+            .build()
+    })
+    .expect_err("the consumer evidence scope is a core member's");
+    assert!(
+        matches!(
+            &error,
+            CompositionError::SelectionByInstall { owner, base }
+                if owner.as_str() == "probe-install" && *base == EXT_BASE
+        ),
+        "{error:?}"
+    );
+}
+
+#[test]
+fn a_gateway_declaration_drawing_on_the_consumer_evidence_scope_is_refused() {
+    let error = build_with(Probe::new("probe-install", |c| {
+        c.gateway_route(GatewayRouteDecl::new(
+            RouteSet::gateway::<ProbeState>(
+                GatewayPath::BridgeNotifications,
+                RouteGroup::Extensions,
+            )
+            .route(
+                http::Method::POST,
+                "/bridge/notifications/read",
+                ok,
+                CONSUMER_SHARED,
+            )
+            .build(),
+        ));
+    }))
+    .map(|_| ())
+    .expect_err("admission refuses the gateway declaration");
+    assert!(
+        matches!(
+            &error,
+            CompositionError::GatewayRouteSelection { owner } if owner.as_str() == "probe-install"
+        ),
+        "{error:?}"
+    );
+}
+
+#[test]
+fn the_consumer_evidence_scope_belongs_to_the_holder_of_the_consumer_base() {
+    let admitted = reference()
+        .build(&profile(&[]))
+        .expect("the reference composition admits");
+    let table = admitted.reservations();
+    let defs = RouteSet::at::<ProbeState>(EXT_BASE, RouteGroup::Extensions)
+        .route(http::Method::GET, "/x", ok, CONSUMER_SHARED)
+        .build();
+    assert_eq!(
+        shared_scope_base(SharedRateScope::ConsumerEvidence).path(),
+        "/api/v1/consumer"
+    );
+    assert_eq!(
+        foreign_rate_scope(table, defs.defs(), "marketplace-http"),
+        None
+    );
+    assert_eq!(
+        foreign_rate_scope(table, defs.defs(), "files-http"),
+        Some(SharedRateScope::ConsumerEvidence)
+    );
+}
+
+#[test]
+fn the_consumer_catalogue_condition_is_refused_to_every_member_but_its_holder() {
+    let conditions = [RouteCondition::Provided(ProvidedValue::ConsumerCatalog)];
+    for owner in ["files-http", "analytics-http", "gateway-http"] {
+        assert_eq!(
+            unheld_condition(reservations(), &conditions, owner),
+            Some(ProvidedValue::ConsumerCatalog),
+            "{owner}"
+        );
+    }
+    assert_eq!(
+        unheld_condition(reservations(), &conditions, "marketplace-http"),
+        None,
+        "negative control: the consumer-catalog row's holder holds the condition"
+    );
+}
+
+#[test]
+fn an_install_set_selecting_the_consumer_origin_layer_is_refused() {
+    let error = install(|| {
+        RouteSet::at::<ProbeState>(EXT_BASE, RouteGroup::Extensions)
+            .layer(ProtectionLayer::ConsumerOrigin)
+            .route(http::Method::GET, "/x", ok, PLAIN)
+            .build()
+    })
+    .expect_err("a protection layer is a core member's");
+    assert!(
+        matches!(
+            &error,
+            CompositionError::SelectionByInstall { owner, base }
+                if owner.as_str() == "probe-install" && *base == EXT_BASE
+        ),
+        "{error:?}"
+    );
+}

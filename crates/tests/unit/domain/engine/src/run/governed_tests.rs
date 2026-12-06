@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use serde_json::Value;
 use systemprompt_engine::run::{EnabledExtensions, EngineEvent, EngineExtension, Review};
-use systemprompt_identifiers::engine::ExtensionId;
+use systemprompt_identifiers::ExtensionId;
 use systemprompt_models::session::run::{Delivery, denied};
 use systemprompt_models::session::{MessageWithParts, ToolState};
 use tokio::sync::broadcast;
@@ -17,7 +17,7 @@ use crate::run::support::{
 
 fn enabling(ids: &[&str]) -> EnabledExtensions {
     ids.iter()
-        .map(|id| ExtensionId::parse(id).unwrap())
+        .map(|id| ExtensionId::try_new(*id).unwrap())
         .collect()
 }
 

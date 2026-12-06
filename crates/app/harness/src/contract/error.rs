@@ -3,7 +3,7 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use systemprompt_identifiers::engine::ExtensionId;
+use systemprompt_identifiers::ExtensionId;
 use systemprompt_provider_contracts::{DuplicateDependency, MissingDependency};
 
 /// Why a provide fn did not produce its value.

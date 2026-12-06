@@ -2,3 +2,8 @@
 section = "Changed"
 area = "Scheduler"
 text = "a configured job whose `owner` is not an active user at boot is registered and waits for its owner instead of being dropped until restart. The owner is resolved on every tick; ticks are skipped while it is absent and the job runs on the first tick after the user exists. `SchedulerStartup` gains `owner_waits: OwnerWaits` (live; `waiting()`, `is_waiting()`), `degraded` now lists only registration failures, and `/health` reports such jobs under `scheduler.waiting_for_owner` (status `degraded`). New public types `OwnerWaits` and `WaitingJob`; `SchedulerHealth` gains `track_owner_waits` and `waiting_for_owner`."
+
+[[crate]]
+name = "systemprompt-scheduler"
+section = "Breaking"
+text = "`SchedulerStartup` gains `owner_waits`. Migrate a struct literal by setting it."

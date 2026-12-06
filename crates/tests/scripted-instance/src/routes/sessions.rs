@@ -257,7 +257,10 @@ pub(crate) async fn stream(
         let whole = cut.is_none();
         let finished = matches!(
             held.script.summary.state,
-            SessionState::Completed | SessionState::Failed | SessionState::Cancelled
+            SessionState::Completed
+                | SessionState::Failed
+                | SessionState::Cancelled
+                | SessionState::Released
         );
         (
             served,

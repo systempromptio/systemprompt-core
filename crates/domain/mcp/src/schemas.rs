@@ -105,6 +105,9 @@ pub(crate) fn contribute_schemas(c: &mut Contributions<'_>) {
         "../schema/tool_call_ledger.sql"
     )))
     .schema(SchemaDefinition::sql_only(include_str!(
+        "../schema/tool_execution_facts.sql"
+    )))
+    .schema(SchemaDefinition::sql_only(include_str!(
         "../schema/report_views.sql"
     )))
     .schema(SchemaDefinition::sql_only(include_str!(

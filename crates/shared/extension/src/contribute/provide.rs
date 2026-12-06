@@ -25,8 +25,10 @@
 //! [`Contributions::provide_sealed_after_host_seeds`] provides a sealed value
 //! built from the API context's host seeds, once that context has sealed
 //! them; a host that never seals them never runs it.
-//! [`Contributions::provide_conferred`] provides it sealed and confers it on
-//! the one core holder its reserved row names (`reserved::SEALED_CONFERRALS`).
+//! [`Contributions::provide_conferred`] provides it sealed under a row name
+//! and confers it on the one core holder the composition's table names for
+//! that row (`reserved::Reservations`); a row the table does not give the
+//! provider is refused at admission.
 //! [`Contributions::late_cell`] is not a provide either: it declares a cell
 //! the kernel seeds and binds (`contribute::LateCell`).
 //! [`Contributions::admin_bootstrap`] is not a provide: it stores the
@@ -39,7 +41,7 @@
 use super::entries::{ProvideEntry, ProvidePhase};
 use super::resolved::ProvideFn;
 use super::{AdminBootstrapFn, Contributions};
-use crate::reserved::ConferralRow;
+use crate::reserved::ConferralName;
 
 impl Contributions<'_> {
     pub fn admin_bootstrap(&mut self, f: AdminBootstrapFn) -> &mut Self {
@@ -97,7 +99,7 @@ impl Contributions<'_> {
         self.push_provide(ProvidePhase::AfterHostSeeds, true, f)
     }
 
-    pub fn provide_conferred<T, F>(&mut self, row: ConferralRow, f: F) -> &mut Self
+    pub fn provide_conferred<T, F>(&mut self, row: ConferralName, f: F) -> &mut Self
     where
         T: Clone + Send + Sync + 'static,
         F: ProvideFn<T>,
@@ -108,13 +110,34 @@ impl Contributions<'_> {
         self
     }
 
-    pub fn provide_conferred_after_governance<T, F>(&mut self, row: ConferralRow, f: F) -> &mut Self
+    pub fn provide_conferred_after_governance<T, F>(
+        &mut self,
+        row: ConferralName,
+        f: F,
+    ) -> &mut Self
     where
         T: Clone + Send + Sync + 'static,
         F: ProvideFn<T>,
     {
         self.sink.provides.push(ProvideEntry::conferred::<T, F>(
             ProvidePhase::AfterGovernance,
+            row,
+            f,
+        ));
+        self
+    }
+
+    pub fn provide_conferred_after_host_seeds<T, F>(
+        &mut self,
+        row: ConferralName,
+        f: F,
+    ) -> &mut Self
+    where
+        T: Clone + Send + Sync + 'static,
+        F: ProvideFn<T>,
+    {
+        self.sink.provides.push(ProvideEntry::conferred::<T, F>(
+            ProvidePhase::AfterHostSeeds,
             row,
             f,
         ));

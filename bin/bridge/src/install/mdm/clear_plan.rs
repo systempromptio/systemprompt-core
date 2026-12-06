@@ -83,13 +83,7 @@ pub fn is_bridge_loopback(base_url: &str) -> bool {
     let Ok(url) = url::Url::parse(base_url.trim()) else {
         return false;
     };
-    let loopback = match url.host() {
-        Some(url::Host::Domain(host)) => host.eq_ignore_ascii_case("localhost"),
-        Some(url::Host::Ipv4(ip)) => ip.is_loopback(),
-        Some(url::Host::Ipv6(ip)) => ip.is_loopback(),
-        None => false,
-    };
-    loopback
+    systemprompt_models::net::is_loopback_url(&url)
         && url.port().is_some_and(|port| {
             (crate::proxy::DEFAULT_PROXY_PORT..=crate::proxy::MAX_CANDIDATE_PORT).contains(&port)
         })

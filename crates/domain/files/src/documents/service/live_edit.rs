@@ -106,21 +106,24 @@ impl DocumentService {
             created: Vec::new(),
         };
         let (digest, ack) = (&digest, &ack);
-        let taken = crate::documents::transient::retry_conflicts(|| async move {
-            let mut tx = self.repos.documents.begin().await?;
-            let claim = AckClaim {
-                document: &request.document_id,
-                op_id,
-                user: &who.id,
-                request_sha256: digest,
-                ack,
-            };
-            let taken = DocumentWriteAckRepository::claim(&mut tx, claim).await?;
-            tx.commit()
-                .await
-                .map_err(|error| DocumentsError::Repository(RepositoryError::from(error)))?;
-            Ok::<_, DocumentsError>(taken)
-        })
+        let taken = systemprompt_database::retry_conflicts(
+            &crate::documents::transient::DOCUMENT_CONFLICTS,
+            || async move {
+                let mut tx = self.repos.documents.begin().await?;
+                let claim = AckClaim {
+                    document: &request.document_id,
+                    op_id,
+                    user: &who.id,
+                    request_sha256: digest,
+                    ack,
+                };
+                let taken = DocumentWriteAckRepository::claim(&mut tx, claim).await?;
+                tx.commit()
+                    .await
+                    .map_err(|error| DocumentsError::Repository(RepositoryError::from(error)))?;
+                Ok::<_, DocumentsError>(taken)
+            },
+        )
         .await?;
         Ok(taken.is_none().then_some(op_id))
     }

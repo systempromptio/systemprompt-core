@@ -35,6 +35,7 @@ impl ApiPaths {
     pub const AGENTS_REGISTRY: &'static str = "/api/v1/agents/registry";
 
     pub const MCP_REGISTRY: &'static str = "/api/v1/mcp/registry";
+    pub const MCP_EXECUTIONS: &'static str = "/api/v1/mcp/executions";
     pub const MCP_SERVER_ENDPOINT_ROUTE: &'static str = "/api/v1/mcp/{server}/mcp";
 
     pub const STREAM_CONTEXTS: &'static str = "/api/v1/stream/contexts";
@@ -44,6 +45,7 @@ impl ApiPaths {
     pub const OAUTH_BASE: &'static str = "/api/v1/core/oauth";
     pub const OAUTH_AUTHORIZE: &'static str = "/api/v1/core/oauth/authorize";
     pub const OAUTH_TOKEN: &'static str = "/api/v1/core/oauth/token";
+    pub const OAUTH_REVOKE: &'static str = "/api/v1/core/oauth/revoke";
     pub const OAUTH_CLIENTS: &'static str = "/api/v1/core/oauth/clients";
     pub const SSO_BASE: &'static str = "/api/v1/core/sso";
     pub const SSO_OIDC_START: &'static str = "/api/v1/core/sso/oidc/start";
@@ -73,6 +75,7 @@ impl ApiPaths {
     pub const WELLKNOWN_BASE: &'static str = "/.well-known";
     pub const WELLKNOWN_AGENT_CARD: &'static str = "/.well-known/agent-card.json";
     pub const WELLKNOWN_AGENT_CARDS: &'static str = "/.well-known/agent-cards";
+    pub const WELLKNOWN_AGENT_CARD_ROUTE: &'static str = "/.well-known/agent-cards/{agent_name}";
     pub const WELLKNOWN_OAUTH_SERVER: &'static str = "/.well-known/oauth-authorization-server";
     pub const WELLKNOWN_OPENID_CONFIG: &'static str = "/.well-known/openid-configuration";
     pub const WELLKNOWN_OAUTH_PROTECTED: &'static str = "/.well-known/oauth-protected-resource";
@@ -189,6 +192,7 @@ impl ApiPaths {
     pub const PUBLIC_HOOKS: &'static str = "/api/public/hooks";
     pub const PUBLIC_HOOKS_TRACK: &'static str = "/api/public/hooks/track";
     pub const CONSUMER_BASE: &'static str = "/api/v1/consumer";
+    pub const CONSUMER_DEVICES: &'static str = "/api/v1/consumer-devices";
     pub const CONSUMER_RECEIPTS: &'static str = "/api/v1/consumer/receipts";
     pub const CONSUMER_SESSION_BINDINGS: &'static str = "/api/v1/consumer/session-bindings";
     pub const CONSUMER_DEVICE_ENROLLMENT: &'static str = "/api/v1/consumer-devices/enrollment";

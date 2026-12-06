@@ -62,15 +62,7 @@ impl UserRepository {
         Ok(row)
     }
 
-    pub async fn list(&self, limit: i64, offset: i64) -> Result<Vec<User>> {
-        self.list_filtered(limit, offset, false).await
-    }
-
-    pub async fn list_including_anonymous(&self, limit: i64, offset: i64) -> Result<Vec<User>> {
-        self.list_filtered(limit, offset, true).await
-    }
-
-    async fn list_filtered(
+    pub(crate) async fn list(
         &self,
         limit: i64,
         offset: i64,
@@ -105,7 +97,7 @@ impl UserRepository {
         Ok(rows)
     }
 
-    pub async fn list_all(&self) -> Result<Vec<User>> {
+    pub(crate) async fn list_all(&self) -> Result<Vec<User>> {
         let deleted_status = UserStatus::Deleted.as_str();
         let anonymous_role = UserRole::Anonymous.as_str();
         let rows = sqlx::query_as!(
@@ -130,15 +122,7 @@ impl UserRepository {
         Ok(rows)
     }
 
-    pub async fn search(&self, query: &str, limit: i64) -> Result<Vec<User>> {
-        self.search_filtered(query, limit, false).await
-    }
-
-    pub async fn search_including_anonymous(&self, query: &str, limit: i64) -> Result<Vec<User>> {
-        self.search_filtered(query, limit, true).await
-    }
-
-    async fn search_filtered(
+    pub(crate) async fn search(
         &self,
         query: &str,
         limit: i64,
@@ -177,11 +161,11 @@ impl UserRepository {
         Ok(rows)
     }
 
-    pub async fn count(&self) -> Result<i64> {
+    pub(crate) async fn count(&self) -> Result<i64> {
         self.count_filtered(false).await
     }
 
-    pub async fn count_including_anonymous(&self) -> Result<i64> {
+    pub(crate) async fn count_including_anonymous(&self) -> Result<i64> {
         self.count_filtered(true).await
     }
 
@@ -258,7 +242,7 @@ impl UserRepository {
         result.ok_or(UserError::NotFound(id.clone()))
     }
 
-    pub async fn list_non_anonymous_with_sessions(
+    pub(crate) async fn list_non_anonymous_with_sessions(
         &self,
         limit: i64,
     ) -> Result<Vec<UserWithSessions>> {

@@ -9,8 +9,6 @@ use axum::response::Response;
 use systemprompt_documents::upload_links::{
     UPLOAD_AUDIENCE, UPLOAD_LINK_TTL, UPLOAD_TOKEN_HEADER, UploadGrant, upload_purpose,
 };
-use systemprompt_files_entry::http::documents::DocumentsState;
-use systemprompt_files_entry::http::uploads::{router, with_upload_tokens};
 use systemprompt_identifiers::DocumentUploadId;
 use systemprompt_test_fixtures::{AppContextSeeds as _, AuthedFixture, seed_bridge_credential};
 use tower::ServiceExt;
@@ -18,6 +16,7 @@ use tower::ServiceExt;
 use super::common::setup_ctx;
 use super::documents::mint_download;
 use super::routes_uploads::{PAYLOAD, open};
+use crate::served_set::ServedDocuments;
 
 fn token(
     state_ctx: &systemprompt_runtime::AppContext,
@@ -36,13 +35,13 @@ fn token(
 }
 
 async fn gated(
-    state: &DocumentsState,
+    state: &ServedDocuments,
     method: Method,
     uri: &str,
     header_token: Option<&str>,
     body: Body,
 ) -> Result<Response> {
-    let app = with_upload_tokens(router(state.clone()), state.clone());
+    let app = state.anonymous_uploads();
     let mut builder = Request::builder().method(method).uri(uri);
     if let Some(token) = header_token {
         builder = builder.header(UPLOAD_TOKEN_HEADER, token);

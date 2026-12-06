@@ -13,6 +13,7 @@ pub(crate) mod hooks;
 pub(crate) mod manage;
 pub(crate) mod model;
 pub(crate) mod notify;
+pub(crate) mod person;
 pub(crate) mod release;
 pub(crate) mod schedules;
 pub(crate) mod session_manage;
@@ -49,6 +50,7 @@ pub(crate) fn refuse_as(status: StatusCode, error_key: Option<&str>, message: &s
         code: Some(status.as_u16().to_string()),
         message: Some(message.to_owned()),
         error_key: error_key.map(str::to_owned),
+        at_limit: None,
         timestamp: None,
     };
     (status, Json(envelope)).into_response()

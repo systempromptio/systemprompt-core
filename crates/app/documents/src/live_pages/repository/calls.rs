@@ -9,7 +9,7 @@ use serde_json::Value;
 use sqlx::PgPool;
 use systemprompt_identifiers::{DocumentId, McpServerId, UserId};
 
-use crate::live_pages::{ApprovalKey, CachedCall, CallKey, ToolCallAudit};
+use crate::live_pages::{ApprovalKey, CachedCall, CallKey, CallPath, ToolCallAudit};
 
 pub(super) async fn insert_approval(
     pool: &PgPool,
@@ -139,14 +139,16 @@ pub(super) async fn insert_tool_call(
 ) -> Result<(), sqlx::Error> {
     sqlx::query!(
         r#"INSERT INTO live_page_tool_calls
-                (user_id, document_id, server, tool, outcome, duration_ms)
-           VALUES ($1, $2::text::uuid, $3, $4, $5, $6)"#,
+                (user_id, document_id, server, tool, outcome, duration_ms, input_hash, path)
+           VALUES ($1, $2::text::uuid, $3, $4, $5, $6, $7, $8)"#,
         &audit.user as _,
         &audit.document as _,
         &audit.server as _,
         &audit.tool as _,
         audit.outcome,
         audit.duration_ms,
+        audit.input_hash.as_deref(),
+        audit.path.map(CallPath::as_str),
     )
     .execute(pool)
     .await?;

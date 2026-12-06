@@ -5,17 +5,16 @@
 use std::sync::Arc;
 use systemprompt_test_fixtures::AppContextSeeds as _;
 
+use systemprompt_agent_entry::http::agent_cards::AgentCardsState;
 use systemprompt_agent_entry::http::stream::StreamFeeds;
 use systemprompt_ai::PersonalProviderCredentials;
 use systemprompt_ai::repository::AiRepositories;
 use systemprompt_config::paths::AppPaths;
 use systemprompt_database::DbPool;
 use systemprompt_documents::tokens::DocumentLinkTokens;
-use systemprompt_extension::reserved::ConferralRow;
-use systemprompt_extension::router::{
-    DynAgentSurface, DynManagedSurface, DynMcpSurface, DynSyncSurface,
-};
-use systemprompt_extension::{DynBrainSink, Resolved, StandingTag};
+use systemprompt_extension::reserved::{SIGNING_KEYS_ROW, TOKEN_AUTHORITY_ROW};
+use systemprompt_extension::router::DynConsumerCatalog;
+use systemprompt_extension::{DynBrainSink, FromState, Resolved, StandingTag};
 use systemprompt_files::FilesConfig;
 use systemprompt_files::documents::DocumentsHandlesSlot;
 use systemprompt_gateway::{GatewayAtRest, GatewayEngines};
@@ -210,7 +209,7 @@ async fn the_token_authority_is_one_sealed_kernel_seed_conferred_on_identity_htt
     let conferred = state
         .conferral_of::<Arc<dyn TokenAuthority>>()
         .expect("recorded under its row");
-    assert_eq!(conferred.row, ConferralRow::IdentityTokenAuthority.name());
+    assert_eq!(conferred.row, TOKEN_AUTHORITY_ROW.as_str());
     assert_eq!(conferred.holder.as_str(), "identity-http");
     assert!(route_reads::<Arc<dyn TokenAuthority>>(
         &ctx,
@@ -387,7 +386,7 @@ async fn identity_http_alone_reads_the_conferred_signing_keys() {
         .state()
         .conferral_of::<SigningKeys>()
         .expect("recorded under its row");
-    assert_eq!(conferred.row, ConferralRow::IdentitySigningKeys.name());
+    assert_eq!(conferred.row, SIGNING_KEYS_ROW.as_str());
     conferred_on_identity_http_alone::<SigningKeys>(&ctx);
 }
 
@@ -406,10 +405,7 @@ async fn identity_http_alone_reads_the_conferred_oauth_repositories() {
     let conferred = state
         .conferral_of::<Arc<OAuthRepositories>>()
         .expect("recorded under its row");
-    assert_eq!(
-        conferred.row,
-        ConferralRow::IdentityOAuthRepositories.name()
-    );
+    assert_eq!(conferred.row, "identity-oauth-repositories");
     conferred_on_identity_http_alone::<Arc<OAuthRepositories>>(&ctx);
 }
 
@@ -442,10 +438,13 @@ async fn agent_http_route_state_alone_reads_its_stream_feeds() {
 }
 
 #[tokio::test]
-async fn the_agent_surface_is_open_to_the_api_mount() {
+async fn the_agent_card_route_state_resolves_for_agent_http() {
     let ctx = agent_http_context().await;
-    assert!(route_reads::<DynAgentSurface>(&ctx, "agent-http"));
-    assert!(ctx.kernel().state().find::<DynAgentSurface>().is_some());
+    let agent_http = ExtensionId::new("agent-http");
+    let resolved = ctx
+        .kernel()
+        .route_scoped(&agent_http, StandingTag::Core, &[]);
+    assert!(AgentCardsState::from_state(&resolved).is_ok());
 }
 
 #[tokio::test]
@@ -518,12 +517,9 @@ async fn mcp_http_alone_reads_its_tool_execution_ledger() {
 }
 
 #[tokio::test]
-async fn the_member_surfaces_are_open_and_their_route_state_resolves() {
+async fn the_member_route_states_resolve() {
     let ctx = context().await;
-    let state = ctx.kernel().state();
-    assert!(state.find::<DynMcpSurface>().is_some());
-    assert!(state.find::<DynManagedSurface>().is_some());
-    assert!(state.find::<DynSyncSurface>().is_some());
+    assert!(route_reads::<DynConsumerCatalog>(&ctx, "marketplace-http"));
     assert!(route_reads::<Arc<AppPaths>>(&ctx, "cloud"));
     assert!(route_reads::<Arc<ManagedRepository>>(
         &ctx,

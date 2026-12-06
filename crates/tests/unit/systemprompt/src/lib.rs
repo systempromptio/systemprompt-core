@@ -6,8 +6,9 @@
 //! notifications capability slots and routes, the files and marketplace
 //! slots, the marketplace-http commands, the MCP, MCP-host and agent-runs
 //! slots and routes, the reserved paths every install def is compared
-//! with, the routing class every member command keeps, and the sealed
-//! conferral table.
+//! with, the routing class every member command keeps, the sealed
+//! conferral table, and the reservation and route-authorisation
+//! equivalence fixtures.
 
 #[cfg(test)]
 mod admin_bootstrap_slot;
@@ -38,6 +39,8 @@ mod content_http;
 #[cfg(test)]
 mod core_ids;
 #[cfg(test)]
+mod core_only_rows;
+#[cfg(test)]
 mod disable_probe;
 #[cfg(test)]
 mod disabled_provenance;
@@ -66,6 +69,8 @@ mod governance_slots;
 #[cfg(test)]
 mod handed;
 #[cfg(test)]
+mod handoff_checks;
+#[cfg(test)]
 mod identity_grants;
 #[cfg(test)]
 mod install_refusals;
@@ -92,6 +97,8 @@ mod providers;
 #[cfg(test)]
 mod remote_role;
 #[cfg(test)]
+mod reservation_equivalence;
+#[cfg(test)]
 mod reserved_grants;
 #[cfg(test)]
 mod reserved_ids;
@@ -102,8 +109,14 @@ mod schema_members_drift;
 #[cfg(test)]
 mod secret_grants;
 #[cfg(test)]
+mod selection_refusals;
+#[cfg(test)]
+mod shared_rate_scope;
+#[cfg(test)]
 mod site_fallback_oauth;
 #[cfg(test)]
 mod slot_standing;
 #[cfg(test)]
 mod snapshot;
+#[cfg(test)]
+mod visibility_slot;

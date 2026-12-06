@@ -18,7 +18,6 @@ use systemprompt_api::services::middleware::{
 };
 use systemprompt_api::services::server::routes::Composed;
 use systemprompt_extension::admitted::AdmittedRouteSet;
-use systemprompt_extension::reserved::CoreId;
 use systemprompt_extension::router::{BasePath, RouteSet, RouteSpec, WebBase};
 use systemprompt_extension::{AuthzPolicy, ContextKind, HandleId, RouteGroup, StandingTag};
 use systemprompt_models::RequestContext;
@@ -62,10 +61,11 @@ impl DatabaseHandle for StubDb {
     }
 }
 
-async fn layers() -> MountLayers {
+pub(super) async fn layers() -> MountLayers {
     let config = fixture_config("postgres://localhost/admitted-mount");
     let db = test_db_pool().await;
     MountLayers {
+        reservations: systemprompt_test_fixtures::reservations(),
         limits: RateLimitState::new(&config, Arc::new(UserRateLimitBucketRepository::new(&db))),
         public: PublicContextMiddleware::new(),
         user: UserOnlyContextMiddleware::new(NoContext),
@@ -75,6 +75,7 @@ async fn layers() -> MountLayers {
         bearer: None,
         guards: ProtectionGuards::default(),
         body_ceiling: systemprompt_manifest::profile::DEFAULT_MAX_ROUTE_BODY_BYTES,
+        ui_session: systemprompt_manifest::profile::UiSessionConfig::default(),
     }
 }
 
@@ -95,16 +96,16 @@ async fn mount(owner: &str, serves: &dyn Fn(RouteGroup) -> bool) -> Result<Route
         },
         &layers().await,
         serves,
-        &|router| router,
+        &|_, router| router,
     )
 }
 
-fn kernel() -> Kernel {
-    Kernel::new(
-        Arc::new(StubDb),
-        BackgroundTasks::new(),
-        Dependencies::default(),
-    )
+pub(super) fn kernel() -> Kernel {
+    kernel_with(Dependencies::default())
+}
+
+pub(super) fn kernel_with(state: Dependencies) -> Kernel {
+    Kernel::new(Arc::new(StubDb), BackgroundTasks::new(), state)
 }
 
 async fn status(router: Router) -> StatusCode {
@@ -126,7 +127,7 @@ async fn mount_refuses_a_forged_owner_before_mounting() {
     assert!(matches!(
         mount("probe-forger", &|_| true).await,
         Err(MountError::PrivilegeOwnerMismatch {
-            expected: CoreId::AnalyticsHttp,
+            expected: "analytics-http",
             ..
         })
     ));
@@ -175,7 +176,7 @@ async fn an_install_service_is_nested_behind_its_def_protection() {
         },
         &layers().await,
         &|_| true,
-        &|router| router,
+        &|_, router| router,
     )
     .expect("an install service mounts");
     let nested = status_at(router.clone(), "/dash").await;

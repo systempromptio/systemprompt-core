@@ -3,11 +3,12 @@
 //! A remote role's credential (caller purpose `remote-session:<context id>`)
 //! acts on the Drive through these routes. Each of its writes a route maps to
 //! a [`DriveWrite`] (create from a template, rename, move, trash, comment on
-//! a node, propose an edit; [`MAPPED`]) runs only once the held-call ledger
-//! spends the allow of the held call the request names in the
-//! [`HELD_CALL_HEADER`] header, for the role's own session and owner, the
-//! engine's server and the write's tool, and the digest of the write the
-//! route rebuilt from the request; the route refuses the write otherwise
+//! a node, propose an edit;
+//! [`MAPPED`](systemprompt_extension::router::role_hold::MAPPED)) runs only
+//! once the held-call ledger spends the allow of the held call the request
+//! names in the [`HELD_CALL_HEADER`] header, for the role's own session and
+//! owner, the engine's server and the write's tool, and the digest of the write
+//! the route rebuilt from the request; the route refuses the write otherwise
 //! (`403`, the ledger's reason as the error key). A request that names no
 //! held call is refused `approval_missing`, one the route can express as no
 //! `DriveWrite` (an extra field, a multipart create, a landing edit) is
@@ -27,41 +28,48 @@
 //! its own error, so the role knows the allow is gone and asks its owner
 //! again (`HeldWrite`).
 //!
+//! `POST /held-writes/check` (`check`) answers, before a role's owner is
+//! asked about a write, whether the document layer would let that write reach
+//! its hold: it takes the [`DriveWrite`] the owner would be shown and runs
+//! the same caller resolution, the same role checks that need no held call
+//! (a credential naming a session, a host with the ledger) and the same
+//! decision (`DocumentService::check_drive_write`), so it answers `204` or
+//! the refusal the write would get. An allowed write records nothing; a
+//! refused one is recorded as the write's own refusal would be. It opens no
+//! hold and spends no allow. A caller that is not a role is judged the same
+//! way. A role may send it
+//! ([`ROLE_PROBES`](systemprompt_extension::router::role_hold::ROLE_PROBES));
+//! it is not a held write.
+//!
 //! A role's request to any other write route is refused before its handler
-//! ([`refuse_unmapped`] on the document routes, [`refuse_role_writes`] on
-//! the folder, upload and live-page routes, which map none). A write route
-//! added later inside `documents::router` is held or refused, never open; a
-//! router nested or merged beside it after its `route_layer` carries its own
-//! guard. Reads pass, and so does every request of any other caller.
+//! ([`refuse_unmapped`](systemprompt_extension::router::role_hold::refuse_unmapped)
+//! on the document routes and, as the kernel's `ProtectionLayer::RoleHold`,
+//! on the folder route set, where no route maps;
+//! [`refuse_role_writes`](systemprompt_extension::router::role_hold::refuse_role_writes)
+//! on the upload and live-page routes, which map none). A write route added
+//! later inside `documents::router` is held or refused, never open; a router
+//! nested or merged beside it after its `route_layer` carries its own guard.
+//! Reads pass, and so does every request of any other caller.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use axum::extract::{MatchedPath, Request};
-use axum::http::{HeaderMap, Method};
-use axum::middleware::Next;
-use axum::response::{IntoResponse, Response};
+use axum::extract::State;
+use axum::extract::rejection::JsonRejection;
+use axum::http::{HeaderMap, StatusCode};
+use axum::{Extension, Json};
 use systemprompt_documents::http::error::{DocumentsHttpError, DocumentsResult};
+use systemprompt_extension::router::role_hold::NOT_HOLDABLE;
 use systemprompt_identifiers::{CallId, McpServerId, McpToolName};
+use systemprompt_models::RequestContext;
 use systemprompt_models::api::ApiError;
 use systemprompt_models::sessions::{
     DriveWrite, ENGINE_SERVER, HELD_CALL_HEADER, HELD_WRITE_FAILED, is_role_purpose, role_context,
 };
-use systemprompt_models::{ApiPaths, RequestContext};
 use systemprompt_traits::{HeldCallAdmission, HeldCallClaim, HeldHolder};
 
 use super::DocumentsState;
-use super::caller::Caller;
-
-pub const MAPPED: [(&str, &str); 5] = [
-    ("POST", "/"),
-    ("PATCH", "/{id}"),
-    ("DELETE", "/{id}"),
-    ("POST", "/{id}/edits"),
-    ("POST", "/{id}/comments"),
-];
-
-const NOT_HOLDABLE: &str = "write_not_holdable";
+use super::caller::{Caller, caller};
 
 #[must_use]
 pub(super) struct HeldWrite(bool);
@@ -101,11 +109,6 @@ fn refused(reason: &str, message: &str) -> DocumentsHttpError {
     ApiError::forbidden(message).with_error_key(reason).into()
 }
 
-#[must_use]
-pub fn is_role_request(req_ctx: &RequestContext) -> bool {
-    req_ctx.caller_purpose().is_some_and(is_role_purpose)
-}
-
 pub(super) async fn admit(
     state: &DocumentsState,
     req_ctx: &RequestContext,
@@ -117,10 +120,7 @@ pub(super) async fn admit(
         return Ok(HeldWrite(false));
     };
     let Some(context_id) = role_context(purpose) else {
-        return Err(refused(
-            "approval_other_session",
-            "the role's credential names no session",
-        ));
+        return Err(no_session());
     };
     let Some(write) = write else {
         return Err(refused(
@@ -180,50 +180,36 @@ pub(super) async fn admit(
     }
 }
 
+fn no_session() -> DocumentsHttpError {
+    refused(
+        "approval_other_session",
+        "the role's credential names no session",
+    )
+}
+
+pub(super) async fn check(
+    State(state): State<DocumentsState>,
+    Extension(req_ctx): Extension<RequestContext>,
+    body: Result<Json<DriveWrite>, JsonRejection>,
+) -> DocumentsResult<StatusCode> {
+    let who = caller(&state, &req_ctx).await?;
+    let Json(write) = body?;
+    if let Some(purpose) = req_ctx.caller_purpose().filter(|p| is_role_purpose(p)) {
+        if role_context(purpose).is_none() {
+            return Err(no_session());
+        }
+        if state.held.is_none() {
+            return Err(unavailable());
+        }
+    }
+    state
+        .service
+        .check_drive_write(&who.user, &write, &who.trace)
+        .await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
 fn held_call(headers: &HeaderMap) -> Option<CallId> {
     let raw = headers.get(HELD_CALL_HEADER)?.to_str().ok()?;
     CallId::try_new(raw.to_owned()).ok()
-}
-
-#[must_use]
-pub fn is_mapped(method: &Method, matched: &str) -> bool {
-    let route = matched.strip_prefix(ApiPaths::DOCUMENTS).unwrap_or(matched);
-    let route = if route.is_empty() { "/" } else { route };
-    MAPPED
-        .iter()
-        .any(|(verb, mapped)| method.as_str() == *verb && route == *mapped)
-}
-
-fn role_write(request: &Request) -> bool {
-    !matches!(*request.method(), Method::GET | Method::HEAD)
-        && request
-            .extensions()
-            .get::<RequestContext>()
-            .is_some_and(is_role_request)
-}
-
-fn unmapped_refusal() -> Response {
-    refused(
-        NOT_HOLDABLE,
-        "a remote role may not send this write; only the Drive writes its owner can be asked about are held",
-    )
-    .into_response()
-}
-
-pub async fn refuse_unmapped(request: Request, next: Next) -> Response {
-    let mapped = request
-        .extensions()
-        .get::<MatchedPath>()
-        .is_some_and(|matched| is_mapped(request.method(), matched.as_str()));
-    if role_write(&request) && !mapped {
-        return unmapped_refusal();
-    }
-    next.run(request).await
-}
-
-pub async fn refuse_role_writes(request: Request, next: Next) -> Response {
-    if role_write(&request) {
-        return unmapped_refusal();
-    }
-    next.run(request).await
 }

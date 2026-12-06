@@ -267,15 +267,11 @@ fn install_unreserved_cli_group_is_declared() {
 #[test]
 fn install_gateway_route_is_unlisted() {
     let error = build_with(Probe::new("probe-install", |c| {
-        c.gateway_route(GatewayRouteDecl {
-            limits: PLAIN_LIMITS,
-            router: RouteSet::gateway::<ProbeState>(
-                GatewayPath::BridgeNotifications,
-                RouteGroup::Gateway,
-            )
-            .route(http::Method::GET, "/x", ok, PLAIN)
-            .build(),
-        });
+        c.gateway_route(GatewayRouteDecl::new(
+            RouteSet::gateway::<ProbeState>(GatewayPath::BridgeNotifications, RouteGroup::Gateway)
+                .route(http::Method::GET, "/x", ok, PLAIN)
+                .build(),
+        ));
     }))
     .expect_err("an install holds no gateway path");
     assert!(matches!(

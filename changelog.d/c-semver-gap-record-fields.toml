@@ -1,0 +1,19 @@
+[root]
+section = "Breaking"
+area = "Records"
+text = "`DocumentRevisionCreatedEvent`, `DatabaseConfig` and `BridgeAccessRequest` gain fields, so a struct literal of any of them needs the new fields. Migrate each struct literal by setting them."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Breaking"
+text = "`DocumentRevisionCreatedEvent` gains `new_mentions`. Migrate a struct literal by setting it, `Vec::new()` for none."
+
+[[crate]]
+name = "systemprompt-manifest"
+section = "Breaking"
+text = "`DatabaseConfig` gains `connection_budget`. Migrate a struct literal by setting it."
+
+[[crate]]
+name = "systemprompt-oauth"
+section = "Breaking"
+text = "`BridgeAccessRequest` gains `session`, an `Option<SessionId>` that `BridgeAccessRequest::with_session` sets. Migrate a struct literal by setting it, `None` for no session."

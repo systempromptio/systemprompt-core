@@ -1,0 +1,14 @@
+[root]
+section = "Breaking"
+area = "Documents"
+text = "A Markdown document's `outline` projection root is one `block[N]` node per block of its rich-text model (`row[N]` and `cell[N]` inside a table), each with the source `lines` it spans, and carries `model_blocks=true`; a block keeps one id across a collab join, the read views and a checkpoint. Outline node kinds follow the model: a heading, list item or image keeps its kind, a table holds `row` and `cell` nodes, and code, quote, callout, footnote and raw blocks read as `paragraph` (a divider as a paragraph without text). Outline text is the model's block text (a hard break is a newline, not collapsed whitespace), so outline `hash8` values change. While a live session is open an outline id is that session's block id and the live rich-text ops apply to it under its `hash8` guard. The `h[N]`, `p[N]` and `li[N]` outline paths are gone: an id stored against one is refused as an unknown node or leaves its comment detached, and is never carried onto another block. A revision landed before this change reads its outline blocks under their `block[N]` paths as ids until its next landing, and those ids then follow their block. A `block[N]`, `row[N]` or `cell[N]` target that is not a node's id is refused as an unknown node, never resolved by position. Source lines keep their `line[N]` paths and ids."
+
+[[crate]]
+name = "systemprompt-files"
+section = "Breaking"
+text = "`MarkdownCodec` projects its `outline` root from the document's model, one node per block, marked with `codecs::MODEL_BLOCKS_ATTR`; session seeding, live reads and checkpoints align only that top-level root (`codecs::model_block_root`) with the model. `nodes::to_paths` returns `Result<Vec<EditOp>, DocumentsError>` and refuses an outline path that is not a node's id with `DocumentsError::UnknownNode`."
+
+[[crate]]
+name = "systemprompt-files"
+section = "Added"
+text = "`model::markdown::import_spans` answers the model and each root block's source byte range; `codecs::model_block_root` finds a projection's Markdown block outline."

@@ -1,0 +1,79 @@
+//! The `identity-http` member's route shapes.
+//!
+//! At `/api/v1/core/oauth`: the public routes under `oauth_public`, the
+//! user routes under `oauth_auth` and `/revoke`, the one OAuth route that
+//! admits a person's UI session. At `/api/v1/core/sso` the public SSO routes
+//! under `sso`, at `/api/v1/core/users` the caller's session revocation, and
+//! at the web root the passkey-link page alone, pinned.
+//!
+//! Copyright (c) systemprompt.io — Business Source License 1.1.
+//! See <https://systemprompt.io> for licensing details.
+
+use systemprompt_extension::reserved::{Method, PrivilegedShape, RoutePin};
+use systemprompt_extension::router::{Allowance, ApiBase, BasePath, BaseRef, RouteLimits, WebBase};
+use systemprompt_extension::{AuthzPolicy, ContextKind, RateBudget, RateLimit, RouteGroup};
+use systemprompt_models::modules::ApiPaths;
+
+use super::core_id::CoreId;
+use super::parts::{limits, shape};
+
+const PASSKEY_PAGE_ROUTES: &[RoutePin] = &[(Method::GET, ApiPaths::AUTH_LINK_PASSKEY)];
+
+const OAUTH_BASE: BaseRef = BaseRef::Path(BasePath::Api(ApiBase::Oauth));
+const OAUTH_PUBLIC: RouteLimits = limits(RateLimit::new("oauth_public", RateBudget::OauthPublic));
+const OAUTH_AUTH: RouteLimits = limits(RateLimit::new("oauth_auth", RateBudget::OauthAuth));
+
+pub(super) const SHAPES: &[PrivilegedShape] = &[
+    PrivilegedShape {
+        owner: CoreId::IdentityHttp.id(),
+        base: OAUTH_BASE,
+        group: RouteGroup::Oauth,
+        allowance: Allowance::ReservedPrefix,
+        shape: shape(AuthzPolicy::public(), ContextKind::Public, OAUTH_PUBLIC),
+        routes: None,
+    },
+    PrivilegedShape {
+        owner: CoreId::IdentityHttp.id(),
+        base: OAUTH_BASE,
+        group: RouteGroup::Oauth,
+        allowance: Allowance::ReservedPrefix,
+        shape: shape(AuthzPolicy::user(), ContextKind::User, OAUTH_AUTH),
+        routes: None,
+    },
+    PrivilegedShape {
+        owner: CoreId::IdentityHttp.id(),
+        base: OAUTH_BASE,
+        group: RouteGroup::Oauth,
+        allowance: Allowance::UiSession,
+        shape: shape(AuthzPolicy::user(), ContextKind::UserUi, OAUTH_AUTH),
+        routes: None,
+    },
+    PrivilegedShape {
+        owner: CoreId::IdentityHttp.id(),
+        base: BaseRef::Path(BasePath::Api(ApiBase::Sso)),
+        group: RouteGroup::Oauth,
+        allowance: Allowance::ReservedPrefix,
+        shape: shape(
+            AuthzPolicy::public(),
+            ContextKind::Public,
+            limits(RateLimit::new("sso", RateBudget::OauthPublic)),
+        ),
+        routes: None,
+    },
+    PrivilegedShape {
+        owner: CoreId::IdentityHttp.id(),
+        base: BaseRef::Path(BasePath::Api(ApiBase::CoreUsers)),
+        group: RouteGroup::ContentAndMisc,
+        allowance: Allowance::ReservedPrefix,
+        shape: shape(AuthzPolicy::user(), ContextKind::User, OAUTH_AUTH),
+        routes: None,
+    },
+    PrivilegedShape {
+        owner: CoreId::IdentityHttp.id(),
+        base: BaseRef::Path(BasePath::Web(WebBase::Root)),
+        group: RouteGroup::Oauth,
+        allowance: Allowance::Plain,
+        shape: shape(AuthzPolicy::public(), ContextKind::Public, OAUTH_PUBLIC),
+        routes: Some(PASSKEY_PAGE_ROUTES),
+    },
+];
