@@ -193,6 +193,7 @@ async fn a_schedule_is_created_paused_resumed_and_run_now() {
                 cron: "0 2 * * *".to_owned(),
                 time_zone: None,
             },
+            model: None,
         })
         .await
         .unwrap();

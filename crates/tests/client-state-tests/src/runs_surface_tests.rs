@@ -26,6 +26,7 @@ fn nightly(name: &str, cron: &str) -> CreateScheduleRequest {
             cron: cron.to_owned(),
             time_zone: None,
         },
+        model: None,
     }
 }
 

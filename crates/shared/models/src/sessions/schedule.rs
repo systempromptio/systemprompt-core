@@ -6,7 +6,7 @@
 
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
-use systemprompt_identifiers::{AgentName, ScheduledJobId};
+use systemprompt_identifiers::{AgentName, ModelId, ScheduledJobId};
 
 use super::remote::WorkspaceSource;
 
@@ -21,9 +21,14 @@ pub struct ScheduleCadence {
     pub time_zone: Option<String>,
 }
 
-/// `POST` [`crate::ApiPaths::SESSION_SCHEDULES`]. A schedule always starts
+/// `POST` [`crate::ApiPaths::SESSION_SCHEDULES`].
+///
+/// A schedule always starts
 /// `Remote` sessions, so it carries no mode: it must not depend on a user's
-/// machine being on. It belongs to the caller.
+/// machine being on. It belongs to the caller. `model` is the model each
+/// session it starts runs on, as a start's `model` names it; absent, the
+/// agent's own. Create and edit trim it and refuse one that is blank or
+/// overlong.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct CreateScheduleRequest {
@@ -32,6 +37,8 @@ pub struct CreateScheduleRequest {
     pub prompt: String,
     pub workspace: WorkspaceSource,
     pub cadence: ScheduleCadence,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model: Option<ModelId>,
 }
 
 /// `PUT` [`crate::ApiPaths::SESSION_SCHEDULE_ROUTE`]: replace one schedule.
@@ -68,6 +75,8 @@ pub struct ScheduleSummary {
     pub agent: AgentName,
     pub workspace: WorkspaceSource,
     pub cadence: ScheduleCadence,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model: Option<ModelId>,
     pub state: ScheduleState,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub next_fire_at: Option<DateTime<Utc>>,

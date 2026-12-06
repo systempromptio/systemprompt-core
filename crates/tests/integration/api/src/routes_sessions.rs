@@ -164,6 +164,7 @@ pub(crate) async fn nightly_schedule(state: &Sessions, owner: &UserId) -> Result
                     cron: "0 2 * * *".to_owned(),
                     time_zone: None,
                 },
+                model: None,
             },
         )
         .await?;

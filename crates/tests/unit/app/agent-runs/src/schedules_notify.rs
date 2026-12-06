@@ -20,6 +20,7 @@ fn row() -> ScheduleRow {
         workspace: serde_json::Value::Null,
         cron: "0 2 * * *".to_owned(),
         time_zone: None,
+        model: None,
         pause_reason: None,
         failures: 0,
         next_fire_at: None,

@@ -113,6 +113,7 @@ pub struct CreateScheduleRequest {
     pub prompt: String,
     pub workspace: WorkspaceSource,
     pub cadence: ScheduleCadence,
+    pub model: Option<ModelId>,
 }
 
 #[uniffi::remote(Enum)]
@@ -150,6 +151,7 @@ pub struct ScheduleSummary {
     pub agent: AgentName,
     pub workspace: WorkspaceSource,
     pub cadence: ScheduleCadence,
+    pub model: Option<ModelId>,
     pub state: ScheduleState,
     pub next_fire_at: Option<DateTime<Utc>>,
     pub last_fired_at: Option<DateTime<Utc>>,

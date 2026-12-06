@@ -400,6 +400,7 @@ async fn a_schedule_is_created_paused_and_run_now_into_a_remote_session() {
                 cron: "0 2 * * *".to_owned(),
                 time_zone: None,
             },
+            model: None,
         })
         .send()
         .await

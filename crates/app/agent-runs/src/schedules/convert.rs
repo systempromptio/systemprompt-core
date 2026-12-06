@@ -9,7 +9,7 @@ use std::str::FromStr;
 
 use chrono::{DateTime, Utc};
 use chrono_tz::Tz;
-use systemprompt_identifiers::MessageId;
+use systemprompt_identifiers::{MessageId, ModelId};
 use systemprompt_models::sessions::{
     CreateScheduleRequest, ScheduleCadence, ScheduleDetail, SchedulePauseReason, ScheduleState,
     ScheduleSummary, StartRemoteSessionRequest,
@@ -100,6 +100,7 @@ pub(super) fn summary_of(row: ScheduleRow) -> ScheduleResult<ScheduleSummary> {
             cron: row.cron,
             time_zone: row.time_zone,
         },
+        model: row.model.map(ModelId::new),
         state,
         next_fire_at: row.next_fire_at,
         last_fired_at: row.last_fired_at,
@@ -118,7 +119,7 @@ pub(super) fn detail_of(row: ScheduleRow) -> ScheduleResult<ScheduleDetail> {
 
 pub(super) fn start_request(row: &ScheduleRow) -> ScheduleResult<StartRemoteSessionRequest> {
     Ok(StartRemoteSessionRequest {
-        model: None,
+        model: row.model.clone().map(ModelId::new),
         effort: None,
         message_id: MessageId::generate(),
         agent: row.agent_name.clone(),

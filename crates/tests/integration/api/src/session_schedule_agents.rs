@@ -3,17 +3,20 @@
 //! whose scopes the owner's permissions do not satisfy is refused, a fire
 //! after the owner lost that permission pauses the schedule with
 //! `AgentNotPermitted`. A notice about a schedule is visible to its owner only:
-//! a stranger, a malformed id and an unknown id are hidden.
+//! a stranger, a malformed id and an unknown id are hidden. A schedule's
+//! model is trimmed, and a blank or overlong one is refused on create and on
+//! edit.
 
 use std::sync::Arc;
 
 use anyhow::Result;
 use systemprompt_agent_runs::ScheduleError;
+use systemprompt_agent_runs::remote::{ChoiceRefused, MAX_CHOICE_LEN};
 use systemprompt_agent_runs::schedules::{
     ScheduleAgents, ScheduleRepository, ScheduleService, ScheduleVisibility,
 };
 use systemprompt_extension::{ResourceVisibility, Visibility};
-use systemprompt_identifiers::{AgentName, UserId};
+use systemprompt_identifiers::{AgentName, ModelId, UserId};
 use systemprompt_models::notifications::{SCHEDULE_SUBJECT, SubjectRef};
 use systemprompt_models::sessions::{
     CreateScheduleRequest, ScheduleCadence, ScheduleListQuery, SchedulePauseReason, ScheduleState,
@@ -81,6 +84,7 @@ fn request(agent: &str) -> Result<CreateScheduleRequest> {
             cron: "0 2 * * *".to_owned(),
             time_zone: None,
         },
+        model: None,
     })
 }
 
@@ -126,6 +130,71 @@ async fn a_schedule_names_only_an_agent_its_owner_may_run() -> Result<()> {
     assert_eq!(
         schedules.get(&owner, &created.id).await?.agent.as_str(),
         "open_agent"
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_schedule_model_is_trimmed_and_a_blank_or_overlong_one_is_refused() -> Result<()> {
+    let (pool, _ctx) = setup_ctx().await?;
+    let owner = UserId::new(format!("schedule-model-{}", uuid::Uuid::new_v4()));
+    seed_user_row_with_roles(
+        &pool,
+        &owner,
+        &format!("{owner}@example.test"),
+        &["user".to_owned()],
+    )
+    .await?;
+    let schedules = checked(&pool);
+    let with_model = |model: String| -> Result<CreateScheduleRequest> {
+        Ok(CreateScheduleRequest {
+            model: Some(ModelId::new(model)),
+            ..request("open_agent")?
+        })
+    };
+
+    let blank = schedules
+        .create(&owner, &with_model("   ".to_owned())?)
+        .await;
+    assert!(
+        matches!(blank, Err(ScheduleError::Choice(ChoiceRefused::BlankModel))),
+        "{blank:?}"
+    );
+    let overlong = schedules
+        .create(&owner, &with_model("m".repeat(MAX_CHOICE_LEN + 1))?)
+        .await;
+    assert!(
+        matches!(
+            overlong,
+            Err(ScheduleError::Choice(ChoiceRefused::TooLong { .. }))
+        ),
+        "{overlong:?}"
+    );
+    let page = schedules
+        .list(&owner, &ScheduleListQuery::default())
+        .await?;
+    assert!(
+        page.schedules.is_empty(),
+        "a refused schedule is never stored"
+    );
+
+    let created = schedules
+        .create(&owner, &with_model(" claude-test ".to_owned())?)
+        .await?;
+    assert_eq!(created.model, Some(ModelId::new("claude-test")));
+    let edited = schedules
+        .update(&owner, &created.id, &with_model(String::new())?)
+        .await;
+    assert!(
+        matches!(
+            edited,
+            Err(ScheduleError::Choice(ChoiceRefused::BlankModel))
+        ),
+        "an edit is vetted as a create is: {edited:?}"
+    );
+    assert_eq!(
+        schedules.get(&owner, &created.id).await?.model,
+        Some(ModelId::new("claude-test"))
     );
     Ok(())
 }

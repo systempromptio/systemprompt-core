@@ -1,7 +1,8 @@
 -- A schedule is a stored prompt, agent, workspace and cron cadence that
 -- starts a Remote session as its owner each time it fires. One row per
 -- schedule, owned by one user. `cron` matches wall-clock times in
--- `time_zone` (an IANA name), or in UTC when it is NULL. `pause_reason` is
+-- `time_zone` (an IANA name), or in UTC when it is NULL. `model` is the model
+-- each session it starts runs on, the agent's own when NULL. `pause_reason` is
 -- NULL while the schedule fires, 'by_owner' when its owner paused it,
 -- 'repeated_failure' when the instance paused it after `failures` consecutive
 -- fires that started nothing, and 'agent_not_permitted' when a fire found its
@@ -17,6 +18,7 @@ CREATE TABLE IF NOT EXISTS session_schedules (
     workspace JSONB NOT NULL,
     cron TEXT NOT NULL,
     time_zone TEXT,
+    model TEXT,
     pause_reason TEXT
         CHECK (pause_reason IN ('by_owner', 'repeated_failure', 'agent_not_permitted')),
     failures INTEGER NOT NULL DEFAULT 0,

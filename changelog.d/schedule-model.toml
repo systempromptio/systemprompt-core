@@ -1,0 +1,24 @@
+[root]
+section = "Added"
+area = "Schedules"
+text = "A schedule may name the model its sessions run on: `CreateScheduleRequest` and `ScheduleSummary` take an optional `model`, trimmed and refused with a 400 at create and edit when blank or over 128 characters, and every start the schedule makes (a fire or run now) carries it. Absent, the agent's own model is used and the field is left off the wire."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Breaking"
+text = "`CreateScheduleRequest` and `ScheduleSummary` gain `model: Option<ModelId>` (serde default, skipped when absent). A struct literal names the new field."
+
+[[crate]]
+name = "systemprompt-agent-runs"
+section = "Breaking"
+text = "`ScheduleError::Choice(ChoiceRefused)` refuses a schedule whose model is blank or overlong; an exhaustive match handles it. `ScheduleRow` and `ScheduleDefinition` gain `model`, stored in `session_schedules.model` (migration 024)."
+
+[[crate]]
+name = "systemprompt-agent-runs-entry"
+section = "Changed"
+text = "A schedule refused for its model answers 400."
+
+[[crate]]
+name = "systemprompt-mobile"
+section = "Breaking"
+text = "The `CreateScheduleRequest` and `ScheduleSummary` binding records gain `model: Option<ModelId>`. A phone app regenerates its bindings."

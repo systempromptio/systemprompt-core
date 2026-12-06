@@ -68,6 +68,7 @@ pub(crate) async fn create(
         agent: request.agent,
         workspace: request.workspace,
         cadence: request.cadence,
+        model: request.model,
         state: ScheduleState::Active,
         next_fire_at: None,
         last_fired_at: None,
@@ -129,6 +130,7 @@ pub(crate) async fn update(
     summary.agent = request.agent;
     summary.workspace = request.workspace;
     summary.cadence = request.cadence;
+    summary.model = request.model;
     let summary = summary.clone();
     mobile.schedule_prompts.insert(key, request.prompt);
     drop(mobile);

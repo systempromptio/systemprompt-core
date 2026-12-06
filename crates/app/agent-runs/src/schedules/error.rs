@@ -10,7 +10,7 @@ use systemprompt_models::api::KeysetCursorError;
 use systemprompt_traits::{BoxedSource, RegistryError, RepositoryError};
 use thiserror::Error;
 
-use crate::remote::RemoteStartError;
+use crate::remote::{ChoiceRefused, RemoteStartError};
 
 pub const MAX_SCHEDULE_NAME_LEN: usize = 200;
 
@@ -54,6 +54,9 @@ pub enum ScheduleError {
         #[source]
         source: chrono_tz::ParseError,
     },
+
+    #[error("the schedule's model was refused: {0}")]
+    Choice(#[from] ChoiceRefused),
 
     #[error("schedule list cursor is malformed: {0}")]
     MalformedCursor(#[source] KeysetCursorError),
