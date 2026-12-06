@@ -2,6 +2,8 @@
 //! stays only on a node with the stored hash, equal nodes keep their order,
 //! and a projection that matches its entries is labelled exactly by path.
 
+use std::collections::BTreeMap;
+
 use systemprompt_files::documents::DocumentsError;
 use systemprompt_files::documents::codecs::MarkdownCodec;
 use systemprompt_files::documents::models::NodeIdEntry;
@@ -10,7 +12,8 @@ use systemprompt_files::documents::nodes::{
 };
 use systemprompt_identifiers::DocumentNodeId;
 use systemprompt_provider_contracts::documents::{
-    ContentAs, DocumentCodec, EditOp, NodeTarget, Projection, ProjectionNode, QuoteTarget,
+    ContentAs, DocumentCodec, DocumentFormat, EditOp, NodeKind, NodeTarget, Projection,
+    ProjectionNode, QuoteTarget, TargetError, UNLABELLED_ATTR, content_hash, hash8,
     resolve_targets,
 };
 
@@ -217,38 +220,53 @@ fn quote(find: &str) -> EditOp {
             nth: None,
             within: None,
         }),
-        kind: systemprompt_provider_contracts::documents::NodeKind::Paragraph,
+        kind: NodeKind::Paragraph,
         text: "x".to_owned(),
         content_as: ContentAs::Text,
     }
 }
 
+fn leaf(id: &str, text: &str, unlabelled: bool) -> ProjectionNode {
+    ProjectionNode {
+        id: DocumentNodeId::new(id),
+        kind: NodeKind::Paragraph,
+        text: Some(text.to_owned()),
+        hash8: hash8(text),
+        children: Vec::new(),
+        attrs: if unlabelled {
+            BTreeMap::from([(UNLABELLED_ATTR.to_owned(), "true".to_owned())])
+        } else {
+            BTreeMap::new()
+        },
+    }
+}
+
+fn quoted(root: Vec<ProjectionNode>) -> Projection {
+    Projection {
+        format: DocumentFormat::Markdown,
+        root,
+        content_sha256: content_hash(b""),
+    }
+}
+
 #[test]
 fn a_quote_found_only_in_an_unlabelled_node_resolves_to_no_target() {
-    let ids = shared_path_id();
+    let ids = quoted(vec![
+        leaf("block[2]", "Plan", true),
+        leaf("kept", "Para.", false),
+    ]);
     assert!(matches!(
         resolve_targets(&ids, vec![quote("Plan")]),
-        Err(
-            systemprompt_provider_contracts::documents::TargetError::FindNone { closest: None, .. }
-        )
+        Err(TargetError::FindNone { closest: None, .. })
     ));
 }
 
 #[test]
 fn a_quote_in_an_unlabelled_and_a_labelled_node_resolves_to_the_labelled_one() {
-    let paths = project("<div>x</div>\n\nNote one.\n\nNote two.\n");
-    let entries = stored(
-        &paths,
-        &[
-            ("block[1]", "raw", "00000000".to_owned()),
-            ("block[2]", "kept", hash_at(&paths, "block[3]")),
-        ],
-    );
-    let ids = with_ids(paths, &entries);
-    assert!(
-        ids.nodes()
-            .any(|node| path_of(node) == "block[2]" && node.is_unlabelled())
-    );
+    let ids = quoted(vec![
+        leaf("block[2]", "Note one.", true),
+        leaf("kept", "Note two.", false),
+    ]);
     let resolved = resolve_targets(&ids, vec![quote("Note")]).expect("labelled hit");
     assert!(matches!(
         resolved.ops.as_slice(),
