@@ -9,7 +9,10 @@
 //! issues, so a composition whose `oauth` member is disabled, removed or not
 //! linked is refused at admission with every member that declares such a route.
 //! A composition with no bearer-authenticated route (a CLI-only or worker
-//! composition) admits without `oauth`.
+//! composition) admits without `oauth`. A set mounted only while the `oauth`
+//! member's tokens exist (`RouteCondition::TokenRevocations`, the required
+//! scheduler's admin sets) is withheld instead: without `oauth` it is not
+//! admitted, so its paths answer 404 and are never served unauthenticated.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -19,7 +22,7 @@
 use systemprompt_extension::admitted::{
     AdmittedGatewayRoute, AdmittedRouteSet, AdmittedSiteFallback,
 };
-use systemprompt_extension::router::{RouteDef, SiteFallback};
+use systemprompt_extension::router::{RouteCondition, RouteDef, SiteFallback};
 use systemprompt_identifiers::ExtensionId;
 use systemprompt_models::auth::UserType;
 
@@ -48,6 +51,15 @@ pub(super) fn admit_site_fallback(
 
 fn bearer_authenticated(def: &RouteDef) -> bool {
     def.spec.policy.handler_verifier().is_none() && !def.spec.policy.permits(UserType::Anon)
+}
+
+pub(super) fn withhold_oauth_conditioned(routes: &mut Vec<AdmittedRouteSet>) {
+    routes.retain(|admitted| {
+        !admitted
+            .set
+            .conditions()
+            .contains(&RouteCondition::TokenRevocations)
+    });
 }
 
 pub(super) fn refuse_bearer_routes_without_oauth(

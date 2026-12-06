@@ -67,6 +67,7 @@ mod server_load_shed;
 mod routes_mcp_registry_mounted;
 
 #[cfg(test)]
+mod routes_admin_without_oauth;
 mod routes_remaining_mounted;
 
 #[cfg(test)]

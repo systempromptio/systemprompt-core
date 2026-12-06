@@ -1,5 +1,6 @@
 //! The reference composition admits `files-http` as its conferral describes:
-//! the document, upload, issue, public-link and folder route sets and none at
+//! the document, live-page, upload, issue, public-link and folder route sets
+//! and none at
 //! `/api/v1/files` (it stays reserved to the kernel), the `core files` group
 //! with no grants, the `admin documents` group with the caller-session grant,
 //! and requirements
@@ -55,7 +56,7 @@ fn resolved(args: &[&str]) -> ResolvedCommand {
 }
 
 #[test]
-fn files_http_holds_the_document_upload_issue_public_link_and_folder_route_sets() {
+fn files_http_holds_the_document_live_page_upload_issue_public_link_and_folder_route_sets() {
     let admitted = admitted();
     let mut bases: Vec<&str> = admitted
         .routes()
@@ -69,12 +70,13 @@ fn files_http_holds_the_document_upload_issue_public_link_and_folder_route_sets(
         [
             "/api/v1/document-folders",
             "/api/v1/documents",
+            "/api/v1/documents/live-pages",
             "/api/v1/issues",
             "/api/v1/uploads",
             "/s"
         ],
-        "files-http contributes its document, upload, issue, public-link and folder sets and no \
-         set at /api/v1/files"
+        "files-http contributes its document, live-page, upload, issue, public-link and folder \
+         sets and no set at /api/v1/files"
     );
 }
 

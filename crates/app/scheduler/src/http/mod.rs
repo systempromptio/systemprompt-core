@@ -5,7 +5,10 @@
 //! Both sets are behind the admin gate with a user context under the shared
 //! `admin` rate scope, the scope the `identity-http` member's API-key set at
 //! `/api/v1/admin/api-keys` draws on, so a caller has one admin budget across
-//! the three. The services routes read the kernel's sealed
+//! the three. Both sets mount only while the `oauth` member's tokens exist
+//! (`RouteCondition::TokenRevocations`): a composition without `oauth` boots
+//! with the scheduler and answers 404 at both bases. The services routes read
+//! the kernel's sealed
 //! [`ServicesRefreshAuthority`](systemprompt_runtime::services_refresh::ServicesRefreshAuthority),
 //! conferred on the scheduler under the `services-refresh` row; the one route
 //! that may ask it for a restart, `POST /refresh?restart=true`, sits behind

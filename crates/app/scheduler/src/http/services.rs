@@ -22,7 +22,9 @@ use axum::Json;
 use axum::extract::{Extension, Query, State};
 use axum::http::Method;
 use serde::Deserialize;
-use systemprompt_extension::router::{ApiBase, ApiHttpError, BasePath, IntoApiError, RouteSet};
+use systemprompt_extension::router::{
+    ApiBase, ApiHttpError, BasePath, IntoApiError, RouteCondition, RouteSet,
+};
 use systemprompt_extension::{FromState, MissingDependency, Resolved, RouteGroup};
 use systemprompt_models::RequestContext;
 use systemprompt_runtime::services_refresh::{
@@ -58,6 +60,7 @@ pub fn services_routes() -> RouteSet {
         BasePath::Api(ApiBase::AdminServices),
         RouteGroup::ContentAndMisc,
     )
+    .when(RouteCondition::TokenRevocations)
     .route(Method::GET, "/status", status, ADMIN)
     .route(Method::POST, "/refresh", refresh, ADMIN)
     .build()

@@ -21,7 +21,7 @@ use axum::http::Method;
 use axum::response::sse::{Event, KeepAlive, Sse};
 use futures::stream::Stream;
 use systemprompt_events::ToSse;
-use systemprompt_extension::router::{ApiBase, ApiHttpError, BasePath, RouteSet};
+use systemprompt_extension::router::{ApiBase, ApiHttpError, BasePath, RouteCondition, RouteSet};
 use systemprompt_extension::{FromState, MissingDependency, Resolved, RouteGroup};
 use systemprompt_logging::sanitize::redact_argv;
 use systemprompt_models::RequestContext;
@@ -114,6 +114,7 @@ impl FromState for AdminCliState {
 #[must_use]
 pub fn cli_routes_with(binary: CliBinaryPath) -> RouteSet {
     RouteSet::at::<AdminCliState>(BasePath::Api(ApiBase::AdminCli), RouteGroup::ContentAndMisc)
+        .when(RouteCondition::TokenRevocations)
         .route(
             Method::POST,
             "/",
