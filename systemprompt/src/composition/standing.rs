@@ -57,6 +57,15 @@ impl CoreTerms {
         }
     }
 
+    #[cfg(feature = "api")]
+    pub(crate) const fn required_core(core: CoreId) -> Self {
+        Self {
+            required: true,
+            core: Some(core),
+            substitutable: &[],
+        }
+    }
+
     pub(crate) fn conferrals(self) -> impl Iterator<Item = &'static Conferral> {
         let owner = self.core.map(CoreId::id);
         reservations()

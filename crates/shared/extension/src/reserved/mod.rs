@@ -3,8 +3,8 @@
 //! The rows are the reserved paths, the built-in gateway prefixes (the
 //! composition writes the member that holds each), the core-only types
 //! ([`KERNEL_CORE_ONLY_TYPES`]; the composition writes the one member that
-//! may provide each), the kernel's CLI paths and privileged shape, the
-//! conferral vocabulary and the host-sealed seeds an install may read.
+//! may provide each), the kernel's CLI paths, the privileged shape a member
+//! row is written as, the conferral vocabulary and the host-sealed seeds an install may read.
 //!
 //! A reservation row names its holder by extension id. The kernel's own rows
 //! are held by [`KERNEL_OWNER`] and live here; every row a core member holds
@@ -54,7 +54,7 @@ pub use conferrals::{
 };
 pub use install_seeds::{INSTALL_SEEDS, InstallSeed, install_reads};
 pub use nesting::{nested_rows_are_bounded, nested_under_another_owner};
-pub use shapes::{AGENTS_RATE, KERNEL_SHAPES, PrivilegedShape, RoutePin};
+pub use shapes::{AGENTS_RATE, PrivilegedShape, RoutePin};
 pub use table::{ReservationError, ReservationParts, Reservations};
 
 pub const WEB_ROOT_BASE_PATH: &str = "/";
@@ -173,8 +173,6 @@ pub const KERNEL_PATHS: &[ReservedPath] = &[
     kernel(ApiPaths::META_BASE, ReservedReach::Prefix),
     kernel(ApiPaths::LEGACY_OAUTH_BASE, ReservedReach::Prefix),
     kernel(ApiPaths::LEGACY_USERS_BASE, ReservedReach::Prefix),
-    kernel(ApiPaths::AGENTS_BASE, ReservedReach::Prefix),
-    kernel(ApiPaths::MCP_BASE, ReservedReach::Prefix),
     kernel(ApiPaths::LEGACY_FILES_BASE, ReservedReach::Prefix),
     kernel(ApiPaths::SCHEDULER_BASE, ReservedReach::Prefix),
     kernel(ApiPaths::CORE_BASE, ReservedReach::Prefix),

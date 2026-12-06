@@ -1,7 +1,7 @@
 //! Every privileged shape a core member holds in one table: the shapes every
-//! composition has, the identity, documents, files, gateway and agent routes',
-//! the relay's, then
-//! the Slack and Teams shapes their features add.
+//! composition has, the identity, documents, files, gateway, agent, MCP proxy
+//! and scheduler routes', the relay's, then the Slack and Teams shapes their
+//! features add.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -11,7 +11,8 @@ use systemprompt_extension::reserved::PrivilegedShape;
 use super::messaging_shapes::{slack, teams};
 use super::shapes::ALWAYS;
 use super::{
-    agent_shapes, documents_shapes, files_shapes, gateway_shapes, identity_shapes, relay_shapes,
+    agent_shapes, documents_shapes, files_shapes, gateway_shapes, identity_shapes, mcp_shapes,
+    relay_shapes, scheduler_shapes,
 };
 
 const SHAPE_COUNT: usize = ALWAYS.len()
@@ -20,6 +21,8 @@ const SHAPE_COUNT: usize = ALWAYS.len()
     + files_shapes::SHAPES.len()
     + gateway_shapes::SHAPES.len()
     + agent_shapes::SHAPES.len()
+    + mcp_shapes::SHAPES.len()
+    + scheduler_shapes::SHAPES.len()
     + relay_shapes::SHAPES.len()
     + slack::SHAPES.len()
     + teams::SHAPES.len();
@@ -27,13 +30,15 @@ const SHAPE_COUNT: usize = ALWAYS.len()
 const fn joined() -> [PrivilegedShape; SHAPE_COUNT] {
     let mut out = [ALWAYS[0]; SHAPE_COUNT];
     let mut at = 0;
-    let parts: [&[PrivilegedShape]; 9] = [
+    let parts: [&[PrivilegedShape]; 11] = [
         &ALWAYS,
         identity_shapes::SHAPES,
         documents_shapes::SHAPES,
         files_shapes::SHAPES,
         gateway_shapes::SHAPES,
         agent_shapes::SHAPES,
+        mcp_shapes::SHAPES,
+        scheduler_shapes::SHAPES,
         relay_shapes::SHAPES,
         slack::SHAPES,
         teams::SHAPES,

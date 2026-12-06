@@ -5,21 +5,26 @@
 //! bridge and harness release routes under the shared bridge release scope,
 //! each with the bearer window and the gateway credential. At
 //! `/api/public/gateway`: the public API-key session mint under the public
-//! OAuth rate scope.
+//! OAuth rate scope. At the web root: the bridge discovery document, pinned
+//! public under its own `wellknown_bridge` rate scope.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use systemprompt_extension::reserved::PrivilegedShape;
+use systemprompt_extension::reserved::{Method, PrivilegedShape, RoutePin};
 use systemprompt_extension::router::{
-    Allowance, ApiBase, BasePath, BaseRef, GatewayPath, RouteShape,
+    Allowance, ApiBase, BasePath, BaseRef, GatewayPath, RouteShape, WebBase,
 };
 use systemprompt_extension::{
     AuthzPolicy, ContextKind, HandlerVerifier, RateBudget, RateLimit, RouteGroup, SharedRateScope,
 };
+use systemprompt_models::modules::ApiPaths;
 
 use super::core_id::CoreId;
 use super::parts::{limits, shape};
+
+pub(crate) const BRIDGE_DISCOVERY_ROUTES: &[RoutePin] =
+    &[(Method::GET, ApiPaths::WELLKNOWN_BRIDGE)];
 
 const fn gateway_credential(scope: SharedRateScope) -> RouteShape {
     shape(
@@ -54,5 +59,17 @@ pub(super) const SHAPES: &[PrivilegedShape] = &[
             limits(RateLimit::new("oauth_public", RateBudget::OauthPublic)),
         ),
         routes: None,
+    },
+    PrivilegedShape {
+        owner: CoreId::GatewayHttp.id(),
+        base: BaseRef::Path(BasePath::Web(WebBase::Root)),
+        group: RouteGroup::WellKnown,
+        allowance: Allowance::Plain,
+        shape: shape(
+            AuthzPolicy::public(),
+            ContextKind::Public,
+            limits(RateLimit::new("wellknown_bridge", RateBudget::PerSecond(5))),
+        ),
+        routes: Some(BRIDGE_DISCOVERY_ROUTES),
     },
 ];

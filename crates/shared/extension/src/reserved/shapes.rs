@@ -1,15 +1,13 @@
-//! The privileged route shape and the kernel's own one: the agent proxy's
-//! body limit at the agents base.
+//! The privileged route shape: a route shape only its owner may hold, as the
+//! composition writes each member's row.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 use http::Method;
 
-use super::KERNEL_OWNER;
-use crate::authz::AuthzPolicy;
-use crate::protection::{ContextKind, RateBudget, RateLimit, RouteGroup};
-use crate::router::{Allowance, ApiBase, BasePath, BaseRef, BodyLimit, RouteLimits, RouteShape};
+use crate::protection::{RateBudget, RateLimit, RouteGroup};
+use crate::router::{Allowance, BaseRef, RouteShape};
 
 /// A route a privileged shape pins: its method and its path below the base.
 pub type RoutePin = (Method, &'static str);
@@ -28,19 +26,3 @@ pub struct PrivilegedShape {
     pub shape: RouteShape,
     pub routes: Option<&'static [RoutePin]>,
 }
-
-pub const KERNEL_SHAPES: &[PrivilegedShape] = &[PrivilegedShape {
-    owner: KERNEL_OWNER,
-    base: BaseRef::Path(BasePath::Api(ApiBase::Agents)),
-    group: RouteGroup::Agent,
-    allowance: Allowance::BodyLimit,
-    shape: RouteShape {
-        policy: AuthzPolicy::authenticated(),
-        context: ContextKind::A2a,
-        limits: RouteLimits {
-            rate: AGENTS_RATE,
-            body: BodyLimit::Agent,
-        },
-    },
-    routes: None,
-}];

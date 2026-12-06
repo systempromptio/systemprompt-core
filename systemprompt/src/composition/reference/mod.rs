@@ -39,10 +39,12 @@ mod gateway_claims;
 mod gateway_shapes;
 mod identity_shapes;
 mod joined;
+mod mcp_shapes;
 mod messaging_shapes;
 mod parts;
 mod paths;
 mod relay_shapes;
+mod scheduler_shapes;
 mod shapes;
 
 pub const CORE_MEMBER_IDS: &[&str] = &[
@@ -196,7 +198,9 @@ fn domain_members() -> Vec<Member> {
 fn entry_members() -> Vec<Member> {
     vec![
         #[cfg(feature = "api")]
-        Member::core::<systemprompt_scheduler::SchedulerExtension>(CoreTerms::OPTIONAL),
+        Member::core::<systemprompt_scheduler::SchedulerExtension>(CoreTerms::required_core(
+            CoreId::Scheduler,
+        )),
         #[cfg(feature = "content")]
         Member::core::<systemprompt_content_entry::extension::ContentHttpExtension>(
             CoreTerms::conferred(CoreId::ContentHttp),

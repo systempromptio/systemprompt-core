@@ -107,7 +107,10 @@ pub use proxy_backend::{
     ProxyBackendError, ProxyBackendResolver, ProxyBodyStream,
 };
 #[cfg(feature = "router")]
-pub use proxy_engine::{AgentProxyEngine, McpProxyEngine, ProxyEngine, ProxyFuture};
+pub use proxy_engine::{
+    AgentProxyEngine, MCP_AUTHORIZATION_SERVER, MCP_PROTECTED_RESOURCE, McpProxyEngine,
+    ProxyEngine, ProxyFuture,
+};
 #[cfg(feature = "router")]
 pub use set::{
     RequestWrap, RouteSet, RouteSetBuilder, SetWraps, TokenMark, UploadTokenMark, VerifiedMark,

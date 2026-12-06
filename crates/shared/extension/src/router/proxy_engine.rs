@@ -12,6 +12,12 @@
 //! unbound handle answers `503`, so a proxy route never forwards through
 //! anything but the kernel's engine.
 //!
+//! The MCP engine answers two paths itself rather than forwarding them: a
+//! service's protected-resource and authorization-server metadata, handed
+//! over as [`MCP_PROTECTED_RESOURCE`] and [`MCP_AUTHORIZATION_SERVER`]. Both
+//! read the MCP registry and the runtime configuration, which only the kernel
+//! holds.
+//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
@@ -24,6 +30,9 @@ use axum::response::{IntoResponse, Response};
 use systemprompt_models::LateRead;
 
 pub type ProxyFuture = Pin<Box<dyn Future<Output = Response> + Send>>;
+
+pub const MCP_PROTECTED_RESOURCE: &str = "mcp/.well-known/oauth-protected-resource";
+pub const MCP_AUTHORIZATION_SERVER: &str = "mcp/.well-known/oauth-authorization-server";
 
 /// The kernel's forwarding of one request to the service its first path
 /// segment names, the rest of the path appended (empty for none).
