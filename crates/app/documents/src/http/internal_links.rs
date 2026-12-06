@@ -44,7 +44,7 @@ use systemprompt_extension::{
 };
 use systemprompt_files::documents::{DocumentService, DocumentsHandlesSlot};
 use systemprompt_identifiers::headers;
-use systemprompt_loader::ServicesState;
+use systemprompt_manifest::services::ServicesView;
 use systemprompt_models::api::{ApiError, ErrorCode};
 
 use crate::http::DocumentsHttpSettings;
@@ -61,7 +61,7 @@ const LINKS: RouteSpec = RouteSpec::new(
 );
 
 /// Router-scoped state of the internal link route: the minter over the bound
-/// document store, the link token authority, the reloadable services state
+/// document store, the link token authority, the open live services view
 /// and the external URL of the member's [`DocumentsHttpSettings`].
 #[derive(Debug, Clone)]
 pub struct InternalLinksState {
@@ -81,7 +81,7 @@ impl FromState for InternalLinksState {
                 tokens: r.get::<Arc<DocumentLinkTokens>>()?,
                 documents,
                 uploads: Arc::clone(&handles.uploads),
-                services: r.get::<ServicesState>()?,
+                services: r.get::<ServicesView>()?,
                 api_external_url: r
                     .get::<DocumentsHttpSettings>()?
                     .api_external_url

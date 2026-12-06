@@ -50,8 +50,9 @@ fn the_live_table_holds_nested_member_rows() {
         .filter(|entry| nested_under_another_owner(entry, &table))
         .map(|entry| entry.path)
         .collect();
-    assert!(nested.contains(&"/api/v1/mcp/registry"));
+    assert!(nested.contains(&"/api/v1/core/contexts"));
     assert!(nested.contains(&"/api/v1/admin/notifications"));
+    assert!(!nested.contains(&"/api/v1/mcp/registry"));
 }
 
 #[test]

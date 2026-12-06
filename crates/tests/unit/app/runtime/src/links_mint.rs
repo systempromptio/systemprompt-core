@@ -30,7 +30,7 @@ fn minter_hosting(r: &Rig, server: &str, toolsets: &[&str]) -> LinkMinter {
         tokens: link_tokens(),
         documents: Arc::clone(r.runtime.service()),
         uploads: Arc::clone(r.runtime.uploads()),
-        services: services_hosting(server, toolsets),
+        services: services_hosting(server, toolsets).view(),
         api_external_url: LINKS_BASE.to_owned(),
     }
 }

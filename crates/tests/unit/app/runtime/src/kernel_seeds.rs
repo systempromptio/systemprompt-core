@@ -193,6 +193,8 @@ const API_ONLY_SEEDS: &[&str] = &[
     "alloc::sync::Arc<dyn systemprompt_traits::conferred::ConferralIssuer<dyn systemprompt_traits::conferred::MemberCipher>>",
     "alloc::sync::Arc<dyn systemprompt_traits::conferred::ConferralIssuer<dyn systemprompt_traits::conferred::ShareTokenSigner>>",
     "alloc::sync::Arc<dyn systemprompt_traits::conferred::ConferralIssuer<dyn systemprompt_traits::conferred::BrokerCallVerifier>>",
+    "systemprompt_extension::router::proxy_engine::AgentProxyEngine",
+    "systemprompt_extension::router::proxy_engine::McpProxyEngine",
 ];
 
 const MEMBER_WITHHELD: &[&str] = &[
@@ -211,13 +213,14 @@ fn host_seed_names(state: &Dependencies) -> (BTreeSet<&'static str>, BTreeSet<&'
     (open, sealed)
 }
 
-const CONTEXT_BUILT: [&str; 13] = [
+const CONTEXT_BUILT: [&str; 14] = [
     "alloc::sync::Arc<dyn systemprompt_governance::authz::hook::AuthzDecisionHook>",
     "alloc::sync::Arc<systemprompt_database::repository::coordination::CoordinationRepositories>",
     "alloc::sync::Arc<systemprompt_database::repository::service::repo::ServiceRepository>",
     "alloc::sync::Arc<systemprompt_events::services::bridge_handle::EventBridgeHandle>",
     "alloc::sync::Arc<systemprompt_models::routing::RouteClassifier>",
     "alloc::sync::Arc<systemprompt_runtime::schema_currency::SchemaState>",
+    "alloc::sync::Arc<systemprompt_runtime::services_refresh::ServicesRefreshAuthority>",
     "systemprompt_loader::boot::BootContext",
     "systemprompt_loader::services_state::ServicesState",
     "systemprompt_logging::runtime::LoggingRuntime",

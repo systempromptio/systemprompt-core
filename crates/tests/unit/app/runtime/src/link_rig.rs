@@ -67,7 +67,8 @@ pub(crate) fn in_process_links(
             services: systemprompt_test_fixtures::services_hosting(
                 server,
                 &["documents", "issues"],
-            ),
+            )
+            .view(),
             api_external_url: LINKS_BASE.to_owned(),
         },
         server: McpServerId::new(server),

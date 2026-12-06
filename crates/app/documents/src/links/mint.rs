@@ -9,7 +9,7 @@ use systemprompt_files::documents::agents::act_as;
 use systemprompt_files::documents::{DocumentService, DocumentsError};
 use systemprompt_files::uploads::{UploadError, UploadService, UploadStatus};
 use systemprompt_identifiers::{McpServerId, TraceId};
-use systemprompt_loader::ServicesState;
+use systemprompt_manifest::services::ServicesView;
 use systemprompt_models::auth::{self, McpHopClaims, TokenError};
 
 use super::{ISSUES_TOOLSET, IssuedLink, LinkRequest, LinkTarget};
@@ -43,7 +43,7 @@ pub struct LinkMinter {
     pub tokens: Arc<DocumentLinkTokens>,
     pub documents: Arc<DocumentService>,
     pub uploads: Arc<UploadService>,
-    pub services: ServicesState,
+    pub services: ServicesView,
     pub api_external_url: String,
 }
 
@@ -150,7 +150,7 @@ pub async fn mint_verified(
     }
 }
 
-fn ensure_hosted(services: &ServicesState, request: &LinkRequest) -> Result<(), LinkMintError> {
+fn ensure_hosted(services: &ServicesView, request: &LinkRequest) -> Result<(), LinkMintError> {
     let permitted: &[&str] = match request.target {
         LinkTarget::Upload { .. } => &[DOCUMENTS_TOOLSET, ISSUES_TOOLSET],
         LinkTarget::Download { .. } => &[DOCUMENTS_TOOLSET],

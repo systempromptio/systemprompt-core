@@ -1,0 +1,9 @@
+[root]
+section = "Fixed"
+area = "Routing"
+text = "The internal link route (`POST /api/v1/internal/links`) checks that the requesting MCP server hosts a permitted toolset against the open, live services view rather than the sealed services state, which no route set's state may read, so a composition admitting `documents` with documents enabled mounts."
+
+[[crate]]
+name = "systemprompt-documents"
+section = "Changed"
+text = "`links::LinkMinter::services` is a `ServicesView`; the crate no longer depends on `systemprompt-loader`."

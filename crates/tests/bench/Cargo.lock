@@ -7629,7 +7629,6 @@ dependencies = [
  "systemprompt-files",
  "systemprompt-governance",
  "systemprompt-identifiers",
- "systemprompt-loader",
  "systemprompt-manifest",
  "systemprompt-mcp-host",
  "systemprompt-models",
