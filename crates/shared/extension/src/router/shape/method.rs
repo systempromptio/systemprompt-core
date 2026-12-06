@@ -5,10 +5,13 @@
 
 /// The method a declared route answers.
 ///
-/// [`RouteMethod::Any`] marks a service
-/// def, one opaque entry `ANY {path}/*`: it answers every method on every
-/// path under its prefix, carries no operation schemas, and is admitted only
-/// for an install at an unreserved extension base or the web root.
+/// [`RouteMethod::Any`] at a literal path marks a service def, one opaque
+/// entry `ANY {path}/*`: it answers every method on every path under its
+/// prefix, carries no operation schemas, and is admitted only for an install
+/// at an unreserved extension base or the web root. At a parameterised path it
+/// marks an every-method route: every method on exactly the requests its
+/// pattern matches, admitted only for a core member whose own non-exact row
+/// holds the whole subtree below the pattern's literal head.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum RouteMethod {
     One(http::Method),

@@ -17,7 +17,11 @@
 //! and the built-in gateway prefix covering each def drawing the scope is one
 //! of the anchor's listed prefixes and the member's. An anchor of a path kind
 //! admits only a set at a path base, and a gateway anchor only a set at the
-//! own-prefixes claim.
+//! own-prefixes claim. A member holds the subtree of an every-method route
+//! ([`holds_parameter_subtrees`]) when the row holding the literal head of its
+//! full path (the segments before its first parameter) is the member's and is
+//! not exact, and no other owner's row lies at or below that head: every
+//! request the pattern can match falls in rows the member holds alone.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -28,17 +32,43 @@ use super::overlap::{full_path, path_covers, row_contains};
 use super::shape::{ApiBase, BasePath, RouteDef};
 
 use crate::rate_scope::SharedRateScope;
-use crate::reserved::{GatewayPrefix, Reservations, ReservedReach};
+use crate::reserved::{GatewayPrefix, Reservations, ReservedPath, ReservedReach};
 
-#[must_use]
-pub fn holds_base(reservations: Reservations, base: &str, owner: &str) -> bool {
+fn holding_row(reservations: Reservations, path: &str) -> Option<&'static ReservedPath> {
     reservations
         .paths()
         .filter(|entry| {
-            entry.path == base || (entry.reach != ReservedReach::Exact && row_contains(entry, base))
+            entry.path == path || (entry.reach != ReservedReach::Exact && row_contains(entry, path))
         })
         .max_by_key(|entry| entry.path.len())
-        .is_some_and(|entry| entry.owner == owner)
+}
+
+#[must_use]
+pub fn holds_base(reservations: Reservations, base: &str, owner: &str) -> bool {
+    holding_row(reservations, base).is_some_and(|entry| entry.owner == owner)
+}
+
+fn literal_head(path: &str) -> &str {
+    path.find("/{").map_or(path, |at| &path[..at])
+}
+
+#[must_use]
+pub fn holds_parameter_subtrees(
+    reservations: Reservations,
+    base: BaseRef,
+    defs: &[RouteDef],
+    owner: &str,
+) -> bool {
+    defs.iter().filter(|def| def.is_every_method()).all(|def| {
+        let path = full_path(base, def.path.as_str());
+        let head = literal_head(&path);
+        !head.is_empty()
+            && holding_row(reservations, head)
+                .is_some_and(|row| row.owner == owner && row.reach != ReservedReach::Exact)
+            && !reservations
+                .paths()
+                .any(|entry| entry.owner != owner && path_covers(head, entry.path))
+    })
 }
 
 #[must_use]
@@ -141,6 +171,8 @@ pub const fn shared_scope_anchor(scope: SharedRateScope) -> ScopeAnchor {
         SharedRateScope::Documents => ScopeAnchor::Base(BasePath::Api(ApiBase::Documents)),
         SharedRateScope::ConsumerEvidence => ScopeAnchor::Base(BasePath::Api(ApiBase::Consumer)),
         SharedRateScope::Admin => ScopeAnchor::Bases(ADMIN_BASES),
+        SharedRateScope::AgentProxy => ScopeAnchor::Base(BasePath::Api(ApiBase::Agents)),
+        SharedRateScope::McpProxy => ScopeAnchor::Base(BasePath::Api(ApiBase::Mcp)),
         SharedRateScope::GatewayTraffic => ScopeAnchor::GatewayPrefixes(GATEWAY_TRAFFIC_PREFIXES),
         SharedRateScope::BridgeAuth => ScopeAnchor::GatewayPrefixes(BRIDGE_AUTH_PREFIXES),
         SharedRateScope::BridgeRelease => ScopeAnchor::GatewayPrefixes(BRIDGE_RELEASE_PREFIXES),

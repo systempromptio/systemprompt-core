@@ -46,6 +46,8 @@ mod principal;
 #[cfg(feature = "router")]
 mod proxy_backend;
 #[cfg(feature = "router")]
+mod proxy_engine;
+#[cfg(feature = "router")]
 pub mod role_hold;
 #[cfg(feature = "router")]
 mod set;
@@ -84,8 +86,8 @@ pub use gateway_surface::{
     GatewaySurfaceError, GatewaySurfaceRoutes,
 };
 pub use held::{
-    ScopeAnchor, foreign_rate_scope, holds_base, holds_routes, shared_scope_anchor,
-    unheld_condition,
+    ScopeAnchor, foreign_rate_scope, holds_base, holds_parameter_subtrees, holds_routes,
+    shared_scope_anchor, unheld_condition,
 };
 #[cfg(feature = "router")]
 pub use http_error::{ApiHttpError, unreadable_body};
@@ -106,6 +108,8 @@ pub use proxy_backend::{
     CallAudit, DynProxyBackendResolver, ExternalUpstream, GovernedToolCall, ProxiedCallGovernor,
     ProxyBackendError, ProxyBackendResolver, ProxyBodyStream,
 };
+#[cfg(feature = "router")]
+pub use proxy_engine::{AgentProxyEngine, McpProxyEngine, ProxyEngine, ProxyFuture};
 #[cfg(feature = "router")]
 pub use set::{
     RequestWrap, RouteSet, RouteSetBuilder, SetWraps, TokenMark, UploadTokenMark, VerifiedMark,

@@ -1,0 +1,9 @@
+[root]
+section = "Breaking"
+area = "Routes"
+text = "The route-set contract gains two more words. `RouteSetBuilder::route_any` declares every method at one parameterised path (`/{service_name}`, `/{service_name}/{*path}`): it answers exactly the requests its pattern matches, overlaps another route only at its own full path, and is admitted only for a core member whose own non-exact reservation row holds the literal head of the path with no other owner's row at or below it. A literal path may end in `/`: it is its own exact route, distinct from the slashless form, and only a core member declares one. A gateway route set declares neither; both are refused to an install. Two shared rate scopes keep the proxies' one bucket across every proxy route: `AgentProxy` (`agents`) held by the holder of the agents base and `McpProxy` (`mcp`) by the holder of the MCP base."
+
+[[crate]]
+name = "systemprompt-extension"
+section = "Breaking"
+text = "`RouteDef::is_service` is no longer `const` and is true only for a `RouteMethod::Any` def at a literal prefix; `RouteDef::is_every_method` reports one at a parameterised path and `RouteDef::is_core_only_form` either core-only form. `SharedRateScope` gains `AgentProxy` and `McpProxy`: exhaustive matches break. `RoutePath` gains `is_parameterised` and `has_trailing_slash`, and `RoutePath::parse` accepts a literal path ending in `/`. `router::holds_parameter_subtrees` and `reserved::SERVICES_REFRESH_ROW` are added."

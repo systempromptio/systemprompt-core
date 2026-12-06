@@ -12,10 +12,12 @@ use crate::protection::{ContextKind, RateLimit};
 use crate::reserved::WEB_ROOT_BASE_PATH;
 
 mod method;
+mod path;
 mod validate;
 pub use method::RouteMethod;
+pub use path::{RouteDef, RoutePath};
 pub use validate::reserved_prefix_of;
-use validate::{route_path_is_valid, validate_extension_base};
+use validate::validate_extension_base;
 
 /// Where a route set mounts: a closed set of `ApiPaths` constants.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -249,45 +251,4 @@ pub struct OperationSpec {
 
 fn schema_of<T: schemars::JsonSchema>() -> schemars::Schema {
     schemars::schema_for!(T)
-}
-
-/// A route path relative to its base, validated when declared.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct RoutePath(&'static str);
-
-impl RoutePath {
-    pub fn parse(path: &'static str) -> Result<Self, ContributionError> {
-        if route_path_is_valid(path, true) {
-            Ok(Self(path))
-        } else {
-            Err(ContributionError::InvalidPath(path))
-        }
-    }
-
-    #[must_use]
-    pub const fn as_str(self) -> &'static str {
-        self.0
-    }
-
-    #[must_use]
-    pub fn is_service_prefix(self) -> bool {
-        self.0 != "/" && !self.0.contains(['{', '}', '*'])
-    }
-}
-
-/// One declared route: method, path relative to the base, spec and optional
-/// operation schemas.
-#[derive(Debug, Clone)]
-pub struct RouteDef {
-    pub method: RouteMethod,
-    pub path: RoutePath,
-    pub spec: RouteSpec,
-    pub openapi: Option<OperationSpec>,
-}
-
-impl RouteDef {
-    #[must_use]
-    pub const fn is_service(&self) -> bool {
-        matches!(self.method, RouteMethod::Any)
-    }
 }

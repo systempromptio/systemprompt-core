@@ -167,6 +167,7 @@ impl RouteSet {
             || self.defs.iter().any(|def| {
                 def.spec.limits.rate.is_unthrottled()
                     || matches!(def.spec.limits.body, BodyLimit::Named(_))
+                    || def.is_core_only_form()
             })
     }
 
