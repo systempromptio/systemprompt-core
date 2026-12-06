@@ -19,7 +19,7 @@ use std::sync::Arc;
 
 use axum::http::{Method, StatusCode};
 use systemprompt_extension::router::{
-    BasePath, BodyLimit, RouteLimits, RouteSet, RouteSpec, WebBase,
+    BasePath, BodyLimit, RouteLimits, RouteSet, RouteSetBuilder, RouteSpec, WebBase,
 };
 use systemprompt_extension::{
     AuthzPolicy, ContextKind, FromState, MissingDependency, RateLimit, Resolved, RouteGroup,
@@ -60,7 +60,7 @@ async fn preflight() -> StatusCode {
 
 #[must_use]
 pub fn oauth_metadata_routes() -> RouteSet {
-    RouteSet::at::<DiscoveryState>(BasePath::Web(WebBase::Root), RouteGroup::WellKnown)
+    let set = RouteSet::at::<DiscoveryState>(BasePath::Web(WebBase::Root), RouteGroup::WellKnown)
         .route(
             Method::GET,
             ApiPaths::WELLKNOWN_OAUTH_SERVER,
@@ -108,42 +108,47 @@ pub fn oauth_metadata_routes() -> RouteSet {
             ApiPaths::WELLKNOWN_OPENID_CONFIG_SLASHED,
             preflight,
             META,
-        )
-        .route(
-            Method::GET,
-            ApiPaths::WELLKNOWN_OAUTH_PROTECTED,
-            handle_oauth_protected_resource,
-            META,
-        )
-        .route(
-            Method::OPTIONS,
-            ApiPaths::WELLKNOWN_OAUTH_PROTECTED,
-            preflight,
-            META,
-        )
-        .route(
-            Method::GET,
-            ApiPaths::WELLKNOWN_OAUTH_PROTECTED_SLASHED,
-            handle_oauth_protected_resource,
-            META,
-        )
-        .route(
-            Method::OPTIONS,
-            ApiPaths::WELLKNOWN_OAUTH_PROTECTED_SLASHED,
-            preflight,
-            META,
-        )
-        .route(
-            Method::GET,
-            ApiPaths::WELLKNOWN_OAUTH_PROTECTED_ROUTE,
-            handle_oauth_protected_resource_with_path,
-            META,
-        )
-        .route(
-            Method::OPTIONS,
-            ApiPaths::WELLKNOWN_OAUTH_PROTECTED_ROUTE,
-            preflight,
-            META,
-        )
-        .build()
+        );
+    protected_resource_routes(set).build()
+}
+
+fn protected_resource_routes(
+    set: RouteSetBuilder<DiscoveryState>,
+) -> RouteSetBuilder<DiscoveryState> {
+    set.route(
+        Method::GET,
+        ApiPaths::WELLKNOWN_OAUTH_PROTECTED,
+        handle_oauth_protected_resource,
+        META,
+    )
+    .route(
+        Method::OPTIONS,
+        ApiPaths::WELLKNOWN_OAUTH_PROTECTED,
+        preflight,
+        META,
+    )
+    .route(
+        Method::GET,
+        ApiPaths::WELLKNOWN_OAUTH_PROTECTED_SLASHED,
+        handle_oauth_protected_resource,
+        META,
+    )
+    .route(
+        Method::OPTIONS,
+        ApiPaths::WELLKNOWN_OAUTH_PROTECTED_SLASHED,
+        preflight,
+        META,
+    )
+    .route(
+        Method::GET,
+        ApiPaths::WELLKNOWN_OAUTH_PROTECTED_ROUTE,
+        handle_oauth_protected_resource_with_path,
+        META,
+    )
+    .route(
+        Method::OPTIONS,
+        ApiPaths::WELLKNOWN_OAUTH_PROTECTED_ROUTE,
+        preflight,
+        META,
+    )
 }

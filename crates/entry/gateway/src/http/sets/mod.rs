@@ -112,7 +112,7 @@ fn absent() -> Response {
 fn resolved_bridge(r: &Resolved<'_>) -> Result<Option<BridgeRouteState>, MissingDependency> {
     let own = r.get::<Arc<GatewayHttpRepositories>>()?;
     let host = r.get::<Arc<GatewayHostHandles>>()?;
-    bridge_state(r, &own, &host).map_err(unbuilt::<BridgeRouteState>)
+    bridge_state(r, &own, &host).map_err(|e| unbuilt::<BridgeRouteState>(&e))
 }
 
 impl FromState for ModelsState {

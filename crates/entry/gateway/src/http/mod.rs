@@ -51,9 +51,9 @@ use systemprompt_traits::DynContextMaterializer;
 use self::bridge::BridgeRouteState;
 use self::state::{GatewayHttpRepositories, GatewayHttpState};
 
-fn unbuilt<T: 'static>(error: GatewaySurfaceError) -> MissingDependency {
+fn unbuilt<T: 'static>(error: &GatewaySurfaceError) -> MissingDependency {
     match error {
-        GatewaySurfaceError::Resolve(missing) => missing,
+        GatewaySurfaceError::Resolve(missing) => *missing,
         GatewaySurfaceError::Journal(_) => {
             tracing::error!(error = %error, "a gateway route state does not build");
             MissingDependency::of::<T>()
@@ -67,7 +67,7 @@ impl FromState for GatewayHttpState {
         let host = r.get::<Arc<GatewayHostHandles>>()?.as_ref().clone();
         let db = r.get::<DbPool>()?;
         let repos = gateway_repositories(r, &host, r.optional::<DynContextMaterializer>(), &db)
-            .map_err(unbuilt::<systemprompt_gateway::GatewayRepositories>)?;
+            .map_err(|e| unbuilt::<systemprompt_gateway::GatewayRepositories>(&e))?;
         Ok(Self {
             authenticator: r.get()?,
             api_keys: own.api_keys.clone(),
