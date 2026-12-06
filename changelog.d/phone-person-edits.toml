@@ -1,0 +1,19 @@
+[root]
+section = "Added"
+area = "Mobile"
+text = "The phone sends the person's document edits as the person: `App::person_edit(PersonEdit)` commits content over a base revision, accepts or rejects a proposal, shares, trashes or moves a document through the held person session (`PersonHold::call`, closed to `PersonRoute`), never with the device credential. With no held session it fails `MobileError::PersonAbsent` and sends nothing; `App::has_person_session` says whether an edit can be sent. The routes: `PUT /api/v1/documents/{id}/content` (with `If-Match`), `POST /api/v1/documents/{id}/proposals/{pid}/accept` and `/reject`, `POST /api/v1/documents/{id}/grants`, `DELETE /api/v1/documents/{id}` and `PATCH /api/v1/documents/{id}`."
+
+[[crate]]
+name = "systemprompt-device"
+section = "Breaking"
+text = "`accounts::PersonRequest` gains `if_match: Option<DocumentRevisionId>`, sent as a quoted `If-Match`; set `if_match: None` in a struct literal."
+
+[[crate]]
+name = "systemprompt-mobile"
+section = "Breaking"
+text = "`MobileError` gains `PersonAbsent`; regenerate the Swift and Kotlin bindings and handle it as a person action withheld until a browser sign-in. `DocumentProposalId` is a new binding identifier."
+
+[[crate]]
+name = "systemprompt-mobile"
+section = "Added"
+text = "`App::person_edit(edit: PersonEdit) -> Result<PersonEditAnswer, MobileError>` and `App::has_person_session() -> bool` (the `documents` feature), with `PersonEdit { CommitContent, AcceptProposal, RejectProposal, Share, Trash, Move }` and `PersonEditAnswer { status, content_type, body }`. A refused or ended person session is `PersonAbsent`; the device credential is never used for these edits."
