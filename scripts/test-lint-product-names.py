@@ -83,6 +83,11 @@ class ProductNames(unittest.TestCase):
     def test_a_name_inside_a_longer_identifier_passes(self):
         self.assert_passes({"crates/infra/net/src/lib.rs": "pub struct NetworkContext;\npub type B = Box<dyn Work>;\n"})
 
+    def test_a_brand_inside_an_identifier_fails(self):
+        self.assert_fails({"crates/app/screens/src/t.rs": "pub struct SpDynworkTheme;\n"}, "crates/app/screens/src/t.rs:1:")
+        self.assert_fails({"crates/app/screens/src/u.rs": "fn isdynapps() {}\nmod dynwork_theme;\n"},
+                          "crates/app/screens/src/u.rs:1:")
+
     def test_files_outside_source_pass(self):
         self.assert_passes({
             "crates/app/harness/README.md": "FarmConfig\n",

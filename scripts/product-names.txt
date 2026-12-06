@@ -3,16 +3,17 @@
 # so none of them returns. One extended regular expression per line, matched
 # case-insensitively by scripts/lint-product-names.py over the core sources
 # (src/ and schema/ directories, build.rs and Cargo.toml under crates/ outside
-# crates/tests, systemprompt/ and bin/). On a raw line a name matches only
-# where no letter or digit precedes it (NetworkContext is not WorkContext); in
-# a line's joined string literals it matches anywhere. Each pattern is written
+# crates/tests, systemprompt/ and bin/). On a raw line a type name matches only
+# where no letter or digit precedes it (NetworkContext is not WorkContext); a
+# brand, marked with a leading !, matches anywhere (SpDynworkTheme); in a
+# line's joined string literals every entry matches anywhere. Each pattern is written
 # so that this file does not match itself (a bracketed letter).
 # Not listed: DriveWrite (a core drive primitive), "harness" (the core device
 # crate), and the server members core keeps under the same names as moved
 # device members: BrainExtension (systemprompt-brain), NotificationsExtension
 # (systemprompt-notifications) and SlackExtension (systemprompt-slack-entry).
-d[y]nwork
-d[y]napps
+!d[y]nwork
+!d[y]napps
 F[a]rmConfig
 F[a]rmClient
 G[o]vernedFarm
