@@ -48,6 +48,13 @@ pub enum ScheduleError {
         source: CronError,
     },
 
+    #[error("time zone {zone:?} is not an IANA time zone name")]
+    InvalidTimeZone {
+        zone: String,
+        #[source]
+        source: chrono_tz::ParseError,
+    },
+
     #[error("schedule list cursor is malformed: {0}")]
     MalformedCursor(#[source] KeysetCursorError),
 

@@ -87,6 +87,7 @@ impl ScheduleService {
         let id = ScheduledJobId::generate();
         let workspace = serde_json::to_value(&request.workspace)?;
         let cron = request.cadence.cron.trim();
+        let time_zone = request.cadence.time_zone.as_deref();
         self.repo
             .insert_schedule(
                 &id,
@@ -97,7 +98,8 @@ impl ScheduleService {
                     prompt: &request.prompt,
                     workspace: &workspace,
                     cron,
-                    next_fire_at: Some(next_fire(cron, Utc::now())?),
+                    time_zone,
+                    next_fire_at: Some(next_fire(cron, time_zone, Utc::now())?),
                 },
             )
             .await?;
@@ -175,7 +177,10 @@ impl ScheduleService {
         let (reason, next_fire_at) = if paused {
             (Some(reason_str(SchedulePauseReason::ByOwner)), None)
         } else {
-            (None, Some(next_fire(&row.cron, Utc::now())?))
+            (
+                None,
+                Some(next_fire(&row.cron, row.time_zone.as_deref(), Utc::now())?),
+            )
         };
         let changed = self
             .repo
@@ -196,10 +201,11 @@ impl ScheduleService {
         self.admit_agent(owner, &request.agent).await?;
         let workspace = serde_json::to_value(&request.workspace)?;
         let cron = request.cadence.cron.trim();
+        let time_zone = request.cadence.time_zone.as_deref();
         let next_fire_at = if row.pause_reason.is_some() {
             None
         } else {
-            Some(next_fire(cron, Utc::now())?)
+            Some(next_fire(cron, time_zone, Utc::now())?)
         };
         let changed = self
             .repo
@@ -212,6 +218,7 @@ impl ScheduleService {
                     prompt: &request.prompt,
                     workspace: &workspace,
                     cron,
+                    time_zone,
                     next_fire_at,
                 },
             )

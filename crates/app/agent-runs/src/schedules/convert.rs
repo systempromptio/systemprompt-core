@@ -5,7 +5,10 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+use std::str::FromStr;
+
 use chrono::{DateTime, Utc};
+use chrono_tz::Tz;
 use systemprompt_identifiers::MessageId;
 use systemprompt_models::sessions::{
     CreateScheduleRequest, ScheduleCadence, ScheduleDetail, SchedulePauseReason, ScheduleState,
@@ -38,15 +41,31 @@ fn reason_of(stored: &str) -> ScheduleResult<SchedulePauseReason> {
     })
 }
 
-pub(super) fn cadence_of(cron: &str) -> ScheduleResult<Cadence> {
-    Cadence::parse(cron).map_err(|source| ScheduleError::InvalidCadence {
-        cron: cron.to_owned(),
-        source,
+fn zone_of(time_zone: Option<&str>) -> ScheduleResult<Tz> {
+    time_zone.map_or(Ok(Tz::UTC), |name| {
+        Tz::from_str(name).map_err(|source| ScheduleError::InvalidTimeZone {
+            zone: name.to_owned(),
+            source,
+        })
     })
 }
 
-pub(super) fn next_fire(cron: &str, after: DateTime<Utc>) -> ScheduleResult<DateTime<Utc>> {
-    cadence_of(cron)?
+pub(super) fn cadence_of(cron: &str, time_zone: Option<&str>) -> ScheduleResult<Cadence> {
+    let zone = zone_of(time_zone)?;
+    Cadence::parse(cron)
+        .map(|cadence| cadence.in_zone(zone))
+        .map_err(|source| ScheduleError::InvalidCadence {
+            cron: cron.to_owned(),
+            source,
+        })
+}
+
+pub(super) fn next_fire(
+    cron: &str,
+    time_zone: Option<&str>,
+    after: DateTime<Utc>,
+) -> ScheduleResult<DateTime<Utc>> {
+    cadence_of(cron, time_zone)?
         .next_after(after)
         .map_err(|source| ScheduleError::InvalidCadence {
             cron: cron.to_owned(),
@@ -62,7 +81,7 @@ pub(super) fn vet(request: &CreateScheduleRequest) -> ScheduleResult<()> {
     if request.prompt.trim().is_empty() {
         return Err(ScheduleError::EmptyPrompt);
     }
-    cadence_of(&request.cadence.cron).map(drop)
+    cadence_of(&request.cadence.cron, request.cadence.time_zone.as_deref()).map(drop)
 }
 
 pub(super) fn summary_of(row: ScheduleRow) -> ScheduleResult<ScheduleSummary> {
@@ -77,7 +96,10 @@ pub(super) fn summary_of(row: ScheduleRow) -> ScheduleResult<ScheduleSummary> {
         name: row.name,
         agent: row.agent_name,
         workspace: serde_json::from_value(row.workspace)?,
-        cadence: ScheduleCadence { cron: row.cron },
+        cadence: ScheduleCadence {
+            cron: row.cron,
+            time_zone: row.time_zone,
+        },
         state,
         next_fire_at: row.next_fire_at,
         last_fired_at: row.last_fired_at,

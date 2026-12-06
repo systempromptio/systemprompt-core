@@ -79,6 +79,7 @@ fn request(agent: &str) -> Result<CreateScheduleRequest> {
         workspace: WorkspaceSource::None,
         cadence: ScheduleCadence {
             cron: "0 2 * * *".to_owned(),
+            time_zone: None,
         },
     })
 }

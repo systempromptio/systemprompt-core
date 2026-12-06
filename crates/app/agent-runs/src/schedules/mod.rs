@@ -5,7 +5,8 @@
 //! ([`ScheduleRepository`]) and serves them as the wire's
 //! [`ScheduleSummary`]: create, list, read, edit, pause or resume, delete
 //! and fire now. Reading one returns it with its prompt. A schedule another
-//! user owns is not found. A cadence is a cron expression in UTC ([`Cadence`]).
+//! user owns is not found. A cadence is a cron expression read in its IANA
+//! time zone, UTC when it names none ([`Cadence`]).
 //! [`SessionScheduleJob`] fires what is due once a minute; a schedule whose
 //! fires keep starting nothing is paused with `RepeatedFailure` until its owner
 //! resumes it, and the owner is told of each failed fire and of the pause.

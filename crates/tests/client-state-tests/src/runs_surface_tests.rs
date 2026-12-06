@@ -24,6 +24,7 @@ fn nightly(name: &str, cron: &str) -> CreateScheduleRequest {
         workspace: WorkspaceSource::None,
         cadence: ScheduleCadence {
             cron: cron.to_owned(),
+            time_zone: None,
         },
     }
 }

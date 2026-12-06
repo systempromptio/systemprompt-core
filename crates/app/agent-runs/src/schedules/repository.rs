@@ -30,6 +30,7 @@ macro_rules! schedule_row {
             prompt: row.prompt,
             workspace: row.workspace,
             cron: row.cron,
+            time_zone: row.time_zone,
             pause_reason: row.pause_reason,
             failures: row.failures,
             next_fire_at: row.next_fire_at,
@@ -65,8 +66,9 @@ impl ScheduleRepository {
         sqlx::query!(
             r#"
             INSERT INTO session_schedules
-                (id, user_id, name, agent_name, prompt, workspace, cron, next_fire_at)
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+                (id, user_id, name, agent_name, prompt, workspace, cron, next_fire_at,
+                 time_zone)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
             "#,
             id as _,
             owner as _,
@@ -76,6 +78,7 @@ impl ScheduleRepository {
             definition.workspace,
             definition.cron,
             definition.next_fire_at,
+            definition.time_zone,
         )
         .execute(&*self.pool)
         .await?;
@@ -90,8 +93,8 @@ impl ScheduleRepository {
         let row = sqlx::query!(
             r#"
             SELECT id AS "id: ScheduledJobId", user_id AS "user_id: UserId", name, agent_name,
-                   prompt, workspace, cron, pause_reason, failures, next_fire_at, last_fired_at,
-                   created_at
+                   prompt, workspace, cron, time_zone, pause_reason, failures, next_fire_at,
+                   last_fired_at, created_at
             FROM session_schedules
             WHERE id = $1 AND user_id = $2
             "#,
@@ -113,8 +116,8 @@ impl ScheduleRepository {
         let rows = sqlx::query!(
             r#"
             SELECT id AS "id: ScheduledJobId", user_id AS "user_id: UserId", name, agent_name,
-                   prompt, workspace, cron, pause_reason, failures, next_fire_at, last_fired_at,
-                   created_at
+                   prompt, workspace, cron, time_zone, pause_reason, failures, next_fire_at,
+                   last_fired_at, created_at
             FROM session_schedules
             WHERE user_id = $1
               AND ($2::timestamptz IS NULL OR (created_at, id) > ($2::timestamptz, $3::text))
@@ -139,8 +142,8 @@ impl ScheduleRepository {
         let rows = sqlx::query!(
             r#"
             SELECT id AS "id: ScheduledJobId", user_id AS "user_id: UserId", name, agent_name,
-                   prompt, workspace, cron, pause_reason, failures, next_fire_at, last_fired_at,
-                   created_at
+                   prompt, workspace, cron, time_zone, pause_reason, failures, next_fire_at,
+                   last_fired_at, created_at
             FROM session_schedules
             WHERE pause_reason IS NULL AND next_fire_at <= $1
             ORDER BY next_fire_at
@@ -230,7 +233,7 @@ impl ScheduleRepository {
             r#"
             UPDATE session_schedules
             SET name = $3, agent_name = $4, prompt = $5, workspace = $6, cron = $7,
-                next_fire_at = $8, updated_at = NOW()
+                next_fire_at = $8, time_zone = $9, updated_at = NOW()
             WHERE id = $1 AND user_id = $2
             "#,
             id as _,
@@ -241,6 +244,7 @@ impl ScheduleRepository {
             definition.workspace,
             definition.cron,
             definition.next_fire_at,
+            definition.time_zone,
         )
         .execute(&*self.pool)
         .await?;

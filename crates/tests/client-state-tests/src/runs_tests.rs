@@ -381,6 +381,7 @@ async fn scenario_28_a_schedule_is_created_paused_and_run_now_and_its_run_appear
             workspace: WorkspaceSource::None,
             cadence: ScheduleCadence {
                 cron: "0 2 * * *".to_owned(),
+                time_zone: None,
             },
         }))
         .await;

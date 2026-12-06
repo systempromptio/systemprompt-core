@@ -11,11 +11,14 @@ use systemprompt_identifiers::{AgentName, ScheduledJobId};
 use super::remote::WorkspaceSource;
 
 /// When a schedule fires: a cron expression in the dialect of core's
-/// scheduler, evaluated in UTC.
+/// scheduler, matched against wall-clock times in `time_zone` (an IANA name
+/// such as `Europe/London`), or in UTC when it is absent.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ScheduleCadence {
     pub cron: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub time_zone: Option<String>,
 }
 
 /// `POST` [`crate::ApiPaths::SESSION_SCHEDULES`]. A schedule always starts

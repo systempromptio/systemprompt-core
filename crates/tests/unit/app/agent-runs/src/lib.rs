@@ -85,6 +85,8 @@ mod runner_marks;
 #[cfg(test)]
 mod schedules_agents;
 #[cfg(test)]
+mod schedules_cadence;
+#[cfg(test)]
 mod schedules_notify;
 #[cfg(test)]
 mod sessions_device_steer_keys;

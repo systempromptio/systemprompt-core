@@ -18,6 +18,7 @@ pub struct ScheduleRow {
     // JSON: the schedule's `WorkspaceSource`, stored as written.
     pub workspace: serde_json::Value,
     pub cron: String,
+    pub time_zone: Option<String>,
     pub pause_reason: Option<String>,
     pub failures: i32,
     pub next_fire_at: Option<DateTime<Utc>>,
@@ -34,6 +35,7 @@ pub struct ScheduleDefinition<'a> {
     // JSON: the schedule's `WorkspaceSource`, stored as written.
     pub workspace: &'a serde_json::Value,
     pub cron: &'a str,
+    pub time_zone: Option<&'a str>,
     pub next_fire_at: Option<DateTime<Utc>>,
 }
 

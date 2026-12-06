@@ -19,6 +19,7 @@ fn row() -> ScheduleRow {
         prompt: "Triage the inbox".to_owned(),
         workspace: serde_json::Value::Null,
         cron: "0 2 * * *".to_owned(),
+        time_zone: None,
         pause_reason: None,
         failures: 0,
         next_fire_at: None,

@@ -20,6 +20,7 @@ fn summary(name: &str, state: ScheduleState) -> ScheduleSummary {
         workspace: WorkspaceSource::None,
         cadence: ScheduleCadence {
             cron: "0 9 * * 1".to_owned(),
+            time_zone: None,
         },
         state,
         next_fire_at: Some(Utc.with_ymd_and_hms(2026, 12, 7, 9, 0, 0).unwrap()),

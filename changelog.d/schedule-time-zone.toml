@@ -1,0 +1,24 @@
+[root]
+section = "Added"
+area = "Schedules"
+text = "A schedule's cadence may name an IANA time zone (`ScheduleCadence::time_zone`, for example `Europe/London`); its cron then matches wall-clock times in that zone, so a daily 09:00 stays at 09:00 local time across a daylight-saving change. A daily time in the spring-forward gap fires when the gap ends; one in the repeated autumn hour fires once, at its first pass. An unknown name is refused with a 400. Absent, the cadence is read in UTC, as before, and the field is left off the wire."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Breaking"
+text = "`ScheduleCadence` gains `time_zone: Option<String>` (serde default, skipped when absent). A struct literal names the new field."
+
+[[crate]]
+name = "systemprompt-agent-runs"
+section = "Breaking"
+text = "`ScheduleError::InvalidTimeZone { zone, source }` refuses a zone not in the IANA table; an exhaustive match handles it. `Cadence::in_zone` reads a cadence in a zone (UTC by default). `session_schedules.time_zone` is a nullable column (migration 023). The crate depends on `chrono-tz`."
+
+[[crate]]
+name = "systemprompt-agent-runs-entry"
+section = "Changed"
+text = "A schedule refused for its time zone answers 400."
+
+[[crate]]
+name = "systemprompt-mobile"
+section = "Breaking"
+text = "The `ScheduleCadence` binding record gains `time_zone: Option<String>`. A phone app regenerates its bindings."

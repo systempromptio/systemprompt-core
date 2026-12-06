@@ -119,6 +119,7 @@ fn schedule_error(error: ScheduleError) -> ApiError {
         ScheduleError::InvalidName
         | ScheduleError::EmptyPrompt
         | ScheduleError::InvalidCadence { .. }
+        | ScheduleError::InvalidTimeZone { .. }
         | ScheduleError::MalformedCursor(_)
         | ScheduleError::UnknownAgent(_) => ApiError::bad_request(error.to_string()),
         ScheduleError::AgentNotPermitted(_) => ApiError::forbidden(error.to_string()),

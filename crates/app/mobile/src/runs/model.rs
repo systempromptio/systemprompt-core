@@ -103,6 +103,7 @@ pub struct StartRemoteSessionResponse {
 #[uniffi::remote(Record)]
 pub struct ScheduleCadence {
     pub cron: String,
+    pub time_zone: Option<String>,
 }
 
 #[uniffi::remote(Record)]

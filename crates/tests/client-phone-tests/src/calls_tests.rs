@@ -191,6 +191,7 @@ async fn a_schedule_is_created_paused_resumed_and_run_now() {
             workspace: WorkspaceSource::None,
             cadence: ScheduleCadence {
                 cron: "0 2 * * *".to_owned(),
+                time_zone: None,
             },
         })
         .await

@@ -59,7 +59,7 @@ impl ScheduleService {
             let Some(due) = row.next_fire_at else {
                 continue;
             };
-            let following = match next_fire(&row.cron, now) {
+            let following = match next_fire(&row.cron, row.time_zone.as_deref(), now) {
                 Ok(next) => Some(next),
                 Err(error) => {
                     tracing::warn!(schedule = %row.id, %error, "a stored cadence no longer fires");
