@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use chrono::{TimeZone, Utc};
-use systemprompt_api::routes::admin::services::held_back_block;
+use systemprompt_api::routes::services::held_back_block;
 use systemprompt_identifiers::ContentHash;
 use systemprompt_loader::bundle::{BundleCache, DegradedRecord, RefusalKind, SourceRefusal};
 use systemprompt_manifest::services::bundle::{BundleSourceState, ServicesBundleState};

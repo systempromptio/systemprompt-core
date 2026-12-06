@@ -6,9 +6,7 @@
 //! - Default implementations
 
 #[cfg(unix)]
-mod admin_cli_disconnect;
 mod admin_services;
-mod admin_services_refresh;
 mod bridge_profile_models;
 #[cfg(test)]
 mod bridge_support;

@@ -64,7 +64,6 @@ fn layers(ctx: &AppContext) -> anyhow::Result<MountLayers> {
     })
 }
 
-
 async fn with_peer(mut request: Request) -> Request {
     if request
         .extensions()

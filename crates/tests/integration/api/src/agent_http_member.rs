@@ -5,16 +5,17 @@
 //! | `POST /api/v1/webhook/broadcast` | 401 | served | 404 |
 //! | `GET /api/v1/stream/contexts` | 401 | served | 404 |
 //! | `GET /.well-known/agent-cards` | 200 | 200 | 404 |
-//! | `GET /api/v1/agents/registry` | 200 | 200 | 404 (401 anonymous) |
+//! | `GET /api/v1/agents/registry` | 200 | 200 | 404 |
+//! | `ANY /api/v1/agents/{service_name}` | 401 | forwarded | 404 |
 //!
 //! The webhook is limited under its own `webhook` scope (200 per second per
 //! caller, times the profile burst multiplier): past the budget it refuses
 //! with 429. Its three routes share that one budget, so requests spread across
 //! `/a2a` and `/agui` are refused once their sum passes it.
 //!
-//! With the member disabled the exact registry reservation answers 404 ahead
-//! of the A2A proxy's `/{service_name}` route, so it never reaches the proxy's
-//! request parsing.
+//! The registry and the A2A proxy are both this member's sets: with the member
+//! disabled neither is mounted, so a registry request never reaches the proxy's
+//! `/{service_name}` route or its request parsing.
 
 use std::net::SocketAddr;
 use std::sync::Arc;
@@ -147,22 +148,26 @@ async fn a_disabled_agent_http_member_mounts_none_of_its_routes() -> Result<()> 
 }
 
 #[tokio::test]
-async fn a_disabled_agent_http_member_answers_the_registry_404_ahead_of_the_proxy() -> Result<()> {
+async fn a_disabled_agent_http_member_mounts_neither_the_registry_nor_the_proxy() -> Result<()> {
     let (pool, app) = node(&[agent_http()]).await?;
     let user = seed_bridge_credential(&pool, "agent-http-registry").await?;
-    assert_eq!(
-        status(&app, Method::GET, REGISTRY, Some(&user.jwt)).await?,
-        StatusCode::NOT_FOUND
-    );
-    assert_eq!(
-        status(&app, Method::POST, REGISTRY, Some(&user.jwt)).await?,
-        StatusCode::NOT_FOUND
-    );
-    assert_eq!(
-        status(&app, Method::GET, REGISTRY, None).await?,
-        StatusCode::UNAUTHORIZED,
-        "the proxy's authenticated gate still runs first"
-    );
+    for (method, uri) in [
+        (Method::GET, REGISTRY),
+        (Method::POST, REGISTRY),
+        (Method::POST, "/api/v1/agents/absent-agent"),
+        (Method::GET, "/api/v1/agents"),
+    ] {
+        assert_eq!(
+            status(&app, method.clone(), uri, Some(&user.jwt)).await?,
+            StatusCode::NOT_FOUND,
+            "{method} {uri}"
+        );
+        assert_eq!(
+            status(&app, method.clone(), uri, None).await?,
+            StatusCode::NOT_FOUND,
+            "{method} {uri} anonymous"
+        );
+    }
     Ok(())
 }
 

@@ -100,6 +100,7 @@ install-conferral	scoped-tokens	kernel	Arc<dyn ConferralIssuer<dyn ScopedTokenMi
 install-conferral	share-tokens	kernel	Arc<dyn ConferralIssuer<dyn ShareTokenSigner>>
 path	agent-http	/.well-known/agent-card.json	Exact
 path	agent-http	/.well-known/agent-cards	Subtree
+path	agent-http	/api/v1/agents	Prefix
 path	agent-http	/api/v1/agents/registry	Exact
 path	agent-http	/api/v1/core/artifacts	Subtree
 path	agent-http	/api/v1/core/contexts	Subtree
@@ -123,10 +124,14 @@ path	files-http	/api/v1/documents	Prefix
 path	files-http	/api/v1/issues	Prefix
 path	files-http	/api/v1/uploads	Prefix
 path	files-http	/s	Subtree
+path	gateway-http	/.well-known/systemprompt-bridge	Exact
 path	gateway-http	/api/public/gateway	Prefix
 path	identity-http	/.well-known/apple-app-site-association	Exact
 path	identity-http	/.well-known/assetlinks.json	Exact
 path	identity-http	/.well-known/jwks.json	Exact
+path	identity-http	/.well-known/oauth-authorization-server	Subtree
+path	identity-http	/.well-known/oauth-protected-resource	Subtree
+path	identity-http	/.well-known/openid-configuration	Subtree
 path	identity-http	/api/v1/admin/api-keys	Subtree
 path	identity-http	/api/v1/core/oauth	Subtree
 path	identity-http	/api/v1/core/sso	Subtree
@@ -136,13 +141,11 @@ path	kernel	/	Exact
 path	kernel	/.well-known	Prefix
 path	kernel	/api/v1	Exact
 path	kernel	/api/v1/admin	Prefix
-path	kernel	/api/v1/agents	Prefix
 path	kernel	/api/v1/auth/me	Exact
 path	kernel	/api/v1/core	Prefix
 path	kernel	/api/v1/files	Prefix
 path	kernel	/api/v1/health	Prefix
 path	kernel	/api/v1/internal	Prefix
-path	kernel	/api/v1/mcp	Prefix
 path	kernel	/api/v1/meta	Prefix
 path	kernel	/api/v1/oauth	Prefix
 path	kernel	/api/v1/scheduler	Prefix
@@ -153,11 +156,14 @@ path	kernel	/readyz	Exact
 path	kernel	/v1	Subtree
 path	marketplace-http	/api/v1/consumer	Prefix
 path	marketplace-http	/api/v1/marketplace	Prefix
+path	mcp-http	/api/v1/mcp	Prefix
 path	mcp-http	/api/v1/mcp/executions	Subtree
 path	mcp-http	/api/v1/mcp/registry	Exact
 path	notifications-http	/api/v1/admin/notifications	Subtree
 path	notifications-http	/api/v1/notifications	Prefix
 path	relay-http	/api/v1/relay	Prefix
+path	scheduler	/api/v1/admin/cli	Exact
+path	scheduler	/api/v1/admin/services	Subtree
 path	slack	/api/v1/slack	Prefix
 path	teams	/api/v1/teams	Prefix
 sealed-row	agent-proxy-engine	kernel	agent-http
@@ -185,6 +191,8 @@ sealed-row	live-pages	documents	files-http
 sealed-row	mcp-proxy-engine	kernel	mcp-http
 sealed-row	services-refresh	kernel	scheduler
 shape	agent-http	/	Path(Web(Root))	WellKnown	Plain	A2a,Admin,Anon,Mcp,Service,User	-	public	Public	-	-	-	Default	GET /.well-known/agent-card.json,GET /.well-known/agent-cards,GET /.well-known/agent-cards/{agent_name}
+shape	agent-http	/api/v1/agents	Path(Api(Agents))	Agent	BodyLimit	A2a,Admin,Mcp,Service,User	-	-	A2a	shared:agents	Agents	-	Agent	-
+shape	agent-http	/api/v1/agents	Path(Api(Agents))	Discovery	ReservedPrefix	A2a,Admin,Anon,Mcp,Service,User	-	public	Public	-	-	-	Default	GET /
 shape	agent-http	/api/v1/agents/registry	Path(Api(AgentsRegistry))	Agent	ReservedPrefix	A2a,Admin,Anon,Mcp,Service,User	-	public	Public	agent_registry	AgentRegistry	-	Default	GET /
 shape	agent-http	/api/v1/core/artifacts	Path(Api(CoreArtifacts))	Agent	ReservedPrefix	Admin,User	-	-	User	artifacts	Artifacts	-	Default	-
 shape	agent-http	/api/v1/core/contexts	Path(Api(CoreContexts))	Agent	ReservedPrefix	Admin,User	-	-	User	contexts	Contexts	-	Default	-
@@ -217,10 +225,12 @@ shape	files-http	/api/v1/uploads	Path(Api(Uploads))	ContentAndMisc	HandlerVerifi
 shape	files-http	/api/v1/uploads	Path(Api(Uploads))	ContentAndMisc	UiSession	Admin,User	-	-	UserUi	documents	Content	-	Default	-
 shape	files-http	/s	Path(Api(PublicDocumentLinks))	ContentAndMisc	ReservedPrefix	A2a,Admin,Anon,Mcp,Service,User	-	public	Public	documents	Content	-	Default	-
 shape	files-http	/v1	Gateway(OwnPrefixes)	Gateway	GatewayRoute	-	GatewayCredential	-	HandlerResolved	shared:gateway	Gateway	bearer	documents::body_limit(max_upload_bytes+64KiB)	-
+shape	gateway-http	/	Path(Web(Root))	WellKnown	Plain	A2a,Admin,Anon,Mcp,Service,User	-	public	Public	wellknown_bridge	PerSecond(5)	-	Default	GET /.well-known/systemprompt-bridge
 shape	gateway-http	/api/public/gateway	Path(Api(GatewayPublic))	Gateway	ReservedPrefix	A2a,Admin,Anon,Mcp,Service,User	-	public	Public	oauth_public	OauthPublic	-	Default	-
 shape	gateway-http	/v1	Gateway(OwnPrefixes)	Gateway	GatewayRoute	-	GatewayCredential	-	HandlerResolved	shared:bridge_release	PerSecond(5)	bearer	Default	-
 shape	gateway-http	/v1	Gateway(OwnPrefixes)	Gateway	GatewayRoute	-	GatewayCredential	-	HandlerResolved	shared:gateway	Gateway	bearer	Default	-
 shape	identity-http	/	Path(Web(Root))	Oauth	Plain	A2a,Admin,Anon,Mcp,Service,User	-	public	Public	oauth_public	OauthPublic	-	Default	GET /auth/link-passkey
+shape	identity-http	/	Path(Web(Root))	WellKnown	Plain	A2a,Admin,Anon,Mcp,Service,User	-	public	Public	-	-	-	Default	GET /.well-known/oauth-authorization-server,OPTIONS /.well-known/oauth-authorization-server,GET /.well-known/oauth-authorization-server/,OPTIONS /.well-known/oauth-authorization-server/,GET /.well-known/openid-configuration,OPTIONS /.well-known/openid-configuration,GET /.well-known/openid-configuration/,OPTIONS /.well-known/openid-configuration/,GET /.well-known/oauth-protected-resource,OPTIONS /.well-known/oauth-protected-resource,GET /.well-known/oauth-protected-resource/,OPTIONS /.well-known/oauth-protected-resource/,GET /.well-known/oauth-protected-resource/{*path},OPTIONS /.well-known/oauth-protected-resource/{*path}
 shape	identity-http	/	Path(Web(Root))	WellKnown	Plain	A2a,Admin,Anon,Mcp,Service,User	-	public	Public	wellknown_apple_app_site_association	PerSecond(5)	-	Default	GET /.well-known/apple-app-site-association
 shape	identity-http	/	Path(Web(Root))	WellKnown	Plain	A2a,Admin,Anon,Mcp,Service,User	-	public	Public	wellknown_assetlinks	PerSecond(5)	-	Default	GET /.well-known/assetlinks.json
 shape	identity-http	/	Path(Web(Root))	WellKnown	Plain	A2a,Admin,Anon,Mcp,Service,User	-	public	Public	wellknown_jwks	PerSecond(2)	-	Default	GET /.well-known/jwks.json
@@ -231,10 +241,11 @@ shape	identity-http	/api/v1/core/oauth	Path(Api(Oauth))	Oauth	UiSession	Admin,Us
 shape	identity-http	/api/v1/core/sso	Path(Api(Sso))	Oauth	ReservedPrefix	A2a,Admin,Anon,Mcp,Service,User	-	public	Public	sso	OauthPublic	-	Default	-
 shape	identity-http	/api/v1/core/users	Path(Api(CoreUsers))	ContentAndMisc	ReservedPrefix	Admin,User	-	-	User	oauth_auth	OauthAuth	-	Default	-
 shape	identity-http	/v1	Gateway(OwnPrefixes)	Gateway	GatewayRoute	-	GatewayCredential	-	HandlerResolved	shared:bridge_auth	BridgeAuth	bearer	Default	-
-shape	kernel	/api/v1/agents	Path(Api(Agents))	Agent	BodyLimit	A2a,Admin,Mcp,Service,User	-	-	A2a	agents	Agents	-	Agent	-
 shape	marketplace-http	/api/v1/consumer	Path(Api(Consumer))	Managed	HandlerVerified(ManagedDeviceCredential)	-	ManagedDeviceCredential	-	HandlerResolved	shared:consumer_evidence	PerSecond(10)	-	Bytes(1048576)	-
 shape	marketplace-http	/api/v1/consumer-devices	Path(Api(ConsumerDevices))	Managed	HandlerVerified(ManagedDeviceCredential)	-	ManagedDeviceCredential	-	HandlerResolved	shared:consumer_evidence	PerSecond(10)	-	Bytes(1048576)	-
 shape	marketplace-http	/api/v1/marketplace	Path(Api(Marketplace))	ContentAndMisc	ReservedPrefix	A2a,Admin,Anon,Mcp,Service,User	-	public	Public	marketplace	Content	-	Default	-
+shape	mcp-http	/api/v1/mcp	Path(Api(Mcp))	Discovery	ReservedPrefix	A2a,Admin,Anon,Mcp,Service,User	-	public	Public	-	-	-	Default	GET /
+shape	mcp-http	/api/v1/mcp	Path(Api(Mcp))	McpAndStream	ReservedPrefix	A2a,Admin,Anon,Mcp,Service,User	-	public	Mcp	shared:mcp	Mcp	-	Default	-
 shape	mcp-http	/api/v1/mcp/executions	Path(Api(McpExecutions))	McpAndStream	ReservedPrefix	A2a,Admin,Mcp,Service,User	-	-	User	mcp	Mcp	-	Default	-
 shape	mcp-http	/api/v1/mcp/registry	Path(Api(McpRegistry))	McpAndStream	ReservedPrefix	A2a,Admin,Anon,Mcp,Service,User	-	public	Public	mcp_registry	McpRegistry	-	Default	GET /
 shape	notifications-http	/api/v1/admin/notifications	Path(Api(AdminNotifications))	ContentAndMisc	ReservedPrefix	Admin	-	-	User	notifications	Notifications	-	Default	-
@@ -246,5 +257,7 @@ shape	relay-http	/api/v1/relay	Path(Api(Relay))	ContentAndMisc	HandlerVerified(R
 shape	relay-http	/api/v1/relay	Path(Api(Relay))	ContentAndMisc	HandlerVerified(RelayPairingToken)	-	RelayPairingToken	-	HandlerResolved	relay	PerSecond(50)	-	Default	-
 shape	relay-http	/api/v1/relay	Path(Api(Relay))	ContentAndMisc	HandlerVerified(RelayPersonToken)	-	RelayPersonToken	-	HandlerResolved	relay	PerSecond(50)	-	Default	-
 shape	relay-http	/api/v1/relay	Path(Api(Relay))	ContentAndMisc	ReservedPrefix	A2a,Admin,Anon,Mcp,Service,User	-	public	Public	relay	PerSecond(50)	-	Default	GET /mobile/discovery,GET /mobile/authorize,POST /mobile/authorize/decision,POST /mobile/token
+shape	scheduler	/api/v1/admin/cli	Path(Api(AdminCli))	ContentAndMisc	ReservedPrefix	Admin	-	-	User	shared:admin	PerSecond(10)	-	Default	-
+shape	scheduler	/api/v1/admin/services	Path(Api(AdminServices))	ContentAndMisc	ReservedPrefix	Admin	-	-	User	shared:admin	PerSecond(10)	-	Default	-
 shape	slack	/api/v1/slack	Path(Api(Slack))	Messaging	HandlerVerified(SlackSignature)	-	SlackSignature	-	HandlerResolved	agents	Agents	-	Default	-
 shape	teams	/api/v1/teams	Path(Api(Teams))	Messaging	HandlerVerified(TeamsBotToken)	-	TeamsBotToken	-	HandlerResolved	agents	Agents	-	Default	-

@@ -14,7 +14,7 @@ use axum::Extension;
 use axum::body::{Body, to_bytes};
 use axum::http::{Request, StatusCode, header};
 use systemprompt_identifiers::{Actor, AgentName, ContextId, SessionId, TraceId, UserId};
-use systemprompt_identity_entry::http::oauth::{public_router, wellknown_routes};
+use systemprompt_identity_entry::http::oauth::{oauth_metadata_routes, public_router};
 use systemprompt_models::RequestContext;
 use systemprompt_models::modules::ApiPaths;
 use systemprompt_oauth::OAuthState;
@@ -90,21 +90,18 @@ async fn register_is_forbidden_when_dcr_is_closed() {
 #[tokio::test]
 async fn discovery_omits_registration_endpoint_when_dcr_is_closed() {
     let ctx = ctx().await;
-    let app = wellknown_routes(
-        systemprompt_identity_entry::http::oauth::discovery::DiscoveryState::from_config(
-            &systemprompt_oauth_issuance::surface::IdentityConfigView::of(AppContextSeeds::config(
-                &*ctx,
-            )),
-            AppContextSeeds::signing_keys(&*ctx),
-            ctx.kernel()
-                .state()
-                .find::<std::sync::Arc<dyn systemprompt_traits::McpRegistryProvider>>()
-                .cloned(),
-        ),
-    )
-    .layer(Extension(Arc::new(EdgeConfigView::of(
-        AppContextSeeds::config(&*ctx),
-    ))));
+    let app = oauth_metadata_routes()
+        .materialize(&ctx.kernel().route_scoped(
+            &systemprompt_identifiers::ExtensionId::new("identity-http"),
+            systemprompt_extension::StandingTag::Core,
+            &[],
+        ))
+        .expect("identity-http's route scope holds the metadata documents' state")
+        .into_iter()
+        .fold(axum::Router::new(), axum::Router::merge)
+        .layer(Extension(Arc::new(EdgeConfigView::of(
+            AppContextSeeds::config(&*ctx),
+        ))));
     let resp = app
         .oneshot(
             Request::builder()

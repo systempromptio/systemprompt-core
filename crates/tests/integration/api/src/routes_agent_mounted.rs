@@ -4,11 +4,12 @@
 //! | path | anonymous | signed-in user | `agent-http` disabled |
 //! |---|---|---|---|
 //! | `GET /api/v1/core/{contexts,tasks,artifacts}` | 401 | 200 | 404 |
-//! | `GET /api/v1/agents/registry` | 200 | 200 | the kernel agent proxy: 401 anonymous, 400 signed in |
+//! | `GET /api/v1/agents/registry` | 200 | 200 | 404 |
 //!
-//! The registry set holds that one path: a path below it is the kernel agent
-//! proxy's, never the registry's. A profile that disables `agent` while
-//! `agent-http` stays enabled is refused at boot.
+//! The registry set holds that one path: a path below it is the member's agent
+//! proxy's, never the registry's; with the member disabled neither is mounted.
+//! A profile that disables `agent` while `agent-http` stays enabled is refused
+//! at boot.
 
 use std::net::SocketAddr;
 use std::sync::Arc;
@@ -100,7 +101,7 @@ async fn the_registry_serves_an_anonymous_caller_at_its_one_path() -> Result<()>
     assert_ne!(
         below,
         StatusCode::OK,
-        "a path below the registry is the kernel proxy's: {body}"
+        "a path below the registry is the agent proxy's: {body}"
     );
     Ok(())
 }
@@ -116,15 +117,14 @@ async fn disabling_agent_http_unmounts_every_set() -> Result<()> {
     let (status, body) = get(&app, REGISTRY, None).await?;
     assert_eq!(
         status,
-        StatusCode::UNAUTHORIZED,
-        "the reserved registry path keeps the authenticated gate: {body}"
+        StatusCode::NOT_FOUND,
+        "neither the registry nor the agent proxy is mounted: {body}"
     );
-    assert!(body.contains("Missing Authorization header"), "{body}");
     let (authed, body) = get(&app, REGISTRY, Some(&user.jwt)).await?;
     assert_eq!(
         authed,
         StatusCode::NOT_FOUND,
-        "the reserved registry path answers 404 ahead of the agent proxy: {body}"
+        "neither the registry nor the agent proxy is mounted: {body}"
     );
     Ok(())
 }

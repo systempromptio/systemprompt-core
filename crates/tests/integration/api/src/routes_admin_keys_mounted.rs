@@ -1,9 +1,9 @@
 //! The admin API-key routes on the real router, mounted from the
-//! `identity-http` route set beside the kernel's hand-mounted admin router:
-//! a signed-in caller who is not an administrator is refused `403` on every
-//! API-key route, and the API-key set and the admin router draw on one shared
+//! `identity-http` route set beside the scheduler's admin services set: a
+//! signed-in caller who is not an administrator is refused `403` on every
+//! API-key route, and the API-key set and the services set draw on one shared
 //! `admin` budget, so a caller who exhausts it through the API keys is
-//! answered `429` by the admin router as well.
+//! answered `429` by the services status as well.
 
 use std::net::SocketAddr;
 use std::sync::Arc;
@@ -99,7 +99,7 @@ async fn the_api_keys_and_the_admin_router_share_one_admin_budget() -> Result<()
     assert_eq!(
         status,
         StatusCode::TOO_MANY_REQUESTS,
-        "the admin router draws on the budget the API keys exhausted"
+        "the services status draws on the budget the API keys exhausted"
     );
     Ok(())
 }

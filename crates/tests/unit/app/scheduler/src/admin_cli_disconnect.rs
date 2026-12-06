@@ -1,4 +1,5 @@
-//! Admin CLI gateway: a client that disconnects takes its command with it.
+//! The scheduler's admin CLI route: a client that disconnects takes its
+//! command with it.
 //!
 //! The SSE stream owns the child and its output forwarders, so dropping the
 //! response body — what axum does when the client goes away — must kill the
@@ -8,16 +9,17 @@ use std::os::unix::fs::PermissionsExt;
 use std::time::Duration;
 use systemprompt_test_fixtures::AppContextSeeds as _;
 
-use axum::Extension;
 use axum::body::Body;
 use axum::http::Request;
 use futures_util::StreamExt;
-use systemprompt_api::routes::admin::cli::{CliBinaryPath, router_with_binary};
 use systemprompt_identifiers::{Actor, AgentName, ContextId, SessionId, TraceId, UserId};
 use systemprompt_loader::subprocess;
 use systemprompt_models::RequestContext;
+use systemprompt_scheduler::http::{CliBinaryPath, cli_routes_with};
 use systemprompt_test_fixtures::{ensure_test_bootstrap, test_app_context};
 use tower::ServiceExt;
+
+use crate::served::scheduler_routes;
 
 const EXIT_POLL: Duration = Duration::from_millis(25);
 const EXIT_BOUND: Duration = Duration::from_secs(5);
@@ -69,9 +71,11 @@ async fn dropping_the_stream_kills_the_running_command() {
     let ctx = test_app_context(&boot.database_url).await;
     ctx.db_pool().pool().close().await;
     ctx.db_pool().write_pool().close().await;
-    let app = router_with_binary(CliBinaryPath::new(script.to_string_lossy()))
-        .with_state((*ctx).clone())
-        .layer(Extension(req_ctx()));
+    let app = scheduler_routes(
+        &ctx,
+        cli_routes_with(CliBinaryPath::new(script.to_string_lossy())),
+        req_ctx(),
+    );
 
     let request = Request::post("/")
         .header("content-type", "application/json")

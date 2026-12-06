@@ -5,9 +5,9 @@
 //! name (`require_served`), and the always-present `host_extensions` entry of
 //! a host the user has enabled, empty when the instance admits none.
 
-use systemprompt_api::routes::wellknown::bridge::{discovery_document, host_offer};
 use systemprompt_gateway_entry::http::bridge::error::BridgeError;
 use systemprompt_gateway_entry::http::bridge::manifest::hosts;
+use systemprompt_gateway_entry::http::wellknown_bridge::{discovery_document, host_offer};
 use systemprompt_identifiers::{ExtensionId, ExternalAgentId, HostId, HostProductId};
 use systemprompt_manifest::services::external_agent::{
     ExternalAgentConfig, ExternalAgentKind, HostOwnedDeclaration,

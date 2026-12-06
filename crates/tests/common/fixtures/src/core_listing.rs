@@ -11,7 +11,7 @@
 use systemprompt::composition::{reservations, CORE_MEMBER_IDS};
 use systemprompt_extension::reserved::{
     InstallProvider, ReservationParts, Reservations, INSTALL_CONFERRALS, KERNEL_CLI_PATHS,
-    KERNEL_PATHS, KERNEL_SHAPES,
+    KERNEL_PATHS,
 };
 
 pub fn reservations_listing<'a>(core_ids: impl IntoIterator<Item = &'a str>) -> Reservations {
@@ -27,7 +27,7 @@ pub fn reservations_listing<'a>(core_ids: impl IntoIterator<Item = &'a str>) -> 
     }
     Reservations::__from_facade(ReservationParts {
         paths: leaked(reference.paths().skip(KERNEL_PATHS.len()).copied()),
-        shapes: leaked(reference.shapes().skip(KERNEL_SHAPES.len()).copied()),
+        shapes: leaked(reference.shapes().copied()),
         cli: leaked(reference.cli().skip(KERNEL_CLI_PATHS.len()).copied()),
         gateway_prefixes: leaked(reference.gateway_prefixes().copied()),
         conferrals: leaked(reference.conferrals().copied()),

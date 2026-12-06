@@ -9,7 +9,7 @@
 //! its extensions it admits; it is absent when the instance declares no such
 //! host.
 
-use systemprompt_api::routes::wellknown::bridge::discovery_document;
+use systemprompt_gateway_entry::http::wellknown_bridge::discovery_document;
 use systemprompt_identifiers::{ExternalAgentId, HostId, HostProductId};
 use systemprompt_manifest::services::external_agent::{
     ExternalAgentConfig, ExternalAgentKind, HostOwnedDeclaration,

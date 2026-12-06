@@ -3,7 +3,7 @@
 //! The A2A context middleware reads the JSON-RPC envelope to find the context
 //! id, so it buffers the request; it must accept exactly what the agent proxy
 //! behind it accepts. The route is composed here the way the server mounts it:
-//! `proxy::agents::router` under `DefaultBodyLimit` and `with_auth` with an
+//! the `agent-http` proxy set under `DefaultBodyLimit` and `with_auth` with an
 //! `A2AContextMiddleware`, both given `AGENT_REQUEST_BODY_LIMIT_BYTES`.
 
 use std::convert::Infallible;
@@ -14,7 +14,6 @@ use axum::body::Body;
 use axum::extract::DefaultBodyLimit;
 use axum::http::{Request, StatusCode, header};
 use bytes::Bytes;
-use systemprompt_api::routes::proxy::agents;
 use systemprompt_api::services::middleware::{
     A2AContextMiddleware, BodyBudget, JwtContextExtractor, RouterExt,
 };
@@ -93,7 +92,7 @@ fn extractor(ctx: &AppContext) -> JwtContextExtractor {
 }
 
 fn agent_route(ctx: &AppContext) -> Router {
-    agents::router(ctx)
+    super::common::agent_proxy_router(ctx)
         .layer(DefaultBodyLimit::max(AGENT_REQUEST_BODY_LIMIT_BYTES))
         .with_auth(
             A2AContextMiddleware::new(

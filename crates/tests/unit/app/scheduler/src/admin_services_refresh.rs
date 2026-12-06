@@ -1,4 +1,5 @@
-//! `POST /api/v1/admin/services/refresh`.
+//! The scheduler's `POST /api/v1/admin/services/refresh`, through its route
+//! set.
 //!
 //! The fixture profile declares no bundle sources, so a refresh resolves to
 //! the baked tree. That is the shape every deployment without a services
@@ -8,13 +9,11 @@ use std::sync::Arc;
 use std::time::Duration;
 use systemprompt_test_fixtures::AppContextSeeds as _;
 
-use axum::extract::{Extension, Query, State};
-use axum::response::IntoResponse as _;
-use http::StatusCode;
-use systemprompt_api::error::ApiHttpError;
-use systemprompt_api::routes::admin::services::{RefreshQuery, refresh};
+use axum::body::Body;
+use axum::http::{Request, StatusCode};
 use systemprompt_extension::StandingTag;
 use systemprompt_extension::reserved::SERVICES_REFRESH_ROW;
+use systemprompt_extension::router::capability_response;
 use systemprompt_identifiers::{
     Actor, AgentName, ContextId, ExtensionId, SessionId, TraceId, UserId,
 };
@@ -25,10 +24,14 @@ use systemprompt_runtime::services_refresh::{
     RefreshLock, ServicesRefreshAuthority, ServicesRefreshError,
 };
 use systemprompt_runtime::{AppContext, AppContextBuilder};
+use systemprompt_scheduler::http::services_routes;
 use systemprompt_test_fixtures::{
     ensure_test_bootstrap, fixture_admitted, fixture_config, seed_fixture_system_admin_at,
     test_app_context, test_signing_keys,
 };
+use tower::ServiceExt;
+
+use crate::served::scheduler_routes;
 
 async fn context() -> std::sync::Arc<AppContext> {
     let boot = ensure_test_bootstrap();
@@ -61,6 +64,22 @@ async fn context_serving(root: ActiveServicesRoot) -> std::sync::Arc<AppContext>
     std::sync::Arc::new(ctx)
 }
 
+async fn refreshed(ctx: &AppContext, restart: bool) -> serde_json::Value {
+    let response = scheduler_routes(ctx, services_routes(), req_ctx())
+        .oneshot(
+            Request::post(format!("/refresh?restart={restart}"))
+                .body(Body::empty())
+                .expect("the request builds"),
+        )
+        .await
+        .expect("the route answers");
+    assert_eq!(response.status(), StatusCode::OK, "the refresh succeeds");
+    let body = axum::body::to_bytes(response.into_body(), 64 * 1024)
+        .await
+        .expect("the body reads");
+    serde_json::from_slice(&body).expect("the refresh answers JSON")
+}
+
 fn req_ctx() -> RequestContext {
     RequestContext::new(
         SessionId::generate(),
@@ -75,45 +94,31 @@ fn req_ctx() -> RequestContext {
 async fn a_profile_without_sources_refreshes_to_an_unchanged_bundled_tree() {
     let ctx = context().await;
 
-    let body = refresh(
-        State((*ctx).clone()),
-        Extension(req_ctx()),
-        Query(RefreshQuery { restart: false }),
-    )
-    .await
-    .expect("a refresh with no sources succeeds")
-    .0;
+    let body = refreshed(&ctx, false).await;
 
-    assert!(
-        !body.changed,
+    assert_eq!(
+        body["changed"], false,
         "resolving to the baked tree is not a composition change"
     );
-    assert_eq!(
-        body.composed_hash, None,
+    assert!(
+        body["composed_hash"].is_null(),
         "a baked tree has no composed hash"
     );
     assert!(
-        body.sources.is_empty(),
+        body["sources"].as_array().is_none_or(Vec::is_empty),
         "a profile with no sources reports no source rows"
     );
-    assert!(!body.restarting);
+    assert_eq!(body["restarting"], false);
 }
 
 #[tokio::test]
 async fn restart_is_not_honoured_when_the_composition_did_not_change() {
     let ctx = context().await;
 
-    let body = refresh(
-        State((*ctx).clone()),
-        Extension(req_ctx()),
-        Query(RefreshQuery { restart: true }),
-    )
-    .await
-    .expect("refresh succeeds")
-    .0;
+    let body = refreshed(&ctx, true).await;
 
-    assert!(
-        !body.restarting,
+    assert_eq!(
+        body["restarting"], false,
         "restart=true must not bounce a process already serving the resolved tree"
     );
 
@@ -173,9 +178,7 @@ fn a_refresh_already_in_flight_is_refused_rather_than_queued() {
     assert!(lock.try_acquire().is_some());
 
     assert_eq!(
-        ApiHttpError::from(ServicesRefreshError::Busy)
-            .into_response()
-            .status(),
+        capability_response(ServicesRefreshError::Busy).status(),
         StatusCode::CONFLICT,
         "the refused caller is told a refresh is running"
     );
@@ -203,21 +206,14 @@ async fn a_composition_that_no_longer_resolves_is_a_change_and_restarts() {
         "the context serves the fetched composition the test installed"
     );
 
-    let body = refresh(
-        State((*ctx).clone()),
-        Extension(req_ctx()),
-        Query(RefreshQuery { restart: true }),
-    )
-    .await
-    .expect("refresh succeeds")
-    .0;
+    let body = refreshed(&ctx, true).await;
 
-    assert!(
-        body.changed,
+    assert_eq!(
+        body["changed"], true,
         "a running instance whose sources no longer compose is serving a different tree"
     );
-    assert!(
-        body.restarting,
+    assert_eq!(
+        body["restarting"], true,
         "restart=true on a change schedules a bounce"
     );
 

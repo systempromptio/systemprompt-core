@@ -208,21 +208,29 @@ fn a_mid_segment_parameter_cuts_the_head_back_to_the_last_whole_segment() {
 }
 
 #[test]
-fn the_proxies_stay_unheld_while_the_kernel_holds_their_prefixes() {
+fn each_proxy_subtree_is_held_by_its_member_and_by_no_other_owner() {
     let reservations = systemprompt::composition::reservations();
-    for (base, owner) in [
-        (BasePath::Api(ApiBase::Agents), "agent-http"),
-        (BasePath::Api(ApiBase::Mcp), "mcp-http"),
+    for (base, owner, foreign) in [
+        (BasePath::Api(ApiBase::Agents), "agent-http", "mcp-http"),
+        (BasePath::Api(ApiBase::Mcp), "mcp-http", "agent-http"),
     ] {
-        assert!(
-            !holds_parameter_subtrees(
-                reservations,
-                BaseRef::Path(base),
-                &[any("/{service_name}/{*path}")],
-                owner
-            ),
-            "{owner}"
-        );
+        for path in ["/{service_name}", "/{service_name}/{*path}"] {
+            assert!(
+                holds_parameter_subtrees(reservations, BaseRef::Path(base), &[any(path)], owner),
+                "{owner} holds {path} below its own base"
+            );
+            for other in [foreign, "kernel", "gateway-http", "an-install"] {
+                assert!(
+                    !holds_parameter_subtrees(
+                        reservations,
+                        BaseRef::Path(base),
+                        &[any(path)],
+                        other
+                    ),
+                    "{other} does not hold {path} below {owner}'s base"
+                );
+            }
+        }
     }
 }
 
@@ -333,11 +341,16 @@ fn the_agent_proxy_scope_is_held_by_the_agents_base_holder_alone() {
         route
     });
     let reference = systemprompt::composition::reservations();
-    for owner in ["agent-http", "mcp-http", "gateway-http"] {
+    assert_eq!(
+        foreign_rate_scope(reference, base, &defs, "agent-http"),
+        None,
+        "agent-http holds /api/v1/agents and draws the proxy scope there"
+    );
+    for owner in ["mcp-http", "gateway-http"] {
         assert_eq!(
             foreign_rate_scope(reference, base, &defs, owner),
             Some(SharedRateScope::AgentProxy),
-            "{owner}: the kernel still holds /api/v1/agents"
+            "{owner}: /api/v1/agents is agent-http's"
         );
     }
     assert_eq!(

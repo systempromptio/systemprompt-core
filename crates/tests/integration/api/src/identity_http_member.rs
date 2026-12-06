@@ -3,10 +3,9 @@
 //! served (an anonymous caller is refused where a session is required) and the
 //! API-key routes share the admin router's one per-caller throttle; with it
 //! disabled in the reference composition none of them is mounted (404) while a
-//! sibling member's route is served. Admitted with no identity surface,
-//! boot is refused at mount naming the cause; admitted with no member opening
-//! the SSO slot, the kernel refuses the composition because `identity-http`
-//! requires the slot's built providers.
+//! sibling member's route is served. Admitted with no member opening the SSO
+//! slot, the kernel refuses the composition because `identity-http` requires
+//! the slot's built providers.
 
 use std::sync::Arc;
 
@@ -18,9 +17,8 @@ use systemprompt_api::services::server::setup_api_server;
 use systemprompt_identifiers::{ExtensionId, JwtToken};
 use systemprompt_manifest::profile::RateLimitsConfig;
 use systemprompt_test_fixtures::{
-    Probe, ensure_test_bootstrap, fixture_admitted_of, fixture_admitted_without,
-    fixture_app_context_with_extensions, fixture_config, fixture_core_members,
-    seed_admin_credential, test_db_pool,
+    ensure_test_bootstrap, fixture_admitted_without, fixture_app_context_with_extensions,
+    fixture_config, seed_admin_credential, test_db_pool,
 };
 use tower::ServiceExt;
 
@@ -178,63 +176,10 @@ async fn refusal(admitted: Arc<systemprompt_extension::Admitted>) -> String {
 }
 
 #[tokio::test]
-async fn an_admitted_identity_http_without_its_surface_refuses_boot() {
-    let members = fixture_core_members()
-        .into_iter()
-        .map(|member| -> Box<dyn systemprompt_extension::Extension> {
-            if member.metadata().id == "identity-http" {
-                Box::new(Probe::new("identity-http", |_| {}))
-            } else {
-                member
-            }
-        })
-        .collect();
-    let chain = refusal(fixture_admitted_of(members)).await;
-    assert!(
-        chain.contains("identity-http is admitted but provides no identity surface"),
-        "{chain}"
-    );
-}
-
-#[tokio::test]
 async fn an_admitted_identity_http_without_the_sso_slot_is_refused_by_its_requirement() {
     let chain = refusal(fixture_admitted_without(&[ExtensionId::new("identity")])).await;
     assert!(
         chain.contains("identity-http") && chain.contains("SsoProviders"),
-        "{chain}"
-    );
-}
-
-#[tokio::test]
-async fn an_identity_surface_provided_by_another_member_refuses_boot() {
-    let members = fixture_core_members()
-        .into_iter()
-        .map(|member| -> Box<dyn systemprompt_extension::Extension> {
-            if member.metadata().id == "identity-http" {
-                Box::new(Probe::new("identity-http", |_| {}))
-            } else {
-                member
-            }
-        })
-        .chain(std::iter::once(Box::new(Probe::new("acme-identity", |c| {
-            c.provide(
-                |_r: &systemprompt_extension::prelude::Resolved<'_>| -> Result<
-                    systemprompt_oauth_issuance::surface::DynIdentitySurface,
-                    systemprompt_extension::prelude::ProvideError,
-                > {
-                    Ok(Arc::new(
-                        systemprompt_identity_entry::http::IdentityHttpSurface,
-                    ))
-                },
-            );
-        }))
-            as Box<dyn systemprompt_extension::Extension>))
-        .collect();
-    let chain = refusal(fixture_admitted_of(members)).await;
-    assert!(
-        chain.contains(
-            "the identity surface is provided by extension 'acme-identity', not identity-http"
-        ),
         "{chain}"
     );
 }

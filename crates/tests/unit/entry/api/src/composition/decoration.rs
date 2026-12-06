@@ -79,3 +79,20 @@ fn the_admin_api_key_set_is_undecorated() {
         RouteGroup::ContentAndMisc
     ));
 }
+
+#[test]
+fn the_scheduler_admin_sets_and_the_proxies_with_their_discovery_are_undecorated() {
+    for (base, group) in [
+        (ApiBase::AdminCli, RouteGroup::ContentAndMisc),
+        (ApiBase::AdminServices, RouteGroup::ContentAndMisc),
+        (ApiBase::Agents, RouteGroup::Agent),
+        (ApiBase::Agents, RouteGroup::Discovery),
+        (ApiBase::Mcp, RouteGroup::McpAndStream),
+        (ApiBase::Mcp, RouteGroup::Discovery),
+    ] {
+        assert!(
+            !carries_composition_extensions(BaseRef::Path(BasePath::Api(base)), group),
+            "{base:?} {group:?}"
+        );
+    }
+}

@@ -1,6 +1,5 @@
 //! `/.well-known/*` endpoints.
 
-use systemprompt_api::routes::wellknown_router;
 use tower::ServiceExt;
 
 use super::common::{empty_get, identity_wellknown_app, read_json, setup_ctx};
@@ -61,7 +60,7 @@ async fn default_agent_card_returns_error_without_profile() -> anyhow::Result<()
 #[tokio::test]
 async fn bridge_discovery_is_not_found_without_a_bridge_instance_block() -> anyhow::Result<()> {
     let (_pool, ctx) = setup_ctx().await?;
-    let app = wellknown_router(&ctx)?;
+    let app = crate::common::bridge_discovery_app(&ctx);
     let resp = app
         .oneshot(empty_get("/.well-known/systemprompt-bridge"))
         .await?;

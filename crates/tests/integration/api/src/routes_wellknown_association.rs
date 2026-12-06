@@ -13,7 +13,6 @@ use axum::Router;
 use axum::body::Body;
 use axum::http::{Request, header};
 use serde_json::json;
-use systemprompt_api::routes::wellknown_router;
 use systemprompt_test_fixtures::{TestBootstrap, init_services_bootstrap, test_app_context_on};
 use tower::ServiceExt;
 
@@ -85,7 +84,7 @@ gateway:
 async fn app() -> anyhow::Result<Router> {
     let boot = BOOT.get_or_init(|| init_services_bootstrap(&services_yaml()));
     let ctx = test_app_context_on(boot).await;
-    Ok(identity_wellknown_app(&ctx).merge(wellknown_router(&ctx)?))
+    Ok(identity_wellknown_app(&ctx).merge(crate::common::bridge_discovery_app(&ctx)))
 }
 
 fn apple_document() -> serde_json::Value {

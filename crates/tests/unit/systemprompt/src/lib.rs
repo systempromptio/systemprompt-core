@@ -99,6 +99,8 @@ mod probe;
 #[cfg(test)]
 mod providers;
 #[cfg(test)]
+mod remaining_routers;
+#[cfg(test)]
 mod remote_role;
 #[cfg(test)]
 mod reservation_equivalence;

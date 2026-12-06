@@ -70,7 +70,6 @@ pub(crate) fn mount_layers(
     }
 }
 
-
 pub(crate) async fn with_peer(mut request: Request) -> Request {
     if request
         .extensions()
