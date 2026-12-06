@@ -81,8 +81,7 @@ pub async fn execute(cmd: DocumentsCommands, host: &dyn CommandHost) -> Result<C
 impl DocumentsCommands {
     pub const fn data_impact(&self) -> DataImpact {
         match self {
-            Self::Grant(_) => DataImpact::Destructive,
-            Self::Reemit(_) => DataImpact::Destructive,
+            Self::Grant(_) | Self::Reemit(_) => DataImpact::Destructive,
         }
     }
 }
