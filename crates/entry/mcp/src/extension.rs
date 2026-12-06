@@ -111,7 +111,8 @@ mod surface {
             .routes(discovery_routes())
             .provide(
                 |r: &Resolved<'_>| -> Result<McpHttpSettings, ProvideError> {
-                    Ok(McpHttpSettings::of(&r.get::<Arc<Config>>()?))
+                    let config = r.get::<Arc<Config>>()?;
+                    Ok(McpHttpSettings::of(&config))
                 },
             )
             .provide_sealed(repositories)
