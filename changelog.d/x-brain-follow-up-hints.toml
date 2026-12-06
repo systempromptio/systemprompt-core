@@ -1,0 +1,14 @@
+[root]
+section = "Added"
+area = "Brain"
+text = "`retrieval.yaml` takes `follow_up_weight` (0 = off, the default). When a new turn's message names no subject, the subject and linked tiers read the subjects of the facts the same gateway conversation's previous turn injected, at that score; a previous turn that injected nothing lends none."
+
+[[crate]]
+name = "systemprompt-brain"
+section = "Added"
+text = "`recall::tiers::follow_up`: the previous turn's subjects of a conversation, resolved from its `brain_recalls` row and handed to the subject and linked tiers when the message names none (`RankedInput::follow_up`)."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Added"
+text = "`brain::FollowUp`, `RecallQuery::follow_up` and `RetrievalDoc::follow_up_weight`."

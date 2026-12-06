@@ -80,6 +80,8 @@ mod recall_extension;
 #[cfg(test)]
 mod recall_extension_admit;
 #[cfg(test)]
+mod recall_follow_up;
+#[cfg(test)]
 mod recall_matched_identity;
 #[cfg(test)]
 mod recall_names;

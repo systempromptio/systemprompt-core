@@ -19,12 +19,15 @@
 //! their own row limit; the linked tier walks `links_depth` hops (see
 //! `linked.rs`); the full-text
 //! tier runs a second plan at `retry_quorum` when the first returns
-//! nothing. [`ranked`] runs the five tiers concurrently and returns their
-//! ids for fusion.
+//! nothing. When the message names no subject and the query follows up on
+//! a conversation, the subject and linked tiers read that conversation's
+//! previous subjects instead ([`follow_up`]). [`ranked`] runs the five tiers
+//! concurrently and returns their ids for fusion.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+pub mod follow_up;
 mod fulltext;
 mod linked;
 pub mod matched;
@@ -37,7 +40,9 @@ use chrono::{DateTime, Utc};
 use sqlx::PgPool;
 use systemprompt_extension::brain::TierIds;
 use systemprompt_identifiers::{BrainFactId, UserId};
-use systemprompt_models::brain::{RecallQuery, RetrievalTier, SynonymsDoc, WithheldReason};
+use systemprompt_models::brain::{
+    FollowUp, RecallQuery, RetrievalTier, SynonymsDoc, WithheldReason,
+};
 use systemprompt_traits::RepositoryError;
 
 use self::matched::MatchedSubjects;
@@ -156,9 +161,11 @@ pub async fn withheld_counts(
     working_set::withheld_counts(pool, f).await
 }
 
-/// One recall's tier inputs: the filter at the tier limit, the pinned
-/// tier's own limit, the subject and linked tiers' own limit, the
-/// normalised hints and the full-text input.
+/// One recall's tier inputs.
+///
+/// The filter at the tier limit, the pinned tier's own limit, the subject
+/// and linked tiers' own limit, the normalised hints, the full-text input
+/// and the conversation a message that names no subject follows up on.
 #[derive(Debug, Clone, Copy)]
 pub struct RankedInput<'a> {
     pub filter: &'a TierFilter,
@@ -166,6 +173,7 @@ pub struct RankedInput<'a> {
     pub subject_limit: i64,
     pub hints: &'a str,
     pub full_text: FullTextInput<'a>,
+    pub follow_up: Option<&'a FollowUp>,
 }
 
 pub async fn ranked(
@@ -173,7 +181,11 @@ pub async fn ranked(
     input: RankedInput<'_>,
 ) -> Result<Vec<TierIds>, RepositoryError> {
     let f = input.filter;
-    let matched = matched::resolve(pool, f, input.hints, input.full_text.terms).await?;
+    let named = matched::resolve(pool, f, input.hints, input.full_text.terms).await?;
+    let matched = match input.follow_up {
+        Some(previous) if named.is_empty() => follow_up::resolve(pool, f, previous).await?,
+        _ => named,
+    };
     let pinned_filter = f.clone().with_limit(input.pinned_limit);
     let subject_filter = f.clone().with_limit(input.subject_limit);
     let (pinned_ids, subject_ids, linked_ids, context_ids, text_ids) = tokio::join!(

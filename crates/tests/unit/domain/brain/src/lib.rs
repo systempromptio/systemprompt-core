@@ -73,6 +73,8 @@ mod recall_fakes;
 #[cfg(test)]
 mod recall_fixtures;
 #[cfg(test)]
+mod recall_follow_up;
+#[cfg(test)]
 mod recall_fusion;
 #[cfg(test)]
 mod recall_held;

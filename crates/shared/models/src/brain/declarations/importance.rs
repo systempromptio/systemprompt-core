@@ -48,6 +48,12 @@
 //! one informative group searches only when that group's share is at or
 //! under `search_rare_alone_share`. Hits rank by the number of groups
 //! carried, then by cover density.
+//! `follow_up_weight` (0..=1, default 0 = off): when a new turn's message
+//! names no subject, the subjects of the facts the same conversation's
+//! previous turn injected (pinned facts apart, the most-injected first,
+//! at most `max_subjects`) are read by the subject and linked tiers at
+//! this score, so "and the second one?" stays on the subject the turn
+//! before it named.
 //!
 //! The depth knobs: `links_depth` (1 or 2, default 1) is how many
 //! subject hops the linked tier walks from a named subject;
@@ -196,6 +202,7 @@ pub struct RetrievalDoc {
     pub search_max_ndoc: u32,
     pub search_rare_alone_share: f64,
     pub search_match: SearchMatch,
+    pub follow_up_weight: f64,
     pub subject_limit: u32,
     pub alias_longest_wins: bool,
     pub unknown_name_withholds_full_text: bool,
@@ -232,6 +239,7 @@ impl Default for RetrievalDoc {
             search_max_ndoc: 0,
             search_rare_alone_share: 0.0,
             search_match: SearchMatch::default(),
+            follow_up_weight: 0.0,
             subject_limit: 0,
             alias_longest_wins: false,
             unknown_name_withholds_full_text: false,
