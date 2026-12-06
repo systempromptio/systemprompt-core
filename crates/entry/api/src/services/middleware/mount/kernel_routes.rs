@@ -10,8 +10,7 @@
 
 use axum::Router;
 use systemprompt_extension::{
-    AuthzPolicy, ContextKind, HandlerVerifier, ProtectionLayer, RateBudget, RateLimit, RouteGroup,
-    RouteProtection,
+    AuthzPolicy, ContextKind, ProtectionLayer, RateLimit, RouteGroup, RouteProtection,
 };
 use systemprompt_provider_contracts::FrameOptions;
 
@@ -78,15 +77,6 @@ impl KernelRoutes {
         self.group = group;
         self
     }
-}
-
-#[must_use]
-pub const fn gateway_protection(scope: &'static str, budget: RateBudget) -> RouteProtection {
-    RouteProtection::new(
-        AuthzPolicy::handler_verified(HandlerVerifier::GatewayCredential),
-        ContextKind::HandlerResolved,
-    )
-    .with_rate_limit(RateLimit::new(scope, budget).with_bearer_window())
 }
 
 #[must_use]

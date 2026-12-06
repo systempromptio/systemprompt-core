@@ -81,8 +81,8 @@ mod surface {
     use crate::http::bridge::admitted_models::AdmittedModelsIssuer;
     use crate::http::consumer_catalog;
     use crate::http::sets::{
-        bridge_routes, catalogue_routes, principal_bound_routes, public_session_routes,
-        release_routes, traffic_routes,
+        bridge_routes, catalogue_routes, contribute_otel, principal_bound_routes,
+        public_session_routes, release_routes, traffic_routes,
     };
     use crate::http::state::{GatewayApiKeys, GatewayHttpRepositories};
     use systemprompt_oauth::repository::{BridgeHostPrefsRepository, BridgeSessionRepository};
@@ -99,10 +99,7 @@ mod surface {
             .gateway_route(GatewayRouteDecl::new(bridge_routes()).verified_by_handler())
             .gateway_route(GatewayRouteDecl::new(release_routes()).verified_by_handler())
             .gateway_route(GatewayRouteDecl::new(principal_bound_routes()));
-        #[cfg(feature = "otel")]
-        c.gateway_route(
-            GatewayRouteDecl::new(crate::http::sets::otel_routes()).verified_by_handler(),
-        );
+        contribute_otel(c);
     }
 
     const CONSUMER_CATALOG_ROW: ConferralName = ConferralName::new("consumer-catalog");

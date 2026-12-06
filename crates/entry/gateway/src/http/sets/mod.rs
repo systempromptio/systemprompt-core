@@ -34,6 +34,14 @@
 //! See <https://systemprompt.io> for licensing details.
 
 mod bridge;
+#[cfg(feature = "otel")]
+mod otel;
+#[cfg(not(feature = "otel"))]
+mod otel {
+    use systemprompt_extension::Contributions;
+
+    pub(crate) const fn contribute(_c: &mut Contributions<'_>) {}
+}
 mod principal;
 mod release;
 
@@ -56,6 +64,9 @@ use systemprompt_gateway::protocol::inbound::openai_responses::OpenAiResponsesIn
 use systemprompt_models::ApiPaths;
 
 pub use self::bridge::{BridgeHttpState, bridge_routes};
+pub(crate) use self::otel::contribute as contribute_otel;
+#[cfg(feature = "otel")]
+pub use self::otel::otel_routes;
 pub use self::principal::{PrincipalBoundState, principal_bound_routes};
 pub use self::release::{ReleaseState, release_routes};
 use crate::http::bridge::BridgeRouteState;
@@ -181,33 +192,6 @@ pub fn catalogue_routes() -> RouteSet {
             TRAFFIC,
         )
         .route(Method::GET, "/", models::root, TRAFFIC)
-        .build()
-}
-
-#[cfg(feature = "otel")]
-#[must_use]
-pub fn otel_routes() -> RouteSet {
-    RouteSet::gateway::<GatewayHttpState>(GatewayPath::OwnPrefixes, RouteGroup::Gateway)
-        .when(RouteCondition::GatewayOperations)
-        .when(RouteCondition::Feature(
-            systemprompt_extension::router::BuildFeature::Otel,
-        ))
-        .route(
-            Method::POST,
-            ApiPaths::OTEL,
-            |State(state): State<GatewayHttpState>, request: Request| async move {
-                crate::http::otel::handle(state, request).await
-            },
-            TRAFFIC,
-        )
-        .route(
-            Method::POST,
-            ApiPaths::OTEL_REST_ROUTE,
-            |State(state): State<GatewayHttpState>, request: Request| async move {
-                crate::http::otel::handle(state, request).await
-            },
-            TRAFFIC,
-        )
         .build()
 }
 

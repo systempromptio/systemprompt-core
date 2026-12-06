@@ -54,10 +54,8 @@
 //! core-family refusal is what keeps a core path's bearer from it.
 //!
 //! The body-limit check sees only the group-level limit a declaration
-//! carries. The live-page broker sets its own `DefaultBodyLimit` inside its
-//! router, which this module does not see (`files/src/http/live_pages`); it
-//! is reviewed at that site. The document content routes and the upload part
-//! `PUT` declare named body limits their route sets resolve.
+//! carries. The live-page broker, the document content routes and the upload
+//! part `PUT` declare named body limits their route sets resolve.
 //!
 //! A group its node role does not serve is logged at `info`.
 //!
@@ -78,7 +76,7 @@ pub use admitted::{
 };
 pub use error::MountError;
 pub use guards::{ClientWritesGuard, ConsumerOriginGuard, ProtectionGuards, SiteAuthGuard};
-pub use kernel_routes::{KernelRoutes, gateway_protection, path_under};
+pub use kernel_routes::{KernelRoutes, path_under};
 pub use recheck::recheck;
 pub use site_fallback::{
     SITE_FALLBACK_RATE, StaticMiss, protect_site_fallback, site_fallback_protection,

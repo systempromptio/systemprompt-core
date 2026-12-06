@@ -17,8 +17,8 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use axum::Router;
-use systemprompt_extension::router::DynGatewayOperations;
 use systemprompt_extension::LoaderError;
+use systemprompt_extension::router::DynGatewayOperations;
 use systemprompt_identifiers::ExtensionId;
 use systemprompt_models::auth::DynRequestAuthenticator;
 use systemprompt_models::modules::ApiPaths;

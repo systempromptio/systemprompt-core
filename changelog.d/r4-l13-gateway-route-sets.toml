@@ -11,7 +11,7 @@ text = "`GatewaySurface`, `DynGatewaySurface`, `GatewayRouteState` and `GatewayS
 [[crate]]
 name = "systemprompt-api"
 section = "Breaking"
-text = "`routes::gateway::gateway_router` and `routes::gateway::builtin` (`confined`) are removed: a gateway route outside the built-in prefixes its owner holds is refused at admission. `services::server::routes::protected_gateway` places the admitted gateway routes, the bridge credential exchange and the Drive feed behind their protection, the role gate and the access log, as the server mounts them under `/v1`."
+text = "`routes::gateway::gateway_router` and `routes::gateway::builtin` (`confined`) are removed: a gateway route outside the built-in prefixes its owner holds is refused at admission. `services::server::routes::protected_gateway` places every admitted gateway route (the bridge credential exchange and the Drive feed included) behind its protection, the role gate and the access log, as the server mounts them under `/v1`."
 
 [[crate]]
 name = "systemprompt-gateway-entry"

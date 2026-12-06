@@ -1,10 +1,10 @@
 //! The gateway surface served the way the API server places it under `/v1`,
 //! through the server's own gateway mount: every admitted gateway route with
 //! its admitted protection, the role gate, the kernel's gateway verifier for
-//! the principal-bound routes and the access log. Rate limits are disabled, and a request without a peer address
-//! is served as from loopback. A request path is read relative to `/v1`.
-//! [`served_session_mint`] serves the public session mint through the
-//! enumerating mount with the given guards, at its full path.
+//! the principal-bound routes and the access log. Rate limits are disabled, and
+//! a request without a peer address is served as from loopback. A request path
+//! is read relative to `/v1`. [`served_session_mint`] serves the public session
+//! mint through the enumerating mount with the given guards, at its full path.
 
 use std::net::SocketAddr;
 use std::sync::Arc;
