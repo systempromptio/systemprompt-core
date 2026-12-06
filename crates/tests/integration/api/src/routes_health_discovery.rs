@@ -22,7 +22,7 @@ use systemprompt_test_fixtures::{
 };
 use tower::ServiceExt;
 
-use super::common::{body_to_string, empty_get, setup_ctx, setup_ctx_customised};
+use super::common::{body_to_string, empty_get, setup_agent_ctx, setup_ctx, setup_ctx_customised};
 
 async fn discovery_app() -> anyhow::Result<Router> {
     let (_pool, ctx) = setup_ctx().await?;
@@ -276,7 +276,7 @@ async fn data_of(app: Router, path: &str) -> anyhow::Result<serde_json::Value> {
 
 #[tokio::test]
 async fn discovery_advertises_the_surfaces_of_admitted_members() -> anyhow::Result<()> {
-    let (_pool, ctx) = setup_ctx().await?;
+    let (_pool, ctx) = setup_agent_ctx().await?;
     let root = data_of(discovery_router_over(&ctx), ApiPaths::DISCOVERY).await?;
     for block in ["oauth", "core", "stream", "agents"] {
         assert!(root["endpoints"].get(block).is_some(), "{block}: {root}");
