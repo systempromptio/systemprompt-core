@@ -6,10 +6,11 @@
 //! an [`ApiProxyEngine`] of its kind. The engine builds the proxy service over
 //! the built context once, when it is bound, so every request shares its
 //! client pool, process-owner cache and hand-over waits, and the member
-//! holding the handle reads none of the values the forwarding uses. The MCP engine answers a
-//! service's protected-resource and authorization-server metadata itself
-//! (`mcp_discovery`) when the member hands over [`MCP_PROTECTED_RESOURCE`]
-//! or [`MCP_AUTHORIZATION_SERVER`] as the rest of the path.
+//! holding the handle reads none of the values the forwarding uses. The MCP
+//! engine answers a service's protected-resource and authorization-server
+//! metadata itself (`mcp_discovery`) when the member hands over
+//! [`MCP_PROTECTED_RESOURCE`] or [`MCP_AUTHORIZATION_SERVER`] as the rest of
+//! the path.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
