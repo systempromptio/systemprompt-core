@@ -133,6 +133,8 @@ mod conferral_hosts;
 #[cfg(test)]
 mod core_secret_names;
 #[cfg(test)]
+mod document_folder_ids_conferral;
+#[cfg(test)]
 mod document_grants_conferral;
 #[cfg(test)]
 mod document_token_views;

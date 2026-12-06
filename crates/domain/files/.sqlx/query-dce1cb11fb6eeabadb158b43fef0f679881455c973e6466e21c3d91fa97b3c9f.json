@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id::text AS \"id!: DocumentFolderId\"\n               FROM document_folders\n               WHERE owner_user_id = $1 AND name = $2\n                 AND parent_id IS NULL AND deleted_at IS NULL",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id!: DocumentFolderId",
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "dce1cb11fb6eeabadb158b43fef0f679881455c973e6466e21c3d91fa97b3c9f"
+}

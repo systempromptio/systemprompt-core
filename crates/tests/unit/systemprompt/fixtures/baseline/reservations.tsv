@@ -93,6 +93,7 @@ gateway-prefix	identity-http	/auth/bridge/session-pat
 install-conferral	admitted-models	gateway-http	Arc<dyn ConferralIssuer<dyn AdmittedModels>>
 install-conferral	agent-invocations	agent-http	Arc<dyn ConferralIssuer<dyn AgentInvoker>>
 install-conferral	broker-calls	kernel	Arc<dyn ConferralIssuer<dyn BrokerCallVerifier>>
+install-conferral	document-folder-ids	files	Arc<dyn ConferralIssuer<dyn DocumentFolderIds>>
 install-conferral	document-grants	documents	Arc<dyn ConferralIssuer<dyn DocumentGrants>>
 install-conferral	git-source-sync	managed_resources	Arc<dyn ConferralIssuer<dyn GitSourceSync>>
 install-conferral	member-cipher	kernel	Arc<dyn ConferralIssuer<dyn MemberCipher>>

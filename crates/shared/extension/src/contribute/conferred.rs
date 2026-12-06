@@ -9,7 +9,8 @@
 //! [`Resolved::member_cipher`], [`Resolved::share_tokens`],
 //! [`Resolved::git_source_sync`], [`Resolved::token_minter`] or
 //! [`Resolved::broker_calls`], [`Resolved::admitted_models`] or
-//! [`Resolved::agent_invoker`] or [`Resolved::document_grants`]; the read is
+//! [`Resolved::agent_invoker`], [`Resolved::document_grants`] or
+//! [`Resolved::document_folder_ids`]; the read is
 //! refused when the member did not declare the row, when the issuer is absent
 //! on this host, or when the issuer was provided by anyone but the row's core
 //! provider (the kernel for a row it issues, otherwise the provider the
@@ -32,6 +33,7 @@ use std::sync::Arc;
 
 use systemprompt_identifiers::ExtensionId;
 use systemprompt_models::auth::ScopedTokenMinter;
+use systemprompt_models::document_folder_ids::DocumentFolderIds;
 use systemprompt_models::document_grants::DocumentGrants;
 use systemprompt_provider_contracts::{DependencyProvider, MissingDependency};
 use systemprompt_traits::{
@@ -154,6 +156,10 @@ impl Resolved<'_> {
 
     pub fn document_grants(&self) -> Result<Arc<dyn DocumentGrants>, ConferralError> {
         self.conferred::<dyn DocumentGrants>(InstallConferral::DocumentGrants)
+    }
+
+    pub fn document_folder_ids(&self) -> Result<Arc<dyn DocumentFolderIds>, ConferralError> {
+        self.conferred::<dyn DocumentFolderIds>(InstallConferral::DocumentFolderIds)
     }
 
     fn conferred<C: ?Sized + 'static>(

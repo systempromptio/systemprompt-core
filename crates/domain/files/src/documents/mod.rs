@@ -22,7 +22,8 @@
 //! `collab` co-edits HTML and Markdown documents live over whichever
 //! [`engine::DocumentEngine`] the composition root selects.
 //! [`outline`] writes any projection as Markdown; with the `pdf` feature,
-//! `pdf` renders a revision as PDF.
+//! `pdf` renders a revision as PDF. [`DocumentFolderIdsIssuer`] issues the
+//! `document-folder-ids` conferral.
 //!
 //! [`TemplateRegistry`]: templates::TemplateRegistry
 //! [`DocumentCodec`]: systemprompt_provider_contracts::documents::DocumentCodec
@@ -47,6 +48,7 @@ mod comment_events;
 pub mod engine;
 pub mod error;
 pub mod events;
+mod folders_read;
 pub mod handles;
 pub mod jobs;
 pub mod live;
@@ -74,6 +76,7 @@ pub use brain_access::DocumentSourceAccess;
 pub use brain_content::{DocumentSourceContent, DocumentsSourceUnavailable};
 pub use error::DocumentsError;
 pub use events::DocumentEvents;
+pub use folders_read::DocumentFolderIdsIssuer;
 pub use handles::{
     DocumentsHandles, DocumentsHandlesBinder, DocumentsHandlesSlot, DocumentsUnbound, bound,
     bound_service,

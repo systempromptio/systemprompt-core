@@ -25,6 +25,17 @@ The document store lives in the `files` domain (`crates/domain/files/src/documen
 
 The head of a document moves with a compare-and-swap on the previous head, so concurrent writers never overwrite each other silently.
 
+### Folder ids for extensions
+
+A member reads folder ids only through the `document-folder-ids` install conferral: it declares `c.conferral(InstallConferral::DocumentFolderIds)`, and once admitted reads its handle with `r.document_folder_ids()?` in a provide fn, factory or slot build. A member that did not declare the row gets a missing dependency. The handle answers two questions and returns identifiers only:
+
+| Call | Returns |
+|---|---|
+| `find_root(owner, name)` | the id of the live root folder `owner` holds under `name`, or none. Root folder names are unique per owner and matched exactly. |
+| `list_subtree(folder)` | the folder and its live descendants, shallowest first; empty when the folder is trashed or unknown. |
+
+It reads with the instance's authority and makes no access decision, so it can tell whether any user holds a root folder of a given name. It is for member code acting for the instance, such as a job or a brain capture filter scoped to a folder subtree. Code that answers a person's request checks that person's access through the document routes or the access service instead.
+
 ## Formats and the codec seam
 
 | Format | Extension | Codec feature |

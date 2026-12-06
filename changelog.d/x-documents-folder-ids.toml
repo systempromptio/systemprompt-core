@@ -1,0 +1,24 @@
+[root]
+section = "Added"
+area = "Documents"
+text = "The `document-folder-ids` install conferral. A member that declares it (`Contributions::conferral(InstallConferral::DocumentFolderIds)`) reads a `DocumentFolderIds` handle through `Resolved::document_folder_ids`: `find_root(owner, name)` resolves a live root folder an owner holds and `list_subtree(folder)` lists a live folder and its live descendants. It returns ids only and reads with the instance's authority, making no access decision, so it is for instance work such as jobs and capture filters and must not answer a person's request. `files` provides the issuer sealed; a member that did not declare the row reads a missing dependency."
+
+[[crate]]
+name = "systemprompt-extension"
+section = "Breaking"
+text = "`InstallConferral` gains `DocumentFolderIds` (`document-folder-ids`), and `Resolved::document_folder_ids` reads its handle. Migrate an exhaustive `match` by adding the arm."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Added"
+text = "`document_folder_ids::DocumentFolderIds` and `DocumentFolderIdsError`."
+
+[[crate]]
+name = "systemprompt-files"
+section = "Added"
+text = "`documents::DocumentFolderIdsIssuer`, provided sealed by the files member as the `document-folder-ids` issuer, and `DocumentFolderRepository::find_root_id`."
+
+[[crate]]
+name = "systemprompt"
+section = "Added"
+text = "The reference composition names `files` as the provider of the `document-folder-ids` install conferral."

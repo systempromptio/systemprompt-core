@@ -92,6 +92,8 @@ mod documents_engine_review;
 #[cfg(test)]
 mod documents_feed_delivery;
 #[cfg(test)]
+mod documents_folder_ids;
+#[cfg(test)]
 mod documents_folder_reconcile;
 #[cfg(test)]
 mod documents_folder_root_names;

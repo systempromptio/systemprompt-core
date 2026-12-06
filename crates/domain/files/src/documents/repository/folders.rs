@@ -169,6 +169,23 @@ r#"SELECT id::text AS "id!: DocumentFolderId",
         row.ok_or_else(|| systemprompt_traits::RepositoryError::not_found("document folder", id))
     }
 
+    pub async fn find_root_id(
+        &self,
+        owner: &UserId,
+        name: &str,
+    ) -> RepoResult<Option<DocumentFolderId>> {
+        Ok(sqlx::query_scalar!(
+            r#"SELECT id::text AS "id!: DocumentFolderId"
+               FROM document_folders
+               WHERE owner_user_id = $1 AND name = $2
+                 AND parent_id IS NULL AND deleted_at IS NULL"#,
+            owner as _,
+            name,
+        )
+        .fetch_optional(self.pools.authz())
+        .await?)
+    }
+
     pub async fn path(&self, id: &DocumentFolderId) -> RepoResult<String> {
         let path = sqlx::query_scalar!(
             r#"SELECT string_agg(a.name, '/' ORDER BY u.ord) AS "path"
