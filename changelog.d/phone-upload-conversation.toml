@@ -11,4 +11,4 @@ text = "`DocumentImport` gains `context: Option<&ContextId>`, sent as the `x-con
 [[crate]]
 name = "systemprompt-mobile"
 section = "Breaking"
-text = "`Documents::upload` takes `conversation: Option<ContextId>` after `folder`. A phone app regenerates its bindings and passes `null` for an upload outside a conversation."
+text = "An upload names its conversation in `DocumentUpload.conversation: Option<ContextId>` (see the `DocumentUpload` entry). A phone app regenerates its bindings and passes `null` for an upload outside a conversation."

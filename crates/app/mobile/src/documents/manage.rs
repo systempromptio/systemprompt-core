@@ -24,6 +24,18 @@ use super::{Documents, UploadProgressListener};
 use crate::error::MobileError;
 use crate::features;
 
+/// A file brought into the Drive: its name, media type and bytes, the folder
+/// to put it in (none for the top level) and the conversation it was kept
+/// from (none outside one).
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct DocumentUpload {
+    pub name: String,
+    pub mime: String,
+    pub content: Vec<u8>,
+    pub folder: Option<DocumentFolderId>,
+    pub conversation: Option<ContextId>,
+}
+
 #[uniffi::export]
 impl Documents {
     pub async fn create_folder(
@@ -60,21 +72,17 @@ impl Documents {
 
     pub async fn upload(
         &self,
-        name: String,
-        mime: String,
-        content: Vec<u8>,
-        folder: Option<DocumentFolderId>,
-        conversation: Option<ContextId>,
+        file: DocumentUpload,
         progress: Option<Arc<dyn UploadProgressListener>>,
     ) -> Result<DriveCreated, MobileError> {
-        let total = u64::try_from(content.len()).unwrap_or(u64::MAX);
+        let total = u64::try_from(file.content.len()).unwrap_or(u64::MAX);
         features::call(self.context.clone(), move |context| async move {
             let file = DocumentImport {
-                name: &name,
-                mime: &mime,
-                content: &content,
-                folder: folder.as_ref(),
-                context: conversation.as_ref(),
+                name: &file.name,
+                mime: &file.mime,
+                content: &file.content,
+                folder: file.folder.as_ref(),
+                context: file.conversation.as_ref(),
             };
             context
                 .phone()

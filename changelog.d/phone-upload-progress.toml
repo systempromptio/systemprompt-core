@@ -11,4 +11,4 @@ text = "`PhoneClient::import_document` takes `sent: impl FnMut(u64) + Send` as i
 [[crate]]
 name = "systemprompt-mobile"
 section = "Breaking"
-text = "`Documents::upload` takes `progress: Option<UploadProgressListener>` after `conversation`; `UploadProgressListener` (`sent(sent_bytes, total_bytes)`) is a new foreign trait. A phone app regenerates its bindings."
+text = "`Documents::upload` takes `progress: Option<UploadProgressListener>` after its `DocumentUpload` record; `UploadProgressListener` (`sent(sent_bytes, total_bytes)`) is a new foreign trait. A phone app regenerates its bindings."

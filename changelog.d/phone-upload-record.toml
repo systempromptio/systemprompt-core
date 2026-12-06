@@ -1,0 +1,4 @@
+[[crate]]
+name = "systemprompt-mobile"
+section = "Breaking"
+text = "`Documents::upload` takes `(file: DocumentUpload, progress: Option<UploadProgressListener>)`: the new `DocumentUpload` record carries `name`, `mime`, `content`, `folder: Option<DocumentFolderId>` and `conversation: Option<ContextId>`, which were separate arguments. A phone app regenerates its bindings and builds the record."

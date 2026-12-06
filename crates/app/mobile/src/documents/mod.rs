@@ -22,6 +22,7 @@ mod scope;
 mod sharing;
 
 pub use content::RestoredRevision;
+pub use manage::DocumentUpload;
 pub use person::{PersonEdit, PersonEditAnswer};
 pub use scope::DocumentScope;
 

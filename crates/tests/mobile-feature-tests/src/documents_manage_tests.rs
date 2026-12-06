@@ -2,7 +2,9 @@
 //! it, the document renamed, read back for a viewer, trashed and restored,
 //! and the list switched to another scope.
 
-use systemprompt_mobile::{ContentFormat, DocumentScope, FeatureFault, MobileError};
+use systemprompt_mobile::{
+    ContentFormat, DocumentScope, DocumentUpload, FeatureFault, MobileError,
+};
 use systemprompt_models::bridge::clients::AttachmentLimits;
 use systemprompt_scripted_instance::ScriptedInstance;
 
@@ -34,11 +36,13 @@ async fn a_file_is_uploaded_renamed_read_trashed_and_restored() {
         .unwrap();
     let created = documents
         .upload(
-            "scan.pdf".to_owned(),
-            "application/pdf".to_owned(),
-            BODY.to_vec(),
-            Some(folder.id.clone()),
-            None,
+            DocumentUpload {
+                name: "scan.pdf".to_owned(),
+                mime: "application/pdf".to_owned(),
+                content: BODY.to_vec(),
+                folder: Some(folder.id.clone()),
+                conversation: None,
+            },
             None,
         )
         .await
