@@ -7975,7 +7975,6 @@ dependencies = [
  "arc-swap",
  "async-trait",
  "base64 0.23.1",
- "bytes",
  "chrono",
  "futures",
  "hostname",

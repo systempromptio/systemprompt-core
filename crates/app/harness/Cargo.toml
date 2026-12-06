@@ -17,7 +17,6 @@ include = ["src/**/*", "Cargo.toml", "README.md", "CHANGELOG.md"]
 [dependencies]
 arc-swap = { workspace = true, optional = true }
 async-trait.workspace = true
-bytes = { workspace = true, optional = true }
 chrono.workspace = true
 hostname = { workspace = true, optional = true }
 indexmap = { workspace = true, optional = true }
@@ -56,7 +55,6 @@ uuid.workspace = true
 # links only the client slices and none of this.
 composition = [
     "dep:arc-swap",
-    "dep:bytes",
     "dep:hostname",
     "dep:indexmap",
     "dep:jsonc-parser",
