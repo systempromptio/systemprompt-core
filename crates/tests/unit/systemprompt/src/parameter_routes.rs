@@ -1,5 +1,7 @@
 //! The every-method route at a parameterised path and the trailing-slash
-//! path. An every-method route answers every method on exactly the requests
+//! path.
+//!
+//! An every-method route answers every method on exactly the requests
 //! its pattern matches; it is a core word, held only where the declaring
 //! member's own non-exact row holds the literal head of its full path and no
 //! other owner's row lies at or below that head, and it overlaps a def only at

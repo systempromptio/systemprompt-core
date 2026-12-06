@@ -1,5 +1,6 @@
-//! The context's host seeds: the kernel seeds a context requires, the
-//! context-built values
+//! The context's host seeds and the operations sealed over them.
+//!
+//! The kernel seeds a context requires, the context-built values
 //! [`AppContext::from_parts`](super::AppContext::from_parts) seals into the
 //! state, the services-bundle operation it seals over them once every member
 //! has provided (conferred on the `services-refresh` row's holder), and the two
