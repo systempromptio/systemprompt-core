@@ -22,6 +22,7 @@ use anyhow::Result;
 use systemprompt_analytics::FingerprintRepository;
 use systemprompt_config::LoadedProfile;
 use systemprompt_database::DbPool;
+use systemprompt_extension::admitted::AdmittedGatewayRoute;
 use systemprompt_extension::{Admitted, Extension, StandingTag};
 use systemprompt_governance::authz::SharedAuthzHook;
 use systemprompt_identifiers::ExtensionId;
@@ -192,20 +193,35 @@ pub fn host_admitted() -> Admitted {
     admitted_of(systemprompt_test_migrate::core_members())
 }
 
+// Every member is admitted under core standing, with its gateway route
+// declarations admitted beside it as the facade admits a core member's (owner
+// stamped, no conferred handle), so the server's gateway mount serves them; the
+// member's route sets stay in its sink, served by the tests that name them.
 fn admitted_of(members: Vec<Box<dyn Extension>>) -> Admitted {
-    let members: Vec<_> = members
+    let admit = |ext: &dyn Extension| {
+        systemprompt_test_migrate::admitted_member(ext, StandingTag::Core)
+            .unwrap_or_else(|e| panic!("{} contributes: {e}", ext.metadata().id))
+    };
+    let gateway_routes: Vec<AdmittedGatewayRoute> = members
         .iter()
-        .map(|ext| {
-            systemprompt_test_migrate::admitted_member(ext.as_ref(), StandingTag::Core)
-                .unwrap_or_else(|e| panic!("{} contributes: {e}", ext.metadata().id))
+        .flat_map(|ext| {
+            let mut declared = admit(ext.as_ref());
+            let (_route_sets, decls) = declared.sink.take_routes();
+            let owner = declared.owner;
+            decls.into_iter().map(move |decl| AdmittedGatewayRoute {
+                owner: owner.clone(),
+                decl,
+            })
         })
         .collect();
+    let members: Vec<_> = members.iter().map(|ext| admit(ext.as_ref())).collect();
     let reservations =
         crate::core_listing::reservations_listing(members.iter().map(|m| m.owner.as_str()));
     Admitted::__from_facade(systemprompt_extension::admitted::AdmittedParts {
         withheld: Vec::new(),
         members,
         reservations,
+        gateway_routes,
         ..Default::default()
     })
 }
