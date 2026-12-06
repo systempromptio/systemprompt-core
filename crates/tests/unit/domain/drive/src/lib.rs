@@ -21,6 +21,8 @@ mod collab_support;
 #[cfg(test)]
 mod error_tests;
 #[cfg(test)]
+mod held_check_tests;
+#[cfg(test)]
 mod index_tests;
 #[cfg(test)]
 mod manage_tests;
