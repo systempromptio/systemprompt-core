@@ -3,7 +3,10 @@
 //!
 //! [`PhoneClient::put_upload_parts`] sends every part of an open upload in
 //! order and tells the caller the bytes stored after each; a caller that
-//! answers `false` stops the upload after the part in flight.
+//! answers `false` stops the upload after the part in flight. A file that
+//! names its conversation is imported with that conversation as its context,
+//! so the instance attributes the document to it (one the caller does not
+//! own is refused there).
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -11,7 +14,7 @@
 use std::fmt;
 
 use reqwest::Method;
-use systemprompt_identifiers::DocumentFolderId;
+use systemprompt_identifiers::{ContextId, DocumentFolderId, headers};
 use systemprompt_models::ApiPaths;
 use systemprompt_models::documents::client::{
     DriveCreated, DriveUpload, ImportBlobRequest, OpenUploadRequest,
@@ -21,13 +24,15 @@ use systemprompt_models::documents::content_hash;
 use crate::phone::{PhoneClient, PhoneResult};
 
 /// A file to make a document of: its name, type and content, and the folder
-/// to put it in (the top level when absent).
+/// to put it in (the top level when absent), and the conversation it belongs
+/// to (none when absent).
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub struct DocumentImport<'a> {
     pub name: &'a str,
     pub mime: &'a str,
     pub content: &'a [u8],
     pub folder: Option<&'a DocumentFolderId>,
+    pub context: Option<&'a ContextId>,
 }
 
 impl fmt::Debug for DocumentImport<'_> {
@@ -37,6 +42,7 @@ impl fmt::Debug for DocumentImport<'_> {
             .field("mime", &self.mime)
             .field("bytes", &self.content.len())
             .field("folder", &self.folder)
+            .field("context", &self.context)
             .finish()
     }
 }
@@ -69,10 +75,14 @@ impl PhoneClient {
     pub async fn import_document_blob(
         &self,
         request: &ImportBlobRequest,
+        context: Option<&ContextId>,
     ) -> PhoneResult<DriveCreated> {
         let url = self.url(ApiPaths::DOCUMENT_IMPORT, &[])?;
-        self.call(self.request(Method::POST, url).json(request))
-            .await
+        let mut call = self.request(Method::POST, url).json(request);
+        if let Some(context) = context {
+            call = call.header(headers::CONTEXT_ID, context.as_str());
+        }
+        self.call(call).await
     }
 
     pub async fn import_document(&self, file: &DocumentImport<'_>) -> PhoneResult<DriveCreated> {
@@ -87,12 +97,15 @@ impl PhoneClient {
         self.put_upload_parts(&upload, file.content, |_stored| true)
             .await?;
         let blob = self.complete_attachment_upload(&upload.upload_id).await?;
-        self.import_document_blob(&ImportBlobRequest {
-            blob_ref: blob.blob_ref,
-            name: file.name.to_owned(),
-            folder_id: file.folder.cloned(),
-            message: None,
-        })
+        self.import_document_blob(
+            &ImportBlobRequest {
+                blob_ref: blob.blob_ref,
+                name: file.name.to_owned(),
+                folder_id: file.folder.cloned(),
+                message: None,
+            },
+            file.context,
+        )
         .await
     }
 }

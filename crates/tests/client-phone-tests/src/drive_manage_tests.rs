@@ -80,6 +80,7 @@ async fn a_file_is_imported_into_a_folder_and_read_back() {
             mime: "application/pdf",
             content: BODY,
             folder: Some(&folder.id),
+            context: None,
         })
         .await
         .unwrap();

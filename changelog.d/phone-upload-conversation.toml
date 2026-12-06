@@ -1,0 +1,14 @@
+[root]
+section = "Added"
+area = "Documents"
+text = "A phone upload may name the conversation it was kept from: the phone client sends it as `x-context-id` on the import, and the instance attributes the document to it under its existing check (a conversation the caller does not own is refused as `unknown_context`)."
+
+[[crate]]
+name = "systemprompt-client"
+section = "Breaking"
+text = "`DocumentImport` gains `context: Option<&ContextId>`, sent as the `x-context-id` header, and `PhoneClient::import_document_blob` takes `context: Option<&ContextId>` as its second argument. A struct literal names the field; a caller passes `None` for no conversation."
+
+[[crate]]
+name = "systemprompt-mobile"
+section = "Breaking"
+text = "`Documents::upload` takes `conversation: Option<ContextId>` after `folder`. A phone app regenerates its bindings and passes `null` for an upload outside a conversation."
