@@ -1,12 +1,16 @@
 //! An agent hard-rule refusal on a document write is recorded once as a deny
 //! decision; the ask-time check and an allowed write record none.
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
+
+use async_trait::async_trait;
 
 use systemprompt_files::DocumentsConfig;
-use systemprompt_files::documents::agents::{AgentCap, AgentCapability, AgentRefusal};
+use systemprompt_files::documents::agents::{
+    AgentAccessPolicy, AgentActor, AgentCap, AgentCapability, AgentRefusal, DocumentContext,
+};
 use systemprompt_files::documents::service::NewFolderRequest;
-use systemprompt_identifiers::{DocumentId, TraceId};
+use systemprompt_identifiers::{DocumentFolderId, DocumentId, TraceId};
 use systemprompt_models::sessions::DriveWrite;
 use systemprompt_test_fixtures::test_db_pool;
 
@@ -169,4 +173,93 @@ async fn a_move_the_policy_refuses_is_recorded_once() {
     assert_eq!(rows.len(), 1);
     assert!(rows[0].reason.contains("move_policy"), "{}", rows[0].reason);
     assert!(rows[0].reason.contains("move"), "{}", rows[0].reason);
+}
+
+#[derive(Default)]
+struct FencedTrash {
+    fenced: Mutex<Vec<DocumentFolderId>>,
+}
+
+#[async_trait]
+impl AgentAccessPolicy for FencedTrash {
+    fn name(&self) -> &'static str {
+        "fenced-trash"
+    }
+
+    async fn cap(&self, _doc: &DocumentContext, _agent: &AgentActor) -> AgentCap {
+        AgentCap::Edit
+    }
+
+    async fn allows(
+        &self,
+        capability: AgentCapability,
+        doc: &DocumentContext,
+        _agent: &AgentActor,
+    ) -> bool {
+        let fenced = self.fenced.lock().map(|f| f.clone()).unwrap_or_default();
+        capability != AgentCapability::Trash || !doc.folders.iter().any(|f| fenced.contains(f))
+    }
+}
+
+#[tokio::test]
+async fn a_recursive_delete_refused_on_a_member_folder_is_recorded_once() {
+    let policy = Arc::new(FencedTrash::default());
+    let h = harness_with_policy(
+        test_db_pool().await,
+        (allow(), GroupSource::new(&[]), RoleDirectory::default()),
+        Arc::new(tempfile::TempDir::new().expect("tempdir")),
+        DocumentsConfig::default(),
+        Some(Arc::clone(&policy) as Arc<dyn AgentAccessPolicy>),
+    );
+    let owner = person("audit-subtree-owner");
+    let root = h
+        .service
+        .create_folder(
+            &owner,
+            NewFolderRequest {
+                parent: None,
+                name: unique("audit-subtree-root"),
+            },
+            &trace(),
+        )
+        .await
+        .expect("root folder");
+    let child = h
+        .service
+        .create_folder(
+            &owner,
+            NewFolderRequest {
+                parent: Some(root.id.clone()),
+                name: unique("audit-subtree-child"),
+            },
+            &trace(),
+        )
+        .await
+        .expect("child folder");
+    if let Ok(mut fenced) = policy.fenced.lock() {
+        fenced.push(child.id.clone());
+    }
+    let delete_trace = trace();
+
+    let refused = as_agent(
+        h.service
+            .delete_folder(&owner, &root.id, true, &delete_trace),
+    )
+    .await
+    .expect_err("the policy refuses trash on the child folder");
+    assert!(matches!(
+        agent_refusal(&refused),
+        Some(AgentRefusal::HardRule {
+            capability: AgentCapability::Trash,
+            ..
+        })
+    ));
+    let rows = recorded(&h, &delete_trace).await;
+    assert_eq!(rows.len(), 1, "one record for the refused member folder");
+    assert_eq!(rows[0].decision, "deny");
+    assert!(
+        rows[0].reason.contains(child.id.as_str()),
+        "{}",
+        rows[0].reason
+    );
 }

@@ -2,7 +2,10 @@
 //!
 //! The root folder is authorized with the authz hook's `evaluate`, which
 //! writes the one audit row the delete carries; every folder beneath it is
-//! then authorized with the hook's `probe` over subject pairs read once.
+//! then authorized with the hook's `probe` over subject pairs read once. A
+//! member folder an agent hard rule refuses is authorized once more with
+//! `evaluate`, which records the refusal as its one deny row before any hook
+//! call; the delete stays refused.
 //!
 //! Deleting a document takes `own`, which no grant reaches, so the caller's
 //! own live documents are trashed with the subtree and every document someone
@@ -55,7 +58,15 @@ impl DocumentAccessService {
                 action: DocumentAction::Delete,
                 trace,
             };
-            self.probe_with(check, &pairs).await?;
+            match self.probe_with(check, &pairs).await {
+                Ok(_granted) => {},
+                Err(refused @ DocumentsError::Agent(_)) => {
+                    self.authorize(who, target.clone(), DocumentAction::Delete, trace)
+                        .await?;
+                    return Err(refused);
+                },
+                Err(other) => return Err(other),
+            }
         }
         Ok(())
     }
