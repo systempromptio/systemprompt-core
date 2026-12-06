@@ -193,23 +193,9 @@ impl DocumentAccessService {
         let owner = owner_of(&resolved);
         let gate = self.agent_gate(who, &resolved, &pairs).await?;
         let document_id = resolved.document.as_ref().map(|d| d.id.clone());
-        let level = match held_level(gate.as_ref(), &resolved, action) {
-            Ok(level) => level,
-            Err(refused) => {
-                let at = RefusedAt {
-                    document: document_id.as_ref(),
-                    nearest: resolved.nearest_folder.as_ref(),
-                    ancestors: resolved.chain.get(1..).unwrap_or_default(),
-                    action,
-                    operation: action.as_str(),
-                };
-                let audit = match mode {
-                    HookMode::Evaluate => RefusalAudit::Record(trace),
-                    HookMode::Probe => RefusalAudit::Skip,
-                };
-                return Err(self.audited_refusal(who, refused, at, audit).await);
-            },
-        };
+        let level = self
+            .held_or_refused(check, gate.as_ref(), &resolved, document_id.as_ref(), mode)
+            .await?;
         let entity = EntityRef::Folder(
             resolved
                 .nearest_folder
@@ -267,6 +253,36 @@ impl DocumentAccessService {
                     policy: Some(policy),
                     owner,
                 })
+            },
+        }
+    }
+
+    async fn held_or_refused(
+        &self,
+        check: AccessCheck<'_>,
+        gate: Option<&AgentGate>,
+        resolved: &Resolved,
+        document_id: Option<&DocumentId>,
+        mode: HookMode,
+    ) -> Result<AccessLevel, DocumentsError> {
+        let AccessCheck {
+            who, action, trace, ..
+        } = check;
+        match held_level(gate, resolved, action) {
+            Ok(level) => Ok(level),
+            Err(refused) => {
+                let at = RefusedAt {
+                    document: document_id,
+                    nearest: resolved.nearest_folder.as_ref(),
+                    ancestors: resolved.chain.get(1..).unwrap_or_default(),
+                    action,
+                    operation: action.as_str(),
+                };
+                let audit = match mode {
+                    HookMode::Evaluate => RefusalAudit::Record(trace),
+                    HookMode::Probe => RefusalAudit::Skip,
+                };
+                Err(self.audited_refusal(who, refused, at, audit).await)
             },
         }
     }
