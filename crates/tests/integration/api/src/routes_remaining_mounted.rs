@@ -75,8 +75,16 @@ async fn node_without(limits: RateLimitsConfig, disabled: &[ExtensionId]) -> Res
 fn spent() -> RateLimitsConfig {
     let mut limits = RateLimitsConfig::testing();
     limits.burst_multiplier = 1;
+    limits.agents_per_second = 5;
+    limits.mcp_per_second = 5;
     limits
 }
+
+const CLI_BODY: &str = r#"{"args":["status"],"timeout_secs":1}"#;
+const A2A_BODY: &str = concat!(
+    r#"{"jsonrpc":"2.0","id":1,"method":"message/send","#,
+    r#""params":{"message":{"contextId":"0b6f9f0e-6c1a-4f4e-9d55-3a1f7c2d8e41"}}}"#
+);
 
 async fn call(
     app: &Router,
@@ -84,6 +92,17 @@ async fn call(
     uri: &str,
     bearer: Option<&JwtToken>,
     peer: &str,
+) -> Result<StatusCode> {
+    call_with(app, method, uri, bearer, peer, CLI_BODY).await
+}
+
+async fn call_with(
+    app: &Router,
+    method: Method,
+    uri: &str,
+    bearer: Option<&JwtToken>,
+    peer: &str,
+    body: &'static str,
 ) -> Result<StatusCode> {
     let mut builder = Request::builder()
         .method(method)
@@ -93,7 +112,7 @@ async fn call(
     if let Some(bearer) = bearer {
         builder = builder.header(header::AUTHORIZATION, format!("Bearer {}", bearer.as_str()));
     }
-    let mut request = builder.body(Body::from(r#"{"args":["status"],"timeout_secs":1}"#))?;
+    let mut request = builder.body(Body::from(body))?;
     request
         .extensions_mut()
         .insert(ConnectInfo(peer.parse::<SocketAddr>()?));
@@ -105,10 +124,12 @@ async fn spend(
     routes: &[(Method, &str)],
     bearer: Option<&JwtToken>,
     peer: &str,
+    body: &'static str,
 ) -> Result<usize> {
     for attempt in 0..400 {
         let (method, uri) = &routes[attempt % routes.len()];
-        if call(app, method.clone(), uri, bearer, peer).await? == StatusCode::TOO_MANY_REQUESTS {
+        let status = call_with(app, method.clone(), uri, bearer, peer, body).await?;
+        if status == StatusCode::TOO_MANY_REQUESTS {
             return Ok(attempt % routes.len());
         }
     }
@@ -174,6 +195,7 @@ async fn the_admin_cli_draws_on_the_budget_the_api_keys_spent() -> Result<()> {
         &[(Method::GET, API_KEYS)],
         Some(&admin.jwt),
         "203.0.113.43:40000",
+        CLI_BODY,
     )
     .await?;
     for (method, uri) in [(Method::POST, CLI), (Method::GET, STATUS)] {
@@ -207,15 +229,17 @@ async fn one_caller_draws_one_agents_budget_across_both_proxy_routes() -> Result
         &routes,
         Some(&caller.jwt),
         "203.0.113.44:40000",
+        A2A_BODY,
     )
     .await?;
     let (method, uri) = &routes[(limited + 1) % routes.len()];
-    let status = call(
+    let status = call_with(
         &node.router,
         method.clone(),
         uri,
         Some(&caller.jwt),
         "203.0.113.44:40000",
+        A2A_BODY,
     )
     .await?;
     assert_eq!(
@@ -241,7 +265,7 @@ async fn one_caller_draws_one_mcp_budget_across_the_proxy_routes() -> Result<()>
         (Method::POST, "/api/v1/mcp/budget-probe/mcp"),
     ];
     let peer = "203.0.113.45:40000";
-    let limited = spend(&node.router, &routes, None, peer).await?;
+    let limited = spend(&node.router, &routes, None, peer, CLI_BODY).await?;
     for offset in 1..routes.len() {
         let (method, uri) = &routes[(limited + offset) % routes.len()];
         let status = call(&node.router, method.clone(), uri, None, peer).await?;
