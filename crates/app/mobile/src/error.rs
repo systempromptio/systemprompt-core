@@ -52,6 +52,8 @@ pub enum MobileError {
     VersionTooOld,
     #[error("no one is signed in, or the instance no longer accepts the session")]
     NotSignedIn,
+    #[error("this instance is already signed in; remove it before signing in to it again")]
+    InstanceAlreadySignedIn,
     #[error("no person's session is held; sign in through the browser to act as the person")]
     PersonAbsent,
     #[error("signed in, but no manifest has been applied yet")]
