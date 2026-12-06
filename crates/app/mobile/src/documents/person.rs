@@ -11,12 +11,12 @@
 //! person routes before it reads the token, renews the token, and ends the
 //! session after a second refusal of its token. A `401` asking for a more
 //! recent sign-in comes back as [`PersonEditAnswer::step_up`] with the
-//! session still held, for the host to offer the sign-in again. With no held session the edit is refused
-//! [`MobileError::PersonAbsent`] and nothing is sent: the caller answers it
-//! as withheld and asks for a browser sign-in. The instance's answer comes
-//! back as it was sent (status, media type, body), for the host to read with
-//! the parsers it already has. [`App::has_person_session`] says whether an
-//! edit can be sent.
+//! session still held, for the host to offer the sign-in again. With no held
+//! session the edit is refused [`MobileError::PersonAbsent`] and nothing is
+//! sent: the caller answers it as withheld and asks for a browser sign-in.
+//! The instance's answer comes back as it was sent (status, media type, body),
+//! for the host to read with the parsers it already has.
+//! [`App::has_person_session`] says whether an edit can be sent.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
