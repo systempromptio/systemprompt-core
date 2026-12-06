@@ -5,13 +5,16 @@
 //! more than one rate limit; each def's shape matches one gateway-route shape
 //! its owner holds at the claim. A declaration's routes sit behind the
 //! kernel's gateway verifier unless it is declared handler-verified, which
-//! only a core member's declaration at the own-prefixes claim may be.
+//! only a core member's declaration at the own-prefixes claim may be, and only
+//! when every route's policy is the gateway credential verified by its
+//! handler.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 use super::base_ref::{BaseRef, GatewayPath};
 use super::set::RouteSet;
+use crate::authz::{AuthzPolicy, HandlerVerifier};
 
 /// Who verifies the gateway credential a gateway route's request presents.
 ///
@@ -20,7 +23,8 @@ use super::set::RouteSet;
 /// handler runs. `Handler` leaves the credential to the route's own handler,
 /// as the built-in inference and bridge credential routes read it; admission
 /// and the kernel re-check refuse it anywhere but a core member's
-/// own-prefixes claim.
+/// own-prefixes claim, and whenever a route's policy is anything but
+/// `AuthzPolicy::handler_verified(HandlerVerifier::GatewayCredential)`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum GatewayVerification {
     Kernel,
@@ -53,6 +57,14 @@ impl GatewayRouteDecl {
     #[must_use]
     pub const fn verification(&self) -> GatewayVerification {
         self.verification
+    }
+
+    #[must_use]
+    pub fn handler_verification_unbacked(&self) -> bool {
+        self.verification == GatewayVerification::Handler
+            && self.router.defs().iter().any(|def| {
+                def.spec.policy != AuthzPolicy::handler_verified(HandlerVerifier::GatewayCredential)
+            })
     }
 
     #[must_use]

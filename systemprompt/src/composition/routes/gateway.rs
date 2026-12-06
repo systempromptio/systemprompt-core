@@ -9,7 +9,8 @@
 //! provided value, and only a core member's declares a named body limit or the
 //! unthrottled rate. Only a core member's declaration at the own-prefixes
 //! claim draws on a shared rate scope, one its member holds, or leaves the
-//! gateway credential to its handlers.
+//! gateway credential to its handlers, and only when every route's policy is
+//! the gateway credential verified by the handler.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -45,6 +46,7 @@ pub(in crate::composition) fn admit_gateway_route(
         || (decl.router.shares_rate_scope() && !own_core)
         || (decl.router.selects_core_only() && !core)
         || (decl.verification() == GatewayVerification::Handler && !own_core)
+        || decl.handler_verification_unbacked()
         || foreign_rate_scope(reservations(), base, decl.router.defs(), member.id.as_str())
             .is_some()
     {

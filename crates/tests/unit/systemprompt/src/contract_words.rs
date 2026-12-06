@@ -358,6 +358,42 @@ fn the_gateway_operations_condition_only_withholds_and_is_open_to_an_install() {
 }
 
 #[test]
+fn a_handler_verified_declaration_names_the_gateway_credential_on_every_route() {
+    let verified = spec(PLAIN.limits.rate, BodyLimit::Default);
+    let public = RouteSpec::new(AuthzPolicy::public(), ContextKind::Public, PLAIN.limits);
+    let declare = |routes: &[(&'static str, RouteSpec)]| {
+        routes
+            .iter()
+            .fold(
+                RouteSet::gateway::<ProbeState>(GatewayPath::OwnPrefixes, RouteGroup::Gateway),
+                |builder, (path, route)| builder.route(http::Method::POST, *path, ok, *route),
+            )
+            .build()
+    };
+    for routes in [
+        vec![("/messages", public)],
+        vec![("/messages", verified), ("/models", public)],
+    ] {
+        assert!(
+            GatewayRouteDecl::new(declare(&routes))
+                .verified_by_handler()
+                .handler_verification_unbacked(),
+            "{routes:?}"
+        );
+    }
+    let whole = [("/messages", verified), ("/models", verified)];
+    assert!(
+        !GatewayRouteDecl::new(declare(&whole))
+            .verified_by_handler()
+            .handler_verification_unbacked()
+    );
+    assert!(
+        !GatewayRouteDecl::new(declare(&[("/messages", public)])).handler_verification_unbacked(),
+        "a kernel-verified declaration leaves its routes to the kernel verifier"
+    );
+}
+
+#[test]
 fn a_handler_verified_gateway_declaration_outside_the_own_prefixes_claim_is_refused() {
     let declare = |handler: bool| {
         build_with(Probe::new("probe-install", move |c| {

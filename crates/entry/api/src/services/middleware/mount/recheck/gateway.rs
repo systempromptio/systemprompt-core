@@ -8,9 +8,11 @@
 //! declares a named body limit or the unthrottled rate only when its owner is
 //! core. A declaration at the own-prefixes claim stands only for a core owner;
 //! only there may it draw on a shared rate scope (one its owner holds) or be
-//! handler-verified. Its routes are confined by construction: each def, a
-//! nested service's prefix included, lies under a built-in prefix its owner
-//! holds, and the gateway root prefix covers the root alone.
+//! handler-verified, and a handler-verified declaration stands only when every
+//! route's policy is the gateway credential verified by the handler. Its routes
+//! are confined by construction: each def, a nested service's prefix included,
+//! lies under a built-in prefix its owner holds, and the gateway root prefix
+//! covers the root alone.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -47,6 +49,7 @@ pub(super) fn recheck_gateway_route(
         || (set.shares_rate_scope() && !own_core)
         || (set.selects_core_only() && standing != StandingTag::Core)
         || (route.decl.verification() == GatewayVerification::Handler && !own_core)
+        || route.decl.handler_verification_unbacked()
         || foreign_rate_scope(table, base, set.defs(), route.owner.as_str()).is_some()
     {
         return Err(MountError::GatewayRouteSelection {
