@@ -1,7 +1,9 @@
 //! The [`RecallQuery`] of one new turn: the request's hints, the tier
 //! limits and every retrieval knob the tiers read, copied from the
-//! declarations once. With `follow_up_weight` declared and a gateway
-//! conversation on the request, the query follows up on that conversation
+//! declarations once.
+//!
+//! With `follow_up_weight` declared and a gateway conversation on the
+//! request, the query follows up on that conversation
 //! ([`super::tiers::follow_up`]).
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
