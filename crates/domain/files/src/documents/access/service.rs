@@ -194,7 +194,7 @@ impl DocumentAccessService {
         let gate = self.agent_gate(who, &resolved, &pairs).await?;
         let document_id = resolved.document.as_ref().map(|d| d.id.clone());
         let level = self
-            .held_or_refused(check, gate.as_ref(), &resolved, document_id.as_ref(), mode)
+            .held_or_refused(check, gate.as_ref(), &resolved, mode)
             .await?;
         let entity = EntityRef::Folder(
             resolved
@@ -262,7 +262,6 @@ impl DocumentAccessService {
         check: AccessCheck<'_>,
         gate: Option<&AgentGate>,
         resolved: &Resolved,
-        document_id: Option<&DocumentId>,
         mode: HookMode,
     ) -> Result<AccessLevel, DocumentsError> {
         let AccessCheck {
@@ -272,7 +271,7 @@ impl DocumentAccessService {
             Ok(level) => Ok(level),
             Err(refused) => {
                 let at = RefusedAt {
-                    document: document_id,
+                    document: resolved.document.as_ref().map(|d| &d.id),
                     nearest: resolved.nearest_folder.as_ref(),
                     ancestors: resolved.chain.get(1..).unwrap_or_default(),
                     action,
