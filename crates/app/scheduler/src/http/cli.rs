@@ -131,7 +131,7 @@ fn execute_cli(
     binary: CliBinaryPath,
     req_ctx: &RequestContext,
     request: CliExecuteRequest,
-) -> Result<Sse<impl Stream<Item = Result<Event, Infallible>>>, ApiHttpError> {
+) -> Result<Sse<impl Stream<Item = Result<Event, Infallible>> + use<>>, ApiHttpError> {
     let args = request.args;
     validate_cli_args(&args).map_err(|e| ApiHttpError::from(*e))?;
     let timeout_secs = request.timeout_secs.min(MAX_TIMEOUT_SECS);
