@@ -251,6 +251,15 @@ fn an_install_cannot_declare_a_trailing_slash_path() {
     );
 }
 
+const MCP_PROXY: RouteSpec = RouteSpec::new(
+    AuthzPolicy::authenticated(),
+    ContextKind::Mcp,
+    RouteLimits {
+        rate: RateLimit::shared(SharedRateScope::McpProxy),
+        body: BodyLimit::Default,
+    },
+);
+
 const AGENT_PROXY: RouteSpec = RouteSpec::new(
     AuthzPolicy::authenticated(),
     ContextKind::A2a,
@@ -281,9 +290,9 @@ fn the_proxy_scopes_keep_the_hand_budgets_and_anchor_at_the_proxy_bases() {
         assert_eq!(scope.scope(), text);
         assert_eq!(scope.budget(), budget);
         assert_eq!(scope.label(), label);
-        assert_eq!(
-            shared_scope_anchor(scope),
-            ScopeAnchor::Base(BasePath::Api(base))
+        assert!(
+            matches!(shared_scope_anchor(scope), ScopeAnchor::Bases(bases) if bases == [base]),
+            "{label}"
         );
     }
 }
@@ -310,4 +319,55 @@ fn the_agent_proxy_scope_is_held_by_the_agents_base_holder_alone() {
         Some(SharedRateScope::AgentProxy),
         "a row beside the agents base does not hold it"
     );
+}
+
+#[test]
+fn a_proxy_scope_is_refused_to_another_set_of_the_proxy_holder() {
+    const ROWS: &[ReservedPath] = &[
+        ReservedPath::prefix("agent-http", "/api/v1/agents"),
+        ReservedPath::exact("agent-http", "/api/v1/agents/registry"),
+        ReservedPath::prefix("mcp-http", "/api/v1/mcp"),
+        ReservedPath::subtree("mcp-http", "/api/v1/mcp/executions"),
+    ];
+    for (scope, spec, owner, proxy, other) in [
+        (
+            SharedRateScope::AgentProxy,
+            AGENT_PROXY,
+            "agent-http",
+            ApiBase::Agents,
+            ApiBase::AgentsRegistry,
+        ),
+        (
+            SharedRateScope::McpProxy,
+            MCP_PROXY,
+            "mcp-http",
+            ApiBase::Mcp,
+            ApiBase::McpExecutions,
+        ),
+    ] {
+        let defs = [def(RouteMethod::Any, "/{service_name}")].map(|mut route| {
+            route.spec = spec;
+            route
+        });
+        assert_eq!(
+            foreign_rate_scope(
+                table(ROWS),
+                BaseRef::Path(BasePath::Api(proxy)),
+                &defs,
+                owner
+            ),
+            None,
+            "{owner}: the proxy's own base draws the scope"
+        );
+        assert_eq!(
+            foreign_rate_scope(
+                table(ROWS),
+                BaseRef::Path(BasePath::Api(other)),
+                &defs,
+                owner
+            ),
+            Some(scope),
+            "{owner}: a set at another base it holds does not join the proxy bucket"
+        );
+    }
 }

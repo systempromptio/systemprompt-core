@@ -123,6 +123,10 @@ const ADMIN_BASES: &[ApiBase] = &[
     ApiBase::AdminServices,
 ];
 
+const AGENT_PROXY_BASES: &[ApiBase] = &[ApiBase::Agents];
+
+const MCP_PROXY_BASES: &[ApiBase] = &[ApiBase::Mcp];
+
 const BRIDGE_AUTH_PREFIXES: &[&str] = &[
     "/auth/bridge/pat",
     "/auth/bridge/session",
@@ -171,8 +175,8 @@ pub const fn shared_scope_anchor(scope: SharedRateScope) -> ScopeAnchor {
         SharedRateScope::Documents => ScopeAnchor::Base(BasePath::Api(ApiBase::Documents)),
         SharedRateScope::ConsumerEvidence => ScopeAnchor::Base(BasePath::Api(ApiBase::Consumer)),
         SharedRateScope::Admin => ScopeAnchor::Bases(ADMIN_BASES),
-        SharedRateScope::AgentProxy => ScopeAnchor::Base(BasePath::Api(ApiBase::Agents)),
-        SharedRateScope::McpProxy => ScopeAnchor::Base(BasePath::Api(ApiBase::Mcp)),
+        SharedRateScope::AgentProxy => ScopeAnchor::Bases(AGENT_PROXY_BASES),
+        SharedRateScope::McpProxy => ScopeAnchor::Bases(MCP_PROXY_BASES),
         SharedRateScope::GatewayTraffic => ScopeAnchor::GatewayPrefixes(GATEWAY_TRAFFIC_PREFIXES),
         SharedRateScope::BridgeAuth => ScopeAnchor::GatewayPrefixes(BRIDGE_AUTH_PREFIXES),
         SharedRateScope::BridgeRelease => ScopeAnchor::GatewayPrefixes(BRIDGE_RELEASE_PREFIXES),
