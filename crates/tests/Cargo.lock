@@ -9057,7 +9057,6 @@ name = "systemprompt-api"
 version = "0.88.0"
 dependencies = [
  "anyhow",
- "async-stream",
  "async-trait",
  "axum",
  "bytes",
@@ -9161,6 +9160,7 @@ dependencies = [
  "systemprompt-oauth",
  "systemprompt-oauth-issuance",
  "systemprompt-runtime",
+ "systemprompt-scheduler",
  "systemprompt-security",
  "systemprompt-storage",
  "systemprompt-test-fixtures",
@@ -12713,7 +12713,6 @@ name = "systemprompt-oauth-issuance"
 version = "0.88.0"
 dependencies = [
  "async-trait",
- "axum",
  "base64 0.23.1",
  "chrono",
  "http",
@@ -13165,7 +13164,9 @@ dependencies = [
 name = "systemprompt-scheduler"
 version = "0.88.0"
 dependencies = [
+ "async-stream",
  "async-trait",
+ "axum",
  "chrono",
  "croner 3.0.1",
  "futures",
@@ -13224,7 +13225,9 @@ name = "systemprompt-scheduler-tests"
 version = "0.0.11"
 dependencies = [
  "async-trait",
+ "axum",
  "chrono",
+ "futures-util",
  "serde_json",
  "serde_yaml_ng",
  "sqlx",
@@ -13252,6 +13255,7 @@ dependencies = [
  "tempfile",
  "tokio",
  "tokio-cron-scheduler",
+ "tower",
  "tracing",
  "tracing-subscriber",
  "uuid",

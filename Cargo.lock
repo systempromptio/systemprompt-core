@@ -7182,7 +7182,6 @@ name = "systemprompt-api"
 version = "0.88.0"
 dependencies = [
  "anyhow",
- "async-stream",
  "async-trait",
  "axum",
  "bytes",
@@ -8487,7 +8486,6 @@ name = "systemprompt-oauth-issuance"
 version = "0.88.0"
 dependencies = [
  "async-trait",
- "axum",
  "base64 0.23.1",
  "chrono",
  "http",
@@ -8662,7 +8660,9 @@ dependencies = [
 name = "systemprompt-scheduler"
 version = "0.88.0"
 dependencies = [
+ "async-stream",
  "async-trait",
+ "axum",
  "chrono",
  "croner 3.0.1",
  "futures",
