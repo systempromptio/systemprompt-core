@@ -13,7 +13,10 @@
 //! route set's `.route(Method::…, path, …)`), so a route whose method router
 //! is built by a function call is still seen. A path argument is a string
 //! literal, an `ApiPaths` constant, or
-//! `ApiPaths::gateway_relative(ApiPaths::…)`; constants are resolved from the
+//! `ApiPaths::gateway_relative(ApiPaths::…)`, which the surface also writes
+//! `at(ApiPaths::…)` (`at` is the gateway-relative helper of the
+//! `gateway-http` route sets and the `identity-http` bridge declaration);
+//! constants are resolved from the
 //! `ApiPaths` source itself, so no route or path is listed a second time, and
 //! any other path expression fails the test naming its site.
 //!
@@ -74,6 +77,7 @@ pub(super) fn resolve(site: &str, path_arg: &str, constants: &BTreeMap<String, S
         literal.to_owned()
     } else if let Some(inner) = path_arg
         .strip_prefix("ApiPaths::gateway_relative(")
+        .or_else(|| path_arg.strip_prefix("at("))
         .and_then(|p| p.strip_suffix(')'))
     {
         let absolute = constant(inner);

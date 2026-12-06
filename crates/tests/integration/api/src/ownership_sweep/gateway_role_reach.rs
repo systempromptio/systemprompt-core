@@ -448,12 +448,16 @@ fn every_part_of_the_gateway_mount_leaves_behind_the_role_gate() {
     )
     .expect("read the gateway mount");
     for part in [
-        "gated(drive_routes(admitted, kernel)?)",
-        "gated(bridge_auth)",
+        "for group in admitted_gateway_routes(",
         "gated(group.router)",
     ] {
         assert!(source.contains(part), "the gateway mount builds `{part}`");
     }
+    assert_eq!(
+        source.matches(".merge(").count(),
+        1,
+        "the gateway mount merges only the gated admitted groups"
+    );
     assert!(
         systemprompt_gateway_entry::http::sets::public_session_routes()
             .layers()
