@@ -389,9 +389,8 @@ async fn the_links_route_refuses_a_request_that_reaches_it_without_a_subject_han
     let owner = person(&pool, "links-no-handle").await?;
     let target = upload(&ctx, &owner.id).await?;
     let set = internal_links_routes();
-    let resolved =
-        ctx.kernel()
-            .route_scoped(&ExtensionId::new("documents"), StandingTag::Core, &[]);
+    let owner_id = ExtensionId::new("documents");
+    let resolved = ctx.kernel().route_scoped(&owner_id, StandingTag::Core, &[]);
     let routes = set
         .materialize(&resolved)?
         .into_iter()
