@@ -18,6 +18,8 @@
 - **Breaking:** **Security:** `Jwk` gains `crv` and `x`, and `n`/`e` become `Option<String>`; an RSA member serialises exactly as before. `impl From<&Jwk> for VerificationKey` is replaced by `Jwk::verification_key()`, which returns `None` for a key no verifier may use. Migrate a struct literal by adding the fields and a reader of `n`/`e` by unwrapping the option.
 - **Breaking:** **Security, Models:** `AuthError::UnsupportedAlgorithm` and `TokenError::UnsupportedAlgorithm` gain `expected`, the algorithm of the key the token's `kid` resolved to, and `OauthError::TokenAlgMismatch` carries it. A first-party token without a `kid` or with an unknown one now fails `MissingKid`/`UnknownKid` before its algorithm is considered. Migrate a struct literal by adding the field.
 - **Breaking:** **Security:** `VerificationKey` gains `Okp { kid, x }`, an `Ed25519` key bound to `EdDSA`. Migrate an exhaustive `match` by adding the arm.
+- **Breaking:** **Extension:** `brain::FactRecallSource::stored_block` takes the principal's `&UserId` before the conversation id. Migrate an implementation by adding the parameter and matching only that user's stored block.
+- **Breaking:** **Brain:** `RecallRepository::stored_block` and `stored_block_for` take the principal's `&UserId` and match only that user's recalls. Migrate a caller by passing the user the recall is for.
 
 ### Added
 
@@ -35,6 +37,7 @@
 
 ### Fixed
 
+- **Brain (security):** a same-turn recall returns the stored recall block only to the user it was recalled for. The block was looked up by gateway conversation id alone, and the gateway takes that id from a client-supplied header or derives it from the message content, so a caller who presented another user's conversation id on a turn that was not a new user turn received that user's recalled facts.
 - **Security:** an issuer `OKP` key is admitted only when its `x` decodes to exactly 32 bytes and it is pinned to `EdDSA`; a published `Jwk` yields a verification key only for `use: sig`, and an `Ed25519` one only when its `alg` is `EdDSA`. A wrong-length key was admitted to the set and failed only at verification.
 - **API (gateway):** `GET /v1/bridge/profile` asks the authz hook about up to eight models at once instead of one at a time. In `webhook` mode each question is an HTTP round trip, so the profile took one round trip per catalogue model (about two seconds for twenty models). Each model is still decided on its own: a failed or timed-out probe withholds only that model, the listed order is unchanged and no decision is cached.
 - **Logging:** a gateway access record for a request with no handler-resolved trace is logged on the trace the caller sent (`x-trace-id` or `traceparent`), else on the `system` sentinel, and the logs trigger no longer queues the `system` trace for the trace facts projection. Every untraced gateway record queued it, so each `trace_facts_rollup` tick re-aggregated every `system` log row to rebuild one meaningless fact row. Migration `013_trace_facts_skip_system_trace` replaces `queue_trace_facts_log_rows()`, keeping the scheduler filter, and drops the queued `system` key and its fact row.
