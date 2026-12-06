@@ -205,6 +205,7 @@ shape	files-http	/api/v1/uploads	Path(Api(Uploads))	ContentAndMisc	HandlerVerifi
 shape	files-http	/api/v1/uploads	Path(Api(Uploads))	ContentAndMisc	UiSession	Admin,User	-	-	UserUi	documents	Content	-	Default	-
 shape	files-http	/s	Path(Api(PublicDocumentLinks))	ContentAndMisc	ReservedPrefix	A2a,Admin,Anon,Mcp,Service,User	-	public	Public	documents	Content	-	Default	-
 shape	identity-http	/	Path(Web(Root))	Oauth	Plain	A2a,Admin,Anon,Mcp,Service,User	-	public	Public	oauth_public	OauthPublic	-	Default	GET /auth/link-passkey
+shape	identity-http	/api/v1/admin/api-keys	Path(Api(AdminApiKeys))	ContentAndMisc	ReservedPrefix	Admin	-	-	User	shared:admin	PerSecond(10)	-	Default	-
 shape	identity-http	/api/v1/core/oauth	Path(Api(Oauth))	Oauth	ReservedPrefix	A2a,Admin,Anon,Mcp,Service,User	-	public	Public	oauth_public	OauthPublic	-	Default	-
 shape	identity-http	/api/v1/core/oauth	Path(Api(Oauth))	Oauth	ReservedPrefix	Admin,User	-	-	User	oauth_auth	OauthAuth	-	Default	-
 shape	identity-http	/api/v1/core/oauth	Path(Api(Oauth))	Oauth	UiSession	Admin,User	-	-	UserUi	oauth_auth	OauthAuth	-	Default	-

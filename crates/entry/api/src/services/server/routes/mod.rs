@@ -119,13 +119,9 @@ fn build_routes(
         composed,
     };
     let identity = oauth_mount::identity_routes(&mount)?;
-    let (identity_wellknown, identity_api_keys, identity_bridge_auth) = match identity {
-        Some(mounted) => (
-            Some(mounted.wellknown),
-            Some(mounted.api_keys),
-            Some(mounted.bridge_auth),
-        ),
-        None => (None, None, None),
+    let (identity_wellknown, identity_bridge_auth) = match identity {
+        Some(mounted) => (Some(mounted.wellknown), Some(mounted.bridge_auth)),
+        None => (None, None),
     };
     if serves(RouteGroup::Agent) {
         router = protocol::mount_agent(router, &mount)?;
@@ -134,7 +130,7 @@ fn build_routes(
         router = protocol::mount_mcp(router, &mount)?;
     }
     if serves(RouteGroup::ContentAndMisc) {
-        router = mount_content(router, &mount, identity_api_keys)?;
+        router = mount_content(router, &mount)?;
     }
     if serves(RouteGroup::InternalLinks) {
         router = documents::mount_internal_links(router, &mount)?;
@@ -241,12 +237,8 @@ fn finish_router(
     Ok(router.layer(axum::middleware::from_fn(super::metrics::track_metrics)))
 }
 
-fn mount_content(
-    mut router: Router,
-    mount: &MountCtx<'_>,
-    api_keys: Option<Router>,
-) -> Result<Router, RouteMountError> {
-    router = protocol::mount_content_and_misc(router, mount, api_keys)?;
+fn mount_content(mut router: Router, mount: &MountCtx<'_>) -> Result<Router, RouteMountError> {
+    router = protocol::mount_content_and_misc(router, mount)?;
     router = documents::mount_files(router, mount)?;
     Ok(router)
 }

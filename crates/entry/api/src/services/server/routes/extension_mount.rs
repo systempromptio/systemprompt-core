@@ -13,10 +13,10 @@
 //! rule can run the services refresh in-process. The routes that moved here
 //! from the server's own mount (the webhook, the event streams, the
 //! tool-execution lookup, the services-tree sync, the OAuth, SSO, session,
-//! issue, public-link, document-folder, document, upload and managed consumer
-//! routes, and the web-root sets of the well-known agent cards and the
-//! passkey-link page) never carried either extension and are placed without
-//! them; the content routes at the web root keep both.
+//! issue, public-link, document-folder, document, upload, managed consumer
+//! and admin API-key routes, and the web-root sets of the well-known
+//! documents and the passkey-link page) never carried either extension and are
+//! placed without them; the content routes at the web root keep both.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -48,6 +48,7 @@ const UNDECORATED_BASES: &[BaseRef] = &[
     BaseRef::Path(BasePath::Api(ApiBase::Uploads)),
     BaseRef::Path(BasePath::Api(ApiBase::Consumer)),
     BaseRef::Path(BasePath::Api(ApiBase::ConsumerDevices)),
+    BaseRef::Path(BasePath::Api(ApiBase::AdminApiKeys)),
 ];
 
 const UNDECORATED_AT: &[(BaseRef, RouteGroup)] = &[

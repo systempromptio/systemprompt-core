@@ -7,7 +7,9 @@ use systemprompt_identity_entry::http::admin_keys;
 use systemprompt_test_fixtures::AppContextSeeds as _;
 use tower::ServiceExt;
 
-use super::common::{empty_delete, empty_get, json_post, request_context, setup_ctx};
+use super::common::{
+    api_keys_router, empty_delete, empty_get, json_post, request_context, setup_ctx,
+};
 
 fn keys_app(ctx: &systemprompt_runtime::AppContext) -> Router {
     let state = admin_keys::ApiKeysState {
@@ -27,7 +29,7 @@ fn keys_app(ctx: &systemprompt_runtime::AppContext) -> Router {
         issuable: ctx.config().api_key_issuable_purposes.clone(),
     };
     Router::new()
-        .nest("/api-keys", admin_keys::router(state))
+        .nest("/api-keys", api_keys_router(state))
         .layer(Extension(request_context("user_admin")))
 }
 

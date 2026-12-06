@@ -15,7 +15,7 @@ use systemprompt_users::{ApiKeyLifetime, ApiKeyService, NewServiceAccount};
 use tower::ServiceExt;
 use uuid::Uuid;
 
-use super::common::{json_post, read_json, request_context, setup_ctx};
+use super::common::{api_keys_router, json_post, read_json, request_context, setup_ctx};
 
 struct World {
     ctx: Arc<AppContext>,
@@ -74,7 +74,7 @@ fn app(ctx: &AppContext, caller: &UserId) -> Router {
         issuable: ctx.config().api_key_issuable_purposes.clone(),
     };
     Router::new()
-        .nest("/api-keys", admin_keys::router(state))
+        .nest("/api-keys", api_keys_router(state))
         .layer(Extension(request_context(caller.as_str())))
 }
 

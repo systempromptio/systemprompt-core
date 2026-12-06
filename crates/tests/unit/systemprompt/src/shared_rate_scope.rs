@@ -5,14 +5,15 @@
 //! scope and `analytics-http` does not; `marketplace-http` holds the consumer
 //! evidence scope and `files-http` does not. The consumer catalogue condition
 //! is `marketplace-http`'s alone, and an install selecting the consumer origin
-//! layer is refused.
+//! layer is refused. In the reference composition the admin scope is drawn by
+//! `identity-http`'s API-key set alone, on every one of its routes.
 
 use systemprompt::composition::reservations;
 use systemprompt::{CompositionError, reference};
 use systemprompt_extension::router::{
-    ApiBase, BasePath, BodyLimit, GatewayPath, GatewayRouteDecl, ProvidedValue, RouteCondition,
-    RouteLimits, RouteSet, RouteSpec, ScopeAnchor, foreign_rate_scope, shared_scope_anchor,
-    unheld_condition,
+    ApiBase, BasePath, BaseRef, BodyLimit, GatewayPath, GatewayRouteDecl, ProvidedValue,
+    RouteCondition, RouteLimits, RouteSet, RouteSpec, ScopeAnchor, foreign_rate_scope,
+    shared_scope_anchor, unheld_condition,
 };
 use systemprompt_extension::{
     AuthzPolicy, ContextKind, ProtectionLayer, RateLimit, RouteGroup, SharedRateScope,
@@ -225,5 +226,44 @@ fn an_install_set_selecting_the_consumer_origin_layer_is_refused() {
                 if owner.as_str() == "probe-install" && *base == EXT_BASE
         ),
         "{error:?}"
+    );
+}
+
+#[test]
+fn the_admin_scope_is_drawn_by_the_api_key_set_of_identity_http_alone() {
+    let admitted = reference()
+        .build(&profile(&[]))
+        .expect("the reference composition admits");
+    let draws_admin = |route: &&systemprompt_extension::admitted::AdmittedRouteSet| {
+        route
+            .set
+            .defs()
+            .iter()
+            .any(|def| def.spec.limits.rate.shared_scope == Some(SharedRateScope::Admin))
+    };
+    let drawing: Vec<(&str, BaseRef)> = admitted
+        .routes()
+        .iter()
+        .filter(draws_admin)
+        .map(|route| (route.owner.as_str(), route.set.base()))
+        .collect();
+    let keys = BaseRef::Path(BasePath::Api(ApiBase::AdminApiKeys));
+    assert_eq!(drawing, vec![("identity-http", keys)]);
+    let set = admitted
+        .routes()
+        .iter()
+        .find(|route| route.set.base() == keys)
+        .expect("identity-http's API-key set is admitted");
+    assert_eq!(set.set.defs().len(), 3);
+    assert!(
+        set.set
+            .defs()
+            .iter()
+            .all(
+                |def| def.spec.limits.rate.shared_scope == Some(SharedRateScope::Admin)
+                    && def.spec.policy == AuthzPolicy::admin()
+                    && def.spec.context == ContextKind::User
+            ),
+        "every API-key route is admin-only with the user context on the shared admin scope"
     );
 }

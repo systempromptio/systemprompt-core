@@ -4,12 +4,13 @@
 //! ([`sso`]), the caller's own session revocation ([`users`]), admin API-key
 //! management (`admin_keys`) and the bridge credential exchange ([`bridge`]).
 //!
-//! The `identity-http` member contributes the OAuth, SSO, session and
-//! passkey-link routes as route sets ([`oauth::public_routes`] and the sets
-//! beside it, [`sso::sso_routes`], [`users::sessions_routes`] and
-//! [`passkey_page_routes`]). [`IdentityHttpSurface`] builds the routers the
-//! API still mounts with its own layering: the OAuth discovery documents, the
-//! admin API-key routes and the bridge credential exchange.
+//! The `identity-http` member contributes the OAuth, SSO, session,
+//! passkey-link and admin API-key routes as route sets
+//! ([`oauth::public_routes`] and the sets beside it, [`sso::sso_routes`],
+//! [`users::sessions_routes`], [`passkey_page_routes`] and
+//! [`admin_keys::api_keys_routes`]). [`IdentityHttpSurface`] builds the
+//! routers the API still mounts with its own layering: the OAuth discovery
+//! documents and the bridge credential exchange.
 //!
 //! Every route reads, scoped to `identity-http`: the token authority and the
 //! signing keys (both host seeds conferred on `identity-http`, the issuer),
@@ -39,7 +40,6 @@ use systemprompt_extension::{
     AuthzPolicy, ContextKind, FromState, MissingDependency, RateBudget, RateLimit, Resolved,
     RouteGroup,
 };
-use systemprompt_governance::authz::SubjectProviderSet;
 use systemprompt_models::auth::TokenAuthority;
 use systemprompt_models::modules::ApiPaths;
 use systemprompt_oauth::repository::OAuthRepositories;
@@ -55,7 +55,6 @@ use systemprompt_traits::{
 };
 use systemprompt_users::{ApiKeyLifetime, ApiKeyService, UserRepository};
 
-use admin_keys::ApiKeysState;
 use oauth::discovery::DiscoveryState;
 
 const PASSKEY_PAGE: RouteSpec = RouteSpec::new(
@@ -93,6 +92,16 @@ impl std::fmt::Debug for IdentityHttpHost {
             .field("sso", &self.sso)
             .finish_non_exhaustive()
     }
+}
+
+pub(crate) fn api_key_service(
+    host: &IdentityHttpHost,
+    own: &IdentityHttpRepositories,
+) -> Arc<ApiKeyService> {
+    Arc::new(ApiKeyService::new(
+        Arc::clone(&own.users),
+        ApiKeyLifetime::from_max_days(host.config.api_key_max_lifetime_days),
+    ))
 }
 
 pub(crate) fn oauth_state(
@@ -160,28 +169,18 @@ impl IdentitySurface for IdentityHttpSurface {
             &keys,
             r.optional::<Arc<dyn McpRegistryProvider>>(),
         );
-        let api_keys = Arc::new(ApiKeyService::new(
-            Arc::clone(&own.users),
-            ApiKeyLifetime::from_max_days(host.config.api_key_max_lifetime_days),
-        ));
         let bridge_auth = bridge::router(&bridge::BridgeAuthState {
             authenticator: r.get()?,
             keys,
             oauth: r.get::<Arc<OAuthRepositories>>()?.oauth.clone(),
             sessions: r.get::<DynSignInSessions>()?,
             users: Arc::clone(&host.users),
-            api_keys: Arc::clone(&api_keys),
+            api_keys: api_key_service(&host, &own),
             analytics: Arc::clone(&host.analytics),
             config: Arc::clone(&host.config),
         });
         Ok(IdentityRoutes {
             wellknown: oauth::wellknown_routes(discovery),
-            api_keys: admin_keys::router(ApiKeysState {
-                keys: api_keys,
-                users: Arc::clone(&own.users),
-                subjects: r.get::<Arc<SubjectProviderSet>>()?,
-                issuable: host.config.api_key_issuable_purposes.clone(),
-            }),
             bridge_auth,
         })
     }

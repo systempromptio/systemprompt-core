@@ -3,9 +3,9 @@
 //! The `identity-http` member contributes an [`IdentitySurface`]: one builder
 //! the API mount calls with the kernel resolution scoped to `identity-http`,
 //! for the routers the API still mounts with its own layering (the OAuth
-//! discovery documents, the admin API-key routes and the bridge credential
-//! exchange). The member's OAuth, SSO, session and passkey-link routes are its
-//! own route sets.
+//! discovery documents and the bridge credential exchange). The member's
+//! OAuth, SSO, session, passkey-link and admin API-key routes are its own
+//! route sets.
 //!
 //! The scoped resolution serves the open state and the sealed values conferred
 //! on `identity-http` (the token authority, the signing keys and the users
@@ -94,7 +94,6 @@ impl IdentityConfigView {
 #[derive(Debug)]
 pub struct IdentityRoutes {
     pub wellknown: Router,
-    pub api_keys: Router,
     pub bridge_auth: Router,
 }
 

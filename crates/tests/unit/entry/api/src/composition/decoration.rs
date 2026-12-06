@@ -58,3 +58,11 @@ fn the_managed_consumer_sets_are_undecorated() {
         ));
     }
 }
+
+#[test]
+fn the_admin_api_key_set_is_undecorated() {
+    assert!(!carries_composition_extensions(
+        BaseRef::Path(BasePath::Api(ApiBase::AdminApiKeys)),
+        RouteGroup::ContentAndMisc
+    ));
+}

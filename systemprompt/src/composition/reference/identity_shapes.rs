@@ -3,15 +3,18 @@
 //! At `/api/v1/core/oauth`: the public routes under `oauth_public`, the
 //! user routes under `oauth_auth` and `/revoke`, the one OAuth route that
 //! admits a person's UI session. At `/api/v1/core/sso` the public SSO routes
-//! under `sso`, at `/api/v1/core/users` the caller's session revocation, and
-//! at the web root the passkey-link page alone, pinned.
+//! under `sso`, at `/api/v1/core/users` the caller's session revocation, at
+//! `/api/v1/admin/api-keys` the admin key routes under the shared `admin`
+//! rate scope, and at the web root the passkey-link page alone, pinned.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 use systemprompt_extension::reserved::{Method, PrivilegedShape, RoutePin};
 use systemprompt_extension::router::{Allowance, ApiBase, BasePath, BaseRef, RouteLimits, WebBase};
-use systemprompt_extension::{AuthzPolicy, ContextKind, RateBudget, RateLimit, RouteGroup};
+use systemprompt_extension::{
+    AuthzPolicy, ContextKind, RateBudget, RateLimit, RouteGroup, SharedRateScope,
+};
 use systemprompt_models::modules::ApiPaths;
 
 use super::core_id::CoreId;
@@ -66,6 +69,18 @@ pub(super) const SHAPES: &[PrivilegedShape] = &[
         group: RouteGroup::ContentAndMisc,
         allowance: Allowance::ReservedPrefix,
         shape: shape(AuthzPolicy::user(), ContextKind::User, OAUTH_AUTH),
+        routes: None,
+    },
+    PrivilegedShape {
+        owner: CoreId::IdentityHttp.id(),
+        base: BaseRef::Path(BasePath::Api(ApiBase::AdminApiKeys)),
+        group: RouteGroup::ContentAndMisc,
+        allowance: Allowance::ReservedPrefix,
+        shape: shape(
+            AuthzPolicy::admin(),
+            ContextKind::User,
+            limits(RateLimit::shared(SharedRateScope::Admin)),
+        ),
         routes: None,
     },
     PrivilegedShape {

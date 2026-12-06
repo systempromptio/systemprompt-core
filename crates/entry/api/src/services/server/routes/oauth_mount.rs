@@ -4,13 +4,9 @@
 //! The
 //! [`IdentitySurface`](systemprompt_oauth_issuance::surface::IdentitySurface)
 //! builds the OAuth discovery documents, which are merged into the well-known
-//! router, the admin API-key routes and the bridge credential exchange.
-//!
-//! API-key management is nested at `/api-keys` inside the server's admin
-//! router (`/api/v1/admin`), so it shares that router's admin gate and its
-//! one per-caller `admin` throttle. The member's OAuth, SSO, session and
-//! passkey-link routes are its own route sets, mounted with the admitted
-//! composition.
+//! router, and the bridge credential exchange. The member's OAuth, SSO,
+//! session, passkey-link and admin API-key routes are its own route sets,
+//! mounted with the admitted composition.
 //!
 //! Every router the surface builds is absent (404) when `identity-http` is
 //! not admitted. When it is admitted, boot is refused with a typed

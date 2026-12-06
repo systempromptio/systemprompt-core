@@ -15,7 +15,9 @@ use systemprompt_test_fixtures::{AppContextSeeds as _, seed_user_row};
 use tower::ServiceExt;
 use uuid::Uuid;
 
-use super::common::{empty_delete, empty_get, json_post, request_context, setup_ctx};
+use super::common::{
+    api_keys_router, empty_delete, empty_get, json_post, request_context, setup_ctx,
+};
 
 fn app(ctx: &AppContext, user: &UserId) -> Router {
     let state = admin_keys::ApiKeysState {
@@ -35,7 +37,7 @@ fn app(ctx: &AppContext, user: &UserId) -> Router {
         issuable: ctx.config().api_key_issuable_purposes.clone(),
     };
     Router::new()
-        .nest("/api-keys", admin_keys::router(state))
+        .nest("/api-keys", api_keys_router(state))
         .layer(Extension(request_context(user.as_str())))
 }
 
