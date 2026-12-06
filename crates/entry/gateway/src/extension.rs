@@ -27,9 +27,9 @@
 //!
 //! | profile disables | inference, token count, `/otel` | `/me/provider-credentials` | bridge Drive (`/bridge/drive/*`) |
 //! |---|---|---|---|
-//! | `gateway-http` | 404 (not mounted) | 404 (not mounted) | mounted (the API's own routes) |
+//! | `gateway-http` | 404 (not mounted) | 404 (not mounted) | mounted (`files-http`'s admitted gateway declaration) |
 //! | `ai` | mounted | 404 from the handler: `ai` confers the credential view | mounted |
-//! | `documents` | mounted | mounted | 404: no Drive token view or document store |
+//! | `documents` | mounted | mounted | the gateway build is refused: the Drive declaration's state does not resolve (the reference composition requires `documents`) |
 //! | `gateway` | 404: no engines are built and nothing is mounted | 404 | 404 |
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
