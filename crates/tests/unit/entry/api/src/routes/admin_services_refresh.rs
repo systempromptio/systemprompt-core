@@ -9,6 +9,9 @@ use std::time::Duration;
 use systemprompt_test_fixtures::AppContextSeeds as _;
 
 use axum::extract::{Extension, Query, State};
+use axum::response::IntoResponse as _;
+use http::StatusCode;
+use systemprompt_api::error::ApiHttpError;
 use systemprompt_api::routes::admin::services::{RefreshQuery, refresh};
 use systemprompt_extension::StandingTag;
 use systemprompt_extension::reserved::SERVICES_REFRESH_ROW;
@@ -18,7 +21,9 @@ use systemprompt_identifiers::{
 use systemprompt_loader::BootContext;
 use systemprompt_manifest::services::root::{ActiveServicesRoot, ServicesProvenance};
 use systemprompt_models::RequestContext;
-use systemprompt_runtime::services_refresh::ServicesRefreshAuthority;
+use systemprompt_runtime::services_refresh::{
+    RefreshLock, ServicesRefreshAuthority, ServicesRefreshError,
+};
 use systemprompt_runtime::{AppContext, AppContextBuilder};
 use systemprompt_test_fixtures::{
     ensure_test_bootstrap, fixture_admitted, fixture_config, seed_fixture_system_admin_at,
@@ -151,6 +156,28 @@ async fn the_services_operation_is_conferred_on_the_scheduler_alone() {
             .runtime_state()
             .find::<Arc<ServicesRefreshAuthority>>()
             .is_none()
+    );
+}
+
+#[test]
+fn a_refresh_already_in_flight_is_refused_rather_than_queued() {
+    let lock = RefreshLock::default();
+    let held = lock
+        .try_acquire()
+        .expect("the first refresh takes the lock");
+    assert!(
+        lock.try_acquire().is_none(),
+        "a second refresh while the first holds the lock is refused, not queued"
+    );
+    drop(held);
+    assert!(lock.try_acquire().is_some());
+
+    assert_eq!(
+        ApiHttpError::from(ServicesRefreshError::Busy)
+            .into_response()
+            .status(),
+        StatusCode::CONFLICT,
+        "the refused caller is told a refresh is running"
     );
 }
 
