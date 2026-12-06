@@ -1,0 +1,59 @@
+[root]
+section = "Changed"
+area = "Routing"
+text = "The last routes the API server mounted by hand are member route sets. The `scheduler` serves the admin CLI and the services status and refresh, behind the admin gate on the shared `admin` budget. `agent-http` serves the A2A proxy and `GET /api/v1/agents`, and `mcp-http` serves the MCP proxy, a service's two OAuth metadata documents and `GET /api/v1/mcp`. Each proxy forwards through the kernel's engine and draws one shared proxy budget across its routes. `identity-http` serves the OAuth and OIDC metadata documents at both slash forms, and `gateway-http` serves `/.well-known/systemprompt-bridge`. Each converted route keeps its policy, context, rate scope, budget and body limit. The server still mounts the probes, the health documents, the `/api/v1` and `/api/v1/core` discovery documents and the static site with its fallback. A profile that disables `agent-http` or `mcp-http` now gets 404 for its proxy and discovery document as well."
+
+[[crate]]
+name = "systemprompt"
+section = "Breaking"
+text = "The `scheduler` member is required: a profile that disables it is refused with `RequiredDisabled`. `agent-http` holds `/api/v1/agents` and `mcp-http` holds `/api/v1/mcp` as Prefix rows. `identity-http` holds the three OAuth/OIDC metadata paths, `gateway-http` holds `/.well-known/systemprompt-bridge`, and `scheduler` holds `/api/v1/admin/cli` and `/api/v1/admin/services`. Each of these has the privileged shapes its routes select."
+
+[[crate]]
+name = "systemprompt-extension"
+section = "Breaking"
+text = "`reserved::KERNEL_SHAPES` is removed: the kernel holds no privileged shape, and the agent body limit is admitted from the reservation table's body-limit shape. `KERNEL_PATHS` no longer lists `/api/v1/agents` or `/api/v1/mcp`. `router::MCP_PROTECTED_RESOURCE` and `router::MCP_AUTHORIZATION_SERVER` are added: they are the rest paths the MCP engine answers itself."
+
+[[crate]]
+name = "systemprompt-api"
+section = "Breaking"
+text = "`routes::admin`, `routes::proxy`, `routes::wellknown` and `routes::wellknown_router` are removed, along with `services::server::builder::{handle_agents_discovery, handle_mcp_discovery}` and `ProxyService::handle_agent_request`. `ServicesRefresh` and `held_back_block` move to `routes::services`. The MCP proxy engine answers a service's protected-resource and authorization-server metadata."
+
+[[crate]]
+name = "systemprompt-oauth-issuance"
+section = "Breaking"
+text = "`surface::IdentitySurface`, `surface::DynIdentitySurface` and `surface::IdentitySurfaceError` are removed. The OAuth metadata documents are now an `identity-http` route set, and `surface` keeps only `IdentityConfigView`."
+
+[[crate]]
+name = "systemprompt-identity-entry"
+section = "Breaking"
+text = "`http::IdentityHttpSurface` and `http::oauth::wellknown_routes` are removed. `http::oauth::oauth_metadata_routes` is the route set that serves the metadata documents, and `DiscoveryState` implements `FromState`."
+
+[[crate]]
+name = "systemprompt-scheduler"
+section = "Added"
+text = "The `http` module: `cli_routes`, `cli_routes_with(CliBinaryPath)` and `services_routes`, with their router states `AdminCliState` and `AdminServicesState`, contributed by `SchedulerExtension`."
+
+[[crate]]
+name = "systemprompt-agent-entry"
+section = "Added"
+text = "`http::proxy`: `proxy_routes` (the A2A proxy, forwarding through the conferred `AgentProxyEngine`) and `discovery_routes`."
+
+[[crate]]
+name = "systemprompt-mcp-entry"
+section = "Added"
+text = "`http::proxy_routes`: `proxy_routes` (the MCP proxy, forwarding through the conferred `McpProxyEngine`, mounted while the backends are provided) and `discovery_routes`."
+
+[[crate]]
+name = "systemprompt-gateway-entry"
+section = "Added"
+text = "`http::wellknown_bridge`: `bridge_discovery_routes` and the `discovery_document`, `host_offers` and `host_offer` builders, which move here from `systemprompt-api`."
+
+[[crate]]
+name = "systemprompt-runtime"
+section = "Added"
+text = "`ServicesRefreshError` implements `IntoApiError`, and `services_refresh::bundle_api_error` maps a bundle failure to its API error."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Added"
+text = "`ApiPaths::{WELLKNOWN_OAUTH_SERVER_SLASHED, WELLKNOWN_OPENID_CONFIG_SLASHED, WELLKNOWN_OAUTH_PROTECTED_SLASHED, WELLKNOWN_OAUTH_PROTECTED_ROUTE}`."
