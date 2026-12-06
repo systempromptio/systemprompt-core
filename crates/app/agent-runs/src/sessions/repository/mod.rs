@@ -13,6 +13,7 @@ mod device;
 pub(crate) mod events;
 mod grants;
 pub(crate) mod records;
+mod replay;
 pub(crate) mod transcript;
 
 use std::sync::Arc;

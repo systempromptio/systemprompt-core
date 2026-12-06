@@ -4,9 +4,12 @@
 //! Opened fresh (no `Last-Event-ID`, no `?after=`), the stream first sends
 //! the open snapshot: the `MESSAGES_SNAPSHOT` and, when there is one, the
 //! `STATE_SNAPSHOT` of [`SessionDetail`], each with the snapshot's cursor as
-//! its event id, then every event after that cursor. Resumed, it sends every
-//! event after the position named, so a client that reconnects with the last
-//! id it saw sees no gap and no duplicate. Between reads it waits for this
+//! its event id, then one `artifact_updated` per artifact the log holds up
+//! to that cursor (`SessionService::artifact_replay`, at most
+//! `ARTIFACT_REPLAY_LIMIT`, at the same id), then every event after that
+//! cursor. Resumed, it sends every event after the position named, so a
+//! client that reconnects with the last id it saw sees no gap and no
+//! duplicate. Between reads it waits for this
 //! session's commit notification, with [`BACKSTOP`] as the re-read bound.
 //! A turn's `RUN_FINISHED` does not end it: it reads on into the session's
 //! next turn. Once the session is finished or released, the log is drained
@@ -106,6 +109,8 @@ async fn opening(
             };
             opening.extend(sse(cursor, &state_event));
         }
+        let replayed = state.sessions.artifact_replay(context_id, cursor).await?;
+        opening.extend(replayed.iter().filter_map(|event| sse(cursor, event)));
     }
     Ok((opening, detail.cursor))
 }

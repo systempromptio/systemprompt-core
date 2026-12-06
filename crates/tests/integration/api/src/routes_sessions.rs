@@ -48,7 +48,7 @@ const SECRET: &str = "sk-live-0123456789";
 pub(crate) struct Sessions {
     sessions_router: Router,
     approvals_router: Router,
-    sessions: SessionService,
+    pub(crate) sessions: SessionService,
     approvals: ApprovalService,
     schedules: ScheduleService,
     store: ApprovalRepository,
@@ -187,7 +187,7 @@ async fn device_session(state: &Sessions, owner: &UserId) -> Result<ContextId> {
     Ok(context_id)
 }
 
-fn text_events(id: &str, deltas: &[&str]) -> Vec<AgUiEvent> {
+pub(crate) fn text_events(id: &str, deltas: &[&str]) -> Vec<AgUiEvent> {
     let message_id = MessageId::new(id);
     let mut events = vec![AgUiEvent::TextMessageStart {
         timestamp: Utc::now(),
@@ -243,7 +243,11 @@ async fn send(app: Router, req: http::Request<axum::body::Body>) -> Result<(Stat
     Ok((status, serde_json::from_str(&body).unwrap_or(Value::Null)))
 }
 
-async fn stream_text(app: Router, uri: &str, last_event_id: Option<&str>) -> Result<String> {
+pub(crate) async fn stream_text(
+    app: Router,
+    uri: &str,
+    last_event_id: Option<&str>,
+) -> Result<String> {
     let mut req = http::Request::builder().uri(uri);
     if let Some(id) = last_event_id {
         req = req.header("last-event-id", id);
@@ -257,7 +261,7 @@ async fn stream_text(app: Router, uri: &str, last_event_id: Option<&str>) -> Res
     Ok(resp.1)
 }
 
-fn event_ids(text: &str) -> Vec<u64> {
+pub(crate) fn event_ids(text: &str) -> Vec<u64> {
     text.lines()
         .filter_map(|line| {
             line.strip_prefix("id: ")

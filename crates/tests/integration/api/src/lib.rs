@@ -94,6 +94,8 @@ mod routes_agent_tasks;
 
 #[cfg(test)]
 mod routes_sessions;
+#[cfg(test)]
+mod routes_sessions_artifacts;
 
 #[cfg(test)]
 mod approval_integrity;

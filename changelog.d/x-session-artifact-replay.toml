@@ -1,0 +1,9 @@
+[root]
+section = "Fixed"
+area = "Sessions"
+text = "A reader that opens a session's stream fresh receives one `artifact_updated` per artifact after the open snapshot, so a phone that opens a chat after an artifact was made sees its body. The newest version replays, its body preferred, at most `ARTIFACT_REPLAY_LIMIT` (32) artifacts found among the last `ARTIFACT_REPLAY_SCAN` (512) artifact events, at the snapshot's cursor, never a logged body over `ARTIFACT_BODY_CAP_BYTES` (the body-less reference of that version replays instead), owner-checked and redacted as a streamed event is. A resumed stream replays nothing."
+
+[[crate]]
+name = "systemprompt-agent-runs"
+section = "Added"
+text = "`SessionService::artifact_replay`, `SessionRepository::list_custom_events_through`, `sessions::ARTIFACT_REPLAY_LIMIT` and `sessions::ARTIFACT_REPLAY_SCAN`."
