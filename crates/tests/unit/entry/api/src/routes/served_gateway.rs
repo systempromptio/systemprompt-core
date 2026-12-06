@@ -14,9 +14,9 @@ use axum::extract::{ConnectInfo, Request};
 use axum::http::HeaderMap;
 use systemprompt_api::routes::gateway::gateway_operations;
 use systemprompt_api::services::middleware::{
-    A2AContextMiddleware, BodyBudget, ContextExtractor, McpContextMiddleware, MountLayers,
-    ProtectionGuards, PublicContextMiddleware, RateLimitState, UserOnlyContextMiddleware,
-    mount_admitted,
+    A2AContextMiddleware, BodyBudget, ContextExtractor, JwtContextExtractor, McpContextMiddleware,
+    MountLayers, ProtectionGuards, PublicContextMiddleware, RateLimitState,
+    UserOnlyContextMiddleware, mount_admitted,
 };
 use systemprompt_api::services::server::routes::{Composed, protected_gateway};
 use systemprompt_extension::admitted::{AdmittedParts, AdmittedRouteSet};
@@ -88,16 +88,20 @@ pub fn served_gateway_with(ctx: &AppContext, admitted: &Admitted) -> anyhow::Res
     let gateway = gateway_operations(ctx.kernel()).ok_or_else(|| {
         anyhow::anyhow!("the gateway member is not admitted; no gateway route is built")
     })?;
+    let mut layers = mount_layers(
+        ctx,
+        RateLimitsConfig::disabled(),
+        ProtectionGuards::from_context(ctx)?,
+    );
+    layers.bearer = Some(Arc::new(JwtContextExtractor::from_kernel(
+        ctx.kernel().state(),
+    )?));
     let surface = protected_gateway(
         Composed {
             admitted,
             kernel: ctx.kernel(),
         },
-        &mount_layers(
-            ctx,
-            RateLimitsConfig::disabled(),
-            ProtectionGuards::from_context(ctx)?,
-        ),
+        &layers,
         &gateway,
     )?;
     Ok(surface.layer(axum::middleware::map_request(with_peer)))

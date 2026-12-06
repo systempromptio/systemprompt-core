@@ -13,8 +13,9 @@ use axum::extract::{ConnectInfo, Request};
 use axum::http::HeaderMap;
 use systemprompt_api::routes::gateway::gateway_operations;
 use systemprompt_api::services::middleware::{
-    A2AContextMiddleware, BodyBudget, ContextExtractor, McpContextMiddleware, MountLayers,
-    ProtectionGuards, PublicContextMiddleware, RateLimitState, UserOnlyContextMiddleware,
+    A2AContextMiddleware, BodyBudget, ContextExtractor, JwtContextExtractor, McpContextMiddleware,
+    MountLayers, ProtectionGuards, PublicContextMiddleware, RateLimitState,
+    UserOnlyContextMiddleware,
 };
 use systemprompt_api::services::server::routes::{Composed, protected_gateway};
 use systemprompt_extension::Admitted;
@@ -54,7 +55,9 @@ fn layers(ctx: &AppContext) -> anyhow::Result<MountLayers> {
         user_ui: UserOnlyContextMiddleware::new(NoCaller),
         a2a: A2AContextMiddleware::new(NoCaller, 1024, BodyBudget::new(64 * 1024 * 1024)),
         mcp: McpContextMiddleware::new(NoCaller),
-        bearer: None,
+        bearer: Some(Arc::new(JwtContextExtractor::from_kernel(
+            ctx.kernel().state(),
+        )?)),
         guards: ProtectionGuards::from_context(ctx)?,
         body_ceiling: DEFAULT_MAX_ROUTE_BODY_BYTES,
         ui_session: UiSessionConfig::default(),
