@@ -3,10 +3,10 @@
 //! reaches its handler, under a profile that enables the gateway so the
 //! handler's own credential check answers, and a kernel-verified one sits
 //! behind the gateway verifier; the routes of two declarations drawing the
-//! shared gateway traffic scope share one budget per client; a remote role's API key is refused on a
-//! converted route and on the public session mint, and a key-purpose lookup
-//! that no holder of the gateway root prefix provides refuses an API key with
-//! 503 on both.
+//! shared gateway traffic scope share one budget per client; a remote role's
+//! API key is refused on a converted route and on the public session mint, and
+//! a key-purpose lookup that no holder of the gateway root prefix provides
+//! refuses an API key with 503 on both.
 
 use std::sync::Arc;
 
