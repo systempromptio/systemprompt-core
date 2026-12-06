@@ -1,13 +1,15 @@
 //! The kernel re-check compares every def of a forged handoff, by its full
 //! path, with the reserved paths: an install's plain def, parameter route or
-//! service that reaches a kernel or core namespace is refused at mount, while
-//! the same routes held by their core owner pass.
+//! service that reaches a kernel or core namespace is refused at mount (a def
+//! on a route a core member's shape pins is refused as an unlisted privilege
+//! before its path is compared), while the same routes held by their core
+//! owner pass.
 
 use axum::Router;
 use axum::routing::get;
 use systemprompt_api::services::middleware::{MountError, recheck};
 use systemprompt_extension::admitted::AdmittedRouteSet;
-use systemprompt_extension::router::{BasePath, RouteSet, RouteSpec, WebBase};
+use systemprompt_extension::router::{Allowance, BasePath, BaseRef, RouteSet, RouteSpec, WebBase};
 use systemprompt_extension::{AuthzPolicy, ContextKind, RouteGroup, StandingTag};
 
 use super::forge::{PLAIN_LIMITS, ProbeState, forged, ok, routed, set};
@@ -52,7 +54,7 @@ fn an_install_def_under_a_kernel_namespace_is_refused_at_mount() {
     for (path, reserved) in [
         ("/api/v1/mcp/github/mcp", "/api/v1/mcp"),
         ("/api/{version}/mcp/github/mcp", "/api/v1/mcp"),
-        ("/.well-known/openid-configuration", "/.well-known"),
+        ("/.well-known/probe", "/.well-known"),
         ("/v1/x", "/v1"),
     ] {
         let result = rechecked(page("probe-install", StandingTag::Install, path));
@@ -61,6 +63,16 @@ fn an_install_def_under_a_kernel_namespace_is_refused_at_mount() {
             "{path}: {result:?}"
         );
     }
+    let pinned = "/.well-known/openid-configuration";
+    let result = rechecked(page("probe-install", StandingTag::Install, pinned));
+    assert!(
+        matches!(
+            result,
+            Err(MountError::UnlistedPrivilege { base, allowance })
+                if base == BaseRef::Path(ROOT) && allowance == Allowance::Plain
+        ),
+        "{pinned}: {result:?}"
+    );
     for path in ["/api/v1/probe/x", "/pages/{slug}"] {
         let result = rechecked(page("probe-install", StandingTag::Install, path));
         assert!(result.is_ok(), "negative control {path}: {result:?}");
