@@ -20,7 +20,7 @@ systemprompt-gateway = { workspace = true }
 systemprompt-runtime = { workspace = true }
 tokio-cron-scheduler = { workspace = true }
 systemprompt-database = { workspace = true }
-systemprompt-extension = { workspace = true }
+systemprompt-extension = { workspace = true, features = ["router"] }
 systemprompt-logging = { workspace = true }
 systemprompt-models = { workspace = true }
 systemprompt-manifest = { workspace = true }
