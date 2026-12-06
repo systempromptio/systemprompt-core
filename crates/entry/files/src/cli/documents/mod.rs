@@ -11,6 +11,8 @@
 //! refused before anything is read. A grant changes privilege, so `grant` is
 //! classified destructive: it refuses a cloud profile that arrived implicitly
 //! and never falls back from a failed remote route to direct database access.
+//! `reemit` changes no document but appends brain outbox events the
+//! pipeline acts on, so it is classified destructive too.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -19,15 +21,18 @@ mod apply;
 mod batch;
 mod error;
 mod grant;
+mod reemit;
 
 pub use error::GrantFailure;
 pub use grant::{GrantArgs, GrantLevel, Grantee, execute as grant};
+pub use reemit::{ReemitArgs, execute as reemit};
 
 use std::sync::Arc;
 
 use anyhow::{Result, bail};
 use clap::Subcommand;
 use systemprompt_database::DbPool;
+use systemprompt_extension::brain::DynCaptureLedger;
 use systemprompt_extension::cli::{
     CliCommandGroup, CommandDescriptor, CommandError, CommandHost, CommandOutput, DataImpact,
     DescribeCommand,
@@ -42,6 +47,10 @@ pub enum DocumentsCommands {
         about = "Grant a user access to a document or folder: one grant from flags, or many from a TSV file"
     )]
     Grant(GrantArgs),
+    #[command(
+        about = "Re-emit document.revision.landed for head revisions the brain's current capture pipeline has not read (one re-emitted but not yet read is emitted again)"
+    )]
+    Reemit(ReemitArgs),
 }
 
 pub async fn execute(cmd: DocumentsCommands, host: &dyn CommandHost) -> Result<CommandOutput> {
@@ -52,16 +61,19 @@ pub async fn execute(cmd: DocumentsCommands, host: &dyn CommandHost) -> Result<C
             session.user_type()
         );
     }
-    let (handles, users) = {
+    let (handles, users, ledger) = {
         let resolved = host.resolved().await?;
         let slot = resolved.get::<DocumentsHandlesSlot>()?;
         let handles = Arc::clone(bound(&slot)?);
         let users = UserRepository::new(&resolved.get::<DbPool>()?);
-        (handles, users)
+        (handles, users, resolved.optional::<DynCaptureLedger>())
     };
     match cmd {
         DocumentsCommands::Grant(args) => {
             grant::execute(&args, session.user_id(), &handles, &users).await
+        },
+        DocumentsCommands::Reemit(args) => {
+            reemit::execute(&args, session.user_id(), &handles, &users, ledger).await
         },
     }
 }
@@ -70,6 +82,7 @@ impl DocumentsCommands {
     pub const fn data_impact(&self) -> DataImpact {
         match self {
             Self::Grant(_) => DataImpact::Destructive,
+            Self::Reemit(_) => DataImpact::Destructive,
         }
     }
 }

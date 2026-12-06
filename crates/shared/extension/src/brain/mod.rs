@@ -5,7 +5,8 @@
 //! read side's store contract, retrievers, reranker and injection
 //! policies, the
 //! gateway-facing [`MemoryRecall`] with its [`SourceAccess`] and
-//! [`ProjectMembership`] checks, and the
+//! [`ProjectMembership`] checks, the [`CaptureLedger`] an operator backfill
+//! reads, and the
 //! measure side's outcome signals and analyses.
 //!
 //! Producers emit through the injected [`BrainSink`] inside their own
@@ -23,6 +24,7 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+mod capture_ledger;
 mod consolidate;
 mod errors;
 mod project_membership;
@@ -35,11 +37,12 @@ mod source_access;
 mod toolset;
 mod traits;
 
+pub use capture_ledger::{CaptureLedger, DynCaptureLedger};
 pub use consolidate::{ConsolidationInput, FactConsolidator};
 pub use errors::{
     BrainAnalysisError, BrainConsolidateError, BrainExtractError, BrainModelError, BrainSinkError,
-    BrainValidateError, OutcomeSignalError, ProjectMembershipError, RecallError, RerankError,
-    SourceAccessError, SourceContentError,
+    BrainValidateError, CaptureLedgerError, OutcomeSignalError, ProjectMembershipError,
+    RecallError, RerankError, SourceAccessError, SourceContentError,
 };
 pub use project_membership::ProjectMembership;
 pub use recall::{

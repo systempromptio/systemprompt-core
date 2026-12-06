@@ -32,7 +32,7 @@ use super::decode::Decoded;
 use crate::error::{BrainError, BrainResult};
 use crate::models::{EventOutcome, EventResult, NewFailure};
 use crate::pipeline::{ProcessOutcome, ProcessParams, metrics};
-use crate::repository::{EventResultRepository, FailureRepository};
+use crate::repository::{EventClaim, EventResultRepository, FailureRepository};
 
 pub const MAX_EVENT_ATTEMPTS: i64 = 5;
 const DECODE_STAGE: &str = "decode";
@@ -275,7 +275,12 @@ async fn close_result(
         filter: None,
         facts_written: 0,
     };
-    EventResultRepository::claim(&mut *conn, failed.id, failed.version, kind).await?;
+    let claim = EventClaim {
+        outbox_id: failed.id.clone(),
+        event_kind: kind.to_owned(),
+        revision_id: None,
+    };
+    EventResultRepository::claim(&mut *conn, failed.version, &claim).await?;
     EventResultRepository::finish(conn, &result).await?;
     Ok(())
 }

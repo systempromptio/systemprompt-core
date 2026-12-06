@@ -60,6 +60,8 @@ const HARNESS_TOGGLE_ADDED: &str = "admin bridge enable-harness and disable-harn
      for the harness host or withdraw it";
 const DOCUMENTS_GRANT_ADDED: &str = "admin documents grant lets an administrator grant document and \
      folder access through the share path, acting as the target's owner";
+const DOCUMENTS_REEMIT_ADDED: &str = "admin documents reemit lets an administrator re-emit \
+     document.revision.landed for head revisions the brain's capture pipeline has not read";
 const ROLLUPS_ADDED: &str = "the tool-call count and session activity rollups drain their counters \
      on a schedule";
 
@@ -315,6 +317,11 @@ const COMMAND_DELTA: &[(&str, Side, &str)] = &[
         "admin documents grant",
         Side::OnlyAdmitted,
         DOCUMENTS_GRANT_ADDED,
+    ),
+    (
+        "admin documents reemit",
+        Side::OnlyAdmitted,
+        DOCUMENTS_REEMIT_ADDED,
     ),
 ];
 const JOB_DELTA: &[(&str, Side, &str)] = &[

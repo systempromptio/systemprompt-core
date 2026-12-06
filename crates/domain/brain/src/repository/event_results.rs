@@ -4,17 +4,31 @@
 //! unclaim a consumer round's events as sets: a round claims every event
 //! it decoded, finishes the ones that completed, and deletes the unfinished
 //! claims of the ones it will retry, so a retried event is claimed again.
+//! A claim of a `document.revision.landed` event records the revision it
+//! names, which [`EventResultRepository::list_read_revisions`] reads back for
+//! the capture ledger: a revision whose result under the given pipeline
+//! version finished processed, ignored or rejected. An unfinished claim is
+//! never counted; a round's claims commit only with its finished results.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 use sqlx::PgConnection;
-use systemprompt_identifiers::{EventOutboxId, PipelineVersion};
+use systemprompt_identifiers::{DocumentRevisionId, EventOutboxId, PipelineVersion};
 use systemprompt_traits::RepositoryError;
 
 use super::Pools;
 use super::extractions::saturating_i32;
 use crate::models::EventResult;
+
+const READ_OUTCOMES: [&str; 3] = ["processed", "ignored", "rejected"];
+
+#[derive(Debug, Clone)]
+pub struct EventClaim {
+    pub outbox_id: EventOutboxId,
+    pub event_kind: String,
+    pub revision_id: Option<DocumentRevisionId>,
+}
 
 #[derive(Debug, Clone)]
 pub struct EventResultRepository {
@@ -28,18 +42,18 @@ impl EventResultRepository {
 
     pub async fn claim(
         conn: &mut PgConnection,
-        outbox_id: &EventOutboxId,
         pipeline_version: &PipelineVersion,
-        event_kind: &str,
+        claim: &EventClaim,
     ) -> Result<bool, RepositoryError> {
         let claimed = sqlx::query_scalar!(
-            "INSERT INTO brain_event_results (outbox_id, pipeline_version, event_kind)
-             VALUES ($1, $2, $3)
+            "INSERT INTO brain_event_results (outbox_id, pipeline_version, event_kind, revision_id)
+             VALUES ($1, $2, $3, $4)
              ON CONFLICT (outbox_id, pipeline_version) DO NOTHING
              RETURNING outbox_id",
-            outbox_id as _,
+            claim.outbox_id as _,
             pipeline_version as _,
-            event_kind,
+            claim.event_kind,
+            claim.revision_id as _,
         )
         .fetch_optional(conn)
         .await?;
@@ -74,18 +88,28 @@ impl EventResultRepository {
     pub async fn claim_many(
         conn: &mut PgConnection,
         pipeline_version: &PipelineVersion,
-        events: &[(EventOutboxId, String)],
+        events: &[EventClaim],
     ) -> Result<Vec<EventOutboxId>, RepositoryError> {
-        let ids: Vec<String> = events.iter().map(|(id, _)| id.to_string()).collect();
-        let kinds: Vec<String> = events.iter().map(|(_, kind)| kind.clone()).collect();
+        let ids: Vec<String> = events.iter().map(|e| e.outbox_id.to_string()).collect();
+        let kinds: Vec<String> = events.iter().map(|e| e.event_kind.clone()).collect();
+        let revisions: Vec<String> = events
+            .iter()
+            .map(|e| {
+                e.revision_id
+                    .as_ref()
+                    .map_or_else(String::new, ToString::to_string)
+            })
+            .collect();
         Ok(sqlx::query_scalar!(
-            r#"INSERT INTO brain_event_results (outbox_id, pipeline_version, event_kind)
-               SELECT e.id, $1, e.kind FROM unnest($2::text[], $3::text[]) AS e(id, kind)
+            r#"INSERT INTO brain_event_results (outbox_id, pipeline_version, event_kind, revision_id)
+               SELECT e.id, $1, e.kind, NULLIF(e.revision, '')
+               FROM unnest($2::text[], $3::text[], $4::text[]) AS e(id, kind, revision)
                ON CONFLICT (outbox_id, pipeline_version) DO NOTHING
                RETURNING outbox_id AS "outbox_id: EventOutboxId""#,
             pipeline_version as _,
             &ids,
             &kinds,
+            &revisions,
         )
         .fetch_all(conn)
         .await?)
@@ -141,6 +165,26 @@ impl EventResultRepository {
         .execute(conn)
         .await?;
         Ok(deleted.rows_affected())
+    }
+
+    pub async fn list_read_revisions(
+        &self,
+        revisions: &[DocumentRevisionId],
+        pipeline_version: &PipelineVersion,
+    ) -> Result<Vec<DocumentRevisionId>, RepositoryError> {
+        let outcomes: Vec<String> = READ_OUTCOMES.iter().map(|o| (*o).to_owned()).collect();
+        Ok(sqlx::query_scalar!(
+            r#"SELECT DISTINCT revision_id AS "revision_id!: DocumentRevisionId"
+               FROM brain_event_results
+               WHERE revision_id = ANY($1::text[])
+                 AND pipeline_version = $2
+                 AND outcome = ANY($3::text[])"#,
+            revisions as _,
+            pipeline_version as _,
+            &outcomes,
+        )
+        .fetch_all(&*self.pools.write)
+        .await?)
     }
 
     pub async fn outcome(

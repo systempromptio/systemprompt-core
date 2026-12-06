@@ -17,8 +17,10 @@
 use std::collections::{HashMap, HashSet};
 
 use sqlx::PgConnection;
-use systemprompt_identifiers::{EventOutboxId, FactKindId};
-use systemprompt_models::brain::{BrainEvent, EnteredFact, Pathway, SubjectKey};
+use systemprompt_identifiers::{DocumentRevisionId, EventOutboxId, FactKindId};
+use systemprompt_models::brain::{
+    BrainEvent, BrainEventKind, EnteredFact, Pathway, RevisionLanded, SubjectKey,
+};
 
 use super::context::BatchContext;
 use super::dedupe::LIVE_STATUSES;
@@ -26,7 +28,7 @@ use super::round::{RoundCache, RoundRows};
 use super::rules::{ALIAS_THRESHOLD, identity_of};
 use crate::error::BrainResult;
 use crate::repository::{
-    AliasRepository, DedupeSetRepository, EventResultRepository, SubjectRepository,
+    AliasRepository, DedupeSetRepository, EventClaim, EventResultRepository, SubjectRepository,
     TombstoneRepository,
 };
 
@@ -36,9 +38,13 @@ impl RoundCache {
         ctx: &BatchContext,
         events: &[(EventOutboxId, BrainEvent)],
     ) -> BrainResult<Self> {
-        let claims: Vec<(EventOutboxId, String)> = events
+        let claims: Vec<EventClaim> = events
             .iter()
-            .map(|(id, event)| (id.clone(), event.kind.to_string()))
+            .map(|(id, event)| EventClaim {
+                outbox_id: id.clone(),
+                event_kind: event.kind.to_string(),
+                revision_id: landed_revision(event),
+            })
             .collect();
         let claimed: HashSet<EventOutboxId> =
             EventResultRepository::claim_many(&mut *conn, ctx.version(), &claims)
@@ -116,4 +122,13 @@ async fn resolve_subjects(
         targets.insert(subject, target);
     }
     Ok(targets)
+}
+
+// JSON: a landed event's payload is the `RevisionLanded` the document store
+// wrote; one that does not decode claims no revision.
+fn landed_revision(event: &BrainEvent) -> Option<DocumentRevisionId> {
+    (event.kind == BrainEventKind::revision_landed())
+        .then(|| serde_json::from_value::<RevisionLanded>(event.payload.clone()).ok())
+        .flatten()
+        .map(|landed| landed.revision_id)
 }

@@ -35,6 +35,7 @@
 
 pub mod analyses;
 mod assembly;
+mod capture_ledger;
 pub mod consumer;
 pub mod contract;
 pub mod defaults;

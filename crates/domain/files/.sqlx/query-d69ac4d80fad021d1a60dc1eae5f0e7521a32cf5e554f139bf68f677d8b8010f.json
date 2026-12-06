@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT d.head_revision_id::text AS \"head: DocumentRevisionId\"\n               FROM documents d\n               WHERE d.id = $1::text::uuid AND d.deleted_at IS NULL\n                 AND (d.folder_id IS NULL OR EXISTS (\n                     SELECT 1 FROM document_folders f\n                     WHERE f.id = d.folder_id AND f.deleted_at IS NULL\n                     FOR SHARE))\n               FOR SHARE OF d",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "head: DocumentRevisionId",
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "d69ac4d80fad021d1a60dc1eae5f0e7521a32cf5e554f139bf68f677d8b8010f"
+}

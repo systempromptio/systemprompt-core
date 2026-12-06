@@ -54,6 +54,7 @@ impl Landed {
             on_behalf_of: None,
             folder_id: self.folder.clone(),
             content_sha256: ContentHash::try_new("a".repeat(64)).expect("content hash"),
+            reemitted_by: None,
         };
         BrainEvent::new(
             BrainEventKind::revision_landed(),

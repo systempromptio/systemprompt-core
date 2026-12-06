@@ -1,0 +1,34 @@
+[root]
+section = "Added"
+area = "Documents"
+text = "`admin documents reemit` (`--folder <id>` and/or `--owner <user id or email>`, `--limit` default 100 and at most 10 000, `--dry-run`) re-emits `document.revision.landed` for the head revisions of live documents the brain's capture pipeline has not read, so documents written before a capture filter existed are read. It skips documents in a trashed folder and each revision the brain's capture ledger reports read (a finished processed, ignored or rejected result under the current pipeline version), so a run after the pipeline drains emits nothing; each event carries the landing's payload with `reemitted_by` naming the operator; it refuses on a server without an enabled brain and prints scanned, skipped, emitted and would-emit counts. Migration 013 of the brain adds `brain_event_results.revision_id` and its partial index, built concurrently after dropping an invalid one an interrupted build left."
+
+[[crate]]
+name = "systemprompt-files"
+section = "Added"
+text = "`DocumentService::reemit_landed` with `ReemitScope`, `ReemitReport` and `ReemitError`; `DocumentRepository::list_head_documents` (`HeadScan`) and `DocumentRepository::lock_head`."
+
+[[crate]]
+name = "systemprompt-files-entry"
+section = "Added"
+text = "Command `admin documents reemit` (`ReemitArgs`), classified destructive like `grant`: it refuses a cloud profile that arrived implicitly and never falls back to direct database access."
+
+[[crate]]
+name = "systemprompt-extension"
+section = "Added"
+text = "`brain::CaptureLedger` (`read_revisions`), `brain::DynCaptureLedger` and `brain::CaptureLedgerError`."
+
+[[crate]]
+name = "systemprompt-brain"
+section = "Added"
+text = "The brain member provides `DynCaptureLedger` (open, after governance), answering from `EventResultRepository::list_read_revisions` under the latest recorded pipeline version; a claim records the revision a landed event names (`EventClaim`). Migration `013_event_results_revision`."
+
+[[crate]]
+name = "systemprompt-brain"
+section = "Breaking"
+text = "`EventResultRepository::claim` and `claim_many` take `EventClaim` values instead of an outbox id and kind."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Breaking"
+text = "`brain::RevisionLanded` has a `reemitted_by: Option<UserId>` field, omitted from the payload when absent. Migrate a struct literal by adding `reemitted_by: None`."

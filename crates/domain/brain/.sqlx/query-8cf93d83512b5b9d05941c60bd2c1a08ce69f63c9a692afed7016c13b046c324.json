@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "INSERT INTO brain_event_results (outbox_id, pipeline_version, event_kind)\n             VALUES ($1, $2, $3)\n             ON CONFLICT (outbox_id, pipeline_version) DO NOTHING\n             RETURNING outbox_id",
+  "query": "INSERT INTO brain_event_results (outbox_id, pipeline_version, event_kind, revision_id)\n             VALUES ($1, $2, $3, $4)\n             ON CONFLICT (outbox_id, pipeline_version) DO NOTHING\n             RETURNING outbox_id",
   "describe": {
     "columns": [
       {
@@ -19,6 +19,7 @@
       "Left": [
         "Text",
         "Text",
+        "Text",
         "Text"
       ]
     },
@@ -26,5 +27,5 @@
       false
     ]
   },
-  "hash": "22526ac77ff8f4cd36fad7cbe43b287781ee7de4be98bf423c8eedc343f10f79"
+  "hash": "8cf93d83512b5b9d05941c60bd2c1a08ce69f63c9a692afed7016c13b046c324"
 }

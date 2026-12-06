@@ -57,7 +57,7 @@ pub use alias_owner::ReleasedAlias;
 pub use dedupe_set::DedupeSetRepository;
 pub use dispute_listing::DisputeRow;
 pub use disputes::DisputeRepository;
-pub use event_results::EventResultRepository;
+pub use event_results::{EventClaim, EventResultRepository};
 pub use extractions::ExtractionRepository;
 pub use facts::{FactCounts, FactRepository};
 pub use failures::FailureRepository;
