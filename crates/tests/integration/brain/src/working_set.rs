@@ -14,6 +14,7 @@ use crate::harness::{Harness, Setup};
 use crate::plane::{self, ENGINEERING, FINANCE, OWNERSHIP, PRICING, kind};
 
 const PROJECT: &str = "apollo";
+const GROUP: &str = "platform";
 
 fn project_price(admin: &UserId, product: &str) -> systemprompt_models::brain::BrainEvent {
     entered(
@@ -22,6 +23,16 @@ fn project_price(admin: &UserId, product: &str) -> systemprompt_models::brain::B
         product,
         serde_json::json!({"price": "1200", "region": "emea"}),
         FactScope::Project(PROJECT.to_owned()),
+    )
+}
+
+fn group_price(admin: &UserId, product: &str) -> systemprompt_models::brain::BrainEvent {
+    entered(
+        admin,
+        kind(PRICING),
+        product,
+        serde_json::json!({"price": "1200", "region": "emea"}),
+        FactScope::Group(GROUP.to_owned()),
     )
 }
 
@@ -62,12 +73,12 @@ async fn a_persisted_fact_has_a_row_for_its_scope_and_each_topic_audience() {
     let initech = h.only_fact("initech").await;
     assert_eq!(
         keys(&h, &initech.id).await,
-        vec!["org".to_owned(), format!("project:{PROJECT}")],
-        "the pricing kind carries the finance topic, whose audience is everyone"
+        vec![format!("project:{PROJECT}")],
+        "the finance topic's everyone audience never widens a project fact"
     );
     let counts = WorkingSetRepository::counts(&h.pg).await.expect("counts");
     assert!(counts.is_consistent(), "{counts:?}");
-    assert_eq!(counts.stored, 4);
+    assert_eq!(counts.stored, 3);
     h.finish().await;
 }
 
@@ -75,9 +86,14 @@ async fn a_persisted_fact_has_a_row_for_its_scope_and_each_topic_audience() {
 async fn a_topic_audience_change_rebuilds_the_set_and_a_delete_cascades_it() {
     let h = Harness::with("brain_ws_rebuild", Setup::confirming()).await;
     let admin = h.user("admin", &["admin"]).await;
-    h.emit(&project_price(&admin, "acme")).await;
+    h.emit(&group_price(&admin, "acme")).await;
     h.drain().await;
     let acme = h.only_fact("acme").await;
+    assert_eq!(
+        keys(&h, &acme.id).await,
+        vec![format!("group:{GROUP}"), "org".to_owned()],
+        "a group fact is widened by the finance topic's everyone audience"
+    );
 
     let mut declared = plane::declared();
     let finance = declared
@@ -97,7 +113,7 @@ async fn a_topic_audience_change_rebuilds_the_set_and_a_delete_cascades_it() {
         keys(&h, &acme.id).await,
         vec![
             "group:emea".to_owned(),
-            format!("project:{PROJECT}"),
+            format!("group:{GROUP}"),
             "role:finance_lead".to_owned(),
         ],
         "everyone is gone and the two declared audiences are in"
@@ -128,7 +144,7 @@ async fn the_sweep_rebuilds_a_drifted_projection() {
     h.emit(&project_price(&admin, "acme")).await;
     h.emit(&project_price(&admin, "globex")).await;
     h.drain().await;
-    sqlx::query("DELETE FROM brain_working_set WHERE scope_key = 'org'")
+    sqlx::query("DELETE FROM brain_working_set WHERE scope_key LIKE 'project:%'")
         .execute(&h.pg)
         .await
         .expect("drift");
@@ -145,13 +161,13 @@ async fn the_sweep_rebuilds_a_drifted_projection() {
     assert_eq!(report.working_set, before);
     let after = WorkingSetRepository::counts(&h.pg).await.expect("counts");
     assert!(after.is_consistent(), "{after:?}");
-    assert_eq!(after.stored, 4);
+    assert_eq!(after.stored, 2);
 
     let mut conn = h.pg.acquire().await.expect("conn");
     let written = WorkingSetRepository::rebuild_all(&mut conn)
         .await
         .expect("rebuild");
-    assert_eq!(written, 4, "rebuild_all answers the rows it wrote");
+    assert_eq!(written, 2, "rebuild_all answers the rows it wrote");
     drop(conn);
     h.finish().await;
 }

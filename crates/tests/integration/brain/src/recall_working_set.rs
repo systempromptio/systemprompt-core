@@ -175,7 +175,7 @@ async fn a_role_audience_is_answered_from_the_users_roles_once_per_recall() {
             .as_object()
             .cloned()
             .expect("object"),
-        scope: FactScope::Project("elsewhere".to_owned()),
+        scope: FactScope::Group("elsewhere".to_owned()),
         topics: vec![topic("leads")],
         status: EnteredStatus::Proposed,
         observed_at: None,

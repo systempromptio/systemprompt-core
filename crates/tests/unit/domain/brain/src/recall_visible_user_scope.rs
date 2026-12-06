@@ -67,9 +67,9 @@ async fn a_user_fact_under_a_role_topic_is_hidden_from_role_members() {
 }
 
 #[test]
-fn only_a_user_scope_refuses_topic_widening() {
+fn only_group_and_org_scopes_accept_topic_widening() {
     assert!(!topic_widens(&FactScope::User(uid("bob"))));
+    assert!(!topic_widens(&FactScope::Project("apollo".to_owned())));
     assert!(topic_widens(&FactScope::Org));
-    assert!(topic_widens(&FactScope::Project("apollo".to_owned())));
     assert!(topic_widens(&FactScope::Group("platform".to_owned())));
 }

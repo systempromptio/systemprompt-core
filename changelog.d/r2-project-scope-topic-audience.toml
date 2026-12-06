@@ -1,0 +1,9 @@
+[root]
+section = "Breaking"
+area = "Brain visibility"
+text = "A topic audience no longer widens a project-scoped Brain fact. A project fact is visible only to members of its project, whatever its topics, an audience of `everyone` included; every read (recall, search, a single fact, its timeline and why-view, the graph, the overview, disputes, notices and the MCP tools) applies the rule. Group and org facts are still widened by their topics' audiences, and user facts are unchanged. Migration `011_project_scope_no_topic_widening` replaces `brain_scope_widens` and queues every project-scoped fact for a working-set refresh. Deployments that relied on a topic audience to share project facts outside the project must move those facts to `group` or `org` scope."
+
+[[crate]]
+name = "systemprompt-brain"
+section = "Breaking"
+text = "`recall::visible::topic_widens` answers `false` for `FactScope::Project`."
