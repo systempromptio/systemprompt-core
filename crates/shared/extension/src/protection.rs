@@ -18,6 +18,7 @@ use systemprompt_models::auth::UserType;
 use systemprompt_provider_contracts::FrameOptions;
 
 use crate::authz::AuthzPolicy;
+use crate::rate_scope::SharedRateScope;
 
 /// The request-context middleware a route group is mounted behind.
 ///
@@ -87,46 +88,6 @@ impl RateBudget {
     }
 }
 
-/// A rate-limit bucket every route naming it shares, whichever mount places
-/// the route.
-///
-/// The kernel resolves one per-client throttle per scope. A scope belongs to
-/// the member holding its anchor base, so only that member's routes name it:
-/// a route set of another member, or of an install, is refused at admission
-/// and at the kernel re-check. A route that names only the same scope text
-/// through [`RateLimit::new`] keeps a throttle of its own.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum SharedRateScope {
-    Documents,
-    ConsumerEvidence,
-}
-
-impl SharedRateScope {
-    #[must_use]
-    pub const fn scope(self) -> &'static str {
-        match self {
-            Self::Documents => "documents",
-            Self::ConsumerEvidence => "consumer_evidence",
-        }
-    }
-
-    #[must_use]
-    pub const fn budget(self) -> RateBudget {
-        match self {
-            Self::Documents => RateBudget::Content,
-            Self::ConsumerEvidence => RateBudget::PerSecond(10),
-        }
-    }
-
-    #[must_use]
-    pub const fn label(self) -> &'static str {
-        match self {
-            Self::Documents => "shared:documents",
-            Self::ConsumerEvidence => "shared:consumer_evidence",
-        }
-    }
-}
-
 /// A rate limit charged to a named scope, optionally also charged to the
 /// replica-shared window by the signature-verified bearer token.
 ///
@@ -184,9 +145,11 @@ impl RateLimit {
 /// context, so the mount places them inside the user protection that builds
 /// it and outside every route's step-up. `ConsumerOrigin` sits innermost,
 /// inside the body limit: it refuses a cookie-bearing unsafe request whose
-/// `Origin` is not the API's, and marks every response `no-store`. Like
-/// every layer, any core member may select it at a base it holds; it is not
-/// sealed to `marketplace-http`.
+/// `Origin` is not the API's, and marks every response `no-store`.
+/// `GatewayRoleGate` sits innermost beside it: it refuses a remote role's
+/// credential outside the routes that role may reach, as the gateway surface
+/// does. Like every layer, any core member may select either at a base it
+/// holds; neither is sealed to one member.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ProtectionLayer {
     RefuseFileManagedClientWrites,
@@ -194,6 +157,7 @@ pub enum ProtectionLayer {
     SameOriginActorScope,
     RoleHold,
     ConsumerOrigin,
+    GatewayRoleGate,
 }
 
 impl ProtectionLayer {

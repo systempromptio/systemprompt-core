@@ -3,8 +3,10 @@
 //! kernel's re-check of a forged handoff, and gateway defs join the
 //! route-conflict check. A gateway route selecting a protection layer, or an
 //! install's declaring the unthrottled rate, is refused; an own-prefixes def
-//! under another member's prefix or outside every prefix is refused, and one
-//! under its own member's prefix is still refused outright.
+//! under another member's prefix or outside every prefix is refused, one under
+//! its own member's prefix is refused when the member holds no core standing,
+//! and a handler-verified declaration or a gateway shared rate scope is refused
+//! outside a core member's own-prefixes claim.
 
 use systemprompt_api::services::middleware::{MountError, recheck};
 use systemprompt_extension::admitted::AdmittedGatewayRoute;
@@ -12,7 +14,9 @@ use systemprompt_extension::router::{
     Allowance, BaseRef, BodyLimit, GatewayPath, GatewayRouteDecl, RouteLimits, RouteMethod,
     RouteSet, RouteSpec,
 };
-use systemprompt_extension::{AuthzPolicy, ContextKind, ProtectionLayer, RateLimit, RouteGroup};
+use systemprompt_extension::{
+    AuthzPolicy, ContextKind, ProtectionLayer, RateLimit, RouteGroup, SharedRateScope,
+};
 use systemprompt_identifiers::ExtensionId;
 
 use super::forge::{PLAIN_LIMITS, ProbeState, entry, forged, gateway_set, ok};
@@ -204,7 +208,7 @@ fn an_own_prefix_def_outside_every_prefix_is_refused() {
 }
 
 #[test]
-fn an_own_prefix_def_under_its_members_own_prefix_is_still_refused() {
+fn an_own_prefix_def_under_its_members_own_prefix_is_refused_without_core_standing() {
     let outcome = recheck(&forged(
         vec![],
         vec![own_prefix_route("gateway-http", "/otel/probe")],
@@ -213,6 +217,48 @@ fn an_own_prefix_def_under_its_members_own_prefix_is_still_refused() {
         matches!(
             &outcome,
             Err(MountError::OwnPrefixesRefused { owner }) if owner.as_str() == "gateway-http"
+        ),
+        "{outcome:?}"
+    );
+}
+
+#[test]
+fn a_handler_verified_declaration_outside_the_own_prefixes_claim_is_refused() {
+    let mut route = bridge_route(&["/bridge/notifications/read"]);
+    route.decl = route.decl.verified_by_handler();
+    let outcome = recheck(&forged(vec![], vec![route]));
+    assert!(
+        matches!(
+            &outcome,
+            Err(MountError::GatewayRouteSelection { owner }) if owner.as_str() == "notifications-http"
+        ),
+        "{outcome:?}"
+    );
+}
+
+#[test]
+fn a_gateway_scope_drawn_without_core_standing_is_refused() {
+    let spec = RouteSpec::new(
+        AuthzPolicy::user(),
+        ContextKind::User,
+        RouteLimits {
+            rate: RateLimit::shared(SharedRateScope::GatewayTraffic),
+            body: BodyLimit::Default,
+        },
+    );
+    let route = AdmittedGatewayRoute {
+        owner: ExtensionId::new("gateway-http"),
+        decl: GatewayRouteDecl::new(gateway_set(
+            GatewayPath::OwnPrefixes,
+            RouteGroup::Gateway,
+            &[(http::Method::POST, "/messages", spec)],
+        )),
+    };
+    let outcome = recheck(&forged(vec![], vec![route]));
+    assert!(
+        matches!(
+            &outcome,
+            Err(MountError::GatewayRouteSelection { owner }) if owner.as_str() == "gateway-http"
         ),
         "{outcome:?}"
     );

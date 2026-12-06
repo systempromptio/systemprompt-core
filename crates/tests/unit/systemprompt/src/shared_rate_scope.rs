@@ -10,8 +10,9 @@
 use systemprompt::composition::reservations;
 use systemprompt::{CompositionError, reference};
 use systemprompt_extension::router::{
-    BodyLimit, GatewayPath, GatewayRouteDecl, ProvidedValue, RouteCondition, RouteLimits, RouteSet,
-    RouteSpec, foreign_rate_scope, shared_scope_base, unheld_condition,
+    ApiBase, BasePath, BodyLimit, GatewayPath, GatewayRouteDecl, ProvidedValue, RouteCondition,
+    RouteLimits, RouteSet, RouteSpec, ScopeAnchor, foreign_rate_scope, shared_scope_anchor,
+    unheld_condition,
 };
 use systemprompt_extension::{
     AuthzPolicy, ContextKind, ProtectionLayer, RateLimit, RouteGroup, SharedRateScope,
@@ -101,19 +102,22 @@ fn the_documents_scope_belongs_to_the_holder_of_the_documents_base() {
         .route(http::Method::GET, "/x", ok, SHARED)
         .build();
     assert_eq!(
-        shared_scope_base(SharedRateScope::Documents).path(),
-        "/api/v1/documents"
+        shared_scope_anchor(SharedRateScope::Documents),
+        ScopeAnchor::Base(BasePath::Api(ApiBase::Documents))
     );
-    assert_eq!(foreign_rate_scope(table, defs.defs(), "files-http"), None);
     assert_eq!(
-        foreign_rate_scope(table, defs.defs(), "analytics-http"),
+        foreign_rate_scope(table, defs.base(), defs.defs(), "files-http"),
+        None
+    );
+    assert_eq!(
+        foreign_rate_scope(table, defs.base(), defs.defs(), "analytics-http"),
         Some(SharedRateScope::Documents)
     );
     let unshared = RouteSet::at::<ProbeState>(EXT_BASE, RouteGroup::Extensions)
         .route(http::Method::GET, "/x", ok, PLAIN)
         .build();
     assert_eq!(
-        foreign_rate_scope(table, unshared.defs(), "analytics-http"),
+        foreign_rate_scope(table, unshared.base(), unshared.defs(), "analytics-http"),
         None,
         "a route under its own rate limit names no shared scope"
     );
@@ -175,15 +179,15 @@ fn the_consumer_evidence_scope_belongs_to_the_holder_of_the_consumer_base() {
         .route(http::Method::GET, "/x", ok, CONSUMER_SHARED)
         .build();
     assert_eq!(
-        shared_scope_base(SharedRateScope::ConsumerEvidence).path(),
-        "/api/v1/consumer"
+        shared_scope_anchor(SharedRateScope::ConsumerEvidence),
+        ScopeAnchor::Base(BasePath::Api(ApiBase::Consumer))
     );
     assert_eq!(
-        foreign_rate_scope(table, defs.defs(), "marketplace-http"),
+        foreign_rate_scope(table, defs.base(), defs.defs(), "marketplace-http"),
         None
     );
     assert_eq!(
-        foreign_rate_scope(table, defs.defs(), "files-http"),
+        foreign_rate_scope(table, defs.base(), defs.defs(), "files-http"),
         Some(SharedRateScope::ConsumerEvidence)
     );
 }

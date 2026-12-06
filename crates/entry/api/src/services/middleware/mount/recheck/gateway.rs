@@ -4,11 +4,13 @@
 //! Each def's shape is a gateway-route shape its owner holds at the claim, a
 //! def at the own-prefixes claim lies under a built-in prefix its owner holds,
 //! and a gateway route selects no protection layer, token gate, response
-//! contract or step-up and waits on no provided value, and declares a named
-//! body limit or the unthrottled rate only when its owner is core. A
-//! declaration at the own-prefixes claim is refused outright, after its defs
-//! are checked against the built-in prefixes: the gateway has no word yet that
-//! confines and verifies such a route.
+//! contract, step-up or subject rate and waits on no provided value, and
+//! declares a named body limit or the unthrottled rate only when its owner is
+//! core. A declaration at the own-prefixes claim stands only for a core owner;
+//! only there may it draw on a shared rate scope (one its owner holds) or be
+//! handler-verified. Its routes are confined by construction: each def, a
+//! nested service's prefix included, lies under a built-in prefix its owner
+//! holds, and the gateway root prefix covers the root alone.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -19,8 +21,8 @@ use systemprompt_extension::StandingTag;
 use systemprompt_extension::admitted::AdmittedGatewayRoute;
 use systemprompt_extension::reserved::{BUILTIN_GATEWAY_PREFIXES, Reservations};
 use systemprompt_extension::router::{
-    Allowance, BaseRef, GatewayDefRefusal, GatewayPath, RouteDef, path_covers, refused_gateway_def,
-    refused_own_prefix_def,
+    Allowance, BaseRef, GatewayDefRefusal, GatewayPath, GatewayVerification, RouteDef,
+    foreign_rate_scope, path_covers, refused_gateway_def, refused_own_prefix_def,
 };
 use systemprompt_identifiers::ExtensionId;
 use systemprompt_models::modules::ApiPaths;
@@ -38,10 +40,14 @@ pub(super) fn recheck_gateway_route(
         return Err(MountError::RouteSetKind(route.decl.router.base()));
     };
     let base = BaseRef::Gateway(path);
-    if route.decl.router.selects_anything()
-        || route.decl.router.waits_on_provided()
-        || route.decl.router.shares_rate_scope()
-        || (route.decl.router.selects_core_only() && standing != StandingTag::Core)
+    let set = &route.decl.router;
+    let own_core = path == GatewayPath::OwnPrefixes && standing == StandingTag::Core;
+    if set.selects_anything()
+        || set.waits_on_provided()
+        || (set.shares_rate_scope() && !own_core)
+        || (set.selects_core_only() && standing != StandingTag::Core)
+        || (route.decl.verification() == GatewayVerification::Handler && !own_core)
+        || foreign_rate_scope(table, base, set.defs(), route.owner.as_str()).is_some()
     {
         return Err(MountError::GatewayRouteSelection {
             owner: route.owner.clone(),
@@ -73,7 +79,7 @@ pub(super) fn recheck_gateway_route(
             None => {},
         }
     }
-    if path == GatewayPath::OwnPrefixes {
+    if path == GatewayPath::OwnPrefixes && standing != StandingTag::Core {
         return Err(MountError::OwnPrefixesRefused {
             owner: route.owner.clone(),
         });

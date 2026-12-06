@@ -64,7 +64,7 @@ pub use capability::{IntoApiError, capability_response};
 pub use consumer_catalog::{ConsumerCatalog, DynConsumerCatalog};
 pub use decl::{
     BuildFeature, NamedBodyLimit, ProvidedValue, ResponseContract, RouteCondition, StepUp,
-    StepUpWindow, TokenGateDecl,
+    StepUpWindow, SubjectRate, TokenGateDecl,
 };
 #[cfg(feature = "router")]
 pub use fallback::SiteFallback;
@@ -72,10 +72,10 @@ pub use fallback::SiteFallback;
 pub use files_surface::{
     ChargeRefused, ClientIpResolver, DocumentsKernel, DriveSurface, DynDocumentsKernel,
     DynDriveSurface, DynFilesSurface, DynSubjectCharge, FilesRouteState, FilesRoutes, FilesSurface,
-    FilesSurfaceError, SubjectCharge, TokenGate, TokenGatedRoutes,
+    FilesSurfaceError, SubjectCharge, SubjectChargeHandle, TokenGate, TokenGatedRoutes,
 };
 #[cfg(feature = "router")]
-pub use gateway_decl::GatewayRouteDecl;
+pub use gateway_decl::{GatewayRouteDecl, GatewayVerification};
 pub use gateway_def::{GatewayDefRefusal, refused_gateway_def, refused_own_prefix_def};
 #[cfg(feature = "router")]
 pub use gateway_surface::{
@@ -83,7 +83,10 @@ pub use gateway_surface::{
     GatewayOperations, GatewayOperationsError, GatewayRouteState, GatewaySurface,
     GatewaySurfaceError, GatewaySurfaceRoutes,
 };
-pub use held::{foreign_rate_scope, holds_base, holds_routes, shared_scope_base, unheld_condition};
+pub use held::{
+    ScopeAnchor, foreign_rate_scope, holds_base, holds_routes, shared_scope_anchor,
+    unheld_condition,
+};
 #[cfg(feature = "router")]
 pub use http_error::{ApiHttpError, unreadable_body};
 #[cfg(feature = "router")]

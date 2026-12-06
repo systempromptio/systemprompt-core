@@ -5,9 +5,11 @@
 //! at the own-prefixes claim lands only under built-in gateway prefixes its
 //! member holds; any number of them may stand at that claim, and their defs
 //! join the route-conflict check. A declaration selects no protection layer,
-//! token gate, response contract or step-up and waits on no provided value,
-//! and only a core member's declares a named body limit or the unthrottled
-//! rate.
+//! token gate, response contract, step-up or subject rate and waits on no
+//! provided value, and only a core member's declares a named body limit or the
+//! unthrottled rate. Only a core member's declaration at the own-prefixes
+//! claim draws on a shared rate scope, one its member holds, or leaves the
+//! gateway credential to its handlers.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -15,8 +17,8 @@
 use systemprompt_extension::admitted::AdmittedGatewayRoute;
 use systemprompt_extension::reserved::BUILTIN_GATEWAY_PREFIXES;
 use systemprompt_extension::router::{
-    Allowance, BaseRef, GatewayDefRefusal, GatewayPath, GatewayRouteDecl, first_overlap,
-    path_covers, refused_gateway_def, refused_own_prefix_def,
+    Allowance, BaseRef, GatewayDefRefusal, GatewayPath, GatewayRouteDecl, GatewayVerification,
+    first_overlap, foreign_rate_scope, path_covers, refused_gateway_def, refused_own_prefix_def,
 };
 use systemprompt_extension::{ContributionError, StandingTag};
 use systemprompt_models::modules::ApiPaths;
@@ -36,10 +38,15 @@ pub(in crate::composition) fn admit_gateway_route(
     };
     let base = BaseRef::Gateway(path);
     let owner = || member.id.clone();
+    let core = member.standing.tag() == StandingTag::Core;
+    let own_core = path == GatewayPath::OwnPrefixes && core;
     if decl.router.selects_anything()
         || decl.router.waits_on_provided()
-        || decl.router.shares_rate_scope()
-        || (decl.router.selects_core_only() && member.standing.tag() != StandingTag::Core)
+        || (decl.router.shares_rate_scope() && !own_core)
+        || (decl.router.selects_core_only() && !core)
+        || (decl.verification() == GatewayVerification::Handler && !own_core)
+        || foreign_rate_scope(reservations(), base, decl.router.defs(), member.id.as_str())
+            .is_some()
     {
         return Err(CompositionError::GatewayRouteSelection { owner: owner() });
     }

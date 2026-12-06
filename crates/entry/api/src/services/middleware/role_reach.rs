@@ -219,7 +219,11 @@ impl RoleGatewayGate {
     }
 }
 
-async fn refuse_role(gate: RoleGatewayGate, request: Request, next: Next) -> Response {
+pub(in crate::services::middleware) async fn refuse_role(
+    gate: RoleGatewayGate,
+    request: Request,
+    next: Next,
+) -> Response {
     let path = request
         .extensions()
         .get::<OriginalUri>()

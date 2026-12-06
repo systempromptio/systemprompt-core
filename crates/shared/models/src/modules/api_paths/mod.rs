@@ -163,6 +163,7 @@ impl ApiPaths {
     pub const DOCUMENT_PROPOSAL_REJECT_ROUTE: &'static str =
         "/api/v1/documents/{document_id}/proposals/{proposal_id}/reject";
     pub const DOCUMENT_PEOPLE: &'static str = "/api/v1/documents/people";
+    pub const DOCUMENT_LIVE_PAGES: &'static str = "/api/v1/documents/live-pages";
     pub const DOCUMENT_FOLDERS: &'static str = "/api/v1/document-folders";
     pub const UPLOADS: &'static str = "/api/v1/uploads";
     pub const UPLOAD_PART_ROUTE: &'static str = "/api/v1/uploads/{upload_id}/parts/{part}";
@@ -180,6 +181,8 @@ impl ApiPaths {
     pub const BRAIN: &'static str = "/api/v1/brain";
     pub const ADMIN_BRAIN: &'static str = "/api/v1/admin/brain";
     pub const ADMIN_API_KEYS: &'static str = "/api/v1/admin/api-keys";
+    pub const ADMIN_SERVICES: &'static str = "/api/v1/admin/services";
+    pub const ADMIN_CLI: &'static str = "/api/v1/admin/cli";
     pub const BRIDGE_AUTH_PAT: &'static str = "/v1/auth/bridge/pat";
     pub const BRIDGE_AUTH_SESSION: &'static str = "/v1/auth/bridge/session";
     pub const BRIDGE_AUTH_SESSION_PAT: &'static str = "/v1/auth/bridge/session-pat";

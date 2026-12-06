@@ -29,7 +29,9 @@
 //! route's step-up sits innermost on that route, inside the named body limit. A
 //! set whose mount condition is unmet is not mounted and logged at `info`; a
 //! provided-value condition is met while the conferral row the reservation
-//! table binds it to carries a provided value.
+//! table binds it to carries a provided value. A set that selects a subject
+//! rate gets one per-subject limiter, built from the profile rate the word
+//! names, as a request extension on each of its routes, innermost.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -40,8 +42,9 @@ use axum::Router;
 use systemprompt_extension::admitted::AdmittedRouteSet;
 use systemprompt_extension::reserved::Reservations;
 use systemprompt_extension::router::{
-    BasePath, BaseRef, BodyLimit, BuildFeature, DynProxyBackendResolver, RouteCondition, RouteDef,
-    RouteSet, RouteSpec, full_path,
+    BasePath, BaseRef, BodyLimit, BuildFeature, DynGatewayOperations, DynProxyBackendResolver,
+    DynSubjectCharge, GatewayVerification, RouteCondition, RouteDef, RouteSet, RouteSpec,
+    SubjectChargeHandle, SubjectRate, full_path,
 };
 use systemprompt_extension::{Admitted, RouteGroup, RouteProtection, StandingTag};
 use systemprompt_runtime::Kernel;
@@ -121,7 +124,11 @@ pub fn mount_admitted(
             continue;
         }
         let resolved = kernel.route_scoped(&set.owner, set.standing, &set.handles);
-        let routers = set.set.materialize(&resolved)?;
+        let routers = with_subject_charge(
+            set.set.materialize(&resolved)?,
+            set.set.subject_rate(),
+            layers,
+        );
         let wraps = set.set.materialize_wraps(&resolved)?;
         let group = decorate(
             set,
@@ -142,6 +149,25 @@ pub fn mount_admitted(
         tree = place(tree, base.path(), router);
     }
     Ok(tree)
+}
+
+fn with_subject_charge(
+    routers: Vec<Router>,
+    rate: Option<SubjectRate>,
+    layers: &MountLayers,
+) -> Vec<Router> {
+    let Some(rate) = rate else {
+        return routers;
+    };
+    let charge = layers
+        .limits
+        .subject_throttle(rate.budget().per_second(layers.limits.config()))
+        .map(|throttle| -> DynSubjectCharge { throttle });
+    let handle = SubjectChargeHandle::new(charge);
+    routers
+        .into_iter()
+        .map(|router| router.layer(axum::Extension(handle.clone())))
+        .collect()
 }
 
 fn unmet_condition(
@@ -165,6 +191,9 @@ fn unmet_condition(
             RouteCondition::Provided(value) => !reservations
                 .provided_row(*value)
                 .is_some_and(|row| kernel.state().confers_row(row.row)),
+            RouteCondition::GatewayOperations => {
+                kernel.state().find::<DynGatewayOperations>().is_none()
+            },
         })
 }
 
@@ -186,12 +215,13 @@ fn check_route_body_limit(
     }
 }
 
-/// One admitted gateway route, materialised and ready to be placed under the
-/// gateway's verifier.
+/// One admitted gateway route, materialised, and who verifies its gateway
+/// credential: the gateway's verifier, or its own handler.
 #[derive(Debug)]
 pub struct MountedGatewayRoute {
     pub router: Router,
     pub protection: RouteProtection,
+    pub verification: GatewayVerification,
 }
 
 pub fn gateway_routes(
@@ -227,6 +257,7 @@ pub fn gateway_routes(
             mounted.push(MountedGatewayRoute {
                 router,
                 protection: protection_of(&def.spec),
+                verification: route.decl.verification(),
             });
         }
     }

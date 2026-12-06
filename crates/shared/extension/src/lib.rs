@@ -103,6 +103,7 @@ pub mod profile_usage;
 pub mod projection;
 pub mod protection;
 pub mod purge;
+mod rate_scope;
 pub mod reassignment;
 pub mod reseal;
 pub mod reserved;
@@ -180,9 +181,10 @@ pub use notifications::{DynNotificationSink, NotificationSink};
 pub use projection::{AdmittedProjections, DrainTarget, ProjectionDrain};
 pub use protection::{
     ContextKind, ProtectionLayer, RateBudget, RateLimit, RouteGroup, RouteProtection,
-    SharedRateScope, SiteAuthConfig,
+    SiteAuthConfig,
 };
 pub use purge::{OrphanSweep, PurgeDeclaration, PurgeFilter, PurgePredicate, UserPurgeTable};
+pub use rate_scope::SharedRateScope;
 pub use reassignment::{OwnerReassignment, ReassignAction};
 pub use reseal::{
     AdmittedReseals, DynSealedFiles, OwnedReseal, ResealAdmissionError, ResealClaim, ResealColumn,
