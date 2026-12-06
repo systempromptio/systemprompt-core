@@ -8,7 +8,8 @@
 //! and a handler-verified declaration or a gateway shared rate scope is refused
 //! outside a core member's own-prefixes claim, standing deciding between the
 //! same holder's two declarations. A handler-verified declaration with any
-//! route not verified by its handler is refused.
+//! route not verified by its handler is refused, and an install's is refused
+//! before its defs are walked.
 
 use systemprompt_api::services::middleware::{MountError, recheck};
 use systemprompt_extension::admitted::AdmittedGatewayRoute;
@@ -344,5 +345,25 @@ fn a_handler_verified_declaration_with_a_route_not_verified_by_its_handler_is_re
         !is_selection(&control),
         "negative control: every route verified by its handler passes the selection check: \
          {control:?}"
+    );
+}
+
+#[test]
+fn an_install_handler_verified_declaration_at_the_own_prefixes_claim_is_refused_before_its_defs() {
+    let outcome = recheck(&forged(
+        vec![],
+        vec![own_core_route(
+            "probe-install",
+            &[("/probe-outside", GATEWAY_CREDENTIAL)],
+            true,
+        )],
+    ));
+    assert!(
+        matches!(
+            &outcome,
+            Err(MountError::GatewayRouteSelection { owner }) if owner.as_str() == "probe-install"
+        ),
+        "a def outside every prefix would be refused OutsideClaim by the def walk; the selection \
+         refusal comes first: {outcome:?}"
     );
 }
