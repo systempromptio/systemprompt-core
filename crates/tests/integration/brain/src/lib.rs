@@ -120,6 +120,8 @@ mod routes_govern;
 #[cfg(test)]
 mod routes_inactive;
 #[cfg(test)]
+mod routes_recall_block;
+#[cfg(test)]
 mod routes_views;
 #[cfg(test)]
 mod seams_discovery;

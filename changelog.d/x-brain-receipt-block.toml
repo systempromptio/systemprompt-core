@@ -1,0 +1,24 @@
+[root]
+section = "Changed"
+area = "Brain"
+text = "`GET /api/v1/brain/recalls/{id}` adds `ai_request_id` (the gateway request the recall served) and `rendered_block` (the text the model was sent). The block is returned only when the caller may see every fact it carries now and each is still confirmed, proposed or stale; a fact since retired, superseded, disputed, erased, moved or hidden withholds the whole block, which is then absent."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Added"
+text = "`brain::views::RecallDetail::rendered_block` and `RecallDetail::ai_request_id`, both optional and omitted when empty."
+
+[[crate]]
+name = "systemprompt-brain"
+section = "Changed"
+text = "`BrainService::recall` returns the receipt's request id and, when every injected fact is visible to the caller now, its rendered block; `RecallReceiptRow` carries both."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Breaking"
+text = "`brain::views::RecallDetail` has two new public fields, `rendered_block` and `ai_request_id`. Migrate a struct literal by adding both as `None`."
+
+[[crate]]
+name = "systemprompt-brain"
+section = "Breaking"
+text = "`repository::RecallReceiptRow` has two new public fields, `rendered_block` and `ai_request_id`. Migrate a struct literal by adding both as `None`."

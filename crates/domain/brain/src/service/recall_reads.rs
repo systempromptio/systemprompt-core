@@ -2,7 +2,11 @@
 //! admin lists every principal's. One receipt is readable by its principal
 //! and by an admin, and to anyone else it does not exist. An injected
 //! fact's kind and statement are given only when the reader may see the
-//! fact now; the rendered block is never returned.
+//! fact now, and the rendered block (the text the model was sent) only
+//! when the reader may see every fact it carries now and each is still in
+//! a status recall injects (confirmed, proposed or stale): a block is one
+//! string, so one fact since retired, superseded, disputed, erased, moved
+//! or hidden withholds all of it.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -13,7 +17,7 @@ use systemprompt_identifiers::{BrainFactId, BrainRecallId};
 use systemprompt_models::brain::views::{
     RecallDetail, RecallFactOutcome, RecallPage, RecalledFact, WithheldCount,
 };
-use systemprompt_models::brain::{CITED_IN_RESPONSE, USER_CORRECTED_FACT};
+use systemprompt_models::brain::{CITED_IN_RESPONSE, FactStatus, USER_CORRECTED_FACT};
 
 use super::{BrainCaller, BrainService};
 use crate::error::{BrainError, BrainResult};
@@ -34,6 +38,13 @@ fn outcome_of(signals: &[(BrainFactId, String)], id: &BrainFactId) -> RecallFact
     } else {
         RecallFactOutcome::None
     }
+}
+
+const fn recallable(status: FactStatus) -> bool {
+    matches!(
+        status,
+        FactStatus::Confirmed | FactStatus::Proposed | FactStatus::Stale
+    )
 }
 
 impl BrainService {
@@ -117,7 +128,14 @@ impl BrainService {
                 count: *count,
             })
             .collect();
+        let whole = row.injected.iter().all(|fact| {
+            visible
+                .get(&fact.id)
+                .is_some_and(|seen| recallable(seen.status))
+        });
         Ok(Some(RecallDetail {
+            rendered_block: row.rendered_block.filter(|_| whole),
+            ai_request_id: row.ai_request_id,
             reranker: row
                 .reranked
                 .as_ref()
