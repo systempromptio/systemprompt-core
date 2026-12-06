@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE document_text_index t\n                SET body = to_tsvector($1::text::regconfig, t.plain_text),\n                    text_config = $1::text,\n                    updated_at = now()\n              WHERE t.document_id IN (\n                  SELECT s.document_id FROM document_text_index s\n                  WHERE s.text_config <> $1::text\n                  ORDER BY s.document_id\n                  LIMIT $2\n                  FOR UPDATE SKIP LOCKED)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "e55aa86b1525ab6d72e0121201c9eb3a135348ef6d0c73f4e06cf6b8627ffe9e"
+}

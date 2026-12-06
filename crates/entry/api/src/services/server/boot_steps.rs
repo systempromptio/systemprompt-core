@@ -1,5 +1,6 @@
 //! One-shot boot steps the run loop takes before it serves: registering the
-//! document folders as access-control entities and recovering gateway
+//! document folders as access-control entities, checking that the document
+//! search's text-search configuration is installed, and recovering gateway
 //! accounting receipts left unsettled by a previous process.
 //!
 //! Each step is the owning member's work, reached through the contract it
@@ -36,6 +37,10 @@ pub(super) async fn reconcile_document_folders(ctx: &AppContext) -> Result<()> {
         .await
         .context("document folder entities")?;
     tracing::debug!(registered, "document folder entities reconciled");
+    documents
+        .verify_search_config(&ctx.kernel().resolved())
+        .await
+        .context("files.documents.search.textConfig")?;
     Ok(())
 }
 

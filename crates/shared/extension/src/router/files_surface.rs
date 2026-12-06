@@ -40,6 +40,8 @@ pub enum FilesSurfaceError {
     Reconcile(#[source] BoxedSource),
     #[error("the documents discovery block does not serialise")]
     Discovery(#[source] serde_json::Error),
+    #[error("the document search configuration cannot be used")]
+    SearchConfig(#[source] BoxedSource),
 }
 
 /// A per-subject limiter a handler charges with a key it derives from a
@@ -92,8 +94,11 @@ impl SubjectChargeHandle {
     }
 }
 
-/// The `documents` member's kernel-facing work: the folder-entity boot step
-/// and the discovery block.
+/// The `documents` member's kernel-facing work: the boot steps and the
+/// discovery block.
+///
+/// The boot steps register the folder entities and check the search's
+/// text-search configuration.
 ///
 /// Held as `Arc<dyn DocumentsKernel>` in the kernel state, hence
 /// `#[async_trait]`.
@@ -103,6 +108,8 @@ pub trait DocumentsKernel: Send + Sync + std::fmt::Debug {
         &self,
         kernel: &Resolved<'_>,
     ) -> Result<u64, FilesSurfaceError>;
+
+    async fn verify_search_config(&self, kernel: &Resolved<'_>) -> Result<(), FilesSurfaceError>;
 
     // JSON: the block is merged verbatim into the discovery document, whose
     // wire shape the documents member owns.

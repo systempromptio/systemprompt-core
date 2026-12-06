@@ -24,6 +24,7 @@ document_collab_update_sweep	files	systemprompt-files	crates/domain/files/src/do
 document_media_backfill	files	systemprompt-files	crates/domain/files/src/documents/jobs/media_backfill.rs:75
 document_node_ids_backfill	files	systemprompt-files	crates/domain/files/src/documents/jobs/node_ids_backfill.rs:138
 document_presence_sweep	files	systemprompt-files	crates/domain/files/src/documents/jobs/presence_sweep.rs:92
+document_text_reconfigure	files	systemprompt-files	crates/domain/files/src/documents/jobs/text_reconfigure.rs:62
 document_trash_purge	files	systemprompt-files	crates/domain/files/src/documents/jobs/trash_purge.rs:82
 document_upload_expiry	files	systemprompt-files	crates/domain/files/src/uploads/jobs/expiry.rs:101
 file_ingestion	files	systemprompt-files	crates/domain/files/src/jobs/file_ingestion.rs:264

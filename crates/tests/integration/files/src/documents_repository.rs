@@ -8,7 +8,7 @@ use systemprompt_files::documents::models::{
 };
 use systemprompt_files::documents::repository::{
     CheckpointClaim, CheckpointLease, DocumentRepositories, DocumentRepository, FolderMoveOutcome,
-    FolderRelocation, HeadMove, SearchPage,
+    FolderRelocation, HeadMove, SearchPage, SearchQuery,
 };
 use systemprompt_identifiers::{
     ContentHash, DocumentFolderId, DocumentId, DocumentRevisionId, DriveDeviceId, UserId,
@@ -681,14 +681,17 @@ async fn text_search_respects_visibility() {
     let word = format!("zeta{}", Uuid::new_v4().simple());
     repos
         .text_index
-        .upsert(&doc, &rev, &format!("quarterly {word} forecast"))
+        .upsert(&doc, &rev, &format!("quarterly {word} forecast"), "simple")
         .await
         .expect("index");
 
     let hits = repos
         .text_index
         .search(
-            &word,
+            SearchQuery {
+                text: &word,
+                text_config: "simple",
+            },
             &SubjectPairs::default(),
             &owner,
             SearchPage {
@@ -706,7 +709,10 @@ async fn text_search_respects_visibility() {
     let hidden = repos
         .text_index
         .search(
-            &word,
+            SearchQuery {
+                text: &word,
+                text_config: "simple",
+            },
             &SubjectPairs::default(),
             &stranger,
             SearchPage {

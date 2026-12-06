@@ -3,6 +3,7 @@ CREATE TABLE IF NOT EXISTS document_text_index (
     revision_id UUID NOT NULL REFERENCES document_revisions(id) ON DELETE CASCADE,
     plain_text TEXT NOT NULL,
     body TSVECTOR NOT NULL,
+    text_config TEXT NOT NULL DEFAULT 'simple',
     updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 

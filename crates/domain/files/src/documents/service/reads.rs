@@ -23,7 +23,7 @@ use super::support::blocking;
 use super::{DocumentService, HistoryPage, SearchResult, StreamRequest};
 use crate::documents::error::DocumentsError;
 use crate::documents::models::{Document, DocumentRevision};
-use crate::documents::repository::SearchPage;
+use crate::documents::repository::{SearchPage, SearchQuery};
 
 const SEARCH_PAGES: usize = 8;
 
@@ -233,8 +233,17 @@ impl DocumentService {
             let hits = self
                 .repos
                 .text_index
-                .search(query, &pairs, &who.id, page)
-                .await?;
+                .search(
+                    SearchQuery {
+                        text: query,
+                        text_config: &self.config.search.text_config,
+                    },
+                    &pairs,
+                    &who.id,
+                    page,
+                )
+                .await
+                .map_err(DocumentsError::from_search)?;
             let fetched = hits.len();
             let (documents, hits): (Vec<_>, Vec<_>) = hits.into_iter().unzip();
             let visible = self.hook_visible(who, documents, trace).await;

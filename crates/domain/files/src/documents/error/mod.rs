@@ -43,6 +43,7 @@ mod labels;
 mod messages;
 
 pub use causes::{AuthzFailure, EventFailure};
+pub use conversions::SEARCH_TOO_BROAD;
 
 #[derive(Debug, thiserror::Error)]
 pub enum DocumentsError {

@@ -1,0 +1,29 @@
+[root]
+section = "Changed"
+area = "Documents"
+text = "Document search parses the query as a web search (quoted phrases, `-` exclusions, `or`). When no document the caller can see carries every term, it answers with the documents carrying any positive term, ranked by cover density. The query is cut to 256 characters and 32 terms; visibility is applied to every match before at most 2,000 visible matches are ranked, so documents the caller cannot see decide nothing, and the form is the same for every page of one query. A search that runs longer than its 2-second statement timeout is refused as `invalid_params` (HTTP 400), saying it is too broad. `files.documents.search.textConfig` (default `simple`) names the text-search configuration, and boot fails when the database does not have it; each index row records the configuration it was built with, search reads only matching rows, and the `document_text_reconfigure` job rebuilds the others. Migration 051 adds `document_text_index.text_config`."
+
+[[crate]]
+name = "systemprompt-files"
+section = "Breaking"
+text = "`DocumentTextIndexRepository::search` takes a `SearchQuery { text, text_config }` in place of the query `&str`, and `::upsert` takes a fourth `text_config: &str` argument. Migrate by passing `DocumentsConfig::search.text_config` (`\"simple\"` keeps the previous behaviour)."
+
+[[crate]]
+name = "systemprompt-files"
+section = "Added"
+text = "`DocumentSearchConfig` (`files.documents.search.textConfig`, default `simple`, validated as an identifier), `DocumentService::verify_search_config` and `SearchConfigError`, `DocumentTextIndexRepository::{reconfigure_batch, text_config_exists}`, `SEARCH_CANDIDATES` (2000), `SEARCH_QUERY_MAX_CHARS` (256) and `SEARCH_TIMEOUT_MS` (2000), `DocumentsError::from_search` and `SEARCH_TOO_BROAD`, `DocumentTextReconfigureJob` (`document_text_reconfigure`) and migration `051_document_text_index_config`."
+
+[[crate]]
+name = "systemprompt-extension"
+section = "Breaking"
+text = "`router::DocumentsKernel` has a required `verify_search_config` method, and `FilesSurfaceError` a `SearchConfig` variant. Migrate an implementation by checking its search configuration there, or returning `Ok(())` when it has none."
+
+[[crate]]
+name = "systemprompt-documents"
+section = "Added"
+text = "`DocumentsKernelService::verify_search_config` runs the files member's text-search configuration check."
+
+[[crate]]
+name = "systemprompt-api"
+section = "Changed"
+text = "The run loop checks the document search's text-search configuration after reconciling the folder entities and fails the boot when the database does not have it."

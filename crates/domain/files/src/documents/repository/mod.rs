@@ -70,6 +70,8 @@ mod revision_landing;
 mod revisions;
 mod rows;
 mod text_index;
+mod text_index_config;
+mod text_query;
 mod trash;
 mod write_acks;
 
@@ -115,7 +117,10 @@ pub use proposals::DocumentProposalRepository;
 pub use public_links::DocumentPublicLinkRepository;
 pub use reemit_scan::HeadScan;
 pub use revisions::DocumentRevisionRepository;
-pub use text_index::{DocumentTextIndexRepository, SearchPage};
+pub use text_index::{
+    DocumentTextIndexRepository, SEARCH_CANDIDATES, SEARCH_QUERY_MAX_CHARS, SEARCH_TIMEOUT_MS,
+    SearchPage, SearchQuery,
+};
 pub use write_acks::DocumentWriteAckRepository;
 
 #[derive(Debug, Clone)]

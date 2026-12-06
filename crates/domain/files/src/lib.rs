@@ -50,11 +50,11 @@ pub use error::{FilesError, FilesResult};
 pub use extension::FilesExtension;
 
 pub use config::{
-    AllowedFileTypes, CollabConfig, CollabOwnerConfig, DocumentLimits, DocumentsConfig,
-    ExternalChannel, ExternalSharingConfig, FilePersistenceMode, FileUploadConfig, FilesConfig,
-    FilesConfigValidator, FilesConfigYaml, IssuesConfig, MAX_DOCUMENT_UPLOAD_BYTES,
-    MIN_DOCUMENT_UPLOAD_BYTES, RemoteOrigin, RenderedHtmlConfig, RenderedHtmlError,
-    RenderedHtmlTier, UploadLimits,
+    AllowedFileTypes, CollabConfig, CollabOwnerConfig, DEFAULT_TEXT_SEARCH_CONFIG, DocumentLimits,
+    DocumentSearchConfig, DocumentsConfig, ExternalChannel, ExternalSharingConfig,
+    FilePersistenceMode, FileUploadConfig, FilesConfig, FilesConfigValidator, FilesConfigYaml,
+    IssuesConfig, MAX_DOCUMENT_UPLOAD_BYTES, MIN_DOCUMENT_UPLOAD_BYTES, RemoteOrigin,
+    RenderedHtmlConfig, RenderedHtmlError, RenderedHtmlTier, UploadLimits,
 };
 pub use jobs::FileIngestionJob;
 pub use models::{

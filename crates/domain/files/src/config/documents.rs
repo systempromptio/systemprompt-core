@@ -8,7 +8,8 @@
 //! (`collab`: snapshot cadence and the owner lease), and what the rendered
 //! view of an HTML document may do (`renderedHtml`, see `rendered_html`), and
 //! whether a document may be shared outside the instance
-//! (`externalSharing`, off by default, see `external_sharing`).
+//! (`externalSharing`, off by default, see `external_sharing`), and the
+//! text-search configuration of the search index (`search`, see `search`).
 //!
 //! Turning `accessRequests` on tells a signed-in caller that a document they
 //! cannot open exists (the refusal carries `can_request: true`); with it off
@@ -22,6 +23,7 @@ use serde::{Deserialize, Serialize};
 use super::document_limits::DocumentLimits;
 use super::external_sharing::ExternalSharingConfig;
 use super::rendered_html::RenderedHtmlConfig;
+use super::search::DocumentSearchConfig;
 use super::upload_limits::UploadLimits;
 
 pub const MIN_DOCUMENT_UPLOAD_BYTES: u64 = 1024 * 1024;
@@ -62,6 +64,8 @@ pub struct DocumentsConfig {
     pub rendered_html: RenderedHtmlConfig,
     #[serde(default)]
     pub external_sharing: ExternalSharingConfig,
+    #[serde(default)]
+    pub search: DocumentSearchConfig,
 }
 
 /// When a live session snapshots.
@@ -158,6 +162,7 @@ impl Default for DocumentsConfig {
             collab: CollabConfig::default(),
             rendered_html: RenderedHtmlConfig::default(),
             external_sharing: ExternalSharingConfig::default(),
+            search: DocumentSearchConfig::default(),
         }
     }
 }

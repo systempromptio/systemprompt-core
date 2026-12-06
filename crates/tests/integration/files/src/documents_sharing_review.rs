@@ -381,7 +381,12 @@ async fn an_index_write_for_a_revision_that_is_no_longer_the_head_is_ignored() {
 
     h.repos
         .text_index
-        .upsert(&document, &DocumentRevisionId::generate(), "stalewordxyz")
+        .upsert(
+            &document,
+            &DocumentRevisionId::generate(),
+            "stalewordxyz",
+            "simple",
+        )
         .await
         .expect("upsert");
 
