@@ -160,9 +160,10 @@ pub fn gateway_resolved_kernel() -> Kernel {
     )
 }
 
-// The two sealed seeds the gateway member's engines provide reads on every
-// host: the connector token cache and the provider-key lookup over the test
-// bootstrap's secrets.
+// The sealed seeds the gateway member reads on every host: the connector token
+// cache and the provider-key lookup over the test bootstrap's secrets its
+// engines provide reads, and the logging runtime its access log reads when the
+// server's gateway mount is built over this kernel.
 pub fn gateway_kernel_seed() -> Dependencies {
     let secrets: std::sync::Arc<dyn systemprompt_traits::SecretLookup> =
         std::sync::Arc::<systemprompt_config::SecretsService>::clone(
@@ -173,6 +174,7 @@ pub fn gateway_kernel_seed() -> Dependencies {
             systemprompt_security::credential::TokenCache,
         >::default())
         .with_sealed(secrets)
+        .with_sealed(crate::user::fixture_logging_runtime())
 }
 
 pub fn empty_resolved_kernel() -> Kernel {
