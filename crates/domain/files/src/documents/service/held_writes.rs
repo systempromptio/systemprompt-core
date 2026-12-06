@@ -13,8 +13,11 @@
 //! the auditing path (`authorize`), so the hook records a denial it makes
 //! exactly as the write's own check did. An agent refusal (a hard rule, a
 //! cap or a refused move) comes before the hook on either path and is
-//! answered from the probe alone: the check records nothing for it, and the
-//! write that runs records a hard-rule refusal as a deny decision.
+//! answered from the probe alone: the check records nothing for it.
+//! [`DocumentService::admit_drive_write`] is the same decision for the real
+//! write, refused before it runs: an agent refusal is decided once more on
+//! the auditing path, so it records the one hard-rule deny decision the write
+//! would, and the probe's refusal is returned.
 //!
 //! `authorized_document` and `authorize_create` are `decide_document` and
 //! `decide_create` under `Decision::Audited`, and a move's own check is
@@ -48,10 +51,29 @@ impl DocumentService {
         write: &DriveWrite,
         trace: &TraceId,
     ) -> Result<(), DocumentsError> {
+        self.judge_drive_write(who, write, trace, false).await
+    }
+
+    pub async fn admit_drive_write(
+        &self,
+        who: &AuthenticatedUser,
+        write: &DriveWrite,
+        trace: &TraceId,
+    ) -> Result<(), DocumentsError> {
+        self.judge_drive_write(who, write, trace, true).await
+    }
+
+    async fn judge_drive_write(
+        &self,
+        who: &AuthenticatedUser,
+        write: &DriveWrite,
+        trace: &TraceId,
+        record_agent: bool,
+    ) -> Result<(), DocumentsError> {
         let Err(refused) = self.decide_write(who, write, trace, Decision::Probe).await else {
             return Ok(());
         };
-        if matches!(refused, DocumentsError::Agent(_)) {
+        if !record_agent && matches!(refused, DocumentsError::Agent(_)) {
             return Err(refused);
         }
         self.decide_write(who, write, trace, Decision::Audited)
