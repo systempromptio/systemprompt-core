@@ -141,6 +141,9 @@ async fn a_project_fact_under_an_everyone_topic_stays_with_the_projects_members(
             .await
             .contains(&fact.id)
     );
+    for project in [None, Some(PROJECT)] {
+        assert!(!recalled(&h, &stranger, project).await.contains(&fact.id));
+    }
     h.service
         .dispute(&inside, &fact.id, "wrong price")
         .await
@@ -171,9 +174,6 @@ async fn a_project_fact_under_an_everyone_topic_stays_with_the_projects_members(
             inside_totals,
             "the overview counts no project fact for a non-member"
         );
-    }
-    for project in [None, Some(PROJECT)] {
-        assert!(!recalled(&h, &stranger, project).await.contains(&fact.id));
     }
     assert_eq!(mcp_search(&h, &stranger, None).await, 0);
     assert_eq!(mcp_search(&h, &stranger, Some(PROJECT)).await, 0);
