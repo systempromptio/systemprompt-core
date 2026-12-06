@@ -8,7 +8,8 @@ use systemprompt_extension::{
     SchemaDefinition, UserPurgeTable,
 };
 use systemprompt_identifiers::ExtensionId;
-use systemprompt_test_fixtures::{fixture_admitted_without, schema_admitted};
+use systemprompt_test_fixtures::app_context::fixture_routeless_core_members;
+use systemprompt_test_fixtures::{fixture_admitted_of, fixture_admitted_without, schema_admitted};
 
 const OWNED: &[(&str, &[&str])] = &[
     ("events", &["event_outbox"]),
@@ -122,18 +123,58 @@ fn a_composition_without_an_owning_member_admits_its_purge_plan() {
         !full_plan().entries().is_empty(),
         "control: the full plan admits"
     );
-    for (owner, tables) in OWNED.iter().filter(|(owner, _)| *owner != "users") {
+    for (owner, tables) in OWNED
+        .iter()
+        .filter(|(owner, _)| !["users", "oauth"].contains(owner))
+    {
         let admitted = fixture_admitted_without(&[ExtensionId::new(*owner)]);
-        let plan = AdmittedPurge::of(admitted.built())
-            .unwrap_or_else(|e| panic!("without {owner} the purge plan admits: {e}"));
-        assert!(!plan.contains(&ExtensionId::new(*owner)));
+        assert_plan_omits(&admitted, owner, tables);
+    }
+}
+
+#[test]
+fn a_composition_without_oauth_and_its_routed_members_admits_its_purge_plan() {
+    let members: Vec<_> = fixture_routeless_core_members()
+        .into_iter()
+        .filter(|ext| ext.metadata().id != "oauth")
+        .collect();
+    let present: Vec<&str> = members.iter().map(|ext| ext.metadata().id).collect();
+    let admitted = fixture_admitted_of(members);
+    let plan = assert_plan_omits(&admitted, "oauth", &["oauth_jti_revocations"]);
+    let kept: Vec<_> = OWNED
+        .iter()
+        .filter(|(owner, _)| present.contains(owner))
+        .collect();
+    assert!(
+        !kept.is_empty(),
+        "control: owners remain in the reduced list"
+    );
+    for (owner, tables) in kept {
         for table in *tables {
-            assert!(
-                owner_of(&plan, table).is_empty(),
-                "without {owner}, {table} is not in the admitted plan"
+            assert_eq!(
+                owner_of(&plan, table),
+                vec![(*owner).to_owned()],
+                "without oauth, {table} is still purged by {owner}"
             );
         }
     }
+}
+
+fn assert_plan_omits(
+    admitted: &systemprompt_extension::Admitted,
+    owner: &str,
+    tables: &[&str],
+) -> AdmittedPurge {
+    let plan = AdmittedPurge::of(admitted.built())
+        .unwrap_or_else(|e| panic!("without {owner} the purge plan admits: {e}"));
+    assert!(!plan.contains(&ExtensionId::new(owner)));
+    for table in tables {
+        assert!(
+            owner_of(&plan, table).is_empty(),
+            "without {owner}, {table} is not in the admitted plan"
+        );
+    }
+    plan
 }
 
 fn schemas(tables: &[&str]) -> Vec<SchemaDefinition> {

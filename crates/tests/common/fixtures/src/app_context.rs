@@ -242,7 +242,10 @@ fn admitted_of(members: Vec<Box<dyn Extension>>) -> Admitted {
             .iter()
             .flat_map(|r| r.set.defs().iter().map(|d| (r.set.base(), d))),
     ) {
-        panic!("fixture composition: routes overlap at {} {}", o.method, o.path);
+        panic!(
+            "fixture composition: routes overlap at {} {}",
+            o.method, o.path
+        );
     }
     if let Some(o) = first_overlap(gateway_routes.iter().flat_map(|g| {
         g.decl
@@ -312,6 +315,18 @@ pub fn fixture_core_members() -> Vec<Box<dyn Extension>> {
     ));
     members.push(Box::new(systemprompt_cloud_entry::CloudCliExtension));
     members
+}
+
+pub fn fixture_routeless_core_members() -> Vec<Box<dyn Extension>> {
+    fixture_core_members()
+        .into_iter()
+        .filter(|ext| {
+            let member =
+                systemprompt_test_migrate::admitted_member(ext.as_ref(), StandingTag::Core)
+                    .unwrap_or_else(|e| panic!("{} contributes: {e}", ext.metadata().id));
+            member.sink.routes().is_empty() && member.sink.gateway_routes().is_empty()
+        })
+        .collect()
 }
 
 pub fn fixture_admitted() -> Arc<Admitted> {
