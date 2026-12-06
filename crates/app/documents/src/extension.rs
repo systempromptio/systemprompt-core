@@ -31,7 +31,11 @@
 //! internal link route set at `/api/v1/internal/links`
 //! ([`internal_links_routes`](crate::http::internal_links::internal_links_routes)):
 //! handler-verified by the MCP hop token, charged per verified subject on the
-//! content subject rate, mounted while `files.documents.enabled` is on.
+//! content subject rate, mounted while `files.documents.enabled` is on; it
+//! provides, open, the
+//! [`DocumentsHttpSettings`](crate::http::DocumentsHttpSettings) that route
+//! reads (the external URL, copied from the configuration), so the route
+//! state holds no configuration.
 //!
 //! It also provides, sealed, the user lookup a hosted MCP server's document
 //! tools read (`Arc<DocumentsMcpUsers>`), so the child host builds no user
@@ -153,6 +157,12 @@ impl Extension for DocumentsExtension {
         c.provide_sealed(
             |_r: &Resolved<'_>| -> Result<systemprompt_extension::router::DynDocumentsKernel, ProvideError> {
                 Ok(Arc::new(crate::http::kernel::DocumentsKernelService))
+            },
+        )
+        .provide(
+            |r: &Resolved<'_>| -> Result<crate::http::DocumentsHttpSettings, ProvideError> {
+                let config = r.get::<Arc<systemprompt_manifest::Config>>()?;
+                Ok(crate::http::DocumentsHttpSettings::of(&config))
             },
         )
         .routes(crate::http::internal_links::internal_links_routes());

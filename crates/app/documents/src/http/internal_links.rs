@@ -45,9 +45,9 @@ use systemprompt_extension::{
 use systemprompt_files::documents::{DocumentService, DocumentsHandlesSlot};
 use systemprompt_identifiers::headers;
 use systemprompt_loader::ServicesState;
-use systemprompt_manifest::Config;
 use systemprompt_models::api::{ApiError, ErrorCode};
 
+use crate::http::DocumentsHttpSettings;
 use crate::links::{LinkMintError, LinkMinter, LinkRequest, mint_verified, verify_link_hop};
 use crate::tokens::DocumentLinkTokens;
 
@@ -61,8 +61,8 @@ const LINKS: RouteSpec = RouteSpec::new(
 );
 
 /// Router-scoped state of the internal link route: the minter over the bound
-/// document store, the link token authority and the reloadable services
-/// state.
+/// document store, the link token authority, the reloadable services state
+/// and the external URL of the member's [`DocumentsHttpSettings`].
 #[derive(Debug, Clone)]
 pub struct InternalLinksState {
     minter: Arc<LinkMinter>,
@@ -76,14 +76,16 @@ impl FromState for InternalLinksState {
             .service
             .clone()
             .ok_or_else(MissingDependency::of::<Arc<DocumentService>>)?;
-        let config = r.get::<Arc<Config>>()?;
         Ok(Self {
             minter: Arc::new(LinkMinter {
                 tokens: r.get::<Arc<DocumentLinkTokens>>()?,
                 documents,
                 uploads: Arc::clone(&handles.uploads),
                 services: r.get::<ServicesState>()?,
-                api_external_url: config.api_external_url.clone(),
+                api_external_url: r
+                    .get::<DocumentsHttpSettings>()?
+                    .api_external_url
+                    .to_string(),
             }),
         })
     }

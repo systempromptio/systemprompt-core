@@ -24,6 +24,7 @@ use axum::extract::{Path, Request, State};
 use axum::http::Method;
 use axum::response::Response;
 use serde_json::json;
+use systemprompt_agent::services::registry::AgentCardSite;
 use systemprompt_extension::router::{
     AgentProxyEngine, ApiBase, BasePath, BodyLimit, RouteLimits, RouteSet, RouteSpec,
 };
@@ -31,7 +32,6 @@ use systemprompt_extension::{
     AuthzPolicy, ContextKind, FromState, MissingDependency, RateLimit, Resolved, RouteGroup,
     SharedRateScope,
 };
-use systemprompt_manifest::ConfigView;
 use systemprompt_models::api::SingleResponse;
 use systemprompt_models::modules::ApiPaths;
 
@@ -94,16 +94,17 @@ async fn forward_path(
     state.engine.forward(service_name, path, request).await
 }
 
-/// Router-scoped state of the agents discovery document.
+/// Router-scoped state of the agents discovery document: the open agent-card
+/// site the `agent` member provides, for its external URL.
 #[derive(Debug, Clone)]
 pub struct AgentDiscoveryState {
-    config: Arc<ConfigView>,
+    site: Arc<AgentCardSite>,
 }
 
 impl FromState for AgentDiscoveryState {
     fn from_state(r: &Resolved<'_>) -> Result<Self, MissingDependency> {
         Ok(Self {
-            config: r.get::<Arc<ConfigView>>()?,
+            site: r.get::<Arc<AgentCardSite>>()?,
         })
     }
 }
@@ -119,7 +120,7 @@ pub fn discovery_routes() -> RouteSet {
 async fn discovery(
     State(state): State<AgentDiscoveryState>,
 ) -> Json<SingleResponse<serde_json::Value>> {
-    let base = &state.config.api_external_url;
+    let base = &state.site.api_external_url;
     Json(SingleResponse::new(json!({
         "name": "Agent Services",
         "description": "A2A protocol agent registry and proxy",

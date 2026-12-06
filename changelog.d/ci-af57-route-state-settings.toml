@@ -1,0 +1,14 @@
+[root]
+section = "Fixed"
+area = "Routing"
+text = "The `GET /api/v1/agents` and `GET /api/v1/mcp` discovery documents and the internal link route no longer read the host configuration from their route state, so a composition admitting `agent-http`, `mcp-http` or `documents` mounts again. Each route reads only the external URL: `agent-http` from the open agent-card site, and `mcp-http` and `documents` from settings their own members provide."
+
+[[crate]]
+name = "systemprompt-mcp-entry"
+section = "Added"
+text = "`http::proxy_routes::McpHttpSettings`, the external URL the MCP discovery document links under, provided open by `mcp-http`."
+
+[[crate]]
+name = "systemprompt-documents"
+section = "Added"
+text = "`http::DocumentsHttpSettings`, the external URL the internal link route signs links under, provided open by `documents` with `http`."
