@@ -141,6 +141,8 @@ impl DriveWrite {
         "drive_propose_edit",
     ];
 
+    pub const PERMISSION: &'static str = "drive";
+
     #[must_use]
     pub const fn tool(&self) -> &'static str {
         match self {

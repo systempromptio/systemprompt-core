@@ -5,8 +5,6 @@
 //! cases, one-time times, the sync store and the credential rules.
 
 #[cfg(test)]
-mod chats_tests;
-#[cfg(test)]
 mod clock_dst;
 #[cfg(test)]
 mod clock_plan;
@@ -19,17 +17,11 @@ mod cron;
 #[cfg(test)]
 mod fake_governance;
 #[cfg(test)]
-mod farm_credentials;
-#[cfg(test)]
-mod farm_tests;
-#[cfg(test)]
 mod fixtures;
 #[cfg(test)]
 mod model_roundtrip;
 #[cfg(test)]
 mod once;
-#[cfg(test)]
-mod plans_tests;
 #[cfg(test)]
 mod proposals_answers;
 #[cfg(test)]

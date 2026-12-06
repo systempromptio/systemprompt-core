@@ -11599,7 +11599,6 @@ dependencies = [
  "arc-swap",
  "async-trait",
  "base64 0.23.1",
- "bytes",
  "chrono",
  "futures",
  "hostname",
@@ -11608,7 +11607,6 @@ dependencies = [
  "parking_lot 0.13.0",
  "rand 0.10.3",
  "reqwest",
- "schemars 1.2.3",
  "semver",
  "serde",
  "serde_json",
@@ -11621,14 +11619,11 @@ dependencies = [
  "systemprompt-identifiers",
  "systemprompt-models",
  "systemprompt-provider-contracts",
- "systemprompt-remote",
- "systemprompt-remote-wire",
  "systemprompt-routines",
  "systemprompt-screens",
  "systemprompt-traits",
  "thiserror 2.0.21",
  "tokio",
- "tokio-tungstenite",
  "tokio-util",
  "tracing",
  "url",
@@ -11641,18 +11636,14 @@ version = "0.0.11"
 dependencies = [
  "async-trait",
  "chrono",
- "reqwest",
  "serde",
  "serde_json",
  "sha2 0.11.1",
  "systemprompt-device",
- "systemprompt-drive",
  "systemprompt-engine",
  "systemprompt-harness",
  "systemprompt-identifiers",
  "systemprompt-models",
- "systemprompt-remote",
- "systemprompt-remote-wire",
  "systemprompt-traits",
  "tempfile",
  "tokio",
@@ -12938,31 +12929,22 @@ version = "0.0.11"
 dependencies = [
  "async-trait",
  "axum",
- "bytes",
  "chrono",
  "futures-util",
- "reqwest",
  "serde_json",
  "systemprompt",
- "systemprompt-device",
- "systemprompt-engine",
  "systemprompt-extension",
- "systemprompt-harness",
  "systemprompt-identifiers",
- "systemprompt-mobile",
  "systemprompt-models",
  "systemprompt-relay",
  "systemprompt-relay-entry",
- "systemprompt-remote",
  "systemprompt-remote-wire",
  "systemprompt-security",
  "systemprompt-test-hack",
  "systemprompt-traits",
- "tempfile",
  "tokio",
  "tokio-tungstenite",
  "tower",
- "url",
 ]
 
 [[package]]
@@ -13035,17 +13017,13 @@ dependencies = [
  "chrono-tz",
  "croner 5.0.1",
  "reqwest",
- "schemars 1.2.3",
  "serde",
  "serde_json",
  "systemprompt-device",
  "systemprompt-engine",
- "systemprompt-identifiers",
- "systemprompt-models",
  "thiserror 2.0.21",
  "tokio",
  "tracing",
- "url",
  "uuid",
 ]
 
@@ -13285,7 +13263,6 @@ name = "systemprompt-screens"
 version = "0.88.0"
 dependencies = [
  "chrono",
- "serde",
  "systemprompt-identifiers",
  "systemprompt-models",
  "thiserror 2.0.21",
@@ -13919,7 +13896,6 @@ dependencies = [
  "tokio",
  "tokio-rustls",
  "tokio-stream",
- "tokio-tungstenite",
  "tokio-util",
  "toml_datetime 1.1.3+spec-1.1.0",
  "toml_edit 0.25.19+spec-1.1.0",
@@ -13929,7 +13905,6 @@ dependencies = [
  "tracing",
  "tracing-core",
  "tracing-subscriber",
- "tungstenite",
  "url",
  "winnow 1.0.5",
  "xxhash-rust",
@@ -13991,25 +13966,6 @@ dependencies = [
  "systemprompt-traits",
  "tokio",
  "uuid",
-]
-
-[[package]]
-name = "systemprompt-theme"
-version = "0.88.0"
-dependencies = [
- "schemars 1.2.3",
- "serde",
- "serde_json",
- "sha2 0.11.1",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "systemprompt-theme-tests"
-version = "0.0.11"
-dependencies = [
- "serde_json",
- "systemprompt-theme",
 ]
 
 [[package]]
@@ -14529,11 +14485,7 @@ checksum = "8f72a05e828585856dacd553fba484c242c46e391fb0e58917c942ee9202915c"
 dependencies = [
  "futures-util",
  "log",
- "rustls",
- "rustls-native-certs",
- "rustls-pki-types",
  "tokio",
- "tokio-rustls",
  "tungstenite",
 ]
 
@@ -14891,8 +14843,6 @@ dependencies = [
  "httparse",
  "log",
  "rand 0.9.5",
- "rustls",
- "rustls-pki-types",
  "sha1 0.10.7",
  "thiserror 2.0.21",
 ]

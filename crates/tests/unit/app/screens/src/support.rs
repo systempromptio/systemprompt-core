@@ -1,10 +1,6 @@
 //! Ids and results shared by the screen model tests.
 
-use systemprompt_identifiers::engine::{IdClock, SessionId};
-
-pub fn id(n: u32) -> SessionId {
-    SessionId::parse(&format!("ses_000000000000100000000{n:05}")).unwrap()
-}
+use systemprompt_identifiers::engine::IdClock;
 
 pub type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
 

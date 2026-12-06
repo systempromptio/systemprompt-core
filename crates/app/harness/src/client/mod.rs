@@ -13,9 +13,8 @@
 //! `client-preferences`, `client-brain`, `client-governance`). Sign-in, the
 //! signed-in session, home, the agent registry ([`agents`]) and the shared
 //! [`core`] are present with `client` alone, so a build that names one slice
-//! links no other. The screen models
-//! in [`screen`] that read no engine type are present with `client` too;
-//! those built from the engine store's state need `composition`. The
+//! links no other. The brain and governance screen models
+//! in [`screen`] are present with `client` too. The
 //! instance ledger ([`instances`]) sits behind `client-instances`.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.

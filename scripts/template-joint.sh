@@ -7,6 +7,7 @@
 #
 #   patch    scripts/core-patch.sh on <core>   (fails when core lacks a crate
 #            a template lockfile names)
+#   duplicates scripts/check-core-duplicates.sh over the template and this core
 #   build    cargo build --no-default-features --features flavour-full
 #   ui       cargo check -p systemprompt-ui-desktop (extensions/ui)
 #   mobile   cargo check (extensions/mobile/core)
@@ -66,6 +67,7 @@ echo "template-joint: template $ref at $sha, core $core"
 
 cd "$template"
 step patch bash scripts/core-patch.sh on "$core"
+step duplicates bash "$core/scripts/check-core-duplicates.sh" "$template" "$core"
 step build cargo build --no-default-features --features flavour-full
 step ui cargo check --manifest-path extensions/ui/Cargo.toml -p systemprompt-ui-desktop
 step mobile cargo check --manifest-path extensions/mobile/core/Cargo.toml

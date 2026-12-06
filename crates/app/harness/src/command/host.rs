@@ -89,8 +89,7 @@ impl DataRoot {
 /// `host` is the host id the composition presents to an instance; `info` is
 /// the brand's product, display name and version; `layout` names the
 /// per-project configuration directory and settings file; `seeds` holds the
-/// values the registered members require of the composition (a
-/// `RoutinesConfig` when the routines member is registered); `device_name`
+/// values the registered members require of the composition; `device_name`
 /// names this computer in the user's token list; `data_root` is the default
 /// root, which a command's `--data-root` replaces; `sealer` keeps the personal
 /// access token for the next process; `registrations` is the composition's

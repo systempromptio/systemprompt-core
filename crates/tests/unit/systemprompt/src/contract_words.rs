@@ -366,7 +366,7 @@ fn a_handler_verified_declaration_names_the_gateway_credential_on_every_route() 
             .iter()
             .fold(
                 RouteSet::gateway::<ProbeState>(GatewayPath::OwnPrefixes, RouteGroup::Gateway),
-                |builder, (path, route)| builder.route(http::Method::POST, *path, ok, *route),
+                |builder, (path, route)| builder.route(http::Method::POST, path, ok, *route),
             )
             .build()
     };

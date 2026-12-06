@@ -1,14 +1,9 @@
 [root]
 section = "Changed"
 area = "Device composition"
-text = "Device members take their branded values from the composition. The routines member reads a seeded `RoutinesConfig` for its routes and farm, and contributes the `farm` run executor. Remote control takes its `RemoteProtocol` from `RemoteDeskHost`. The work member adds the engine's todo, artifact and question tools over the session store. Model specs carry a `ModelProtocolId`."
-
-[[crate]]
-name = "systemprompt-harness"
-section = "Breaking"
-text = "`RemoteDeskHost` gains `protocol: RemoteProtocol`. The headless composition seeds `Arc<Governance>`, `Store` and `RoutinesConfig`."
+text = "Model specs carry a `ModelProtocolId`, and a signed-in surface hands a member's own client the instance address, the URL of a declared call and the session's bearer."
 
 [[crate]]
 name = "systemprompt-harness"
 section = "Added"
-text = "`members::routines::FarmExecutor`, a `contract::RunExecutor` of kind `farm`. `client::core::{InstanceAccess, InstanceAccessError}` and `ClientContext::instance_access`: a signed-in surface hands a member's own client the instance address, the URL of a declared call and the session's bearer."
+text = "`client::core::{InstanceAccess, InstanceAccessError}` and `ClientContext::instance_access`: a signed-in surface hands a member's own client the instance address, the URL of a declared call and the session's bearer."

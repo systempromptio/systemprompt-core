@@ -37,11 +37,11 @@ Ref: `a214511`, the commit the lift pins. 30 production crates, 94,469 productio
 | `sp-governance` | 1,651 | Core `systemprompt-harness`, module `governance` | The reserved `Governor` |
 | `sp-extension` | 791 | Core `systemprompt-harness`, module `extension` | The instance-side member contract, lifted as it is; S5 replaces it with the composition contract. Its link-time registration through `inventory` does not enter core: an explicit named registration list replaces discovery in S1, and `lint-no-inventory` is unchanged |
 | `sp-drive` sync half (`client`, `http`, `sync`, `error.rs`, `hash.rs`, `upload.rs`, `lib.rs`) | 4,735 | Core `systemprompt-drive`; merged with the bridge's in S6 | One sync implementation |
-| `sp-drive` engine half (`extension/**`, `agent.rs`) | 1,199 | Core `systemprompt-harness`, `members/drive` | It depends on the engine and the extension contract, which a domain crate may not; the agent tools become contributions in S5 |
+| `sp-drive` engine half (`extension/**`, `agent.rs`) | 1,199 | Template `systemprompt-device-members`, `drive` | It depends on the engine and the extension contract, which a domain crate may not; the agent tools become contributions in S5 |
 | `sp-drive` `view.rs` | 212 | Template `extensions/harness/views` | Its only production user is the Drive screens |
-| `sp-brain` | 2,118 | Core `systemprompt-harness`, `members/brain` | It adds headers to governed model calls, so it carries trust. Core's `crates/domain/brain` is a server crate the closure gate refuses to a device crate; the wire types are in `systemprompt-models` |
-| `sp-notifications` | 1,116 | Core `systemprompt-harness`, `members/notifications` | |
-| `sp-slack` | 338 | Core `systemprompt-harness`, `members/slack` | A filter over the notification inbox; follows `notifications` |
+| `sp-brain` | 2,118 | Template `systemprompt-device-members`, `brain` | It adds headers to governed model calls, so it carries trust. Core's `crates/domain/brain` is a server crate the closure gate refuses to a device crate; the wire types are in `systemprompt-models` |
+| `sp-notifications` | 1,116 | Template `systemprompt-device-members`, `notifications` | |
+| `sp-slack` | 338 | Template `systemprompt-device-members`, `slack` | A filter over the notification inbox; follows `notifications` |
 | `sp-brand` | 346 | Template `extensions/harness/brand` in S1; deleted in S5 | `BrandDecl`; the second brand's declaration moves to the install that owns it |
 | `harness-ui` | 5,994 | Template `extensions/harness/shared` and `theme` | The second brand's palette moves to the install that owns it |
 | `harness-shell` | 440 | Template `extensions/harness/shared/src/contract` | The shell member contract. The views and the shell binary both need it, so it sits below both. Its link-time registration becomes a named list with the instance-side half |

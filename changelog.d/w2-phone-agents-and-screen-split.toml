@@ -1,7 +1,7 @@
 [root]
 section = "Added"
 area = "Phone"
-text = "`App::agents` hands the instance's agent registry to anyone signed in, with or without the chat slice, so a run form and a schedule form name an agent where chat is not offered. The engine-free screen models of `systemprompt-harness` (`client::screen::{brain, governance, destinations}`) are present with the `client` feature alone."
+text = "`App::agents` hands the instance's agent registry to anyone signed in, with or without the chat slice, so a run form and a schedule form name an agent where chat is not offered. The engine-free screen models of `systemprompt-harness` (`client::screen::{brain, governance}`) are present with the `client` feature alone."
 
 [[crate]]
 name = "systemprompt-mobile"
@@ -11,4 +11,4 @@ text = "`App::agents` returns the `AgentDirectory` without `Feature::Chat` admis
 [[crate]]
 name = "systemprompt-harness"
 section = "Changed"
-text = "`client::agents::{Agents, AgentsAction, AgentsState}` is present with `client` alone and `Agents::new` is infallible (it no longer requires `PhoneFeature::Chat`; `client::chat` re-exports it). `client::screen` is compiled with `client`: `brain`, `governance`, `destinations` and the `systemprompt-screens` re-exports need no engine; `sidebar`, `session_header`, `composer` and the transcript edits stay behind `client-screens`, and `drive` and `settings` behind `client-screens` with `composition`."
+text = "`client::agents::{Agents, AgentsAction, AgentsState}` is present with `client` alone and `Agents::new` is infallible (it no longer requires `PhoneFeature::Chat`; `client::chat` re-exports it). `client::screen` is compiled with `client`: `brain` and `governance` need no engine."

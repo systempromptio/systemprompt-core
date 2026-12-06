@@ -232,7 +232,7 @@ impl ProtectionGuards {
 
 fn gateway_role(ctx: &AppContext) -> Option<RoleGatewayGate> {
     let state = ctx.kernel().state();
-    let authenticator = state.get::<DynRequestAuthenticator>().ok()?.clone();
+    let authenticator = Arc::clone(state.get::<DynRequestAuthenticator>().ok()?);
     let holder = ctx
         .admitted()
         .reservations()

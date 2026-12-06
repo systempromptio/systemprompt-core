@@ -39,6 +39,7 @@ check-headers
 lint-layers
 lint-kernel-deps
 lint-taxonomy
+lint-product-names
 lint-module-order
 lint-platform-confinement
 lint-environment-effects

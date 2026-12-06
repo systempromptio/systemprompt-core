@@ -27,19 +27,15 @@ default = []
 [dependencies]
 systemprompt-device = { workspace = true }
 systemprompt-engine = { workspace = true }
-systemprompt-identifiers = { workspace = true }
-systemprompt-models = { workspace = true }
 
 async-trait = { workspace = true }
 chrono = { workspace = true }
 chrono-tz = { workspace = true }
 croner5 = { workspace = true }
 reqwest = { workspace = true }
-schemars = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 thiserror = { workspace = true }
 tokio = { workspace = true, features = ["sync", "time"] }
 tracing = { workspace = true }
-url = { workspace = true }
 uuid = { workspace = true }

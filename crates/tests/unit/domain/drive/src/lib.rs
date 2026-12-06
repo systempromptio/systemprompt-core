@@ -1,7 +1,4 @@
 //! Unit tests for the systemprompt-drive crate, through its public API.
-//!
-//! The tests of the Drive member of the device composition are in
-//! `crates/tests/unit/app/harness/src/members/drive/`.
 
 #[cfg(test)]
 mod client_tests;
@@ -23,6 +20,8 @@ mod collab_sheet_tests;
 mod collab_support;
 #[cfg(test)]
 mod error_tests;
+#[cfg(test)]
+mod held_check_tests;
 #[cfg(test)]
 mod index_tests;
 #[cfg(test)]

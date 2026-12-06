@@ -1,9 +1,0 @@
-[root]
-section = "Fixed"
-area = "Harness routines"
-text = "The tasks that follow a started local, farm or remote run are owned by the routines handle and aborted when it is dropped, instead of running detached."
-
-[[crate]]
-name = "systemprompt-harness"
-section = "Fixed"
-text = "Run follower tasks spawn through a member-owned `TaskSet`, shared with the remote desk's tunnel."
