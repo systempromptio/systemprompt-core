@@ -6,7 +6,7 @@
 //! their own kit, say — runs the same refresh the `scheduler` member's admin
 //! route runs without minting an admin token. Both go through the kernel's
 //! sealed
-//! [`ServicesRefreshAuthority`](systemprompt_runtime::services_refresh::ServicesRefreshAuthority)
+//! [`ServicesRefreshAuthority`]
 //! and so its one lock. The handle never restarts the process: an extension
 //! router is authorised by `AuthzPolicy::user()`, so the restart stays on the
 //! admin route alone. [`held_back_block`] is the block `/readyz` and
