@@ -6,7 +6,7 @@ text = "The live-page broker (`/api/v1/documents/live-pages`, 8 routes), the int
 [[crate]]
 name = "systemprompt-extension"
 section = "Breaking"
-text = "Removed from `router`: `FilesSurface`, `DynFilesSurface`, `FilesRouteState`, `FilesRoutes`, `TokenGate`, `TokenGatedRoutes`, `DriveSurface`, `DynDriveSurface`, `DocumentsKernel::internal_links`, and the `FilesSurfaceError::Resolve` and `FilesSurfaceError::Disabled` variants."
+text = "Removed from `router`: `FilesSurface`, `DynFilesSurface`, `FilesRouteState`, `FilesRoutes`, `TokenGate`, `TokenGatedRoutes`, `DriveSurface`, `DynDriveSurface`, `DocumentsKernel::internal_links`, and the `FilesSurfaceError::Resolve` and `FilesSurfaceError::Disabled` variants. A member that served routes through one of these surfaces contributes a `RouteSet` instead (`token_gated` for a token-gated tier, `subject_rate` with the `SubjectChargeHandle` request extension for a per-subject limiter), or a `GatewayRouteDecl` at `OwnPrefixes` for a gateway route."
 
 [[crate]]
 name = "systemprompt-files-entry"
@@ -20,7 +20,7 @@ text = "New `http::internal_links::{internal_links_routes, InternalLinksState}`;
 
 [[crate]]
 name = "systemprompt-api"
-section = "Breaking"
+section = "Changed"
 text = "The server no longer mounts the live-page broker, the internal link route or the bridge Drive feed by hand; they reach the router only through the admitted route sets."
 
 [[crate]]

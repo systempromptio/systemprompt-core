@@ -9,11 +9,6 @@ section = "Breaking"
 text = "`http::admin_keys::router` is removed; `http::admin_keys::api_keys_routes` is the route set, `ApiKeysState` is resolved from the member's route state (`FromState`), and the handlers `issue_key`, `list_keys` and `revoke_key` with their `IssueApiKeyRequest`, `IssueApiKeyResponse` and `ApiKeyView` bodies are public."
 
 [[crate]]
-name = "systemprompt-oauth-issuance"
-section = "Breaking"
-text = "`surface::IdentityRoutes` loses `api_keys`: the identity surface no longer builds the API-key router."
-
-[[crate]]
 name = "systemprompt"
 section = "Changed"
 text = "The reference table gains the `identity-http` shape at `/api/v1/admin/api-keys` (content role group, admin policy, user context, the shared `admin` scope)."
