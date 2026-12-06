@@ -1,8 +1,7 @@
 //! The gateway surface served the way the API server places it under `/v1`,
 //! through the server's own gateway mount: every admitted gateway route with
 //! its admitted protection, the role gate, the kernel's gateway verifier for
-//! the principal-bound routes, the `identity-http` credential exchange and the
-//! access log. Rate limits are disabled, and a request without a peer address
+//! the principal-bound routes and the access log. Rate limits are disabled, and a request without a peer address
 //! is served as from loopback. A request path is read relative to `/v1`.
 
 use std::net::SocketAddr;
@@ -18,13 +17,11 @@ use systemprompt_api::services::middleware::{
 };
 use systemprompt_api::services::server::routes::{Composed, protected_gateway};
 use systemprompt_extension::Admitted;
-use systemprompt_identifiers::ExtensionId;
 use systemprompt_manifest::profile::{
     DEFAULT_MAX_ROUTE_BODY_BYTES, RateLimitsConfig, UiSessionConfig,
 };
 use systemprompt_models::RequestContext;
 use systemprompt_models::execution::ContextExtractionError;
-use systemprompt_oauth_issuance::surface::DynIdentitySurface;
 use systemprompt_runtime::AppContext;
 use systemprompt_test_fixtures::{ensure_test_bootstrap, fixture_config};
 use systemprompt_users::UserRateLimitBucketRepository;
@@ -63,18 +60,6 @@ fn layers(ctx: &AppContext) -> anyhow::Result<MountLayers> {
     })
 }
 
-fn bridge_auth(ctx: &AppContext, admitted: &Admitted) -> anyhow::Result<Router> {
-    let owner = ExtensionId::new("identity-http");
-    let (Some(standing), Some(surface)) = (
-        admitted.built().standing_of(&owner),
-        ctx.kernel().state().find::<DynIdentitySurface>(),
-    ) else {
-        return Ok(Router::new());
-    };
-    Ok(surface
-        .build(&ctx.kernel().route_scoped(&owner, standing, &[]))?
-        .bridge_auth)
-}
 
 async fn with_peer(mut request: Request) -> Request {
     if request
@@ -100,7 +85,6 @@ pub fn served_gateway_with(ctx: &AppContext, admitted: &Admitted) -> anyhow::Res
         },
         &layers(ctx)?,
         &gateway,
-        bridge_auth(ctx, admitted)?,
     )?;
     Ok(surface.layer(axum::middleware::map_request(with_peer)))
 }

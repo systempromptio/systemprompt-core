@@ -2,10 +2,10 @@
 //!
 //! The `identity-http` member contributes an [`IdentitySurface`]: one builder
 //! the API mount calls with the kernel resolution scoped to `identity-http`,
-//! for the routers the API still mounts with its own layering (the OAuth
-//! discovery documents, the admin API-key routes and the bridge credential
-//! exchange). The member's OAuth, SSO, session and passkey-link routes are its
-//! own route sets.
+//! for the router the API still mounts with its own layering, the OAuth
+//! discovery documents. The member's OAuth, SSO, session, passkey-link, admin
+//! API-key and well-known key and app-association routes are its own route
+//! sets, and its bridge credential exchange is its own gateway declaration.
 //!
 //! The scoped resolution serves the open state and the sealed values conferred
 //! on `identity-http` (the token authority, the signing keys and the users
@@ -25,10 +25,10 @@ use systemprompt_manifest::Config;
 use systemprompt_manifest::profile::{AuthorizeConfig, TrustedIssuer, UiSessionConfig};
 use systemprompt_models::auth::{IssuablePurposes, JwtAudience};
 
-/// Builds the identity routers the API mounts with its own layering from the
-/// `identity-http` scoped resolution.
+/// Builds the OAuth discovery router the API mounts with its own layering from
+/// the `identity-http` scoped resolution.
 pub trait IdentitySurface: Send + Sync + std::fmt::Debug {
-    fn build(&self, resolved: &Resolved<'_>) -> Result<IdentityRoutes, IdentitySurfaceError>;
+    fn wellknown(&self, resolved: &Resolved<'_>) -> Result<Router, IdentitySurfaceError>;
 }
 
 pub type DynIdentitySurface = Arc<dyn IdentitySurface>;
@@ -87,15 +87,6 @@ impl IdentityConfigView {
             api_key_issuable_purposes: config.api_key_issuable_purposes.clone(),
         }
     }
-}
-
-/// What an [`IdentitySurface`] builds, each router still to be protected and
-/// mounted by the API.
-#[derive(Debug)]
-pub struct IdentityRoutes {
-    pub wellknown: Router,
-    pub api_keys: Router,
-    pub bridge_auth: Router,
 }
 
 #[derive(Debug, Clone, Copy, thiserror::Error)]

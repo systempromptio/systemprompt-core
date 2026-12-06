@@ -17,6 +17,7 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use axum::Json;
+use axum::extract::State;
 use serde::Deserialize;
 use systemprompt_extension::router::ApiHttpError;
 use systemprompt_identifiers::{ApiKeyId, UserId};
@@ -41,7 +42,7 @@ pub struct SessionPatBody {
 }
 
 pub async fn session_pat(
-    state: BridgeAuthState,
+    State(state): State<BridgeAuthState>,
     Json(body): Json<SessionPatBody>,
 ) -> Result<Json<DevicePatResponse>, ApiHttpError> {
     let code = body.code.trim();

@@ -1,8 +1,7 @@
 //! The gateway surface served the way the API server places it under `/v1`,
 //! through the server's own gateway mount: every admitted gateway route with
 //! its admitted protection, the role gate, the kernel's gateway verifier for
-//! the principal-bound routes, the `identity-http` credential exchange and the
-//! access log. Rate limits are disabled, and a request without a peer address
+//! the principal-bound routes and the access log. Rate limits are disabled, and a request without a peer address
 //! is served as from loopback. A request path is read relative to `/v1`.
 //! [`served_session_mint`] serves the public session mint through the
 //! enumerating mount with the given guards, at its full path.
@@ -29,7 +28,6 @@ use systemprompt_manifest::profile::{
 };
 use systemprompt_models::RequestContext;
 use systemprompt_models::execution::ContextExtractionError;
-use systemprompt_oauth_issuance::surface::DynIdentitySurface;
 use systemprompt_runtime::AppContext;
 use systemprompt_test_fixtures::{ensure_test_bootstrap, fixture_config};
 use systemprompt_users::UserRateLimitBucketRepository;
@@ -72,18 +70,6 @@ pub(crate) fn mount_layers(
     }
 }
 
-pub(crate) fn bridge_auth(ctx: &AppContext, admitted: &Admitted) -> anyhow::Result<Router> {
-    let owner = ExtensionId::new("identity-http");
-    let (Some(standing), Some(surface)) = (
-        admitted.built().standing_of(&owner),
-        ctx.kernel().state().find::<DynIdentitySurface>(),
-    ) else {
-        return Ok(Router::new());
-    };
-    Ok(surface
-        .build(&ctx.kernel().route_scoped(&owner, standing, &[]))?
-        .bridge_auth)
-}
 
 pub(crate) async fn with_peer(mut request: Request) -> Request {
     if request
@@ -113,7 +99,6 @@ pub fn served_gateway_with(ctx: &AppContext, admitted: &Admitted) -> anyhow::Res
             ProtectionGuards::from_context(ctx)?,
         ),
         &gateway,
-        bridge_auth(ctx, admitted)?,
     )?;
     Ok(surface.layer(axum::middleware::map_request(with_peer)))
 }

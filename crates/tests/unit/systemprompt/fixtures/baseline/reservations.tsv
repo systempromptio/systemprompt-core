@@ -121,6 +121,9 @@ path	files-http	/api/v1/issues	Prefix
 path	files-http	/api/v1/uploads	Prefix
 path	files-http	/s	Subtree
 path	gateway-http	/api/public/gateway	Prefix
+path	identity-http	/.well-known/apple-app-site-association	Exact
+path	identity-http	/.well-known/assetlinks.json	Exact
+path	identity-http	/.well-known/jwks.json	Exact
 path	identity-http	/api/v1/admin/api-keys	Subtree
 path	identity-http	/api/v1/core/oauth	Subtree
 path	identity-http	/api/v1/core/sso	Subtree
@@ -212,11 +215,16 @@ shape	gateway-http	/api/public/gateway	Path(Api(GatewayPublic))	Gateway	Reserved
 shape	gateway-http	/v1	Gateway(OwnPrefixes)	Gateway	GatewayRoute	-	GatewayCredential	-	HandlerResolved	shared:bridge_release	PerSecond(5)	bearer	Default	-
 shape	gateway-http	/v1	Gateway(OwnPrefixes)	Gateway	GatewayRoute	-	GatewayCredential	-	HandlerResolved	shared:gateway	Gateway	bearer	Default	-
 shape	identity-http	/	Path(Web(Root))	Oauth	Plain	A2a,Admin,Anon,Mcp,Service,User	-	public	Public	oauth_public	OauthPublic	-	Default	GET /auth/link-passkey
+shape	identity-http	/	Path(Web(Root))	WellKnown	Plain	A2a,Admin,Anon,Mcp,Service,User	-	public	Public	wellknown_apple_app_site_association	PerSecond(5)	-	Default	GET /.well-known/apple-app-site-association
+shape	identity-http	/	Path(Web(Root))	WellKnown	Plain	A2a,Admin,Anon,Mcp,Service,User	-	public	Public	wellknown_assetlinks	PerSecond(5)	-	Default	GET /.well-known/assetlinks.json
+shape	identity-http	/	Path(Web(Root))	WellKnown	Plain	A2a,Admin,Anon,Mcp,Service,User	-	public	Public	wellknown_jwks	PerSecond(2)	-	Default	GET /.well-known/jwks.json
+shape	identity-http	/api/v1/admin/api-keys	Path(Api(AdminApiKeys))	ContentAndMisc	ReservedPrefix	Admin	-	-	User	shared:admin	PerSecond(10)	-	Default	-
 shape	identity-http	/api/v1/core/oauth	Path(Api(Oauth))	Oauth	ReservedPrefix	A2a,Admin,Anon,Mcp,Service,User	-	public	Public	oauth_public	OauthPublic	-	Default	-
 shape	identity-http	/api/v1/core/oauth	Path(Api(Oauth))	Oauth	ReservedPrefix	Admin,User	-	-	User	oauth_auth	OauthAuth	-	Default	-
 shape	identity-http	/api/v1/core/oauth	Path(Api(Oauth))	Oauth	UiSession	Admin,User	-	-	UserUi	oauth_auth	OauthAuth	-	Default	-
 shape	identity-http	/api/v1/core/sso	Path(Api(Sso))	Oauth	ReservedPrefix	A2a,Admin,Anon,Mcp,Service,User	-	public	Public	sso	OauthPublic	-	Default	-
 shape	identity-http	/api/v1/core/users	Path(Api(CoreUsers))	ContentAndMisc	ReservedPrefix	Admin,User	-	-	User	oauth_auth	OauthAuth	-	Default	-
+shape	identity-http	/v1	Gateway(OwnPrefixes)	Gateway	GatewayRoute	-	GatewayCredential	-	HandlerResolved	shared:bridge_auth	BridgeAuth	bearer	Default	-
 shape	kernel	/api/v1/agents	Path(Api(Agents))	Agent	BodyLimit	A2a,Admin,Mcp,Service,User	-	-	A2a	agents	Agents	-	Agent	-
 shape	marketplace-http	/api/v1/consumer	Path(Api(Consumer))	Managed	HandlerVerified(ManagedDeviceCredential)	-	ManagedDeviceCredential	-	HandlerResolved	shared:consumer_evidence	PerSecond(10)	-	Bytes(1048576)	-
 shape	marketplace-http	/api/v1/consumer-devices	Path(Api(ConsumerDevices))	Managed	HandlerVerified(ManagedDeviceCredential)	-	ManagedDeviceCredential	-	HandlerResolved	shared:consumer_evidence	PerSecond(10)	-	Bytes(1048576)	-

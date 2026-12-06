@@ -3,8 +3,9 @@
 //!
 //! Every gateway route is a member's admitted gateway declaration
 //! ([`registered`]): the `gateway-http` inference, model catalogue, bridge,
-//! principal-bound and release routes and the `files-http` bridge Drive feed
-//! at their own-prefixes claims, and each capability's routes at its gateway
+//! principal-bound and release routes, the `identity-http` bridge credential
+//! exchange and the `files-http` bridge Drive feed at their own-prefixes
+//! claims, and each capability's routes at its gateway
 //! path conferral. The server protects each route with its admitted spec and
 //! merges it inside the access log the `gateway` member's operations layer
 //! on. Every route arrives behind the role gate
@@ -14,8 +15,7 @@
 //! [`RoleGatewayGate`](crate::services::middleware::RoleGatewayGate) the
 //! `GatewayRoleGate` protection layer applies), so
 //! a remote role's credential is refused on the gateway surface outside its
-//! own routes. The credential exchange `identity-http` builds is placed the
-//! same way under its own rate scope.
+//! own routes.
 //!
 //! [`gateway_operations`] reads the `gateway` member's sealed
 //! [`GatewayOperations`](systemprompt_extension::router::GatewayOperations);

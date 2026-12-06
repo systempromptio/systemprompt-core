@@ -104,6 +104,9 @@ pub(crate) fn reservation_owners() -> BTreeSet<&'static str> {
 pub(crate) const OWNER_MOVES: &[(&str, &str)] = &[
     ("/.well-known/agent-card.json", "agent-http"),
     ("/.well-known/agent-cards", "agent-http"),
+    ("/.well-known/apple-app-site-association", "identity-http"),
+    ("/.well-known/assetlinks.json", "identity-http"),
+    ("/.well-known/jwks.json", "identity-http"),
     ("/api/public/gateway", "gateway-http"),
     ("/api/v1/admin/api-keys", "identity-http"),
     ("/api/v1/consumer", "marketplace-http"),

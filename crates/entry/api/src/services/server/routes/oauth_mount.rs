@@ -1,19 +1,15 @@
-//! Builds the routers the `identity-http` member's identity surface hands
+//! Builds the router the `identity-http` member's identity surface hands
 //! the API.
 //!
 //! The
 //! [`IdentitySurface`](systemprompt_oauth_issuance::surface::IdentitySurface)
 //! builds the OAuth discovery documents, which are merged into the well-known
-//! router, the admin API-key routes and the bridge credential exchange.
+//! router. The member's OAuth, SSO, session, passkey-link and admin API-key
+//! routes are its own route sets and its bridge credential exchange its own
+//! gateway declaration, mounted with the admitted composition.
 //!
-//! API-key management is nested at `/api-keys` inside the server's admin
-//! router (`/api/v1/admin`), so it shares that router's admin gate and its
-//! one per-caller `admin` throttle. The member's OAuth, SSO, session and
-//! passkey-link routes are its own route sets, mounted with the admitted
-//! composition.
-//!
-//! Every router the surface builds is absent (404) when `identity-http` is
-//! not admitted. When it is admitted, boot is refused with a typed
+//! The discovery router is absent (404) when `identity-http` is not
+//! admitted. When it is admitted, boot is refused with a typed
 //! `IdentityMountError` if the identity surface is absent or was provided by
 //! any member other than `identity-http`, or if the SSO providers are absent or
 //! were built by any member other than `identity`, the slot's opener. Both are
@@ -29,7 +25,7 @@ use axum::Router;
 use systemprompt_extension::MissingDependency;
 use systemprompt_identifiers::ExtensionId;
 use systemprompt_oauth_issuance::contract::SsoProviders;
-use systemprompt_oauth_issuance::surface::{DynIdentitySurface, IdentityRoutes};
+use systemprompt_oauth_issuance::surface::DynIdentitySurface;
 use systemprompt_provider_contracts::DependencyProvider;
 
 use super::RouteMountError;
@@ -52,23 +48,9 @@ pub(crate) enum IdentityMountError {
 
 const SSO_SLOT_OWNER: &str = "identity";
 
-pub(super) fn identity_routes(
-    mount: &MountCtx<'_>,
-) -> Result<Option<IdentityRoutes>, RouteMountError> {
-    build_identity_routes(mount.composed.admitted, mount.composed.kernel)
-}
-
-pub(crate) fn identity_bridge_auth(
-    admitted: &systemprompt_extension::Admitted,
-    kernel: &systemprompt_runtime::Kernel,
-) -> Result<Option<Router>, RouteMountError> {
-    Ok(build_identity_routes(admitted, kernel)?.map(|routes| routes.bridge_auth))
-}
-
-fn build_identity_routes(
-    admitted: &systemprompt_extension::Admitted,
-    kernel: &systemprompt_runtime::Kernel,
-) -> Result<Option<IdentityRoutes>, RouteMountError> {
+pub(super) fn identity_wellknown(mount: &MountCtx<'_>) -> Result<Option<Router>, RouteMountError> {
+    let admitted = mount.composed.admitted;
+    let kernel = mount.composed.kernel;
     let owner = ExtensionId::new(IDENTITY_HTTP);
     let Some(standing) = admitted.built().standing_of(&owner) else {
         return Ok(None);
@@ -87,7 +69,7 @@ fn build_identity_routes(
     provided_by::<Arc<SsoProviders>>(kernel, SSO_SLOT_OWNER)
         .map_err(|provider| refused(IdentityMountError::ForeignSsoSlot { provider }))?;
     surface
-        .build(&kernel.route_scoped(&owner, standing, &[]))
+        .wellknown(&kernel.route_scoped(&owner, standing, &[]))
         .map(Some)
         .map_err(|source| RouteMountError::initialization("identity", source))
 }

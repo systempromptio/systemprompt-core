@@ -1,5 +1,7 @@
-//! Admin API-key issuance and listing endpoints, mounted by the API at
-//! `/api/v1/admin/api-keys` behind the admin gate.
+//! Admin API-key issuance, listing and revocation: the `identity-http`
+//! route set at `/api/v1/admin/api-keys` ([`api_keys_routes`]), behind the
+//! admin policy with the user context, drawing on the shared `admin` rate
+//! scope it shares with the other admin bases.
 //!
 //! Issuance records the calling user as the key's issuer when that user
 //! exists. An optional `purpose` binds a caller purpose to a service
@@ -10,15 +12,20 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+use axum::Json;
 use axum::extract::{Extension, Path, State};
-use axum::http::StatusCode;
+use axum::http::{Method, StatusCode};
 use axum::response::IntoResponse;
-use axum::routing::{delete, post};
-use axum::{Json, Router};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
-use systemprompt_extension::router::ApiHttpError;
+use systemprompt_extension::router::{
+    ApiBase, ApiHttpError, BasePath, BodyLimit, RouteLimits, RouteSet, RouteSpec,
+};
+use systemprompt_extension::{
+    AuthzPolicy, ContextKind, FromState, MissingDependency, RateLimit, Resolved, RouteGroup,
+    SharedRateScope,
+};
 use systemprompt_governance::authz::SubjectProviderSet;
 use systemprompt_identifiers::{ApiKeyId, UserId};
 use systemprompt_models::RequestContext;
@@ -28,6 +35,17 @@ use systemprompt_models::auth::IssuablePurposes;
 use systemprompt_users::{
     AdminIssuance, ApiKeyLimits, ApiKeyService, IssueApiKeyParams, UserApiKey, UserRepository,
 };
+
+use super::{IdentityHttpHost, IdentityHttpRepositories, api_key_service};
+
+const ADMIN: RouteSpec = RouteSpec::new(
+    AuthzPolicy::admin(),
+    ContextKind::User,
+    RouteLimits {
+        rate: RateLimit::shared(SharedRateScope::Admin),
+        body: BodyLimit::Default,
+    },
+);
 
 #[derive(Clone)]
 pub struct ApiKeysState {
@@ -43,15 +61,33 @@ impl std::fmt::Debug for ApiKeysState {
     }
 }
 
-pub fn router(state: ApiKeysState) -> Router {
-    Router::new()
-        .route("/", post(issue_key).get(list_keys))
-        .route("/{key_id}", delete(revoke_key))
-        .with_state(state)
+impl FromState for ApiKeysState {
+    fn from_state(r: &Resolved<'_>) -> Result<Self, MissingDependency> {
+        let host = r.get::<Arc<IdentityHttpHost>>()?;
+        let own = r.get::<Arc<IdentityHttpRepositories>>()?;
+        Ok(Self {
+            keys: api_key_service(&host, &own),
+            users: Arc::clone(&own.users),
+            subjects: r.get::<Arc<SubjectProviderSet>>()?,
+            issuable: host.config.api_key_issuable_purposes.clone(),
+        })
+    }
+}
+
+#[must_use]
+pub fn api_keys_routes() -> RouteSet {
+    RouteSet::at::<ApiKeysState>(
+        BasePath::Api(ApiBase::AdminApiKeys),
+        RouteGroup::ContentAndMisc,
+    )
+    .route(Method::POST, "/", issue_key, ADMIN)
+    .route(Method::GET, "/", list_keys, ADMIN)
+    .route(Method::DELETE, "/{key_id}", revoke_key, ADMIN)
+    .build()
 }
 
 #[derive(Debug, Deserialize)]
-pub(super) struct IssueApiKeyRequest {
+pub struct IssueApiKeyRequest {
     pub name: String,
     #[serde(default)]
     pub target_user_id: Option<String>,
@@ -66,7 +102,7 @@ pub(super) struct IssueApiKeyRequest {
 }
 
 #[derive(Debug, Serialize)]
-pub(super) struct IssueApiKeyResponse {
+pub struct IssueApiKeyResponse {
     pub id: ApiKeyId,
     pub name: String,
     pub key_prefix: String,
@@ -81,7 +117,7 @@ pub(super) struct IssueApiKeyResponse {
 }
 
 #[derive(Debug, Serialize)]
-pub(super) struct ApiKeyView {
+pub struct ApiKeyView {
     pub id: ApiKeyId,
     pub name: String,
     pub key_prefix: String,
@@ -114,7 +150,7 @@ impl From<UserApiKey> for ApiKeyView {
     }
 }
 
-async fn issue_key(
+pub async fn issue_key(
     State(state): State<ApiKeysState>,
     Extension(req_ctx): Extension<RequestContext>,
     Json(body): Json<IssueApiKeyRequest>,
@@ -187,7 +223,7 @@ async fn issue_key(
     ))
 }
 
-async fn list_keys(
+pub async fn list_keys(
     State(state): State<ApiKeysState>,
     Extension(req_ctx): Extension<RequestContext>,
 ) -> Result<Json<Vec<ApiKeyView>>, ApiHttpError> {
@@ -200,7 +236,7 @@ async fn list_keys(
     Ok(Json(keys.into_iter().map(ApiKeyView::from).collect()))
 }
 
-async fn revoke_key(
+pub async fn revoke_key(
     State(state): State<ApiKeysState>,
     Extension(req_ctx): Extension<RequestContext>,
     Path(key_id): Path<String>,

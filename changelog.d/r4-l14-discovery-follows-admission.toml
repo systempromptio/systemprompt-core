@@ -1,0 +1,4 @@
+[root]
+section = "Changed"
+area = "Discovery"
+text = "The discovery documents (`GET /api/v1`, `/api/v1/core`, `/api/v1/agents`, `/api/v1/mcp`) advertise a member's routes only while that member is admitted: the OAuth block and the OAuth metadata link with `identity-http`, the core conversation, stream, agent-registry and agent-card entries with `agent-http`, and the MCP registry with `mcp-http`; the MCP proxy entry is listed only while its backends are provided. The kernel's agent proxy entry is always listed. A composition with a member disabled no longer advertises links that answer 404."

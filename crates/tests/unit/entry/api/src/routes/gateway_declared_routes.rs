@@ -24,9 +24,7 @@ use systemprompt_test_fixtures::{ensure_test_bootstrap, test_app_context, test_d
 use systemprompt_traits::BoxedSource;
 use tower::ServiceExt;
 
-use super::served_gateway::{
-    bridge_auth, mount_layers, served_gateway, served_session_mint, with_peer,
-};
+use super::served_gateway::{mount_layers, served_gateway, served_session_mint, with_peer};
 
 #[derive(Debug)]
 struct RolePurposes;
@@ -72,7 +70,6 @@ fn gateway_with(
         },
         &mount_layers(ctx, rate_limits, guards),
         &gateway,
-        bridge_auth(ctx, ctx.admitted()).expect("the identity surface builds"),
     )
     .expect("the gateway mount builds")
     .layer(axum::middleware::map_request(with_peer))

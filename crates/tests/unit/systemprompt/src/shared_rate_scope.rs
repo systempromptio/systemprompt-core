@@ -5,14 +5,17 @@
 //! scope and `analytics-http` does not; `marketplace-http` holds the consumer
 //! evidence scope and `files-http` does not. The consumer catalogue condition
 //! is `marketplace-http`'s alone, and an install selecting the consumer origin
-//! layer is refused.
+//! layer is refused. In the reference composition the admin scope is drawn by
+//! `identity-http`'s API-key set alone, on every one of its routes, and the
+//! bridge credential scope by `identity-http`'s handler-verified own-prefixes
+//! declaration alone.
 
 use systemprompt::composition::reservations;
 use systemprompt::{CompositionError, reference};
 use systemprompt_extension::router::{
-    ApiBase, BasePath, BodyLimit, GatewayPath, GatewayRouteDecl, ProvidedValue, RouteCondition,
-    RouteLimits, RouteSet, RouteSpec, ScopeAnchor, foreign_rate_scope, shared_scope_anchor,
-    unheld_condition,
+    ApiBase, BasePath, BaseRef, BodyLimit, GatewayPath, GatewayRouteDecl, GatewayVerification,
+    ProvidedValue, RouteCondition, RouteLimits, RouteSet, RouteSpec, ScopeAnchor,
+    foreign_rate_scope, shared_scope_anchor, unheld_condition,
 };
 use systemprompt_extension::{
     AuthzPolicy, ContextKind, ProtectionLayer, RateLimit, RouteGroup, SharedRateScope,
@@ -225,5 +228,110 @@ fn an_install_set_selecting_the_consumer_origin_layer_is_refused() {
                 if owner.as_str() == "probe-install" && *base == EXT_BASE
         ),
         "{error:?}"
+    );
+}
+
+#[test]
+fn the_admin_scope_is_drawn_by_the_api_key_set_of_identity_http_alone() {
+    let admitted = reference()
+        .build(&profile(&[]))
+        .expect("the reference composition admits");
+    let draws_admin = |route: &&systemprompt_extension::admitted::AdmittedRouteSet| {
+        route
+            .set
+            .defs()
+            .iter()
+            .any(|def| def.spec.limits.rate.shared_scope == Some(SharedRateScope::Admin))
+    };
+    let drawing: Vec<(&str, BaseRef)> = admitted
+        .routes()
+        .iter()
+        .filter(draws_admin)
+        .map(|route| (route.owner.as_str(), route.set.base()))
+        .collect();
+    let keys = BaseRef::Path(BasePath::Api(ApiBase::AdminApiKeys));
+    assert_eq!(drawing, vec![("identity-http", keys)]);
+    let set = admitted
+        .routes()
+        .iter()
+        .find(|route| route.set.base() == keys)
+        .expect("identity-http's API-key set is admitted");
+    assert_eq!(set.set.defs().len(), 3);
+    assert!(
+        set.set
+            .defs()
+            .iter()
+            .all(
+                |def| def.spec.limits.rate.shared_scope == Some(SharedRateScope::Admin)
+                    && def.spec.policy == AuthzPolicy::admin()
+                    && def.spec.context == ContextKind::User
+            ),
+        "every API-key route is admin-only with the user context on the shared admin scope"
+    );
+}
+
+#[test]
+fn the_bridge_credential_exchange_is_identity_https_handler_verified_declaration() {
+    let admitted = reference()
+        .build(&profile(&[]))
+        .expect("the reference composition admits");
+    let drawing: Vec<&str> =
+        admitted
+            .gateway_routes()
+            .iter()
+            .filter(|route| {
+                route.decl.router.defs().iter().any(|def| {
+                    def.spec.limits.rate.shared_scope == Some(SharedRateScope::BridgeAuth)
+                })
+            })
+            .map(|route| route.owner.as_str())
+            .collect();
+    assert_eq!(drawing, vec!["identity-http"]);
+    let route = admitted
+        .gateway_routes()
+        .iter()
+        .find(|route| route.owner.as_str() == "identity-http")
+        .expect("identity-http's bridge credential declaration is admitted");
+    let decl = &route.decl;
+    assert_eq!(decl.path(), Some(GatewayPath::OwnPrefixes));
+    assert_eq!(decl.verification(), GatewayVerification::Handler);
+    assert!(!decl.handler_verification_unbacked());
+    assert_eq!(
+        decl.router.conditions(),
+        &[RouteCondition::GatewayOperations]
+    );
+    let mut paths: Vec<&str> = decl
+        .router
+        .defs()
+        .iter()
+        .map(|def| def.path.as_str())
+        .collect();
+    paths.sort_unstable();
+    assert_eq!(
+        paths,
+        vec![
+            "/auth/bridge/capabilities",
+            "/auth/bridge/oauth-client",
+            "/auth/bridge/pat",
+            "/auth/bridge/session",
+            "/auth/bridge/session-pat",
+        ]
+    );
+    assert!(
+        decl.router.defs().iter().all(|def| {
+            def.spec.limits.rate.shared_scope == Some(SharedRateScope::BridgeAuth)
+                && def.spec.limits.rate.bearer_window
+        }),
+        "every bridge credential route draws on the shared bridge_auth scope with the bearer window"
+    );
+    let without = reference()
+        .build(&profile(&["identity-http"]))
+        .expect("the reference composition admits without identity-http");
+    assert!(
+        without
+            .gateway_routes()
+            .iter()
+            .all(|route| route.owner.as_str() != "identity-http"),
+        "a disabled identity-http declares no bridge credential route"
     );
 }

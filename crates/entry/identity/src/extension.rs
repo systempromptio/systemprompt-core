@@ -4,12 +4,14 @@
 //! (public, authenticated with the file-managed client-write refusal, and
 //! `/revoke` with the UI-session context), the SSO set at
 //! `/api/v1/core/sso`, the session set at `/api/v1/core/users` and the
-//! passkey-link page (see [`crate::http`]), each with the policy, context,
-//! rate scope and role group its base's reference shape lists. It contributes
-//! the open
+//! passkey-link page, the admin API-key set at `/api/v1/admin/api-keys`, the
+//! JWKS and app association documents at the web root, and the bridge
+//! credential exchange as a gateway declaration at its own
+//! `/auth/bridge/*` prefixes (see [`crate::http`]), each with the policy,
+//! context, rate scope and role group its reference shape lists. It
+//! contributes the open
 //! [`DynIdentitySurface`](systemprompt_oauth_issuance::surface::DynIdentitySurface)
-//! the API builds the OAuth discovery documents, the admin API-key routes and
-//! the bridge credential exchange from, and provides sealed the
+//! the API builds the OAuth discovery documents from, and provides sealed the
 //! [`IdentityHttpRepositories`](crate::http::IdentityHttpRepositories) and
 //! the [`IdentityHttpHost`](crate::http::IdentityHttpHost) those routes read.
 //! The routes read the oauth member's sealed `Arc<OAuthRepositories>`,
@@ -22,10 +24,11 @@
 //!
 //! The member is its own capability unit (facade feature `identity`), not part
 //! of the kernel: a profile that disables `identity-http` serves no OAuth, SSO,
-//! `/api/v1/core/users` or `/api/v1/admin/api-keys` route (404) and no OAuth
-//! discovery document, while the kernel keeps authenticating requests through
-//! the users member's request authenticator and minting the anonymous session
-//! cookie.
+//! `/api/v1/core/users` or `/api/v1/admin/api-keys` route (404), no bridge
+//! credential exchange, no OAuth discovery document, no JWKS document and no
+//! app association document, while the kernel keeps authenticating requests
+//! through the users member's request authenticator and minting the anonymous
+//! session cookie.
 //!
 //! With `cli` it contributes the `admin users` (grant
 //! `config-plane-writer` for the identity plane), `admin keys` and
@@ -91,9 +94,12 @@ mod surface {
     use systemprompt_traits::{AnalyticsProvider, DynUserProvider, McpRegistryProvider};
     use systemprompt_users::UserRepository;
 
+    use crate::http::admin_keys::api_keys_routes;
+    use crate::http::bridge::bridge_auth_routes;
     use crate::http::oauth::{authenticated_routes, public_routes, revocation_routes};
     use crate::http::sso::sso_routes;
     use crate::http::users::sessions_routes;
+    use crate::http::wellknown::wellknown_document_routes;
     use crate::http::{
         IdentityHttpHost, IdentityHttpRepositories, IdentityHttpSurface, passkey_page_routes,
     };
@@ -112,7 +118,10 @@ mod surface {
         .routes(revocation_routes())
         .routes(sso_routes())
         .routes(sessions_routes())
-        .routes(passkey_page_routes());
+        .routes(passkey_page_routes())
+        .routes(api_keys_routes())
+        .routes(wellknown_document_routes())
+        .gateway_route(bridge_auth_routes());
     }
 
     fn host(r: &Resolved<'_>) -> Result<Arc<IdentityHttpHost>, ProvideError> {
