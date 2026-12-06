@@ -4,7 +4,8 @@
 //! composition writes the member that holds each), the core-only types
 //! ([`KERNEL_CORE_ONLY_TYPES`]; the composition writes the one member that
 //! may provide each), the kernel's CLI paths, the privileged shape a member
-//! row is written as, the conferral vocabulary and the host-sealed seeds an install may read.
+//! row is written as, the conferral vocabulary and the host-sealed seeds an
+//! install may read.
 //!
 //! A reservation row names its holder by extension id. The kernel's own rows
 //! are held by [`KERNEL_OWNER`] and live here; every row a core member holds

@@ -1,5 +1,6 @@
-//! Gateway route mount: every admitted gateway declaration under `/v1`. A
-//! gateway that cannot be built fails startup; a node that does not admit the
+//! Gateway route mount: every admitted gateway declaration under `/v1`.
+//!
+//! A gateway that cannot be built fails startup; a node that does not admit the
 //! `gateway` member has no gateway operations and mounts none of it, and a
 //! member that is not admitted contributes nothing (404).
 //!

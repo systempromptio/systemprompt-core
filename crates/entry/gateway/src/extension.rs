@@ -3,7 +3,8 @@
 //! With the `http` feature the member contributes its route sets (the
 //! gateway declarations at its own built-in prefixes, the public session
 //! mint, [`crate::http::sets`], and the bridge discovery document at the web
-//! root, [`crate::http::wellknown_bridge`]), provides the caller purpose its API keys
+//! root, [`crate::http::wellknown_bridge`]), provides the caller purpose its
+//! API keys
 //! bind ([`DynGatewayKeyPurposes`](systemprompt_extension::router::DynGatewayKeyPurposes),
 //! read by the kernel's gateway role gate only from this member, the holder
 //! of the gateway root prefix) and, sealed, the

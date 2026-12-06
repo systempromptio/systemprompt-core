@@ -1,7 +1,8 @@
-//! The well-known documents `identity-http` serves at the web root:
-//! `/.well-known/jwks.json` (the active token key and, during a rotation
-//! overlap, the retired key until it expires) and the two app association
-//! documents, `/.well-known/apple-app-site-association` and
+//! The well-known key and app association documents `identity-http` serves.
+//!
+//! At the web root: `/.well-known/jwks.json` (the active token key and, during
+//! a rotation overlap, the retired key until it expires) and the two app
+//! association documents, `/.well-known/apple-app-site-association` and
 //! `/.well-known/assetlinks.json`, by which the instance's domain vouches for
 //! its iOS and Android apps.
 //!

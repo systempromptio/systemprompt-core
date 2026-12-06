@@ -2,11 +2,11 @@
 //! SSE.
 //!
 //! [`cli_routes_with`] declares `POST /api/v1/admin/cli`, which validates and
-//! forwards an argv to the CLI binary it was given, propagating the caller's session/context/auth into the
-//! child's environment and relaying stdout/stderr as [`CliOutputEvent`] frames.
-//! The child runs in its own process group and is killed, with its output
-//! forwarders aborted, when the SSE stream is dropped — a client that
-//! disconnects does not leave the command running.
+//! forwards an argv to the CLI binary it was given, propagating the caller's
+//! session/context/auth into the child's environment and relaying stdout/stderr
+//! as [`CliOutputEvent`] frames. The child runs in its own process group and is
+//! killed, with its output forwarders aborted, when the SSE stream is dropped —
+//! a client that disconnects does not leave the command running.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.

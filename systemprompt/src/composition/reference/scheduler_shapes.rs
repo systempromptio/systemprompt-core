@@ -1,7 +1,8 @@
-//! The `scheduler` member's shapes: the admin CLI gateway at
-//! `/api/v1/admin/cli` and the services-bundle status and refresh at
-//! `/api/v1/admin/services`, both behind the admin gate with a user context
-//! under the shared `admin` rate scope.
+//! The `scheduler` member's route shapes.
+//!
+//! The admin CLI gateway at `/api/v1/admin/cli` and the services-bundle status
+//! and refresh at `/api/v1/admin/services` are both behind the admin gate with
+//! a user context under the shared `admin` rate scope.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.

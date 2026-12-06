@@ -2,15 +2,15 @@
 //! `plugins mcp` commands.
 //!
 //! With `http` it contributes three route sets in the MCP-and-stream role
-//! group and one in the discovery group: `GET /api/v1/mcp/registry`, behind the public gate with a public
-//! request context under the `mcp_registry` rate-limit scope and budget,
-//! whose conferral pins the set to that one route; and the tool-execution
-//! lookup `GET /api/v1/mcp/executions/{id}`, authenticated with a user
-//! context under the `mcp` rate scope and budget; the MCP proxy at
-//! `/api/v1/mcp/{server}/…`, deferred to its handler with the MCP context under
-//! the shared `mcp` proxy scope and mounted only while the backends are
-//! provided; and the public, unthrottled `GET /api/v1/mcp` discovery document.
-//! Each set's shape equals the
+//! group and one in the discovery group: `GET /api/v1/mcp/registry`, behind the
+//! public gate with a public request context under the `mcp_registry`
+//! rate-limit scope and budget, whose conferral pins the set to that one route;
+//! and the tool-execution lookup `GET /api/v1/mcp/executions/{id}`,
+//! authenticated with a user context under the `mcp` rate scope and budget; the
+//! MCP proxy at `/api/v1/mcp/{server}/…`, deferred to its handler with the MCP
+//! context under the shared `mcp` proxy scope and mounted only while the
+//! backends are provided; and the public, unthrottled `GET /api/v1/mcp`
+//! discovery document. Each set's shape equals the
 //! reference composition's conferral for `mcp-http` at its base. The
 //! registry handler reads the MCP server registry the `mcp` member provides.
 //!

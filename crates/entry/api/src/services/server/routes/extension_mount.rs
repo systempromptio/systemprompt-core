@@ -17,8 +17,8 @@
 //! internal-link, public gateway session, managed consumer and admin API-key
 //! routes, the admin CLI and services routes, the agent and MCP proxies with
 //! their discovery documents, and the web-root sets of the well-known
-//! documents and the passkey-link page) never carried either extension and are placed without
-//! them; the content routes at the web root keep both.
+//! documents and the passkey-link page) never carried either extension and are
+//! placed without them; the content routes at the web root keep both.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.

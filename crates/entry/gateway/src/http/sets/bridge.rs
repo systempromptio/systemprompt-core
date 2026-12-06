@@ -1,7 +1,8 @@
-//! The bridge routes `gateway-http` serves at its own prefixes: the
-//! manifest signing key, the caller's identity, the manifest, plugin files,
-//! device enrolment, host preferences, usage, heartbeat and the event stream.
-//! Each handler verifies the bridge bearer itself.
+//! The bridge routes `gateway-http` serves at its own prefixes.
+//!
+//! They are the manifest signing key, the caller's identity, the manifest,
+//! plugin files, device enrolment, host preferences, usage, heartbeat and the
+//! event stream. Each handler verifies the bridge bearer itself.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.

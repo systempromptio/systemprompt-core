@@ -1,6 +1,9 @@
 //! RFC 9728 protected-resource and authorization-server metadata per MCP
-//! service, including the RFC 8693 token-type and EMA advertisements, answered
-//! by the MCP proxy engine for the `mcp-http` member's two discovery routes.
+//! service.
+//!
+//! The documents carry the RFC 8693 token-type and EMA advertisements and are
+//! answered by the MCP proxy engine for the `mcp-http` member's two discovery
+//! routes.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.

@@ -1,6 +1,8 @@
-//! The `agent-http` member's route shapes: the conversation bases, the agent
-//! proxy and its discovery document, the agent registry, the webhook
-//! broadcasts, the event streams and the well-known agent cards.
+//! The `agent-http` member's route shapes.
+//!
+//! They cover the conversation bases, the agent proxy and its discovery
+//! document, the agent registry, the webhook broadcasts, the event streams and
+//! the well-known agent cards.
 //!
 //! At `/api/v1/agents` the proxy routes are authenticated with the A2A
 //! context, the agent body limit and the shared `agents` proxy scope, and the

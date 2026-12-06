@@ -15,8 +15,8 @@
 //! bases are nested in the kernel's `/api/v1/core` namespace and held segment
 //! by segment; the member holds `/api/v1/agents` and, nested in it,
 //! `/api/v1/agents/registry` exactly, whose conferral pins the set to `GET /`.
-//! The proxy ([`proxy`]) forwards through the kernel's engine. Every accessor checks ownership against the authenticated caller
-//! before it returns data.
+//! The proxy ([`proxy`]) forwards through the kernel's engine. Every accessor
+//! checks ownership against the authenticated caller before it returns data.
 //!
 //! The member also contributes [`webhook::webhook_routes`] at
 //! `/api/v1/webhook` (authenticated, a user context, the `webhook` rate scope,

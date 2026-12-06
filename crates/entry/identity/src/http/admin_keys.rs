@@ -1,7 +1,9 @@
-//! Admin API-key issuance, listing and revocation: the `identity-http`
-//! route set at `/api/v1/admin/api-keys` ([`api_keys_routes`]), behind the
-//! admin policy with the user context, drawing on the shared `admin` rate
-//! scope it shares with the other admin bases.
+//! Admin API-key issuance, listing and revocation.
+//!
+//! They are the `identity-http` route set at `/api/v1/admin/api-keys`
+//! ([`api_keys_routes`]), behind the admin policy with the user context,
+//! drawing on the shared `admin` rate scope it shares with the other admin
+//! bases.
 //!
 //! Issuance records the calling user as the key's issuer when that user
 //! exists. An optional `purpose` binds a caller purpose to a service

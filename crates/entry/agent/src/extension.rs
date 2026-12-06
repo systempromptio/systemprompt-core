@@ -39,8 +39,8 @@
 //! The proxy routes are this member's and hand each request to the kernel's
 //! engine through the conferred `AgentProxyEngine`; the forwarding, the agent
 //! dispatch it sends through, agent supervision and the `admin agent-host
-//! run` child host are the kernel's; the A2A server that child host runs is this crate's
-//! [`crate::a2a_server`].
+//! run` child host are the kernel's; the A2A server that child host runs is
+//! this crate's [`crate::a2a_server`].
 //!
 //! | profile disables | routes | commands |
 //! |---|---|---|
