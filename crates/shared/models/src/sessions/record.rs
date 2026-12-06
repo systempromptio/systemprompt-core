@@ -112,7 +112,7 @@ pub struct SetSessionArchivedRequest {
 /// Results are the caller's sessions in every mode, newest first, paged by an
 /// opaque cursor. An empty `states` or `modes` means no filter on it.
 /// `archived` lists the sessions the caller archived instead of the ones they
-/// did not.
+/// did not. `schedule` lists only the sessions that schedule started.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SessionListQuery {
@@ -126,6 +126,8 @@ pub struct SessionListQuery {
     pub cursor: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub limit: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub schedule: Option<ScheduledJobId>,
 }
 
 /// One page of the session list; `next_cursor` is absent on the last page.

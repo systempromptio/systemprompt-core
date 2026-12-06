@@ -49,14 +49,12 @@
           "sync": "synced"
         }
       ]
-    },
-    {
-      "do": "restore"
     }
   ],
   "expect": [
     {
-      "fact": "restored"
+      "fact": "sign_in_step",
+      "step": "signed_in"
     }
   ],
   "requests": [

@@ -11,7 +11,15 @@
 //! handed to the composition, which gives it out as `App::session`. It is
 //! handed over before `SignedIn` is announced, so a listener told of that
 //! step reads the session (and, once synced, `App::feature_admission`)
-//! inside its own callback.
+//! inside its own callback. A sign-in or restore to an instance the app
+//! already holds a live session for, or that another sign-in is mid-step on,
+//! is refused before anything is redeemed or opened, so its kept credential
+//! is never overwritten: each step takes the instance's claim from the
+//! composition's slot and keeps it until the step's work has finished (the
+//! claim moves into that work, so a cancelled call releases it when the work
+//! stops). An entered address is compared as discovery will hold it
+//! (trimmed, parsed, without a trailing slash), and a later step by the
+//! address discovery found.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -34,6 +42,7 @@ use systemprompt_harness::client::sign_in as machine;
 use url::Url;
 
 use crate::address::refuse_cleartext;
+use crate::app::{SignInClaim, SignedInSlot};
 use crate::error::MobileError;
 use crate::features::{self, FeatureWatch};
 use crate::runtime;
@@ -43,8 +52,10 @@ use crate::runtime;
 /// Every action reports its outcome in the state. An action itself fails
 /// with exactly one of `CleartextRefused` (`enter_address`, `restore`: an
 /// `http://` address the cleartext rule does not admit, refused before any
-/// connection), `InvalidAddress` (`browser_redirect`: not an address) or
-/// `Internal` (the runtime is gone).
+/// connection), `InvalidAddress` (`browser_redirect`: not an address),
+/// `InstanceAlreadySignedIn` (the instance named or discovered is held by a
+/// live session, remove it first, or another sign-in's step to it is in
+/// flight) or `Internal` (the runtime is gone).
 #[derive(uniffi::Object)]
 pub struct SignIn {
     machine: machine::SignIn,
@@ -52,6 +63,7 @@ pub struct SignIn {
     passkey_offered: bool,
     cleartext: DebugCleartextHosts,
     default_instance: Option<String>,
+    signed: Arc<SignedInSlot>,
 }
 
 impl fmt::Debug for SignIn {
@@ -68,6 +80,7 @@ pub(crate) struct SignInParts {
     pub(crate) passkey_offered: bool,
     pub(crate) cleartext: DebugCleartextHosts,
     pub(crate) default_instance: Option<String>,
+    pub(crate) signed: Arc<SignedInSlot>,
 }
 
 impl SignIn {
@@ -78,14 +91,39 @@ impl SignIn {
             passkey_offered: parts.passkey_offered,
             cleartext: parts.cleartext,
             default_instance: parts.default_instance,
+            signed: parts.signed,
         })
     }
 
+    fn claim(&self, action: &machine::SignInAction) -> Result<Option<SignInClaim>, MobileError> {
+        let address = match action {
+            machine::SignInAction::EnterAddress(address)
+            | machine::SignInAction::Restore(address) => instance_address(address),
+            machine::SignInAction::ChoosePath(_)
+            | machine::SignInAction::BrowserRedirect(_)
+            | machine::SignInAction::PasskeyAnswered(_)
+            | machine::SignInAction::PairingCode(_)
+            | machine::SignInAction::Retry => {
+                self.machine.state().instance.map(|facts| facts.address)
+            },
+            machine::SignInAction::Back | machine::SignInAction::Cancel => None,
+        };
+        address
+            .map(|address| self.signed.claim(address))
+            .transpose()
+    }
+
     async fn act(&self, action: machine::SignInAction) -> Result<(), MobileError> {
+        let claim = self.claim(&action)?;
         let machine = self.machine.clone();
         // Why: discard-ok: an established session was already held through
         // the machine's `on_established` hook, before `SignedIn` was announced.
-        let _established = runtime::run(async move { Ok(machine.act(action).await) }).await?;
+        let _established = runtime::run(async move {
+            let established = machine.act(action).await;
+            drop(claim);
+            Ok(established)
+        })
+        .await?;
         Ok(())
     }
 
@@ -103,6 +141,11 @@ impl SignIn {
             | machine::SignInStep::Failed { .. } => {},
         }
     }
+}
+
+fn instance_address(address: &str) -> Option<String> {
+    let url = Url::parse(address.trim().trim_end_matches('/')).ok()?;
+    Some(url.as_str().trim_end_matches('/').to_owned())
 }
 
 #[uniffi::export]

@@ -9,6 +9,10 @@
 //! the uploaded attachments as its workspace; each later message steers the
 //! running session, and [`ConversationAction::Stop`] cancels it. The context
 //! set with [`ConversationAction::Context`] goes beside the next message;
+//! the model set with [`ConversationAction::Model`] is the one the session's
+//! start asks for (the instance trims it and refuses a blank one), and has
+//! no effect once the session has started; the effort level set with
+//! [`ConversationAction::Effort`] likewise goes on the start only;
 //! a question, a permission request and a desk request are each answered
 //! with their own action.
 //!
@@ -20,7 +24,8 @@ use std::sync::atomic::AtomicU64;
 
 use parking_lot::Mutex;
 use systemprompt_identifiers::engine::{PermissionId, QuestionId};
-use systemprompt_identifiers::{AgentName, ContextId, PhoneFeatureId};
+use systemprompt_identifiers::{AgentName, ContextId, ModelId, PhoneFeatureId};
+use systemprompt_models::ai::EffortLevel;
 use systemprompt_models::session::Todo;
 use systemprompt_models::sessions::{
     ClientControl, DeskDecision, RemoteReply, ResourceRef, SessionCursor, WidenPolicyRequest,
@@ -64,6 +69,8 @@ pub struct ConversationState {
     pub outputs: Vec<ToolOutput>,
     pub artifacts: Vec<ArtifactRef>,
     pub context: Vec<ResourceRef>,
+    pub model: Option<ModelId>,
+    pub effort: Option<EffortLevel>,
     pub stream: StreamPhase,
     pub composer: Composer,
     pub sent: Vec<SentMessage>,
@@ -86,6 +93,8 @@ pub enum ConversationAction {
     Stop,
     Retry,
     Context(Vec<ResourceRef>),
+    Model(Option<ModelId>),
+    Effort(Option<EffortLevel>),
     Answer {
         question_id: QuestionId,
         answers: Vec<Vec<String>>,
@@ -122,6 +131,8 @@ impl ConversationState {
             outputs: Vec::new(),
             artifacts: Vec::new(),
             context: Vec::new(),
+            model: None,
+            effort: None,
             stream: StreamPhase::Idle,
             composer: Composer::default(),
             sent: Vec::new(),
@@ -236,6 +247,12 @@ impl Conversation {
             ConversationAction::Retry => self.retry().await,
             ConversationAction::Context(context) => {
                 self.inner.cell.update(|state| state.context = context);
+            },
+            ConversationAction::Model(model) => {
+                self.inner.cell.update(|state| state.model = model);
+            },
+            ConversationAction::Effort(effort) => {
+                self.inner.cell.update(|state| state.effort = effort);
             },
             ConversationAction::Answer {
                 question_id,

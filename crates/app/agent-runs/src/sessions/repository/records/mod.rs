@@ -9,6 +9,7 @@ use sqlx::PgConnection;
 use systemprompt_identifiers::{
     AgentName, ContextId, DeviceId, InstanceId, ScheduledJobId, UserId,
 };
+use systemprompt_models::ai::EffortLevel;
 
 use super::SessionRepository;
 use crate::sessions::error::SessionsResult;
@@ -28,8 +29,8 @@ impl SessionRepository {
             r#"
             INSERT INTO session_records
                 (context_id, user_id, agent_name, mode, provenance, device_id, isolation, workspace,
-                 node_id, schedule_id)
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+                 node_id, schedule_id, model, effort)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
             ON CONFLICT (context_id) DO NOTHING
             RETURNING context_id
             "#,
@@ -43,6 +44,8 @@ impl SessionRepository {
             record.workspace,
             record.node_id as _,
             record.schedule_id as _,
+            record.model as _,
+            record.effort.map(EffortLevel::as_str),
         )
         .fetch_optional(&mut *conn)
         .await?;
@@ -154,6 +157,7 @@ impl SessionRepository {
               AND (cardinality($3::text[]) = 0 OR r.mode = ANY($3::text[]))
               AND ($4::timestamptz IS NULL OR (r.updated_at, r.context_id) < ($4::timestamptz, $5::text))
               AND (r.archived_at IS NOT NULL) = $6
+              AND ($8::text IS NULL OR r.schedule_id = $8::text)
             ORDER BY r.updated_at DESC, r.context_id DESC
             LIMIT $7
             "#,
@@ -164,6 +168,7 @@ impl SessionRepository {
             after_id,
             filter.archived,
             filter.limit,
+            filter.schedule as _,
         )
         .fetch_all(self.pool())
         .await?;

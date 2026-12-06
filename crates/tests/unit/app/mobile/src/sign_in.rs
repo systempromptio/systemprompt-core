@@ -9,8 +9,8 @@ use std::sync::{Arc, Mutex, PoisonError};
 use systemprompt_mobile::{
     App, AppFacts, AppearanceSource, BrowserLauncher, KeyTrust, ManagedConfig, MobileError,
     MobilePlatform, Session, SessionListener, SessionSnapshot, SignIn, SignInFault, SignInListener,
-    SignInOptions, SignInPath, SignInPhase, SignInSnapshot, SignInStep, SignOutReason, SyncFault,
-    SyncState, SyncStop,
+    SignInOptions, SignInPath, SignInPhase, SignInSnapshot, SignInStep, SignOutReason,
+    SignedInInstance, SyncFault, SyncState, SyncStop,
 };
 use systemprompt_models::bridge::clients::{AndroidClient, DiscoveryClients};
 use systemprompt_models::devices::AppIdentifier;
@@ -517,24 +517,22 @@ async fn a_managed_lock_refuses_another_instance() {
 }
 
 #[tokio::test]
-async fn a_kept_credential_restores_with_the_pinned_key() {
+async fn restoring_an_instance_held_live_is_refused_and_keeps_its_session() {
     let instance = ScriptedInstance::builder().start().await.expect("instance");
     let app = app("1.0.0");
-    signed_in_by_browser(&instance, &app)
-        .await
-        .accept_key()
-        .await
-        .expect("accepted");
+    let held = signed_in_by_browser(&instance, &app).await;
+    held.accept_key().await.expect("accepted");
 
     let again = sign_in(&app, Arc::new(Opened::default()), None);
-    again
-        .restore(instance.base_url().to_owned())
-        .await
-        .expect("restored");
-    let state = app.session().expect("restored").state();
+    assert_eq!(
+        again.restore(instance.base_url().to_owned()).await,
+        Err(MobileError::InstanceAlreadySignedIn)
+    );
+    let state = app.session().expect("still signed in").state();
 
+    assert!(state.signed_out.is_none());
     assert!(matches!(state.trust, KeyTrust::Trusted { .. }));
-    assert!(matches!(state.sync, SyncState::Synced { .. }));
+    assert_eq!(listed(&app).len(), 1);
 }
 
 #[tokio::test]
@@ -857,4 +855,191 @@ async fn sign_in_refuses_plain_http_outside_loopback_without_a_declared_host() {
             .map(|_| ()),
         Err(MobileError::CleartextRefused)
     );
+}
+
+fn listed(app: &App) -> Vec<(String, bool, bool)> {
+    app.signed_in_instances()
+        .into_iter()
+        .map(
+            |SignedInInstance {
+                 address,
+                 active,
+                 signed_out,
+                 ..
+             }| (address, active, signed_out),
+        )
+        .collect()
+}
+
+#[tokio::test]
+async fn a_second_instance_joins_the_first_and_becomes_active() {
+    let first = ScriptedInstance::builder()
+        .start()
+        .await
+        .expect("first instance");
+    let second = ScriptedInstance::builder()
+        .start()
+        .await
+        .expect("second instance");
+    let app = app("1.0.0");
+    assert!(app.signed_in_instances().is_empty());
+
+    signed_in_by_browser(&first, &app).await;
+    signed_in_by_browser(&second, &app).await;
+
+    let held = listed(&app);
+    assert_eq!(held.len(), 2);
+    assert!(!held[0].1);
+    assert!(held[1].1);
+    assert!(held.iter().all(|(_, _, signed_out)| !signed_out));
+}
+
+#[tokio::test]
+async fn switching_makes_another_held_instance_active() {
+    let first = ScriptedInstance::builder()
+        .start()
+        .await
+        .expect("first instance");
+    let second = ScriptedInstance::builder()
+        .start()
+        .await
+        .expect("second instance");
+    let app = app("1.0.0");
+    signed_in_by_browser(&first, &app).await;
+    signed_in_by_browser(&second, &app).await;
+    let first_address = listed(&app)[0].0.clone();
+
+    app.switch_instance(first_address.clone())
+        .expect("switched");
+
+    let held = listed(&app);
+    assert!(held[0].1);
+    assert!(!held[1].1);
+    assert_eq!(
+        app.switch_instance("https://unknown.example".to_owned()),
+        Err(MobileError::NotSignedIn)
+    );
+    assert!(listed(&app)[0].1);
+    assert_eq!(listed(&app)[0].0, first_address);
+}
+
+#[tokio::test]
+async fn removing_an_instance_signs_it_out_and_leaves_the_other_active() {
+    let first = ScriptedInstance::builder()
+        .start()
+        .await
+        .expect("first instance");
+    let second = ScriptedInstance::builder()
+        .start()
+        .await
+        .expect("second instance");
+    let app = app("1.0.0");
+    let kept = signed_in_by_browser(&first, &app).await;
+    let removed = signed_in_by_browser(&second, &app).await;
+    let addresses: Vec<String> = listed(&app)
+        .into_iter()
+        .map(|(address, ..)| address)
+        .collect();
+
+    app.remove_instance(addresses[1].clone())
+        .await
+        .expect("removed");
+
+    let ended = removed
+        .state()
+        .signed_out
+        .expect("the removed session ended");
+    assert_eq!(ended.reason, SignOutReason::UserSignedOut);
+    assert!(ended.credential_removed);
+    assert!(kept.state().signed_out.is_none());
+    assert_eq!(listed(&app), vec![(addresses[0].clone(), true, false)]);
+    app.session()
+        .expect("the remaining instance is the active session");
+    assert_eq!(
+        app.remove_instance(addresses[1].clone()).await,
+        Err(MobileError::NotSignedIn)
+    );
+}
+
+#[tokio::test]
+async fn signing_in_again_to_a_live_held_instance_is_refused_until_it_is_removed() {
+    let instance = ScriptedInstance::builder().start().await.expect("instance");
+    let app = app("1.0.0");
+    let early = sign_in(&app, Arc::new(Opened::default()), None);
+    early
+        .enter_address(instance.base_url().to_owned())
+        .await
+        .expect("entered before the first sign-in completed");
+    let first = signed_in_by_browser(&instance, &app).await;
+
+    assert_eq!(
+        early.choose_path(SignInPath::Browser).await,
+        Err(MobileError::InstanceAlreadySignedIn),
+        "a sign-in that discovered the instance before it was held is refused at its next step"
+    );
+    let again = sign_in(&app, Arc::new(Opened::default()), None);
+    for address in [
+        instance.base_url().to_owned(),
+        format!("{}/", instance.base_url().trim_end_matches('/')),
+    ] {
+        assert_eq!(
+            again.enter_address(address.clone()).await,
+            Err(MobileError::InstanceAlreadySignedIn),
+            "{address}"
+        );
+    }
+    assert!(first.state().signed_out.is_none());
+    assert_eq!(listed(&app).len(), 1);
+
+    let address = listed(&app)[0].0.clone();
+    app.remove_instance(address).await.expect("removed");
+    signed_in_by_browser(&instance, &app).await;
+
+    assert_eq!(listed(&app).len(), 1);
+    assert!(listed(&app)[0].1);
+    assert!(!listed(&app)[0].2);
+}
+
+#[tokio::test]
+async fn two_sign_ins_racing_to_one_instance_complete_once() {
+    let instance = ScriptedInstance::builder().start().await.expect("instance");
+    let app = app("1.0.0");
+    let mut redirects = Vec::new();
+    let mut attempts = Vec::new();
+    for _ in 0..2 {
+        let browser = Arc::new(Opened::default());
+        let attempt = sign_in(&app, Arc::clone(&browser), None);
+        attempt
+            .enter_address(instance.base_url().to_owned())
+            .await
+            .expect("entered");
+        attempt
+            .choose_path(SignInPath::Browser)
+            .await
+            .expect("chosen");
+        let url = browser.all().pop().expect("the browser sheet was opened");
+        redirects.push(browse(&url).await);
+        attempts.push(attempt);
+    }
+
+    let (first, second) = tokio::join!(
+        attempts[0].browser_redirect(redirects[0].clone()),
+        attempts[1].browser_redirect(redirects[1].clone()),
+    );
+
+    let outcomes = [first, second];
+    assert_eq!(
+        outcomes.iter().filter(|outcome| outcome.is_ok()).count(),
+        1,
+        "{outcomes:?}"
+    );
+    assert!(
+        outcomes
+            .iter()
+            .any(|outcome| *outcome == Err(MobileError::InstanceAlreadySignedIn)),
+        "{outcomes:?}"
+    );
+    assert_eq!(requests_on(&instance, Route::CodeExchange), 1);
+    assert_eq!(listed(&app).len(), 1);
+    assert!(app.session().is_ok());
 }

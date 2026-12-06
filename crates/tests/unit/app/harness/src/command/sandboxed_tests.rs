@@ -139,6 +139,7 @@ fn sandboxed(workspace: &std::path::Path, data_root: PathBuf) -> SandboxedReques
             answers: Answers::default(),
             model: None,
             agent: None,
+            effort: None,
             data_root: Some(data_root),
             sync_timeout: Duration::from_secs(5),
             timeout: None,

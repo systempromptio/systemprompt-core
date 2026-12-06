@@ -15,10 +15,11 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use serde::{Deserialize, Serialize};
-use systemprompt_identifiers::{AgentName, ContextId, MessageId};
+use systemprompt_identifiers::{AgentName, ContextId, MessageId, ModelId};
 
 use super::control::ResourceRef;
 use super::mode::ExecutionMode;
+use crate::ai::EffortLevel;
 
 pub const REMOTE_USER_AT_LIMIT: &str = "remote_user_at_limit";
 pub const REMOTE_NODE_AT_LIMIT: &str = "remote_node_at_limit";
@@ -67,7 +68,12 @@ pub enum WorkspaceSource {
 /// [`super::ModeUnavailable`] reason. `message_id` is the client's key for
 /// the start and the opening prompt's id in the log: a start sent again by the
 /// same caller under the same id answers the session the first one started,
-/// and takes no second session or cap place.
+/// and takes no second session or cap place. `model` names the model the
+/// session's role runs on; none leaves the agent's own. `effort` names the
+/// reasoning effort level (as the model card lists it, `default` for the
+/// provider's own) the role's prompts take; none leaves the session's. The
+/// instance trims both, refuses a blank or overlong model and an overlong
+/// level, and reads a blank level as none.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct StartRemoteSessionRequest {
@@ -77,6 +83,10 @@ pub struct StartRemoteSessionRequest {
     pub workspace: WorkspaceSource,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub context: Vec<ResourceRef>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model: Option<ModelId>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub effort: Option<EffortLevel>,
 }
 
 /// The started session. `mode` is always `Remote`; it is returned so the

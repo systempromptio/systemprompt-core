@@ -171,6 +171,8 @@ async fn a_phone_starts_remote_sessions_only_and_control_takes_no_decision() {
     let started: StartRemoteSessionResponse = phone
         .call(Method::POST, ApiPaths::SESSIONS_REMOTE)
         .json(&StartRemoteSessionRequest {
+            model: None,
+            effort: None,
             message_id: MessageId::generate(),
             agent: agent(),
             prompt: "Tidy the docs".to_owned(),
@@ -256,6 +258,8 @@ async fn an_instance_policy_reports_remote_disabled_and_refuses_it() {
     let refused = phone
         .call(Method::POST, ApiPaths::SESSIONS_REMOTE)
         .json(&StartRemoteSessionRequest {
+            model: None,
+            effort: None,
             message_id: MessageId::generate(),
             agent: agent(),
             prompt: "x".to_owned(),
@@ -392,9 +396,11 @@ async fn a_schedule_is_created_paused_and_run_now_into_a_remote_session() {
             agent: agent(),
             prompt: "Triage new issues".to_owned(),
             workspace: WorkspaceSource::None,
-            cadence: ScheduleCadence {
+            cadence: Some(ScheduleCadence {
                 cron: "0 2 * * *".to_owned(),
-            },
+                time_zone: None,
+            }),
+            model: None,
         })
         .send()
         .await

@@ -36,12 +36,13 @@ use systemprompt_governance::policy::{
     ApprovalRepository, GovernanceConfig, GovernanceEngine, PolicyCatalog,
 };
 use systemprompt_identifiers::engine::{IdClock, PermissionId, SessionId as EngineSessionId};
-use systemprompt_identifiers::{CallId, ContextId, InstanceId, MessageId, UserId};
+use systemprompt_identifiers::{CallId, ContextId, InstanceId, MessageId, ModelId, UserId};
 use systemprompt_manifest::profile::RemoteProfile;
 use systemprompt_models::agui::{
     AgUiEvent, CustomPayload, GenericCustomPayload, MessageRole, TextMessageContentPayload,
     TextMessageEndPayload, TextMessageStartPayload,
 };
+use systemprompt_models::ai::EffortLevel;
 use systemprompt_models::sessions::{
     ModeAvailability, ModeUnavailable, REMOTE_USER_AT_LIMIT, RemoteIsolation, RemoteReply,
     RemoteRoleControl, RemoteRoleLine, RemoteRoleOutcome, role_purpose,
@@ -89,6 +90,8 @@ pub(super) struct Launched {
     pub(super) data_root: PathBuf,
     pub(super) data_kept: bool,
     pub(super) prompt: String,
+    pub(super) model: Option<ModelId>,
+    pub(super) effort: Option<EffortLevel>,
     pub(super) failed: bool,
 }
 
@@ -383,6 +386,8 @@ impl ScriptedRole {
             data_root: launch.data_root.to_path_buf(),
             data_kept,
             prompt: launch.prompt.to_owned(),
+            model: launch.model.cloned(),
+            effort: launch.effort.cloned(),
             failed: false,
         });
         let nth = launches.len();

@@ -95,6 +95,13 @@ pub trait DocumentListener: Send + Sync {
     fn changed(&self, state: DocumentSnapshot);
 }
 
+/// Told the bytes of an upload the instance has stored, after each part, on
+/// a runtime worker thread.
+#[uniffi::export(with_foreign)]
+pub trait UploadProgressListener: Send + Sync {
+    fn sent(&self, sent_bytes: u64, total_bytes: u64);
+}
+
 /// The documents slice of the signed-in session.
 #[derive(Debug, uniffi::Object)]
 pub struct Documents {

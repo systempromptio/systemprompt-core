@@ -20,7 +20,7 @@
 use chrono::{DateTime, Utc};
 use systemprompt_models::sessions::{SchedulePauseReason, StartRemoteSessionResponse};
 
-use super::convert::{next_fire, reason_str, start_request};
+use super::convert::{next_fire_of, reason_str, start_request};
 use super::error::{ScheduleError, ScheduleResult};
 use super::notify::{FailedFire, FailureNotice};
 use super::rows::{FireRecord, ScheduleRow};
@@ -59,8 +59,8 @@ impl ScheduleService {
             let Some(due) = row.next_fire_at else {
                 continue;
             };
-            let following = match next_fire(&row.cron, now) {
-                Ok(next) => Some(next),
+            let following = match next_fire_of(row.cron.as_deref(), row.time_zone.as_deref(), now) {
+                Ok(next) => next,
                 Err(error) => {
                     tracing::warn!(schedule = %row.id, %error, "a stored cadence no longer fires");
                     None

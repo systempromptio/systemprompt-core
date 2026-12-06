@@ -59,6 +59,8 @@ fn script(
 
 fn request() -> StartRemoteSessionRequest {
     StartRemoteSessionRequest {
+        model: None,
+        effort: None,
         message_id: MessageId::generate(),
         agent: agent(),
         prompt: "Tidy the docs".to_owned(),
@@ -133,6 +135,7 @@ async fn scenario_09_runs_are_listed_under_a_filter_page_by_page() {
     list.act(RunListAction::SetFilter(RunFilter {
         states: vec![SessionState::Running],
         modes: vec![ExecutionMode::Remote],
+        schedule: None,
     }))
     .await;
     let first = list.state();
@@ -377,9 +380,11 @@ async fn scenario_28_a_schedule_is_created_paused_and_run_now_and_its_run_appear
             agent: agent(),
             prompt: "Triage the inbox".to_owned(),
             workspace: WorkspaceSource::None,
-            cadence: ScheduleCadence {
+            cadence: Some(ScheduleCadence {
                 cron: "0 2 * * *".to_owned(),
-            },
+                time_zone: None,
+            }),
+            model: None,
         }))
         .await;
     let id = schedules.state().schedules[0].id.clone();

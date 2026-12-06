@@ -38,6 +38,8 @@ async fn a_file_is_uploaded_renamed_read_trashed_and_restored() {
             "application/pdf".to_owned(),
             BODY.to_vec(),
             Some(folder.id.clone()),
+            None,
+            None,
         )
         .await
         .unwrap();

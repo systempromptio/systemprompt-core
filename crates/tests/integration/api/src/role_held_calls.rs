@@ -122,6 +122,8 @@ pub(super) async fn session(state: &Ledger, owner: &UserId) -> Result<ContextId>
             isolation: Some(RemoteIsolation::Sandbox),
             workspace: &WorkspaceSource::None,
             node_id: None,
+            model: None,
+            effort: None,
         })
         .await?;
     Ok(context_id)

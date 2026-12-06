@@ -12,7 +12,8 @@ use systemprompt_harness::client::chat::{
     ArtifactRef, AttachmentSpec, AttachmentState, ChatMessage, Composer, ConversationState,
     DeskRequest, HeldCall, PendingQuestion, SentMessage, ToolActivity, ToolOutput, TranscriptEntry,
 };
-use systemprompt_identifiers::{AgentName, ContextId, DocumentUploadId};
+use systemprompt_identifiers::{AgentName, ContextId, DocumentUploadId, ModelId};
+use systemprompt_models::ai::EffortLevel;
 use systemprompt_models::sessions::{ARTIFACT_BODY_CAP_BYTES, WidenPolicyRequest};
 
 pub use records::{
@@ -94,6 +95,8 @@ pub struct ConversationSnapshot {
     pub outputs: Vec<ChatToolOutput>,
     pub artifacts: Vec<ChatArtifact>,
     pub context: Vec<ChatContextRef>,
+    pub model: Option<ModelId>,
+    pub effort: Option<EffortLevel>,
     pub stream: StreamPhase,
     pub composer: ComposerSnapshot,
     pub sent: Vec<SentMessage>,
@@ -137,6 +140,8 @@ pub(super) fn snapshot(state: &ConversationState) -> ConversationSnapshot {
         outputs: state.outputs.iter().map(output).collect(),
         artifacts: state.artifacts.iter().map(artifact).collect(),
         context: state.context.iter().map(ChatContextRef::from).collect(),
+        model: state.model.clone(),
+        effort: state.effort.clone(),
         stream: features::stream_phase(&state.stream),
         composer: composer(&state.composer),
         sent: state.sent.clone(),

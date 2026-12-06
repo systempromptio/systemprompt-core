@@ -23,7 +23,7 @@ use chrono::Utc;
 use futures_util::{StreamExt, stream};
 use serde::Deserialize;
 use serde_json::Value;
-use systemprompt_identifiers::ContextId;
+use systemprompt_identifiers::{ContextId, ScheduledJobId};
 use systemprompt_models::agui::{AgUiEvent, MessagesSnapshotPayload};
 use systemprompt_models::sessions::{
     ClientControl, ClientSessionEvent, ClientSurface, ControlSendRequest, ExecutionMode,
@@ -55,7 +55,7 @@ fn parsed<T: for<'de> Deserialize<'de>>(value: &str) -> Option<T> {
 }
 
 /// The list query read from repeated `states` and `modes` keys, a
-/// `cursor` and a `limit`; an unknown key or value is refused.
+/// `cursor`, a `limit` and a `schedule`; an unknown key or value is refused.
 fn list_query(pairs: &[(String, String)]) -> Result<SessionListQuery, String> {
     let mut query = SessionListQuery::default();
     for (key, value) in pairs {
@@ -72,6 +72,7 @@ fn list_query(pairs: &[(String, String)]) -> Result<SessionListQuery, String> {
                     .map_err(|_bad| format!("archived is true or false, not {value:?}"))?;
             },
             "cursor" => query.cursor = Some(value.clone()),
+            "schedule" => query.schedule = Some(ScheduledJobId::new(value.clone())),
             "limit" => {
                 query.limit = Some(
                     value
@@ -110,6 +111,11 @@ pub(crate) async fn list(
         .filter(|summary| query.states.is_empty() || query.states.contains(&summary.state))
         .filter(|summary| query.modes.is_empty() || query.modes.contains(&summary.mode))
         .filter(|summary| summary.archived == query.archived)
+        .filter(|summary| match (&query.schedule, &summary.provenance) {
+            (None, _) => true,
+            (Some(wanted), SessionProvenance::Schedule { schedule_id }) => schedule_id == wanted,
+            (Some(_), _) => false,
+        })
         .collect();
     matching.sort_by_key(|summary| std::cmp::Reverse(summary.created_at));
     let total = matching.len();

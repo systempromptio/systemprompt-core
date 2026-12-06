@@ -12,7 +12,7 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use chrono::{DateTime, Utc};
-use systemprompt_identifiers::PhoneFeatureId;
+use systemprompt_identifiers::{PhoneFeatureId, ScheduledJobId};
 use systemprompt_models::sessions::{
     ClientSurface, ExecutionMode, ModeAvailability, ModeUnavailable, SessionListQuery,
     SessionState, SessionSummary, StartRemoteSessionRequest, StartRemoteSessionResponse,
@@ -26,6 +26,7 @@ const PAGE: u32 = 25;
 pub struct RunFilter {
     pub states: Vec<SessionState>,
     pub modes: Vec<ExecutionMode>,
+    pub schedule: Option<ScheduledJobId>,
 }
 
 /// The outcome of the last start.
@@ -128,6 +129,7 @@ impl RunList {
             archived: false,
             cursor,
             limit: Some(PAGE),
+            schedule: filter.schedule.clone(),
         };
         match self.context.phone().list_sessions(&query).await {
             Ok(page) => {

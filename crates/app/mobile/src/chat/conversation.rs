@@ -22,7 +22,8 @@ use std::sync::Arc;
 use systemprompt_harness::client::chat::{AttachmentFile, Conversation, ConversationAction};
 use systemprompt_harness::client::core::ClientContext;
 use systemprompt_identifiers::engine::{PermissionId, QuestionId};
-use systemprompt_identifiers::{AgentName, ContextId};
+use systemprompt_identifiers::{AgentName, ContextId, ModelId};
+use systemprompt_models::ai::EffortLevel;
 use systemprompt_models::sessions::{DeskDecision, RemoteReply};
 
 use super::snapshot::{ChatContextRef, ConversationSnapshot, snapshot};
@@ -150,6 +151,14 @@ impl ChatConversation {
     pub async fn set_context(&self, context: Vec<ChatContextRef>) -> Result<(), MobileError> {
         let context = context.into_iter().map(Into::into).collect();
         self.act(ConversationAction::Context(context)).await
+    }
+
+    pub async fn set_model(&self, model: Option<ModelId>) -> Result<(), MobileError> {
+        self.act(ConversationAction::Model(model)).await
+    }
+
+    pub async fn set_effort(&self, effort: Option<EffortLevel>) -> Result<(), MobileError> {
+        self.act(ConversationAction::Effort(effort)).await
     }
 
     pub async fn answer(

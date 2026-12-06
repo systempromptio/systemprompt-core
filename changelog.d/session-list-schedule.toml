@@ -1,0 +1,34 @@
+[root]
+section = "Added"
+area = "Sessions"
+text = "The session list filters to the runs one schedule started: `GET /sessions?schedule=<id>` (`SessionListQuery::schedule`) lists only the caller's sessions that schedule started; another user's schedule matches nothing."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Breaking"
+text = "`SessionListQuery` gains `schedule: Option<ScheduledJobId>`. A struct literal names the field or uses `..Default::default()`."
+
+[[crate]]
+name = "systemprompt-agent-runs"
+section = "Breaking"
+text = "`ListFilter` gains `schedule: Option<&str>`; the owner's session list adds the schedule to its filter."
+
+[[crate]]
+name = "systemprompt-agent-runs-entry"
+section = "Added"
+text = "`GET /sessions` reads `schedule=<id>`."
+
+[[crate]]
+name = "systemprompt-client"
+section = "Added"
+text = "`PhoneClient::list_sessions` sends a query's `schedule`."
+
+[[crate]]
+name = "systemprompt-harness"
+section = "Breaking"
+text = "`RunFilter` gains `schedule: Option<ScheduledJobId>`, carried into the run list's query. A struct literal names the field."
+
+[[crate]]
+name = "systemprompt-mobile"
+section = "Breaking"
+text = "The `RunFilter` binding record gains `schedule: Option<ScheduledJobId>`. A phone app regenerates its bindings."

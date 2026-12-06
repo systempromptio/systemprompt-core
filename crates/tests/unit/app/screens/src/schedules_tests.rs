@@ -18,9 +18,11 @@ fn summary(name: &str, state: ScheduleState) -> ScheduleSummary {
         name: name.to_owned(),
         agent: AgentName::new("developer_agent"),
         workspace: WorkspaceSource::None,
-        cadence: ScheduleCadence {
+        cadence: Some(ScheduleCadence {
             cron: "0 9 * * 1".to_owned(),
-        },
+            time_zone: None,
+        }),
+        model: None,
         state,
         next_fire_at: Some(Utc.with_ymd_and_hms(2026, 12, 7, 9, 0, 0).unwrap()),
         last_fired_at: None,
@@ -55,7 +57,7 @@ fn each_schedule_reads_as_a_line_with_its_pause_and_change() {
                 id: nightly.id.clone(),
                 name: "nightly".to_owned(),
                 agent: AgentName::new("developer_agent"),
-                cron: "0 9 * * 1".to_owned(),
+                cron: Some("0 9 * * 1".to_owned()),
                 paused: None,
                 next_fire_at: nightly.next_fire_at,
                 last_fired_at: None,
@@ -65,7 +67,7 @@ fn each_schedule_reads_as_a_line_with_its_pause_and_change() {
                 id: weekly.id.clone(),
                 name: "weekly".to_owned(),
                 agent: AgentName::new("developer_agent"),
-                cron: "0 9 * * 1".to_owned(),
+                cron: Some("0 9 * * 1".to_owned()),
                 paused: Some(SchedulePauseReason::RepeatedFailure),
                 next_fire_at: weekly.next_fire_at,
                 last_fired_at: None,
@@ -136,4 +138,18 @@ fn a_failed_refresh_after_a_list_is_stale_and_a_refusal_keeps_its_fault() {
         })
     );
     assert_eq!(view.refreshed_at, Some(since));
+}
+
+#[test]
+fn a_schedule_without_a_cadence_reads_as_a_line_with_no_cron() {
+    let manual = ScheduleSummary {
+        cadence: None,
+        next_fire_at: None,
+        ..summary("on demand", ScheduleState::Active)
+    };
+
+    let line = ScheduleLine::of(&manual, &[]);
+
+    assert_eq!(line.cron, None);
+    assert_eq!(line.next_fire_at, None);
 }

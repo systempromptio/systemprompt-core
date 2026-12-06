@@ -10,12 +10,13 @@ use systemprompt_device::view::KeyFingerprint;
 
 use systemprompt_engine::environment::SandboxPreset;
 use systemprompt_identifiers::engine::SessionId;
+use systemprompt_models::ai::EffortLevel;
 
 use super::{
-    AGENT, ANSWERS, CEILING_WRITE, CONTROL, CONTROL_EXCLUDES, Command, DATA_ROOT, FINGERPRINT,
-    Given, INSTANCE, LOGIN, LoginArgs, MODE, MODEL, PERMISSION_MODE, PRESET, PROMPT, PROMPT_FILE,
-    PromptSource, REMOTE, RESUME, RUN, RemoteArgs, RunArgs, STDIN, SYNC_TIMEOUT, SandboxedArgs,
-    ServeArgs, TIMEOUT, WORKSPACE, has, required, seconds, single,
+    AGENT, ANSWERS, CEILING_WRITE, CONTROL, CONTROL_EXCLUDES, Command, DATA_ROOT, EFFORT,
+    FINGERPRINT, Given, INSTANCE, LOGIN, LoginArgs, MODE, MODEL, PERMISSION_MODE, PRESET, PROMPT,
+    PROMPT_FILE, PromptSource, REMOTE, RESUME, RUN, RemoteArgs, RunArgs, STDIN, SYNC_TIMEOUT,
+    SandboxedArgs, ServeArgs, TIMEOUT, WORKSPACE, has, required, seconds, single,
 };
 use crate::command::permission::{Answers, PermissionMode};
 use crate::command::run::{DEFAULT_SYNC_TIMEOUT, RunRequest};
@@ -118,6 +119,7 @@ fn parse_plain(given: Vec<Given>) -> Result<Command, UsageError> {
         control,
         model: single(&given, MODEL)?,
         agent: single(&given, AGENT)?,
+        effort: single(&given, EFFORT)?,
         data_root: single(&given, DATA_ROOT)?.map(PathBuf::from),
         sync_timeout: seconds(&given, SYNC_TIMEOUT)?.unwrap_or(DEFAULT_SYNC_TIMEOUT),
         timeout: seconds(&given, TIMEOUT)?,
@@ -230,6 +232,7 @@ impl RunArgs {
             answers,
             model: self.model,
             agent: self.agent,
+            effort: self.effort.map(EffortLevel::new),
             data_root: self.data_root,
             sync_timeout: self.sync_timeout,
             timeout: self.timeout,

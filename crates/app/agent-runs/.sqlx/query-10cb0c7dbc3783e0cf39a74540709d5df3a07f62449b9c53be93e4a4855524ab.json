@@ -1,0 +1,66 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE session_records SET state = 'running', updated_at = NOW()\n            WHERE context_id = $1 AND user_id = $2 AND state = 'released' AND node_id = $3\n            RETURNING agent_name, model, effort, workspace\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "agent_name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "session_records",
+            "name": "agent_name"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "model",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "session_records",
+            "name": "model"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "effort",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "session_records",
+            "name": "effort"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "workspace",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "session_records",
+            "name": "workspace"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      true,
+      false
+    ]
+  },
+  "hash": "10cb0c7dbc3783e0cf39a74540709d5df3a07f62449b9c53be93e4a4855524ab"
+}

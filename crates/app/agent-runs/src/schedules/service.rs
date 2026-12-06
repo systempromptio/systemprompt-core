@@ -3,13 +3,14 @@
 //! Create, edit and every start check the agent through [`ScheduleAgents`]:
 //! an agent the registry does not hold enabled, or one the owner may not
 //! run, is refused. The registry is a constructor argument: a service never
-//! exists without one.
+//! exists without one. Create and edit trim the schedule's model and refuse
+//! one that is blank or overlong, as a start does.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 use chrono::Utc;
-use systemprompt_identifiers::{AgentName, ScheduledJobId, UserId};
+use systemprompt_identifiers::{AgentName, ModelId, ScheduledJobId, UserId};
 use systemprompt_models::api::KeysetCursor;
 use systemprompt_models::sessions::{
     CreateScheduleRequest, ScheduleDetail, ScheduleListQuery, SchedulePage, SchedulePauseReason,
@@ -17,12 +18,12 @@ use systemprompt_models::sessions::{
 };
 
 use super::agents::ScheduleAgents;
-use super::convert::{detail_of, next_fire, reason_str, summary_of, vet};
+use super::convert::{detail_of, next_fire_of, reason_str, summary_of, vet};
 use super::error::{ScheduleError, ScheduleResult};
 use super::notify::ScheduleNotices;
 use super::repository::ScheduleRepository;
 use super::rows::{FireRecord, ScheduleDefinition, ScheduleRow};
-use crate::remote::{RemoteRunHandler, SessionGrants};
+use crate::remote::{RemoteRunHandler, SessionGrants, vet_model};
 
 const DEFAULT_LIST_LIMIT: u32 = 50;
 const MAX_LIST_LIMIT: u32 = 200;
@@ -83,10 +84,15 @@ impl ScheduleService {
         request: &CreateScheduleRequest,
     ) -> ScheduleResult<ScheduleSummary> {
         vet(request)?;
+        let model = vet_model(request.model.clone())?;
         self.admit_agent(owner, &request.agent).await?;
         let id = ScheduledJobId::generate();
         let workspace = serde_json::to_value(&request.workspace)?;
-        let cron = request.cadence.cron.trim();
+        let cron = request.cadence.as_ref().map(|cadence| cadence.cron.trim());
+        let time_zone = request
+            .cadence
+            .as_ref()
+            .and_then(|cadence| cadence.time_zone.as_deref());
         self.repo
             .insert_schedule(
                 &id,
@@ -97,7 +103,9 @@ impl ScheduleService {
                     prompt: &request.prompt,
                     workspace: &workspace,
                     cron,
-                    next_fire_at: Some(next_fire(cron, Utc::now())?),
+                    time_zone,
+                    model: model.as_ref().map(ModelId::as_str),
+                    next_fire_at: next_fire_of(cron, time_zone, Utc::now())?,
                 },
             )
             .await?;
@@ -175,7 +183,10 @@ impl ScheduleService {
         let (reason, next_fire_at) = if paused {
             (Some(reason_str(SchedulePauseReason::ByOwner)), None)
         } else {
-            (None, Some(next_fire(&row.cron, Utc::now())?))
+            (
+                None,
+                next_fire_of(row.cron.as_deref(), row.time_zone.as_deref(), Utc::now())?,
+            )
         };
         let changed = self
             .repo
@@ -192,14 +203,19 @@ impl ScheduleService {
         request: &UpdateScheduleRequest,
     ) -> ScheduleResult<ScheduleSummary> {
         vet(request)?;
+        let model = vet_model(request.model.clone())?;
         let row = self.owned(owner, id).await?;
         self.admit_agent(owner, &request.agent).await?;
         let workspace = serde_json::to_value(&request.workspace)?;
-        let cron = request.cadence.cron.trim();
+        let cron = request.cadence.as_ref().map(|cadence| cadence.cron.trim());
+        let time_zone = request
+            .cadence
+            .as_ref()
+            .and_then(|cadence| cadence.time_zone.as_deref());
         let next_fire_at = if row.pause_reason.is_some() {
             None
         } else {
-            Some(next_fire(cron, Utc::now())?)
+            next_fire_of(cron, time_zone, Utc::now())?
         };
         let changed = self
             .repo
@@ -212,6 +228,8 @@ impl ScheduleService {
                     prompt: &request.prompt,
                     workspace: &workspace,
                     cron,
+                    time_zone,
+                    model: model.as_ref().map(ModelId::as_str),
                     next_fire_at,
                 },
             )

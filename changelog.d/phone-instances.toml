@@ -1,0 +1,14 @@
+[root]
+section = "Added"
+area = "Mobile"
+text = "The phone binding holds a signed-in session per instance, one of them active: `App::signed_in_instances`, `App::switch_instance` and `App::remove_instance` list, switch and sign out instances. A sign-in or restore to an instance already held by a live session is refused (`MobileError::InstanceAlreadySignedIn`), as is one while another sign-in to that instance is mid-step, before any credential is redeemed or opened; the app removes the instance first. Removing an instance forgets the device's access token on the phone; the instance does not revoke it."
+
+[[crate]]
+name = "systemprompt-mobile"
+section = "Added"
+text = "`App::signed_in_instances() -> Vec<SignedInInstance>`, `App::switch_instance(address)` and `App::remove_instance(address)`, with the `SignedInInstance` record (`address`, `display_name`, `active`, `signed_out`)."
+
+[[crate]]
+name = "systemprompt-mobile"
+section = "Breaking"
+text = "`MobileError` gains `InstanceAlreadySignedIn`: `SignIn::enter_address`, `restore`, `choose_path`, `browser_redirect`, `pairing_code` and `retry` refuse an instance the app holds a live session for, where a second sign-in used to replace it. A phone app regenerates its bindings and removes the instance before signing in to it again."

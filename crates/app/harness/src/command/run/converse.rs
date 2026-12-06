@@ -52,7 +52,7 @@ pub(super) async fn converse<W: Write + Send>(
             model: request.model.clone(),
             delivery: Delivery::Queue,
             form: None,
-            effort: None,
+            effort: request.effort.clone(),
         },
         failure: None,
         interrupted: None,

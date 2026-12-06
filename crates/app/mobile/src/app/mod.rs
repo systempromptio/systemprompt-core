@@ -10,6 +10,7 @@
 //! See <https://systemprompt.io> for licensing details.
 
 mod features;
+mod held;
 mod managed;
 mod options;
 mod pins;
@@ -17,10 +18,11 @@ mod platform;
 mod signed_in;
 
 pub use features::{ProductFeature, compiled_features};
+pub use held::SignedInInstance;
 pub use managed::{ManagedConfig, ManagedConfigFault};
 pub use options::{PersonSignIn, SignInOptions};
 
-pub(crate) use signed_in::{SignedIn, SignedInSlot};
+pub(crate) use signed_in::{SignInClaim, SignedIn, SignedInSlot};
 
 use std::path::Path;
 use std::sync::Arc;
@@ -179,6 +181,7 @@ impl App {
             passkey_offered,
             cleartext: self.cleartext.clone(),
             default_instance: managed.default_instance(),
+            signed: Arc::clone(&self.signed),
         }))
     }
 

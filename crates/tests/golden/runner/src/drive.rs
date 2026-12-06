@@ -187,6 +187,7 @@ pub async fn drive(
         answers: Answers::parse(&scenario.answers().to_string())?,
         model: None,
         agent: None,
+        effort: None,
         data_root: Some(root),
         sync_timeout: SYNC_TIMEOUT,
         timeout: Some(RUN_TIMEOUT),

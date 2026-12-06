@@ -143,6 +143,8 @@ pub(crate) async fn remote_session(state: &Sessions, owner: &UserId) -> Result<C
             isolation: Some(RemoteIsolation::Sandbox),
             workspace: &WorkspaceSource::None,
             node_id: None,
+            model: None,
+            effort: None,
         })
         .await?;
     Ok(context_id)
@@ -158,9 +160,11 @@ pub(crate) async fn nightly_schedule(state: &Sessions, owner: &UserId) -> Result
                 agent: AgentName::try_new("test-agent")?,
                 prompt: "Triage the inbox".to_owned(),
                 workspace: WorkspaceSource::None,
-                cadence: ScheduleCadence {
+                cadence: Some(ScheduleCadence {
                     cron: "0 2 * * *".to_owned(),
-                },
+                    time_zone: None,
+                }),
+                model: None,
             },
         )
         .await?;
@@ -182,6 +186,8 @@ async fn device_session(state: &Sessions, owner: &UserId) -> Result<ContextId> {
             isolation: None,
             workspace: &WorkspaceSource::None,
             node_id: None,
+            model: None,
+            effort: None,
         })
         .await?;
     Ok(context_id)

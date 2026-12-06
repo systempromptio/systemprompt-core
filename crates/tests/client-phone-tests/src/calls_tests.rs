@@ -3,7 +3,7 @@
 
 use chrono::{TimeDelta, Utc};
 use systemprompt_client::{PhoneError, Refusal};
-use systemprompt_identifiers::{CallId, ContextId, MessageId};
+use systemprompt_identifiers::{CallId, ContextId, MessageId, ScheduledJobId};
 use systemprompt_models::a2a::AgentCard;
 use systemprompt_models::agui::AgUiEventBuilder;
 use systemprompt_models::devices::{AppIdentifier, DeviceClientInfo, DevicePlatform};
@@ -13,8 +13,8 @@ use systemprompt_models::notifications::{
 use systemprompt_models::sessions::{
     ApprovalDecision, ApprovalOutcome, ClientControl, ClientSurface, CreateScheduleRequest,
     DecisionRecording, ExecutionMode, InstanceModePolicy, ModeAvailability, ModeUnavailable,
-    ScheduleCadence, ScheduleState, SessionListQuery, SessionState, StartRemoteSessionRequest,
-    TurnIndex, WorkspaceSource,
+    ScheduleCadence, ScheduleState, SessionListQuery, SessionProvenance, SessionState,
+    StartRemoteSessionRequest, TurnIndex, WorkspaceSource,
 };
 use systemprompt_scripted_instance::{
     ApprovalScript, Route, ScriptedInstance, SessionScript, TestUser,
@@ -71,6 +71,7 @@ async fn sessions_are_filtered_by_state_and_mode_and_paged_newest_first() {
         archived: false,
         cursor: None,
         limit: Some(1),
+        schedule: None,
     };
 
     let first = client.list_sessions(&query).await.unwrap();
@@ -81,6 +82,38 @@ async fn sessions_are_filtered_by_state_and_mode_and_paged_newest_first() {
     assert!(first.next_cursor.is_some());
     assert_eq!(second.sessions, vec![older]);
     assert_eq!(second.next_cursor, None);
+}
+
+#[tokio::test]
+async fn the_sessions_one_schedule_started_are_listed_alone() {
+    let schedule = ScheduledJobId::generate();
+    let fired = systemprompt_models::sessions::SessionSummary {
+        provenance: SessionProvenance::Schedule {
+            schedule_id: schedule.clone(),
+        },
+        ..summary(ExecutionMode::Remote, SessionState::Completed, 1)
+    };
+    let instance = ScriptedInstance::builder()
+        .session(SessionScript::new(fired.clone()))
+        .session(SessionScript::new(summary(
+            ExecutionMode::Remote,
+            SessionState::Completed,
+            2,
+        )))
+        .start()
+        .await
+        .unwrap();
+    let (client, _token) = sign_in(&instance).await;
+
+    let listed = client
+        .list_sessions(&SessionListQuery {
+            schedule: Some(schedule),
+            ..SessionListQuery::default()
+        })
+        .await
+        .unwrap();
+
+    assert_eq!(listed.sessions, vec![fired]);
 }
 
 #[tokio::test]
@@ -119,6 +152,8 @@ async fn a_remote_session_starts_and_a_phone_is_offered_only_remote() {
 
     let started = client
         .start_remote_session(&StartRemoteSessionRequest {
+            model: None,
+            effort: None,
             message_id: MessageId::generate(),
             agent: agent(),
             prompt: "Tidy the docs".to_owned(),
@@ -159,6 +194,8 @@ async fn an_instance_that_forbids_remote_sessions_is_a_forbidden_error() {
 
     let refused = client
         .start_remote_session(&StartRemoteSessionRequest {
+            model: None,
+            effort: None,
             message_id: MessageId::generate(),
             agent: agent(),
             prompt: "Tidy the docs".to_owned(),
@@ -185,9 +222,11 @@ async fn a_schedule_is_created_paused_resumed_and_run_now() {
             agent: agent(),
             prompt: "Triage the inbox".to_owned(),
             workspace: WorkspaceSource::None,
-            cadence: ScheduleCadence {
+            cadence: Some(ScheduleCadence {
                 cron: "0 2 * * *".to_owned(),
-            },
+                time_zone: None,
+            }),
+            model: None,
         })
         .await
         .unwrap();

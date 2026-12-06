@@ -8,13 +8,20 @@ use chrono::{DateTime, Utc};
 use systemprompt_harness::client::runs::RunFilter;
 
 use crate::error::MobileError;
-use systemprompt_identifiers::{AgentName, ContextId, MessageId, ScheduledJobId};
+use systemprompt_identifiers::{AgentName, ContextId, MessageId, ModelId, ScheduledJobId};
+use systemprompt_models::ai::EffortLevel;
 use systemprompt_models::sessions::{
     CreateScheduleRequest, ExecutionMode, ModeAvailability, ModeUnavailable, RemoteIsolation,
     RepositoryCheckout, ResourceRef, ScheduleCadence, ScheduleDetail, SchedulePauseReason,
     ScheduleState, ScheduleSummary, SessionProvenance, SessionState, SessionSummary,
     StartRemoteSessionRequest, StartRemoteSessionResponse, WorkspaceSource,
 };
+
+uniffi::custom_type!(EffortLevel, String, {
+    remote,
+    try_lift: |name| Ok(EffortLevel::new(name)),
+    lower: |level| level.as_str().to_owned(),
+});
 
 #[uniffi::remote(Record)]
 pub struct ResourceRef {
@@ -53,6 +60,7 @@ pub struct SessionSummary {
 pub struct RunFilter {
     pub states: Vec<SessionState>,
     pub modes: Vec<ExecutionMode>,
+    pub schedule: Option<ScheduledJobId>,
 }
 
 #[uniffi::remote(Record)]
@@ -75,6 +83,8 @@ pub struct StartRemoteSessionRequest {
     pub prompt: String,
     pub workspace: WorkspaceSource,
     pub context: Vec<ResourceRef>,
+    pub model: Option<ModelId>,
+    pub effort: Option<EffortLevel>,
 }
 
 #[uniffi::remote(Enum)]
@@ -94,6 +104,7 @@ pub struct StartRemoteSessionResponse {
 #[uniffi::remote(Record)]
 pub struct ScheduleCadence {
     pub cron: String,
+    pub time_zone: Option<String>,
 }
 
 #[uniffi::remote(Record)]
@@ -102,7 +113,8 @@ pub struct CreateScheduleRequest {
     pub agent: AgentName,
     pub prompt: String,
     pub workspace: WorkspaceSource,
-    pub cadence: ScheduleCadence,
+    pub cadence: Option<ScheduleCadence>,
+    pub model: Option<ModelId>,
 }
 
 #[uniffi::remote(Enum)]
@@ -139,7 +151,8 @@ pub struct ScheduleSummary {
     pub name: String,
     pub agent: AgentName,
     pub workspace: WorkspaceSource,
-    pub cadence: ScheduleCadence,
+    pub cadence: Option<ScheduleCadence>,
+    pub model: Option<ModelId>,
     pub state: ScheduleState,
     pub next_fire_at: Option<DateTime<Utc>>,
     pub last_fired_at: Option<DateTime<Utc>>,

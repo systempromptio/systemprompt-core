@@ -8,12 +8,14 @@
 //! The app constructs one [`App`] with its [`AppFacts`]. It owns the
 //! lifecycle ([`App::foreground`], [`App::background`], [`App::shutdown`]),
 //! the device slice, the known [`Instances`] and, once someone has signed
-//! in, the signed-in session. [`App::sign_in`] gives out the sign-in by the
-//! three paths and [`App::session`] the session it completed, with home and
-//! the instance's appearance. [`App::agents`] gives the instance's agent
-//! registry to anyone signed in, with or without chat. [`App::instance_access`]
-//! gives a Rust host the address and bearer a member's declared client calls
-//! are made with. [`App::check_version`]
+//! in, the signed-in sessions, one per instance with one active.
+//! [`App::sign_in`] gives out the sign-in by the three paths and
+//! [`App::session`] the active session, with home and the instance's
+//! appearance; [`App::signed_in_instances`], [`App::switch_instance`] and
+//! [`App::remove_instance`] manage the instances signed in to. [`App::agents`]
+//! gives the instance's agent registry to anyone signed in, with or without
+//! chat. [`App::instance_access`] gives a Rust host the address and bearer a
+//! member's declared client calls are made with. [`App::check_version`]
 //! compares the app's version with an instance's minimum. [`fn@diagnostics`]
 //! and [`compiled_features`] are free functions. Every exported `async fn`
 //! runs on the one runtime in [`runtime`]; its documentation states how a
@@ -85,7 +87,7 @@ pub use agents::{
 };
 pub use app::{
     App, AppFacts, ManagedConfig, ManagedConfigFault, MobilePlatform, PersonSignIn, ProductFeature,
-    SignInOptions, VersionCheck, compiled_features,
+    SignInOptions, SignedInInstance, VersionCheck, compiled_features,
 };
 pub use appearance::{Appearance, AppearanceSource, InstanceThemeMode};
 #[cfg(feature = "approvals")]
@@ -111,7 +113,7 @@ pub use diagnostics::{Diagnostics, diagnostics};
 pub use documents::{
     CommentSettleFault, DocumentList, DocumentListListener, DocumentListSnapshot, DocumentListener,
     DocumentScope, DocumentSnapshot, DocumentView, Documents, PersonEdit, PersonEditAnswer,
-    RestoredRevision,
+    RestoredRevision, UploadProgressListener,
 };
 pub use error::{Limit, MobileError, SignInRefusal};
 pub use features::{

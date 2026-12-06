@@ -61,6 +61,8 @@ mod remote;
 #[cfg(all(test, unix))]
 mod remote_checkout;
 #[cfg(test)]
+mod remote_choice;
+#[cfg(test)]
 mod remote_sweep;
 #[cfg(test)]
 mod remote_workspace;
@@ -82,6 +84,8 @@ mod runner_hooks;
 mod runner_marks;
 #[cfg(test)]
 mod schedules_agents;
+#[cfg(test)]
+mod schedules_cadence;
 #[cfg(test)]
 mod schedules_notify;
 #[cfg(test)]

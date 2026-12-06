@@ -14,7 +14,7 @@ use systemprompt_identifiers::engine::{PartId, PermissionId, QuestionId, Session
 use systemprompt_identifiers::{
     AgentName, AiToolCallId, ArtifactId, CallId, ClientId, ContextId, DeviceId, DocumentCommentId,
     DocumentFolderId, DocumentId, DocumentInviteId, DocumentProposalId, DocumentRevisionId,
-    DocumentUploadId, HostId, McpServerId, McpToolName, MessageId, NotificationId,
+    DocumentUploadId, HostId, McpServerId, McpToolName, MessageId, ModelId, NotificationId,
     NotificationRuleId, NotificationStreamId, PhoneFeatureId, PublicLinkId, ScheduledJobId,
     SkillId, UserId,
 };
@@ -50,6 +50,7 @@ identifier!(
     McpServerId,
     McpToolName,
     MessageId,
+    ModelId,
     NotificationId,
     NotificationRuleId,
     NotificationStreamId,

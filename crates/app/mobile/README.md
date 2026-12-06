@@ -46,6 +46,9 @@ pub fn instances(&self) -> Arc<Instances>
 pub fn check_version(&self, discovery: InstanceDiscovery) -> VersionCheck
 pub fn sign_in(&self, options: SignInOptions, browser: Arc<dyn BrowserLauncher>) -> Result<Arc<SignIn>, MobileError>
 pub fn session(&self) -> Result<Arc<Session>, MobileError>
+pub fn signed_in_instances(&self) -> Vec<SignedInInstance>
+pub fn switch_instance(&self, address: String) -> Result<(), MobileError>
+pub async fn remove_instance(&self, address: String) -> Result<(), MobileError>
 pub fn feature_admission(&self) -> Result<FeatureAdmission, MobileError>
 pub fn foreground(&self)
 pub fn background(&self)

@@ -9,7 +9,8 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use systemprompt_identifiers::{AgentName, ContextId, ScheduledJobId, UserId};
+use systemprompt_identifiers::{AgentName, ContextId, ModelId, ScheduledJobId, UserId};
+use systemprompt_models::ai::EffortLevel;
 use systemprompt_models::sessions::{
     ExecutionMode, SessionProvenance, SessionState, StartRemoteSessionRequest, TurnIndex,
     WorkspaceSource,
@@ -32,6 +33,8 @@ pub(super) struct PumpSeed {
     pub(super) context_id: ContextId,
     pub(super) owner: UserId,
     pub(super) agent: AgentName,
+    pub(super) model: Option<ModelId>,
+    pub(super) effort: Option<EffortLevel>,
     pub(super) grants: SessionGrants,
     pub(super) dirs: SessionDirs,
     pub(super) workspace: WorkspaceSource,
@@ -83,6 +86,8 @@ impl RemoteRunHandler {
                     isolation: Some(parts.config.isolation),
                     workspace: &request.workspace,
                     node_id: Some(&parts.config.node_id),
+                    model: request.model.as_ref(),
+                    effort: request.effort.as_ref(),
                 },
                 parts.config.per_user_sessions,
                 Opening {
@@ -161,6 +166,8 @@ impl RemoteRunHandler {
             context_id: seed.context_id,
             owner: seed.owner,
             agent: seed.agent,
+            model: seed.model,
+            effort: seed.effort,
             sessions: parts.sessions.clone(),
             approvals: parts.approvals.clone(),
             grants: seed.grants,

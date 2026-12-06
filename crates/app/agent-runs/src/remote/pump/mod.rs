@@ -52,8 +52,9 @@ use std::collections::HashMap;
 use std::time::Duration;
 
 use systemprompt_governance::policy::ApprovalRepository;
-use systemprompt_identifiers::{AgentName, ContextId, InstanceId, ScheduledJobId, UserId};
+use systemprompt_identifiers::{AgentName, ContextId, InstanceId, ModelId, ScheduledJobId, UserId};
 use systemprompt_models::agui::AgUiEvent;
+use systemprompt_models::ai::EffortLevel;
 use systemprompt_models::sessions::{
     DeviceControl, RemoteRoleControl, RemoteRoleOutcome, SessionState, TurnIndex, WorkspaceSource,
 };
@@ -97,6 +98,8 @@ pub(crate) struct Pump {
     pub(crate) context_id: ContextId,
     pub(crate) owner: UserId,
     pub(crate) agent: AgentName,
+    pub(crate) model: Option<ModelId>,
+    pub(crate) effort: Option<EffortLevel>,
     pub(crate) sessions: SessionService,
     pub(crate) approvals: ApprovalService,
     pub(crate) grants: SessionGrants,

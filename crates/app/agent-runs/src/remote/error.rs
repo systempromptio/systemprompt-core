@@ -12,6 +12,7 @@ use systemprompt_models::sessions::{ModeUnavailable, RemoteIsolation};
 use systemprompt_traits::{BoxedSource, RepositoryError};
 use thiserror::Error;
 
+use super::choice::ChoiceRefused;
 use crate::sessions::SessionsError;
 
 /// Why a `Remote` session was refused before its role ran. An isolation level
@@ -64,6 +65,9 @@ pub enum RemoteStartError {
 
     #[error("git {found:?} cannot pin a clone to its vetted address; 2.37 or later is required")]
     GitTooOld { found: String },
+
+    #[error("the start's choice was refused: {0}")]
+    Choice(#[from] ChoiceRefused),
 
     #[error("the headless role did not start")]
     Launch(#[source] BoxedSource),

@@ -1,0 +1,34 @@
+[root]
+section = "Added"
+area = "Remote sessions"
+text = "A Remote start may name the reasoning effort level its role's prompts take: `StartRemoteSessionRequest` takes an optional `effort`, trimmed (a blank level reads as none) and refused with a 400 when over 128 characters. The session keeps it (`session_records.effort`, migration 022) and every re-launch takes it again. The `run` and `remote` commands take `--effort`, and a chat conversation sets it with `ConversationAction::Effort` (mobile `ChatConversation::set_effort`). Absent, behaviour is unchanged and the field is left off the wire."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Breaking"
+text = "`StartRemoteSessionRequest` gains `effort: Option<EffortLevel>` (serde default, skipped when absent). A struct literal names the new field."
+
+[[crate]]
+name = "systemprompt-agent-runs"
+section = "Breaking"
+text = "`RoleLaunch` and `NewSession` gain `effort: Option<&EffortLevel>`; a struct literal names the new field. `vet_effort` trims a start's level, reads a blank one as none and refuses one longer than `MAX_CHOICE_LEN` (`ChoiceRefused::TooLong`)."
+
+[[crate]]
+name = "systemprompt-agent-runs"
+section = "Added"
+text = "A Remote session's record keeps the effort level its start chose (`session_records.effort`, migration 022), and a re-launch passes it to the role again."
+
+[[crate]]
+name = "systemprompt-harness"
+section = "Breaking"
+text = "`RunArgs` and `RunRequest` gain `effort`, `ConversationState` gains `effort: Option<EffortLevel>` and `ConversationAction` gains `Effort(Option<EffortLevel>)`; struct literals name the fields and exhaustive matches handle the variant. `run` and `remote` take `--effort`, put on every prompt of the run."
+
+[[crate]]
+name = "systemprompt"
+section = "Added"
+text = "The headless role launcher passes a Remote start's effort level to the role as `--effort`."
+
+[[crate]]
+name = "systemprompt-mobile"
+section = "Breaking"
+text = "The `StartRemoteSessionRequest` binding record gains `effort` and the `ConversationSnapshot` record gains `effort` (`EffortLevel`, a new named string type); `ChatConversation::set_effort(effort: Option<EffortLevel>)` is added. A phone app regenerates its bindings."

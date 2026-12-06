@@ -18,6 +18,7 @@ fn request(workspace: &Path) -> RunRequest {
         answers: Answers::parse(r#"{"permissions":[{"type":"once"}]}"#).unwrap(),
         model: None,
         agent: None,
+        effort: None,
         data_root: None,
         sync_timeout: Duration::from_secs(5),
         timeout: None,

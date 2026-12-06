@@ -53,6 +53,7 @@ fn run_request(workspace: &Path) -> RunRequest {
         answers: Answers::default(),
         model: None,
         agent: None,
+        effort: None,
         data_root: None,
         sync_timeout: Duration::from_secs(20),
         timeout: None,

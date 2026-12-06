@@ -97,6 +97,7 @@ fn remote_error(error: RemoteStartError) -> ApiError {
                 .with_error_key(REMOTE_OTHER_NODE)
         },
         RemoteStartError::WorkspaceUnsupported
+        | RemoteStartError::Choice(_)
         | RemoteStartError::InvalidCheckout { .. }
         | RemoteStartError::CheckoutFailed { .. }
         | RemoteStartError::CheckoutTimedOut { .. }
@@ -118,6 +119,8 @@ fn schedule_error(error: ScheduleError) -> ApiError {
         ScheduleError::InvalidName
         | ScheduleError::EmptyPrompt
         | ScheduleError::InvalidCadence { .. }
+        | ScheduleError::InvalidTimeZone { .. }
+        | ScheduleError::Choice(_)
         | ScheduleError::MalformedCursor(_)
         | ScheduleError::UnknownAgent(_) => ApiError::bad_request(error.to_string()),
         ScheduleError::AgentNotPermitted(_) => ApiError::forbidden(error.to_string()),
