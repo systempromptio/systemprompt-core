@@ -1,13 +1,19 @@
-//! [`FactRepository::apply`]: the single mutator. It updates the fact's
-//! projection, bumps its revision and appends the revision row on the same
-//! connection, so a fact and its history never disagree. A change that
+//! [`FactRepository::apply`]: the single mutator of a stored fact.
+//!
+//! It updates the fact's projection, bumps its revision and appends the
+//! revision row on the same connection, so a fact and its history never
+//! disagree. A change that
 //! touches the statement, fields, topics or importance (`Revised`,
 //! `Merged`, `FieldsEdited`) also refreshes the derived indexes there,
 //! unless the caller defers them to its set-based round
 //! ([`Reindex::Deferred`]), in which case it reindexes the id itself. A
 //! change to a status that holds no alias (stale, superseded, retired)
 //! releases the fact's aliases to the newest live contributor on the
-//! same connection, deferred or not.
+//! same connection, deferred or not. A `Rescoped` change moves the fact's
+//! scope columns and rewrites its working-set rows there, so the fact
+//! leaves its old audience's candidates and joins the new one's in the
+//! transaction that records the revision, and the revision row records the
+//! scope the fact left (read under the row lock) and the one it joined.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -16,13 +22,14 @@ use chrono::{DateTime, Utc};
 use sqlx::PgConnection;
 use sqlx::types::Json;
 use systemprompt_identifiers::{BrainFactId, DocumentCommentId, DocumentId, DocumentRevisionId};
-use systemprompt_models::brain::{FactRevision, FactSource, statement_hash};
+use systemprompt_models::brain::{FactRevision, FactScope, FactSource, ScopeMove, statement_hash};
 use systemprompt_traits::RepositoryError;
 
 use super::FactRepository;
 use super::revisions::FactRevisionRepository;
+use super::working_set::WorkingSetRepository;
 use crate::index::{Reindex, holds_aliases, reindex_fact, release_alias_owners};
-use crate::models::{FactChange, FieldMap, NewRevision, decode_status};
+use crate::models::{FactChange, FieldMap, NewRevision, decode_scope_text, decode_status};
 
 pub(super) struct SourceColumns<'a> {
     pub(super) kind: &'static str,
@@ -124,17 +131,10 @@ impl FactRepository {
         reindex: Reindex,
     ) -> Result<FactRevision, RepositoryError> {
         let patch = Patch::of(&change)?;
-        let source: Option<FactSource> = match &change {
-            FactChange::Revised { source, .. } => Some(source.clone()),
-            _ => None,
-        };
-        let columns = source.as_ref().map(SourceColumns::of);
-        let confirmed_by = match &change {
-            FactChange::Confirmed { by, .. } => Some(by.as_str()),
-            _ => None,
-        };
+        let columns = revised_source(&change).map(SourceColumns::of);
+        let confirmed_by = confirmed_by(&change);
         let row = sqlx::query!(
-            r#"UPDATE brain_facts SET
+            r#"UPDATE brain_facts AS f SET
                    status = COALESCE($2, status),
                    statement = COALESCE($3, statement),
                    statement_hash = COALESCE($4, statement_hash),
@@ -153,10 +153,15 @@ impl FactRepository {
                    review_notified_at = CASE WHEN $17 THEN now()
                                              WHEN $15::text IS NOT NULL THEN NULL
                                              ELSE review_notified_at END,
+                   scope_level = COALESCE($18, f.scope_level),
+                   scope_key = CASE WHEN $18::text IS NULL THEN f.scope_key ELSE $19 END,
                    revision = revision + 1,
                    updated_at = clock_timestamp()
-               WHERE id = $1
-               RETURNING revision, status, statement, fields AS "fields: Json<FieldMap>""#,
+               FROM (SELECT id, scope_level, scope_key FROM brain_facts
+                     WHERE id = $1 FOR UPDATE) AS was
+               WHERE f.id = was.id
+               RETURNING f.revision, f.status, f.statement, f.fields AS "fields: Json<FieldMap>",
+                         was.scope_level AS "was_scope_level!", was.scope_key AS "was_scope_key?""#,
             id as _,
             change.new_status().map(systemprompt_models::brain::FactStatus::as_str),
             patch.statement,
@@ -174,10 +179,13 @@ impl FactRepository {
             confirmed_by,
             change.new_pinned(),
             matches!(change, FactChange::ReviewDue),
+            change.new_scope().map(|scope| scope.level().as_str()),
+            change.new_scope().and_then(FactScope::key),
         )
         .fetch_optional(&mut *conn)
         .await?
         .ok_or_else(|| RepositoryError::not_found("brain_fact", id))?;
+        let moved = scope_move(&change, &row.was_scope_level, row.was_scope_key)?;
         let revision = FactRevisionRepository::insert(
             &mut *conn,
             &NewRevision {
@@ -188,6 +196,7 @@ impl FactRepository {
                 status: decode_status(&row.status)?,
                 statement: row.statement,
                 fields: row.fields.0,
+                moved,
             },
         )
         .await?;
@@ -204,6 +213,9 @@ impl FactRepository {
         if reindex == Reindex::Now && reindexes(change) {
             reindex_fact(&mut *conn, id).await?;
         }
+        if change.new_scope().is_some() {
+            WorkingSetRepository::refresh(&mut *conn, id).await?;
+        }
         if change
             .new_status()
             .is_some_and(|status| !holds_aliases(status))
@@ -211,6 +223,36 @@ impl FactRepository {
             release_alias_owners(conn, std::slice::from_ref(id)).await?;
         }
         Ok(())
+    }
+}
+
+const fn revised_source(change: &FactChange) -> Option<&FactSource> {
+    match change {
+        FactChange::Revised { source, .. } => Some(source),
+        _ => None,
+    }
+}
+
+fn scope_move(
+    change: &FactChange,
+    was_level: &str,
+    was_key: Option<String>,
+) -> Result<Option<ScopeMove>, RepositoryError> {
+    change
+        .new_scope()
+        .map(|to| {
+            Ok(ScopeMove {
+                from: Some(decode_scope_text(was_level, was_key)?),
+                to: Some(to.clone()),
+            })
+        })
+        .transpose()
+}
+
+fn confirmed_by(change: &FactChange) -> Option<&str> {
+    match change {
+        FactChange::Confirmed { by, .. } => Some(by.as_str()),
+        _ => None,
     }
 }
 

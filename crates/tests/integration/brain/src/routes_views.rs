@@ -24,9 +24,17 @@ use uuid::Uuid;
 use crate::routes_facts::{brain_fixture, call, owner, seed_personal_fact};
 
 async fn seed_recall(pool: &DbPool, principal: &UserId) -> Result<BrainRecallId> {
+    seed_recall_of(pool, principal, Vec::new()).await
+}
+
+async fn seed_recall_of(
+    pool: &DbPool,
+    principal: &UserId,
+    injected: Vec<FactRef>,
+) -> Result<BrainRecallId> {
     let audit = RecallAudit {
         recall_id: BrainRecallId::generate(),
-        injected: Vec::<FactRef>::new(),
+        injected,
         withheld: BTreeMap::new(),
         tokens: 0,
         as_of: Utc::now(),
@@ -96,9 +104,46 @@ async fn another_users_recall_reads_as_not_found() -> Result<()> {
         "negative control: the principal reads it: {body}"
     );
     assert_eq!(body["id"], json!(id.as_str()));
+    assert_eq!(
+        body["rendered_block"],
+        json!("private block"),
+        "a block that carries no fact the principal has lost is returned: {body}"
+    );
+
+    let kept = seed_personal_fact(&fx.pool, &alice.user_id, FactStatus::Confirmed).await?;
+    let moved_away = seed_personal_fact(&fx.pool, &bob.user_id, FactStatus::Confirmed).await?;
+    let lost = seed_recall_of(
+        &fx.pool,
+        &alice.user_id,
+        vec![
+            FactRef {
+                id: kept,
+                revision: 1,
+            },
+            FactRef {
+                id: moved_away,
+                revision: 1,
+            },
+        ],
+    )
+    .await?;
+    let (status, body) = call(
+        &fx.kernel,
+        &alice.user_id,
+        Method::GET,
+        &format!("/recalls/{lost}"),
+        None,
+    )
+    .await?;
+    assert_eq!(status, StatusCode::OK, "{body}");
     assert!(
         body.get("rendered_block").is_none(),
-        "the rendered block is never returned: {body}"
+        "one fact the principal can no longer see withholds the whole block: {body}"
+    );
+    assert_eq!(
+        body["injected"].as_array().map(Vec::len),
+        Some(2),
+        "the receipt still lists both refs: {body}"
     );
 
     let (_, listing) = call(&fx.kernel, &bob.user_id, Method::GET, "/recalls", None).await?;

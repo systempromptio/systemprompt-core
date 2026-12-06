@@ -5,7 +5,7 @@ CREATE TABLE IF NOT EXISTS brain_fact_revisions (
     change TEXT NOT NULL CHECK (change IN (
         'created', 'revised', 'merged', 'fields_edited', 'confirmed', 'disputed',
         'dispute_resolved', 'staled', 'superseded', 'retracted', 'pinned', 'unpinned',
-        'review_due', 'expired'
+        'review_due', 'expired', 'rescoped'
     )),
     actor_user_id TEXT REFERENCES users(id) ON DELETE SET NULL,
     status TEXT NOT NULL CHECK (status IN (
@@ -13,6 +13,10 @@ CREATE TABLE IF NOT EXISTS brain_fact_revisions (
     )),
     statement TEXT NOT NULL,
     fields JSONB NOT NULL,
+    scope_from_level TEXT,
+    scope_from_key TEXT,
+    scope_to_level TEXT,
+    scope_to_key TEXT,
     recorded_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     UNIQUE (fact_id, revision)
 );

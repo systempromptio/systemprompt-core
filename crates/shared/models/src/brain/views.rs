@@ -12,8 +12,8 @@
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use systemprompt_identifiers::{
-    BrainDisputeId, BrainFactId, BrainRecallId, FactKindId, GatewayConversationId, SessionId,
-    TopicId, UserId, WorkflowId,
+    AiRequestId, BrainDisputeId, BrainFactId, BrainRecallId, FactKindId, GatewayConversationId,
+    SessionId, TopicId, UserId, WorkflowId,
 };
 
 pub use super::graph_views::{BrainGraph, GraphEdge, GraphNode, GraphRef};
@@ -166,6 +166,10 @@ pub struct RecallDetail {
     pub reranker: Option<String>,
     pub injected: Vec<RecalledFact>,
     pub withheld: Vec<WithheldCount>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rendered_block: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ai_request_id: Option<AiRequestId>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

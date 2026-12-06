@@ -5,9 +5,9 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use serde::{Deserialize, Serialize};
-use systemprompt_identifiers::FactKindId;
+use systemprompt_identifiers::{FactKindId, GatewayConversationId};
 
-use super::declarations::QuorumUnit;
+use super::declarations::{QuorumUnit, SearchMatch};
 
 /// What a recall looks for and how wide each tier may reach.
 ///
@@ -16,7 +16,8 @@ use super::declarations::QuorumUnit;
 /// and per-hop decay, the
 /// planner's synonyms, stop words and document-count ceiling, the asked
 /// kinds that rank first in the context and subject tiers, and the
-/// longest-alias rule.
+/// longest-alias rule. `follow_up`, when set, is the conversation whose
+/// previous turn lends its subjects to a message that names none.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct RecallQuery {
     pub subject_hints: String,
@@ -44,6 +45,8 @@ pub struct RecallQuery {
     #[serde(default)]
     pub search_rare_alone_share: f64,
     #[serde(default)]
+    pub search_match: SearchMatch,
+    #[serde(default)]
     pub subject_limit: u32,
     #[serde(default)]
     pub asked_kinds: Vec<FactKindId>,
@@ -55,6 +58,16 @@ pub struct RecallQuery {
     pub links_decay: f64,
     #[serde(default)]
     pub links_require_readable_anchor: bool,
+    #[serde(default)]
+    pub follow_up: Option<FollowUp>,
+}
+
+/// The conversation a recall continues and the score its previous turn's
+/// subjects are read at.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct FollowUp {
+    pub conversation: GatewayConversationId,
+    pub weight: f64,
 }
 
 impl RecallQuery {
@@ -74,12 +87,14 @@ impl RecallQuery {
             search_stop_words: Vec::new(),
             search_max_ndoc: 0,
             search_rare_alone_share: 0.0,
+            search_match: SearchMatch::Rarest,
             subject_limit: 0,
             asked_kinds: Vec::new(),
             alias_longest_wins: false,
             links_depth: Self::default_links_depth(),
             links_decay: Self::default_links_decay(),
             links_require_readable_anchor: false,
+            follow_up: None,
         }
     }
 

@@ -1,5 +1,5 @@
-//! Governing one fact: confirm, dispute, retract, erase, pin, unpin and
-//! field edits, and resolving a dispute.
+//! Governing one fact: confirm, dispute, retract, erase, pin, unpin,
+//! field edits and rescope, and resolving a dispute.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -12,7 +12,7 @@ use systemprompt_identifiers::{BrainDisputeId, BrainFactId};
 use systemprompt_models::RequestContext;
 use systemprompt_models::brain::FactRevision;
 
-use super::dto::{DisputeBody, DisputeCreated, FieldsBody, ResolveBody, RetractBody};
+use super::dto::{DisputeBody, DisputeCreated, FieldsBody, ResolveBody, RetractBody, ScopeBody};
 use super::{BrainHttpError, OpenBrain};
 
 type Revision = Result<Json<FactRevision>, BrainHttpError>;
@@ -62,6 +62,16 @@ pub(super) async fn edit_fields(
 ) -> Revision {
     let (service, caller) = state.open(&req_ctx)?;
     Ok(Json(service.edit_fields(&caller, &id, body.fields).await?))
+}
+
+pub(super) async fn rescope(
+    state: OpenBrain,
+    Extension(req_ctx): Extension<RequestContext>,
+    Path(id): Path<BrainFactId>,
+    Json(body): Json<ScopeBody>,
+) -> Revision {
+    let (service, caller) = state.open(&req_ctx)?;
+    Ok(Json(service.rescope(&caller, &id, body.scope).await?))
 }
 
 pub(super) async fn erase(

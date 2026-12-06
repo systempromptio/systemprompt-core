@@ -21,6 +21,7 @@ mod lifecycle;
 mod proposals;
 mod reads;
 mod recall_reads;
+mod rescope;
 mod text_search;
 mod visibility;
 

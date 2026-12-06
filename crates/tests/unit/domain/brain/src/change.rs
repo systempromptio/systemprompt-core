@@ -1,5 +1,5 @@
 use systemprompt_brain::{FactChange, NewFact};
-use systemprompt_models::brain::{FactStatus, RevisionChange, statement_hash};
+use systemprompt_models::brain::{FactScope, FactStatus, RevisionChange, statement_hash};
 
 use crate::fixtures::{at, document_source, fact_id, new_fact, topic, user};
 
@@ -84,6 +84,14 @@ fn every_change() -> Vec<(FactChange, RevisionChange, Option<FactStatus>)> {
         ),
         (FactChange::ReviewDue, RevisionChange::ReviewDue, None),
         (
+            FactChange::Rescoped {
+                scope: FactScope::Project("team".to_owned()),
+                actor: user("u1"),
+            },
+            RevisionChange::Rescoped,
+            None,
+        ),
+        (
             FactChange::Expired,
             RevisionChange::Expired,
             Some(FactStatus::Retired),
@@ -106,7 +114,7 @@ fn every_revision_kind_but_created_has_a_change() {
         .collect();
     recorded.sort_unstable();
     recorded.dedup();
-    assert_eq!(recorded.len(), 13);
+    assert_eq!(recorded.len(), 14);
     assert!(!recorded.contains(&RevisionChange::Created.as_str()));
 }
 
@@ -159,4 +167,16 @@ fn an_expiry_is_recorded_as_expired_on_the_wire() {
         serde_json::json!("expired")
     );
     assert_eq!(RevisionChange::Expired.as_str(), "expired");
+}
+
+#[test]
+fn only_a_rescope_names_a_new_scope() {
+    for (change, _, _) in every_change() {
+        let expected = match &change {
+            FactChange::Rescoped { scope, .. } => Some(scope.clone()),
+            _ => None,
+        };
+        assert_eq!(change.new_scope().cloned(), expected, "{change:?}");
+    }
+    assert_eq!(RevisionChange::Rescoped.as_str(), "rescoped");
 }

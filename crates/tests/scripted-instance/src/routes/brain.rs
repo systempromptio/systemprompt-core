@@ -157,6 +157,7 @@ fn revision(fact: &BrainFact, change: RevisionChange) -> FactRevision {
         status: fact.status,
         statement: fact.statement.clone(),
         fields: fact.fields.clone(),
+        moved: None,
         recorded_at: Utc::now(),
     }
 }

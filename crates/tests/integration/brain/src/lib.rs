@@ -80,6 +80,8 @@ mod recall_extension;
 #[cfg(test)]
 mod recall_extension_admit;
 #[cfg(test)]
+mod recall_follow_up;
+#[cfg(test)]
 mod recall_matched_identity;
 #[cfg(test)]
 mod recall_names;
@@ -102,6 +104,8 @@ mod recall_working_set;
 #[cfg(test)]
 mod replay_window;
 #[cfg(test)]
+mod rescope;
+#[cfg(test)]
 mod retention;
 #[cfg(test)]
 mod review_after;
@@ -115,6 +119,8 @@ mod routes_facts;
 mod routes_govern;
 #[cfg(test)]
 mod routes_inactive;
+#[cfg(test)]
+mod routes_recall_block;
 #[cfg(test)]
 mod routes_views;
 #[cfg(test)]

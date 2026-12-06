@@ -1,0 +1,29 @@
+[root]
+section = "Added"
+area = "Brain"
+text = "`POST /api/v1/brain/facts/{id}/scope` (`{\"scope\": {\"level\": ..., \"key\": ...}}`) moves a fact to another audience. The caller must see the fact (a project fact only as a member of its project, a personal fact only as its owner), be able to govern it where it is and to enter a fact of its kind where it goes, and belong to the target: a project the caller is admitted to, a group the caller holds, or the organisation. A fact is never moved to a personal scope, and a disputed, superseded or retired fact is not moved (`409`). The move is one `rescoped` revision and one working-set rewrite in one transaction; identity, status, statement and source are unchanged, so the source check still withholds a document's fact from a reader who cannot read the document. The revision records the scope the fact left and the one it joined (`moved: {from, to}`); the timeline omits a side from a reader who does not belong to the project or group it names. Migration 012 admits `rescoped` to the revision change check and adds four nullable scope columns to `brain_fact_revisions`."
+
+[[crate]]
+name = "systemprompt-brain"
+section = "Added"
+text = "`BrainService::rescope` (`service::rescope`), `FactChange::Rescoped` and `FactChange::new_scope`; `FactRepository::apply` moves the scope columns and refreshes the fact's working-set rows for it. Migration `012_revision_rescoped`."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Added"
+text = "`brain::RevisionChange::Rescoped` (`rescoped`), `brain::ScopeMove` and `brain::FactRevision::moved`."
+
+[[crate]]
+name = "systemprompt-brain-entry"
+section = "Added"
+text = "Route `POST /facts/{id}/scope` in the user route set."
+
+[[crate]]
+name = "systemprompt-brain"
+section = "Breaking"
+text = "`FactChange` has a new variant `Rescoped`. An exhaustive match over `FactChange` needs an arm for it."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Breaking"
+text = "`brain::RevisionChange` has a new variant `Rescoped`. An exhaustive match over `RevisionChange` needs an arm for it. `brain::FactRevision` has a new field `moved`; a struct literal needs it (`None` for every change but a rescope)."

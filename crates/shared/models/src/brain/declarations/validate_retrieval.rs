@@ -26,6 +26,7 @@ pub(super) fn validate_retrieval(doc: &RetrievalDoc) -> Result<(), BrainDeclErro
     weight("usage_weight", doc.usage_weight)?;
     weight("links_decay", doc.links_decay)?;
     weight("search_rare_alone_share", doc.search_rare_alone_share)?;
+    weight("follow_up_weight", doc.follow_up_weight)?;
     if !doc.min_fused_score.is_finite() || doc.min_fused_score < 0.0 {
         return Err(BrainDeclError::NegativeScore {
             name: "min_fused_score",

@@ -10,7 +10,7 @@ use sqlx::types::Json;
 use systemprompt_identifiers::{BrainFactId, BrainFactRevisionId, FactKindId, TopicId, UserId};
 use systemprompt_models::brain::{
     BrainFact, FactRevision, FactScope, FactSource, FactStatus, RevisionChange, ScopeLevel,
-    SubjectKey,
+    ScopeMove, SubjectKey,
 };
 use systemprompt_traits::RepositoryError;
 
@@ -94,6 +94,10 @@ pub(crate) struct RevisionRow {
     pub status: FactStatus,
     pub statement: String,
     pub fields: Json<FieldMap>,
+    pub scope_from_level: Option<String>,
+    pub scope_from_key: Option<String>,
+    pub scope_to_level: Option<String>,
+    pub scope_to_key: Option<String>,
     pub recorded_at: DateTime<Utc>,
 }
 
@@ -101,9 +105,17 @@ impl TryFrom<RevisionRow> for FactRevision {
     type Error = RepositoryError;
 
     fn try_from(row: RevisionRow) -> Result<Self, Self::Error> {
+        let moved = match (row.scope_from_level, row.scope_to_level) {
+            (Some(from), Some(to)) => Some(ScopeMove {
+                from: Some(decode_scope_text(&from, row.scope_from_key)?),
+                to: Some(decode_scope_text(&to, row.scope_to_key)?),
+            }),
+            _ => None,
+        };
         Ok(Self {
             change: decode_change(&row.change)?,
             status: row.status,
+            moved,
             id: row.id,
             fact_id: row.fact_id,
             revision: row.revision,
@@ -124,6 +136,16 @@ pub(crate) fn decode_status(value: &str) -> Result<FactStatus, RepositoryError> 
 fn decode_change(value: &str) -> Result<RevisionChange, RepositoryError> {
     serde_json::from_value(serde_json::Value::String(value.to_owned()))
         .map_err(|e| RepositoryError::decode(format!("revision change {value:?}"), e))
+}
+
+pub(crate) fn decode_scope_text(
+    level: &str,
+    key: Option<String>,
+) -> Result<FactScope, RepositoryError> {
+    let level = level
+        .parse()
+        .map_err(|e| RepositoryError::decode(format!("scope level {level:?}"), e))?;
+    decode_scope(level, key)
 }
 
 fn decode_scope(level: ScopeLevel, key: Option<String>) -> Result<FactScope, RepositoryError> {

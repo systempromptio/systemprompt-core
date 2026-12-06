@@ -47,8 +47,8 @@ pub use declarations::{
     ActorFilter, BaseImportance, BrainDeclError, BrainDocs, FillOrder, FilterDecl, FiltersDoc,
     Granularity, ImportanceConfig, InContextImportance, InterestDecl, InterestDelivery,
     InterestMatch, MAX_LINKS_DEPTH, MAX_SUBJECT_LIMIT, ModelHint, QuorumUnit, Recency,
-    RetrievalDoc, SynonymsDoc, SynonymsError, TierWeights, TopicDecl, TopicsDoc, UsageWeights,
-    WorkflowProfileDecl, validate,
+    RetrievalDoc, SearchMatch, SynonymsDoc, SynonymsError, TierWeights, TopicDecl, TopicsDoc,
+    UsageWeights, WorkflowProfileDecl, validate,
 };
 pub use enter::{EnteredFact, EnteredStatus};
 pub use envelope::{BrainEnvelope, Pathway, PathwayWeight};
@@ -74,14 +74,14 @@ pub use proposal_body::{
     WeightAdjustment,
 };
 pub use recall::{
-    FactRef, InjectionPlan, RecallAudit, RecallCtx, RecallQuery, RecallRerank, RerankedFact,
-    RetrievalTier, ScoredFact, StoredBlock, TierRank, WithheldFact, WithheldReason,
+    FactRef, FollowUp, InjectionPlan, RecallAudit, RecallCtx, RecallQuery, RecallRerank,
+    RerankedFact, RetrievalTier, ScoredFact, StoredBlock, TierRank, WithheldFact, WithheldReason,
 };
 pub use replay::{
     ChangeCounts, ChangeDelta, CountDelta, OverlayEffect, ProposalReplayReport, ReplayChange,
     ReplayKey, ReplayReport, WeightEffect,
 };
-pub use revision::{FactRevision, RevisionChange};
+pub use revision::{FactRevision, RevisionChange, ScopeMove};
 pub use scope::{FactScope, ScopeLevel, UnknownScopeLevel};
 pub use source::{
     DOCUMENT_SUBJECT_KIND, EXTERNAL_SUBJECT_PREFIX, FactSource, SourceClass, SourceSpan,

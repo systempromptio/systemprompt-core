@@ -4,7 +4,8 @@
 //! ends), retract (retired, kept, never recalled), erase (deleted with a
 //! tombstone so it is never extracted again), pin, unpin and field edits. A
 //! field edit re-renders the statement from the kind's template and is refused
-//! when it would change the fact's identity.
+//! when it would change the fact's identity. Moving a fact to another scope
+//! is [`super::rescope`].
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.

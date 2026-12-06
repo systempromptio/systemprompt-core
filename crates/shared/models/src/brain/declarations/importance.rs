@@ -40,6 +40,20 @@
 //! `search_rare_alone_share` (0..=1, default 0 = off): a full-text group
 //! whose document share is at or under it is required alone, so a word one
 //! fact carries finds that fact whatever the quorum would ask beside it.
+//! `search_match` (`rarest`, the default, or `any`) is what the full-text
+//! filter asks of a fact. At `rarest` it must carry every one of the
+//! quorum's rarest informative groups. At `any` it must carry at least as
+//! many informative groups as the quorum counts, whichever they are, and
+//! never fewer than two when the message has two or more; a message with
+//! one informative group searches only when that group's share is at or
+//! under `search_rare_alone_share`. Hits rank by the number of groups
+//! carried, then by cover density.
+//! `follow_up_weight` (0..=1, default 0 = off): when a new turn's message
+//! names no subject, the subjects of the facts the same conversation's
+//! previous turn injected (pinned facts apart, the most-injected first,
+//! at most `max_subjects`) are read by the subject and linked tiers at
+//! this score, so "and the second one?" stays on the subject the turn
+//! before it named.
 //!
 //! The depth knobs: `links_depth` (1 or 2, default 1) is how many
 //! subject hops the linked tier walks from a named subject;
@@ -89,6 +103,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 use systemprompt_identifiers::{FactKindId, WorkflowId};
 
+pub use super::retrieval_modes::{FillOrder, QuorumUnit, SearchMatch};
 use crate::brain::source::SourceClass;
 
 /// The importance formula: a stored base and an in-context multiplier.
@@ -186,6 +201,8 @@ pub struct RetrievalDoc {
     pub search_stop_words: Vec<String>,
     pub search_max_ndoc: u32,
     pub search_rare_alone_share: f64,
+    pub search_match: SearchMatch,
+    pub follow_up_weight: f64,
     pub subject_limit: u32,
     pub alias_longest_wins: bool,
     pub unknown_name_withholds_full_text: bool,
@@ -221,6 +238,8 @@ impl Default for RetrievalDoc {
             search_stop_words: Vec::new(),
             search_max_ndoc: 0,
             search_rare_alone_share: 0.0,
+            search_match: SearchMatch::default(),
+            follow_up_weight: 0.0,
             subject_limit: 0,
             alias_longest_wins: false,
             unknown_name_withholds_full_text: false,
@@ -230,24 +249,6 @@ impl Default for RetrievalDoc {
             reranker_timeout_ms: 150,
         }
     }
-}
-
-/// What the full-text planner counts its quorum over.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum QuorumUnit {
-    #[default]
-    Groups,
-    Words,
-}
-
-/// Which key orders the budget fill.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum FillOrder {
-    #[default]
-    Rank,
-    Importance,
 }
 
 /// Reciprocal-rank-fusion weight of each retrieval tier.
