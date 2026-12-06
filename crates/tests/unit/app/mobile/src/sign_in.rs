@@ -1033,9 +1033,7 @@ async fn two_sign_ins_racing_to_one_instance_complete_once() {
         "{outcomes:?}"
     );
     assert!(
-        outcomes
-            .iter()
-            .any(|outcome| *outcome == Err(MobileError::InstanceAlreadySignedIn)),
+        outcomes.contains(&Err(MobileError::InstanceAlreadySignedIn)),
         "{outcomes:?}"
     );
     assert_eq!(requests_on(&instance, Route::CodeExchange), 1);
