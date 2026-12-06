@@ -909,14 +909,13 @@ async fn switching_makes_another_held_instance_active() {
     signed_in_by_browser(&second, &app).await;
     let first_address = listed(&app)[0].0.clone();
 
-    app.switch_instance(first_address.clone())
-        .expect("switched");
+    app.switch_instance(&first_address).expect("switched");
 
     let held = listed(&app);
     assert!(held[0].1);
     assert!(!held[1].1);
     assert_eq!(
-        app.switch_instance("https://unknown.example".to_owned()),
+        app.switch_instance("https://unknown.example"),
         Err(MobileError::NotSignedIn)
     );
     assert!(listed(&app)[0].1);

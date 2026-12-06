@@ -52,8 +52,8 @@ impl App {
             .collect()
     }
 
-    pub fn switch_instance(&self, address: String) -> Result<(), MobileError> {
-        if self.signed.activate(&address) {
+    pub fn switch_instance(&self, address: &str) -> Result<(), MobileError> {
+        if self.signed.activate(address) {
             Ok(())
         } else {
             Err(MobileError::NotSignedIn)
