@@ -91,12 +91,12 @@ impl SessionService {
             let Some((artifact_id, version, bodied)) = artifact_of(&event) else {
                 continue;
             };
-            let replaces = match chosen.get(&artifact_id) {
-                None => order.len() < ARTIFACT_REPLAY_LIMIT,
-                Some(held) => {
+            let replaces = chosen.get(&artifact_id).map_or_else(
+                || order.len() < ARTIFACT_REPLAY_LIMIT,
+                |held| {
                     version > held.version || (version == held.version && bodied && !held.bodied)
                 },
-            };
+            );
             if !replaces {
                 continue;
             }
