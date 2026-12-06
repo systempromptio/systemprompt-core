@@ -182,6 +182,30 @@ fn a_pattern_with_no_literal_head_is_never_held() {
 }
 
 #[test]
+fn a_mid_segment_parameter_cuts_the_head_back_to_the_last_whole_segment() {
+    const ROWS: &[ReservedPath] = &[
+        ReservedPath::prefix(CORE, "/api/v1/agents"),
+        ReservedPath::prefix("probe-other", "/api/v1/agentsx"),
+    ];
+    const OWN: &[ReservedPath] = &[ReservedPath::prefix(CORE, "/api/v1/agents")];
+    let root = BaseRef::Path(BasePath::Web(WebBase::Root));
+    for rows in [ROWS, OWN] {
+        assert!(!holds_parameter_subtrees(
+            table(rows),
+            root,
+            &[any("/api/v1/agents{id}")],
+            CORE
+        ));
+    }
+    assert!(holds_parameter_subtrees(
+        table(OWN),
+        root,
+        &[any("/api/v1/agents/{id}")],
+        CORE
+    ));
+}
+
+#[test]
 fn the_proxies_stay_unheld_while_the_kernel_holds_their_prefixes() {
     let reservations = systemprompt::composition::reservations();
     for (base, owner) in [

@@ -49,7 +49,8 @@ pub fn holds_base(reservations: Reservations, base: &str, owner: &str) -> bool {
 }
 
 fn literal_head(path: &str) -> &str {
-    path.find("/{").map_or(path, |at| &path[..at])
+    let open = path.find(['{', '*']).unwrap_or(path.len());
+    path[..open].rfind('/').map_or("", |at| &path[..at])
 }
 
 #[must_use]
