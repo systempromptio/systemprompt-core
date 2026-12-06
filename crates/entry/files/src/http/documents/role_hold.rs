@@ -16,11 +16,12 @@
 //! every role write `approval_unavailable`.
 //!
 //! Before the ledger is asked, the document layer judges the write with the
-//! decision the write itself runs (`DocumentService::check_drive_write`): a
+//! decision the write itself runs (`DocumentService::admit_drive_write`): a
 //! write the access rules or the agent policy refuse this role (a trash or
 //! move with no `Trash` or `Administer` capability, say) is refused with
-//! the document layer's own refusal and the allow stays unspent. A role
-//! that cannot read the document gets the not-found a read gets.
+//! the document layer's own refusal and the allow stays unspent; an agent
+//! policy refusal of this real write records its hard-rule deny decision. A
+//! role that cannot read the document gets the not-found a read gets.
 //!
 //! The allow is spent before the write runs, so a write that fails then
 //! (a stale base, a name taken, a rule that changed since the check) has
@@ -34,8 +35,9 @@
 //! the same caller resolution, the same role checks that need no held call
 //! (a credential naming a session, a host with the ledger) and the same
 //! decision (`DocumentService::check_drive_write`), so it answers `204` or
-//! the refusal the write would get. An allowed write records nothing; a
-//! refused one is recorded as the write's own refusal would be. It opens no
+//! the refusal the write would get. An allowed write records nothing, an
+//! agent policy refusal records nothing, and a refusal of the authorization
+//! hook is recorded as the write's own would be. It opens no
 //! hold and spends no allow. A caller that is not a role is judged the same
 //! way. A role may send it
 //! ([`ROLE_PROBES`](systemprompt_extension::router::role_hold::ROLE_PROBES));
@@ -139,7 +141,7 @@ pub(super) async fn admit(
     };
     if let Err(error) = state
         .service
-        .check_drive_write(&who.user, &write, &who.trace)
+        .admit_drive_write(&who.user, &write, &who.trace)
         .await
     {
         tracing::warn!(
