@@ -5,7 +5,6 @@
 //! - Type serialization and deserialization
 //! - Default implementations
 
-#[cfg(unix)]
 mod admin_services;
 mod bridge_profile_models;
 #[cfg(test)]
