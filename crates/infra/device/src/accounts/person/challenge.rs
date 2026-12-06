@@ -1,10 +1,12 @@
 //! What a person route's `401` says through its `WWW-Authenticate` challenge.
 //!
-//! [`Refusal::of`] reads every `Bearer` challenge of the answer (RFC 6750
-//! §3, with the RFC 9470 `max_age` parameter) and tells a step-up refusal,
-//! which a renewed token cannot satisfy, from a refused token. A challenge
-//! whose parameters cannot be read, or that names its `error` twice with
-//! different codes, is read as no challenge at all.
+//! [`Refusal::of`] reads every `Bearer` challenge of the answer's header
+//! lines, taken together as one list (RFC 6750 §3, with the RFC 9470
+//! `max_age` parameter), and tells a step-up refusal, which a renewed token
+//! cannot satisfy, from a refused token. The `max_age`
+//! is the one of the challenge that names the step-up. Headers that cannot be
+//! read, or `Bearer` challenges naming different codes, read as a refused
+//! token.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -29,24 +31,29 @@ pub(super) enum Refusal {
 
 impl Refusal {
     pub(super) fn of(headers: &HeaderMap) -> Self {
-        let mut errors = Vec::new();
-        let mut max_age = None;
+        let mut lines = Vec::new();
         for value in headers.get_all(WWW_AUTHENTICATE) {
             let Ok(text) = value.to_str() else {
                 return Self::Token;
             };
-            let Some(params) = bearer_params(text) else {
-                return Self::Token;
-            };
-            for (key, value) in params {
-                if key.eq_ignore_ascii_case("error") {
-                    errors.push(value);
-                } else if key.eq_ignore_ascii_case("max_age") {
-                    max_age = value.parse::<u64>().ok();
-                }
+            lines.push(text);
+        }
+        let Some(challenges) = bearer_challenges(&lines.join(", ")) else {
+            return Self::Token;
+        };
+        let mut errors: Vec<String> = Vec::new();
+        let mut max_age = None;
+        for params in challenges {
+            let error = param(&params, "error");
+            if error == Some(STEP_UP) {
+                max_age = param(&params, "max_age").and_then(|age| age.parse::<u64>().ok());
+            }
+            if let Some(error) = error
+                && !errors.iter().any(|seen| seen == error)
+            {
+                errors.push(error.to_owned());
             }
         }
-        errors.dedup();
         match errors.as_slice() {
             [only] if only == STEP_UP => Self::StepUp(PersonStepUp {
                 max_age_secs: max_age,
@@ -56,8 +63,15 @@ impl Refusal {
     }
 }
 
-fn bearer_params(header: &str) -> Option<Vec<(String, String)>> {
-    let mut params = Vec::new();
+fn param<'a>(params: &'a [(String, String)], name: &str) -> Option<&'a str> {
+    params
+        .iter()
+        .find(|(key, _)| key.eq_ignore_ascii_case(name))
+        .map(|(_, value)| value.as_str())
+}
+
+fn bearer_challenges(header: &str) -> Option<Vec<Vec<(String, String)>>> {
+    let mut challenges: Vec<Vec<(String, String)>> = Vec::new();
     let mut in_bearer = false;
     for element in split_outside_quotes(header)? {
         let element = element.trim();
@@ -69,10 +83,16 @@ fn bearer_params(header: &str) -> Option<Vec<(String, String)>> {
                 if !scheme.contains('=') && !rest.trim_start().starts_with('=') =>
             {
                 in_bearer = scheme.eq_ignore_ascii_case(BEARER);
+                if in_bearer {
+                    challenges.push(Vec::new());
+                }
                 rest.trim()
             },
             _ if !element.contains('=') => {
                 in_bearer = element.eq_ignore_ascii_case(BEARER);
+                if in_bearer {
+                    challenges.push(Vec::new());
+                }
                 continue;
             },
             _ => element,
@@ -81,9 +101,10 @@ fn bearer_params(header: &str) -> Option<Vec<(String, String)>> {
             continue;
         }
         let (key, value) = param.split_once('=')?;
-        params.push((key.trim().to_owned(), unquote(value.trim())?));
+        let pair = (key.trim().to_owned(), unquote(value.trim())?);
+        challenges.last_mut()?.push(pair);
     }
-    Some(params)
+    Some(challenges)
 }
 
 fn split_outside_quotes(header: &str) -> Option<Vec<&str>> {

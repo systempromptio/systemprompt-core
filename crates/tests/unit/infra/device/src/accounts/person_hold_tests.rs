@@ -332,6 +332,72 @@ async fn a_step_up_refusal_after_a_renewal_is_answered_typed_and_keeps_the_sessi
     assert_eq!(hold.call(&documents()).await.unwrap().status, 200);
 }
 
+#[tokio::test]
+async fn a_challenge_that_is_not_one_bearer_step_up_is_read_as_a_refused_token() {
+    for document in [
+        "doc-two-codes",
+        "doc-dpop-only",
+        "doc-basic-only",
+        "doc-unterminated",
+        "doc-non-ascii",
+        "doc-no-challenge",
+    ] {
+        let instance = FakeInstance::start().await;
+        let keep = Arc::new(MemoryKeep::default());
+        let hold = opened(&instance, Arc::clone(&keep)).await;
+        let path = format!("/api/v1/documents/{document}");
+        let answer = hold.call(&at(Method::GET, &path)).await.unwrap();
+        assert_eq!(answer.status, 401, "{document}");
+        assert_eq!(answer.step_up, None, "{document}");
+        assert!(
+            !hold.is_held(),
+            "{document}: refused after a renewal ends it"
+        );
+    }
+}
+
+#[tokio::test]
+async fn a_step_up_takes_its_max_age_only_from_its_own_challenge() {
+    for (document, max_age) in [
+        ("doc-split-lines", Some(120)),
+        ("doc-step-no-age", None),
+        ("doc-step-bad-age", None),
+        ("doc-step-age-elsewhere", None),
+        ("doc-huge", Some(30)),
+    ] {
+        let instance = FakeInstance::start().await;
+        let keep = Arc::new(MemoryKeep::default());
+        let hold = opened(&instance, Arc::clone(&keep)).await;
+        let path = format!("/api/v1/documents/{document}");
+        let answer = hold.call(&at(Method::PATCH, &path)).await.unwrap();
+        assert_eq!(answer.status, 401, "{document}");
+        assert_eq!(
+            answer.step_up,
+            Some(PersonStepUp {
+                max_age_secs: max_age
+            }),
+            "{document}"
+        );
+        assert!(hold.is_held(), "{document}");
+        assert_eq!(keep.kept().as_deref(), Some(REFRESH), "{document}");
+    }
+}
+
+#[tokio::test]
+async fn a_step_up_challenge_on_a_403_is_answered_untouched() {
+    let instance = FakeInstance::start().await;
+    let keep = Arc::new(MemoryKeep::default());
+    let hold = opened(&instance, Arc::clone(&keep)).await;
+    let answer = hold
+        .call(&at(Method::DELETE, "/api/v1/documents/doc-step-403"))
+        .await
+        .unwrap();
+    assert_eq!(answer.status, 403);
+    assert_eq!(answer.step_up, None);
+    assert!(hold.is_held());
+    assert_eq!(keep.kept().as_deref(), Some(REFRESH));
+}
+
 #[test]
 fn no_credential_or_hold_prints_its_secret() {
     let secret = "s3cr3t-value-0123456789";
