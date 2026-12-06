@@ -91,6 +91,8 @@ mod mcp_http;
 #[cfg(test)]
 mod mcp_slots;
 #[cfg(test)]
+mod oauth_absent_admin;
+#[cfg(test)]
 mod owner_reassignments;
 #[cfg(test)]
 mod parameter_routes;
