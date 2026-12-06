@@ -163,6 +163,7 @@ async fn a_failing_loader_introduces_nothing_and_the_recall_goes_on() {
         Arc::new(h.profile.clone()),
     )
     .retrievers(retriever(&unseen))
+    .projects(h.admission.clone())
     .build();
 
     let outcome = service
