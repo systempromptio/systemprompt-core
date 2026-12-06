@@ -6,7 +6,7 @@
 //! `admin` rate scope, the scope the `identity-http` member's API-key set at
 //! `/api/v1/admin/api-keys` draws on, so a caller has one admin budget across
 //! the three. Both sets mount only while the `oauth` member's tokens exist
-//! (`RouteCondition::OauthTokens`): a composition without `oauth` boots
+//! (`RouteCondition::TokenRevocations`): a composition without `oauth` boots
 //! with the scheduler and answers 404 at both bases. The services routes read
 //! the kernel's sealed
 //! [`ServicesRefreshAuthority`](systemprompt_runtime::services_refresh::ServicesRefreshAuthority),

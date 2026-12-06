@@ -100,7 +100,7 @@ pub enum RouteCondition {
     Feature(BuildFeature),
     Provided(ProvidedValue),
     GatewayOperations,
-    OauthTokens,
+    TokenRevocations,
 }
 
 impl RouteCondition {
@@ -114,7 +114,7 @@ impl RouteCondition {
             Self::Provided(ProvidedValue::LivePages) => "provided:live-pages",
             Self::Provided(ProvidedValue::ConsumerCatalog) => "provided:consumer-catalog",
             Self::GatewayOperations => "gateway-operations",
-            Self::OauthTokens => "oauth-tokens",
+            Self::TokenRevocations => "token-revocations",
         }
     }
 }

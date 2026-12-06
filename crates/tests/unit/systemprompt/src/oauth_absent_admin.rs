@@ -3,7 +3,7 @@
 //! declaring bearer-authenticated routes is disabled with it, admits with the
 //! scheduler and without its admin CLI and services sets, so no admitted route
 //! is admin-only; with `oauth` composed both sets are admitted, admin-only,
-//! under `RouteCondition::OauthTokens`.
+//! under `RouteCondition::TokenRevocations`.
 
 use systemprompt::{CompositionError, reference};
 use systemprompt_extension::router::{ApiBase, BasePath, BaseRef, RouteCondition};
@@ -86,7 +86,7 @@ fn with_oauth_the_admin_sets_are_admitted_admin_only_under_the_oauth_condition()
             .find(|set| set.set.base() == base)
             .unwrap_or_else(|| panic!("the set at {base:?} is admitted"));
         assert_eq!(set.owner.as_str(), "scheduler");
-        assert_eq!(set.set.conditions(), &[RouteCondition::OauthTokens]);
+        assert_eq!(set.set.conditions(), &[RouteCondition::TokenRevocations]);
         assert!(
             set.set
                 .defs()

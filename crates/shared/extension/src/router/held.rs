@@ -105,7 +105,7 @@ pub fn unheld_condition(
         | RouteCondition::McpProxyBackends
         | RouteCondition::Feature(_)
         | RouteCondition::GatewayOperations
-        | RouteCondition::OauthTokens => None,
+        | RouteCondition::TokenRevocations => None,
     })
 }
 

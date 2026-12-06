@@ -10,7 +10,7 @@
 //! linked is refused at admission with every member that declares such a route.
 //! A composition with no bearer-authenticated route (a CLI-only or worker
 //! composition) admits without `oauth`. A set mounted only while the `oauth`
-//! member's tokens exist (`RouteCondition::OauthTokens`, the required
+//! member's tokens exist (`RouteCondition::TokenRevocations`, the required
 //! scheduler's admin sets) is withheld instead: without `oauth` it is not
 //! admitted, so its paths answer 404 and are never served unauthenticated.
 //!
@@ -58,7 +58,7 @@ pub(super) fn withhold_oauth_conditioned(routes: &mut Vec<AdmittedRouteSet>) {
         !admitted
             .set
             .conditions()
-            .contains(&RouteCondition::OauthTokens)
+            .contains(&RouteCondition::TokenRevocations)
     });
 }
 

@@ -114,7 +114,7 @@ impl FromState for AdminCliState {
 #[must_use]
 pub fn cli_routes_with(binary: CliBinaryPath) -> RouteSet {
     RouteSet::at::<AdminCliState>(BasePath::Api(ApiBase::AdminCli), RouteGroup::ContentAndMisc)
-        .when(RouteCondition::OauthTokens)
+        .when(RouteCondition::TokenRevocations)
         .route(
             Method::POST,
             "/",

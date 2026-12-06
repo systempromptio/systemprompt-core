@@ -60,7 +60,7 @@ pub fn services_routes() -> RouteSet {
         BasePath::Api(ApiBase::AdminServices),
         RouteGroup::ContentAndMisc,
     )
-    .when(RouteCondition::OauthTokens)
+    .when(RouteCondition::TokenRevocations)
     .route(Method::GET, "/status", status, ADMIN)
     .route(Method::POST, "/refresh", refresh, ADMIN)
     .build()
