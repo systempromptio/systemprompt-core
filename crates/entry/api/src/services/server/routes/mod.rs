@@ -22,7 +22,6 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-mod documents;
 mod error;
 mod extension_mount;
 mod gateway;
@@ -134,10 +133,7 @@ fn build_routes(
         router = protocol::mount_mcp(router, &mount)?;
     }
     if serves(RouteGroup::ContentAndMisc) {
-        router = mount_content(router, &mount, identity_api_keys)?;
-    }
-    if serves(RouteGroup::InternalLinks) {
-        router = documents::mount_internal_links(router, &mount)?;
+        router = protocol::mount_content_and_misc(router, &mount, identity_api_keys)?;
     }
     let gateway = gateway.filter(|_| serves(RouteGroup::Gateway));
     router = gateway::mount_gateway_routes(router, &mount, gateway, identity_bridge_auth)?;
@@ -239,14 +235,4 @@ fn finish_router(
     }
 
     Ok(router.layer(axum::middleware::from_fn(super::metrics::track_metrics)))
-}
-
-fn mount_content(
-    mut router: Router,
-    mount: &MountCtx<'_>,
-    api_keys: Option<Router>,
-) -> Result<Router, RouteMountError> {
-    router = protocol::mount_content_and_misc(router, mount, api_keys)?;
-    router = documents::mount_files(router, mount)?;
-    Ok(router)
 }

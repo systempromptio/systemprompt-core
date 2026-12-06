@@ -33,6 +33,7 @@ mod cli;
 mod conferrals;
 mod core_id;
 mod core_only;
+mod documents_shapes;
 mod files_shapes;
 mod gateway_claims;
 mod identity_shapes;
@@ -163,7 +164,11 @@ fn domain_members() -> Vec<Member> {
         #[cfg(feature = "analytics")]
         Member::core::<systemprompt_analytics::AnalyticsExtension>(CoreTerms::REQUIRED),
         #[cfg(all(feature = "api", feature = "files"))]
-        Member::core::<systemprompt_documents::extension::DocumentsExtension>(CoreTerms::REQUIRED),
+        Member::core::<systemprompt_documents::extension::DocumentsExtension>(CoreTerms {
+            required: true,
+            core: Some(CoreId::Documents),
+            substitutable: &[],
+        }),
         #[cfg(all(feature = "api", feature = "files"))]
         Member::core::<systemprompt_files::FilesExtension>(CoreTerms::REQUIRED),
         #[cfg(feature = "content")]

@@ -65,7 +65,6 @@ use std::sync::Arc;
 use systemprompt_documents::http::body_limit;
 use systemprompt_documents::thumbnails::{THUMBNAIL_CACHE_BUDGET, ThumbnailCache};
 use systemprompt_documents::tokens::DocumentLinkTokens;
-use systemprompt_extension::router::{FilesRouteState, FilesSurfaceError};
 use systemprompt_extension::{FromState, MissingDependency, Resolved};
 #[cfg(feature = "collab")]
 use systemprompt_files::documents::collab::CollabService;
@@ -77,7 +76,7 @@ use systemprompt_traits::{DriveHeldWrites, DynContextDirectory, UserProvider};
 use systemprompt_users::UserRepository;
 
 use crate::http::host::FilesHttpHost;
-use crate::http::{FilesHttpRepositories, files_handles, handles_of};
+use crate::http::{FilesHttpRepositories, handles_of};
 
 pub use folders::folders_routes;
 pub use routes::documents_routes;
@@ -121,14 +120,6 @@ impl FromState for DocumentsState {
 }
 
 impl DocumentsState {
-    pub fn build(state: &FilesRouteState<'_>) -> Result<Option<Self>, FilesSurfaceError> {
-        let handles = files_handles(state)?;
-        let Some(service) = handles.service.clone() else {
-            return Ok(None);
-        };
-        Ok(Some(Self::assemble(&state.resolved, &handles, service)?))
-    }
-
     fn assemble(
         r: &Resolved<'_>,
         handles: &DocumentsHandles,
@@ -162,6 +153,10 @@ impl DocumentsState {
     }
 }
 
-pub(crate) fn with_download_tokens(router: axum::Router, state: DocumentsState) -> axum::Router {
-    router.layer(axum::middleware::from_fn_with_state(state, download::gate))
+pub(crate) async fn download_gate(
+    state: DocumentsState,
+    request: axum::extract::Request,
+    next: axum::middleware::Next,
+) -> axum::response::Response {
+    download::gate(axum::extract::State(state), request, next).await
 }

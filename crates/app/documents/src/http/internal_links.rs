@@ -11,15 +11,19 @@
 //! answers 403.
 //!
 //! The route is throttled per verified subject: the hop is verified first,
-//! then the server-and-user key is charged, so the managed servers, which
-//! all call from loopback, never share one budget. Unauthenticated requests
-//! are bounded by the server-wide pre-auth address throttle and are logged
-//! at debug only.
+//! then the server-and-user key is charged on the content subject rate, so the
+//! managed servers, which all call from loopback, never share one budget. The
+//! API mount builds that limiter and hands it to the route as a
+//! [`SubjectChargeHandle`]; a request that reaches the handler without one is
+//! refused `500` rather than served unthrottled. Unauthenticated requests are
+//! bounded by the server-wide pre-auth address throttle and are logged at
+//! debug only.
 //!
-//! The documents member builds this router for the API through the
-//! [`DocumentsKernel`](systemprompt_extension::router::DocumentsKernel)
-//! contract; the API mounts it handler-verified by the MCP hop token under
-//! `/api/v1/internal/links`.
+//! [`internal_links_routes`] is the route set the `documents` member
+//! contributes at `/api/v1/internal/links`: handler-verified by the MCP hop
+//! token, with no router rate limit, in the internal-links role group (served
+//! on every node that runs managed MCP servers, a worker included), mounted
+//! while `files.documents.enabled` is on.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -28,29 +32,78 @@ use std::sync::Arc;
 
 use axum::extract::State;
 use axum::response::{IntoResponse, Response};
-use axum::routing::post;
-use axum::{Json, Router};
-use http::HeaderMap;
-use systemprompt_extension::router::{ApiHttpError, DynSubjectCharge};
+use axum::{Extension, Json};
+use http::{HeaderMap, Method};
+use systemprompt_extension::router::{
+    ApiBase, ApiHttpError, BasePath, BodyLimit, RouteCondition, RouteLimits, RouteSet, RouteSpec,
+    SubjectChargeHandle, SubjectRate,
+};
+use systemprompt_extension::{
+    AuthzPolicy, ContextKind, FromState, HandlerVerifier, MissingDependency, RateLimit, Resolved,
+    RouteGroup,
+};
+use systemprompt_files::documents::{DocumentService, DocumentsHandlesSlot};
 use systemprompt_identifiers::headers;
+use systemprompt_loader::ServicesState;
+use systemprompt_manifest::Config;
 use systemprompt_models::api::{ApiError, ErrorCode};
 
 use crate::links::{LinkMintError, LinkMinter, LinkRequest, mint_verified, verify_link_hop};
+use crate::tokens::DocumentLinkTokens;
 
-#[derive(Debug)]
-struct LinksState {
-    minter: LinkMinter,
-    throttle: Option<DynSubjectCharge>,
+const LINKS: RouteSpec = RouteSpec::new(
+    AuthzPolicy::handler_verified(HandlerVerifier::McpHopToken),
+    ContextKind::HandlerResolved,
+    RouteLimits {
+        rate: RateLimit::unthrottled(),
+        body: BodyLimit::Default,
+    },
+);
+
+/// Router-scoped state of the internal link route: the minter over the bound
+/// document store, the link token authority and the reloadable services
+/// state.
+#[derive(Debug, Clone)]
+pub struct InternalLinksState {
+    minter: Arc<LinkMinter>,
 }
 
-pub fn links_router(minter: LinkMinter, throttle: Option<DynSubjectCharge>) -> Router {
-    Router::new()
-        .route("/", post(issue_link))
-        .with_state(Arc::new(LinksState { minter, throttle }))
+impl FromState for InternalLinksState {
+    fn from_state(r: &Resolved<'_>) -> Result<Self, MissingDependency> {
+        let handles = crate::resolved_handles(r)
+            .map_err(|_unbound| MissingDependency::of::<DocumentsHandlesSlot>())?;
+        let documents = handles
+            .service
+            .clone()
+            .ok_or_else(MissingDependency::of::<Arc<DocumentService>>)?;
+        let config = r.get::<Arc<Config>>()?;
+        Ok(Self {
+            minter: Arc::new(LinkMinter {
+                tokens: r.get::<Arc<DocumentLinkTokens>>()?,
+                documents,
+                uploads: Arc::clone(&handles.uploads),
+                services: r.get::<ServicesState>()?,
+                api_external_url: config.api_external_url.clone(),
+            }),
+        })
+    }
+}
+
+#[must_use]
+pub fn internal_links_routes() -> RouteSet {
+    RouteSet::at::<InternalLinksState>(
+        BasePath::Api(ApiBase::InternalLinks),
+        RouteGroup::InternalLinks,
+    )
+    .subject_rate(SubjectRate::Content)
+    .when(RouteCondition::DocumentsEnabled)
+    .route(Method::POST, "/", issue_link, LINKS)
+    .build()
 }
 
 async fn issue_link(
-    State(state): State<Arc<LinksState>>,
+    State(state): State<InternalLinksState>,
+    Extension(subject): Extension<SubjectChargeHandle>,
     request_headers: HeaderMap,
     Json(request): Json<LinkRequest>,
 ) -> Response {
@@ -71,9 +124,9 @@ async fn issue_link(
             return ApiHttpError::from(refusal(error)).into_response();
         },
     };
-    if let Some(throttle) = &state.throttle
+    if let Some(charge) = subject.charge()
         && let Err(throttled) =
-            throttle.charge(&format!("{}:{}", request.server, claims.identity.user_id))
+            charge.charge(&format!("{}:{}", request.server, claims.identity.user_id))
     {
         return throttled.into_response();
     }

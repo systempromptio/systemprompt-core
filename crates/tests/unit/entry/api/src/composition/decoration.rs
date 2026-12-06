@@ -58,3 +58,16 @@ fn the_managed_consumer_sets_are_undecorated() {
         ));
     }
 }
+
+#[test]
+fn the_live_page_and_internal_link_sets_are_undecorated() {
+    for (base, group) in [
+        (ApiBase::LivePages, RouteGroup::ContentAndMisc),
+        (ApiBase::InternalLinks, RouteGroup::InternalLinks),
+    ] {
+        assert!(!carries_composition_extensions(
+            BaseRef::Path(BasePath::Api(base)),
+            group
+        ));
+    }
+}
