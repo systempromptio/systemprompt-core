@@ -4,18 +4,15 @@
 
 use std::sync::Arc;
 
-use axum::{Extension, Router};
 use systemprompt_identifiers::UserId;
-use systemprompt_identity_entry::http::admin_keys;
+use systemprompt_models::auth::UserType;
 use systemprompt_runtime::AppContext;
-use systemprompt_test_fixtures::{
-    AppContextSeeds as _, seed_user_row, seed_user_row_with_roles, user_repository,
-};
-use systemprompt_users::{ApiKeyLifetime, ApiKeyService, NewServiceAccount};
+use systemprompt_test_fixtures::{seed_user_row, seed_user_row_with_roles, user_repository};
+use systemprompt_users::NewServiceAccount;
 use tower::ServiceExt;
 use uuid::Uuid;
 
-use super::common::{api_keys_router, json_post, read_json, request_context, setup_ctx};
+use super::common::{api_keys_app, json_post, read_json, request_context, setup_ctx};
 
 struct World {
     ctx: Arc<AppContext>,
@@ -58,26 +55,6 @@ async fn world() -> anyhow::Result<World> {
     })
 }
 
-fn app(ctx: &AppContext, caller: &UserId) -> Router {
-    let state = admin_keys::ApiKeysState {
-        keys: Arc::new(ApiKeyService::new(
-            user_repository(ctx),
-            ApiKeyLifetime::from_max_days(ctx.config().api_key_max_lifetime_days),
-        )),
-        users: user_repository(ctx),
-        subjects: ctx
-            .kernel()
-            .state()
-            .find::<Arc<systemprompt_governance::authz::SubjectProviderSet>>()
-            .cloned()
-            .expect("subject providers"),
-        issuable: ctx.config().api_key_issuable_purposes.clone(),
-    };
-    Router::new()
-        .nest("/api-keys", api_keys_router(state))
-        .layer(Extension(request_context(caller.as_str())))
-}
-
 impl World {
     async fn issue(
         &self,
@@ -85,16 +62,24 @@ impl World {
         target: &UserId,
         purpose: &str,
     ) -> anyhow::Result<(u16, serde_json::Value)> {
-        let resp = app(&self.ctx, caller)
-            .oneshot(json_post(
-                "/api-keys",
-                serde_json::json!({
-                    "name": "broker",
-                    "target_user_id": target.as_str(),
-                    "purpose": purpose,
-                }),
-            ))
-            .await?;
+        let user_type = if caller == &self.admin {
+            UserType::Admin
+        } else {
+            UserType::User
+        };
+        let resp = api_keys_app(
+            &self.ctx,
+            request_context(caller.as_str()).with_user_type(user_type),
+        )
+        .oneshot(json_post(
+            "/",
+            serde_json::json!({
+                "name": "broker",
+                "target_user_id": target.as_str(),
+                "purpose": purpose,
+            }),
+        ))
+        .await?;
         let status = resp.status().as_u16();
         Ok((status, read_json(resp).await?))
     }

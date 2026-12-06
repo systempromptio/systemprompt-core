@@ -564,6 +564,9 @@ mod routes_admin_keys_seeded;
 mod routes_admin_keys_bound_purpose;
 
 #[cfg(test)]
+mod routes_admin_keys_mounted;
+
+#[cfg(test)]
 mod routes_mcp_discovery_populated;
 
 #[cfg(test)]

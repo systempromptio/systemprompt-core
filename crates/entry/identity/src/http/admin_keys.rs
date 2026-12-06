@@ -87,7 +87,7 @@ pub fn api_keys_routes() -> RouteSet {
 }
 
 #[derive(Debug, Deserialize)]
-pub struct IssueApiKeyRequest {
+pub(super) struct IssueApiKeyRequest {
     pub name: String,
     #[serde(default)]
     pub target_user_id: Option<String>,
@@ -102,7 +102,7 @@ pub struct IssueApiKeyRequest {
 }
 
 #[derive(Debug, Serialize)]
-pub struct IssueApiKeyResponse {
+pub(super) struct IssueApiKeyResponse {
     pub id: ApiKeyId,
     pub name: String,
     pub key_prefix: String,
@@ -117,7 +117,7 @@ pub struct IssueApiKeyResponse {
 }
 
 #[derive(Debug, Serialize)]
-pub struct ApiKeyView {
+pub(super) struct ApiKeyView {
     pub id: ApiKeyId,
     pub name: String,
     pub key_prefix: String,
@@ -150,7 +150,7 @@ impl From<UserApiKey> for ApiKeyView {
     }
 }
 
-pub async fn issue_key(
+async fn issue_key(
     State(state): State<ApiKeysState>,
     Extension(req_ctx): Extension<RequestContext>,
     Json(body): Json<IssueApiKeyRequest>,
@@ -223,7 +223,7 @@ pub async fn issue_key(
     ))
 }
 
-pub async fn list_keys(
+async fn list_keys(
     State(state): State<ApiKeysState>,
     Extension(req_ctx): Extension<RequestContext>,
 ) -> Result<Json<Vec<ApiKeyView>>, ApiHttpError> {
@@ -236,7 +236,7 @@ pub async fn list_keys(
     Ok(Json(keys.into_iter().map(ApiKeyView::from).collect()))
 }
 
-pub async fn revoke_key(
+async fn revoke_key(
     State(state): State<ApiKeysState>,
     Extension(req_ctx): Extension<RequestContext>,
     Path(key_id): Path<String>,

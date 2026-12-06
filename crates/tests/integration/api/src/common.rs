@@ -205,15 +205,13 @@ pub fn assert_forwarded_with_execution_stamp(forwarded: &[u8], upstream_body: &s
     assert_eq!(forwarded, upstream);
 }
 
-pub fn api_keys_router(
-    state: systemprompt_identity_entry::http::admin_keys::ApiKeysState,
-) -> axum::Router {
-    use axum::routing::{delete, post};
-    use systemprompt_identity_entry::http::admin_keys::{issue_key, list_keys, revoke_key};
-    axum::Router::new()
-        .route("/", post(issue_key).get(list_keys))
-        .route("/{key_id}", delete(revoke_key))
-        .with_state(state)
+pub fn api_keys_app(ctx: &AppContext, caller: RequestContext) -> axum::Router {
+    crate::served_set::served_as(
+        ctx,
+        "identity-http",
+        systemprompt_identity_entry::http::admin_keys::api_keys_routes(),
+        caller,
+    )
 }
 
 pub fn identity_wellknown_app(ctx: &AppContext) -> axum::Router {

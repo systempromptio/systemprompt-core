@@ -6,7 +6,7 @@ text = "The admin API-key routes (`/api/v1/admin/api-keys`: issue, list, revoke)
 [[crate]]
 name = "systemprompt-identity-entry"
 section = "Breaking"
-text = "`http::admin_keys::router` is removed; `http::admin_keys::api_keys_routes` is the route set, `ApiKeysState` is resolved from the member's route state (`FromState`), and the handlers `issue_key`, `list_keys` and `revoke_key` with their `IssueApiKeyRequest`, `IssueApiKeyResponse` and `ApiKeyView` bodies are public."
+text = "`http::admin_keys::router` is removed; `http::admin_keys::api_keys_routes` is the route set and `ApiKeysState` is resolved from the member's route state (`FromState`)."
 
 [[crate]]
 name = "systemprompt"
