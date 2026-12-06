@@ -90,4 +90,8 @@ pub(super) const INSTALL_PROVIDERS: &[InstallProvider] = &[
         row: InstallConferral::DocumentGrants,
         provider: "documents",
     },
+    InstallProvider {
+        row: InstallConferral::DocumentFolderIds,
+        provider: "files",
+    },
 ];

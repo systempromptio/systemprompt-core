@@ -67,7 +67,7 @@ use crate::defaults::ModelExtractor;
 use crate::error::BrainResult;
 use crate::index::Reindex;
 use crate::models::EventOutcome;
-use crate::repository::{BrainRepositories, EventResultRepository};
+use crate::repository::{BrainRepositories, EventClaim, EventResultRepository};
 
 /// How one event is processed: the round's declarations, when its facts'
 /// indexes are written, and the round cache when a consumer round owns the
@@ -165,11 +165,10 @@ impl BrainPipeline {
     ) -> BrainResult<ProcessOutcome> {
         let ctx = params.ctx;
         let event = normalise::normalise(delivery_id.clone(), event, Utc::now())?;
-        let kind = event.envelope.event.kind.as_str();
         let claimed = match params.round {
             Some(round) => round.claimed(delivery_id),
             None => {
-                EventResultRepository::claim(&mut *conn, delivery_id, ctx.version(), kind).await?
+                EventResultRepository::claim(&mut *conn, ctx.version(), &claim_of(&event)).await?
             },
         };
         if !claimed {
@@ -241,4 +240,15 @@ fn gathered<'a>(
         return ctx.kinds().collect();
     }
     kinds.iter().filter_map(|kind| ctx.kind(kind)).collect()
+}
+
+fn claim_of(event: &normalise::Normalised) -> EventClaim {
+    EventClaim {
+        outbox_id: event.envelope.outbox_id.clone(),
+        event_kind: event.envelope.event.kind.to_string(),
+        revision_id: match &event.payload {
+            normalise::EventPayload::Revision(landed) => Some(landed.revision_id.clone()),
+            _ => None,
+        },
+    }
 }

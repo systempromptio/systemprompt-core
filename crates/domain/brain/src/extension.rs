@@ -21,7 +21,10 @@
 //! handle is unbound. Recall reads facts as the principal it is handed. It
 //! also provides, open and after the slot is built, the brain's MCP toolset
 //! source (`DynBrainToolsetSource`), which the toolset host's `brain`
-//! toolset builds from while the handle is bound.
+//! toolset builds from while the handle is bound. It provides, open and after
+//! the slot is built, the brain's capture ledger (`DynCaptureLedger`), which
+//! the operator's document backfill reads to skip revisions the pipeline has
+//! read; it answers unavailable while the handle is unbound.
 //!
 //! It declares the [`BrainHandleCell`] late cell and contributes the fact
 //! visibility to the [`VisibilitySlot`] the notifications slot reads: a
@@ -40,7 +43,7 @@ use std::sync::Arc;
 use systemprompt_database::DbPool;
 use systemprompt_extension::brain::{
     BrainConsumerStart, BrainModelClient, DynBrainConsumerStart, DynBrainSink,
-    DynBrainToolsetSource, MemoryRecall,
+    DynBrainToolsetSource, DynCaptureLedger, MemoryRecall,
 };
 use systemprompt_extension::prelude::*;
 use systemprompt_extension::{
@@ -51,6 +54,7 @@ use systemprompt_models::AlreadyBound;
 use systemprompt_traits::RunnerService;
 
 use crate::OutboxBrainSink;
+use crate::capture_ledger::BoundCaptureLedger;
 use crate::consumer::BacklogDiagnostic;
 use crate::contract::BrainSlot;
 use crate::handle::BrainHandleSlot;
@@ -93,55 +97,37 @@ impl Extension for BrainExtension {
                 let db = r.get::<DbPool>()?;
                 let instance = r.get::<InstanceId>()?;
                 Ok(OutboxBrainSink::over_write_pool(&db, &instance))
-            })
-            .provide_after_governance(
-                |r: &Resolved<'_>| -> Result<Arc<dyn MemoryRecall>, ProvideError> {
-                    let brain = r.get::<Arc<BrainHandleSlot>>()?;
-                    Ok(Arc::new(BoundMemoryRecall::new(brain)))
-                },
-            )
-            .provide_after_governance(
-                |r: &Resolved<'_>| -> Result<DynBrainToolsetSource, ProvideError> {
-                    let brain = r.get::<Arc<BrainHandleSlot>>()?;
-                    Ok(Arc::new(BoundBrainToolsets::new(brain)))
-                },
-            )
-            .provide_sealed_after_governance(
-                |r: &Resolved<'_>| -> Result<DynBrainConsumerStart, ProvideError> {
-                    Ok(Arc::new(HandleConsumerStart(
-                        r.get::<Arc<BrainHandleSlot>>()?,
-                    )))
-                },
-            )
-            .diagnostic(
-                |r: &Resolved<'_>| -> Result<Arc<dyn DiagnosticProbe>, FactoryError> {
-                    let brain = r.get::<Arc<BrainHandleSlot>>()?;
-                    Ok(BacklogDiagnostic::new(brain).into_probe())
-                },
-            )
-            .job(BrainUsageJob)
-            .job(BrainReviewJob)
-            .job(BrainRetentionJob)
-            .job(BrainAnalysisJob)
-            .job(BrainConsolidateJob)
-            .user_purge(UserPurgeTable {
-                table: "brain_facts",
-                column: "owner_user_id",
-                predicate: Some(PurgePredicate {
-                    column: "source_kind",
-                    any_of: &["session", "entered_by", "run"],
-                }),
-            })
-            .user_purge(UserPurgeTable {
-                table: "brain_recalls",
-                column: "principal_user_id",
-                predicate: None,
-            })
-            .user_purge(UserPurgeTable {
-                table: "brain_interests",
-                column: "owner_user_id",
-                predicate: None,
             });
+        provide_bound_seams(c);
+        c.diagnostic(
+            |r: &Resolved<'_>| -> Result<Arc<dyn DiagnosticProbe>, FactoryError> {
+                let brain = r.get::<Arc<BrainHandleSlot>>()?;
+                Ok(BacklogDiagnostic::new(brain).into_probe())
+            },
+        )
+        .job(BrainUsageJob)
+        .job(BrainReviewJob)
+        .job(BrainRetentionJob)
+        .job(BrainAnalysisJob)
+        .job(BrainConsolidateJob)
+        .user_purge(UserPurgeTable {
+            table: "brain_facts",
+            column: "owner_user_id",
+            predicate: Some(PurgePredicate {
+                column: "source_kind",
+                any_of: &["session", "entered_by", "run"],
+            }),
+        })
+        .user_purge(UserPurgeTable {
+            table: "brain_recalls",
+            column: "principal_user_id",
+            predicate: None,
+        })
+        .user_purge(UserPurgeTable {
+            table: "brain_interests",
+            column: "owner_user_id",
+            predicate: None,
+        });
         c.late_cell::<BrainHandleCell>();
         c.slot::<VisibilitySlot>().seam(
             FACT_KINDS,
@@ -152,6 +138,35 @@ impl Extension for BrainExtension {
         c.slot::<BrainSlot>();
         Ok(())
     }
+}
+
+fn provide_bound_seams(c: &mut Contributions<'_>) {
+    c.provide_after_governance(
+        |r: &Resolved<'_>| -> Result<Arc<dyn MemoryRecall>, ProvideError> {
+            let brain = r.get::<Arc<BrainHandleSlot>>()?;
+            Ok(Arc::new(BoundMemoryRecall::new(brain)))
+        },
+    )
+    .provide_after_governance(
+        |r: &Resolved<'_>| -> Result<DynBrainToolsetSource, ProvideError> {
+            let brain = r.get::<Arc<BrainHandleSlot>>()?;
+            Ok(Arc::new(BoundBrainToolsets::new(brain)))
+        },
+    )
+    .provide_after_governance(
+        |r: &Resolved<'_>| -> Result<DynCaptureLedger, ProvideError> {
+            Ok(Arc::new(BoundCaptureLedger(
+                r.get::<Arc<BrainHandleSlot>>()?,
+            )))
+        },
+    )
+    .provide_sealed_after_governance(
+        |r: &Resolved<'_>| -> Result<DynBrainConsumerStart, ProvideError> {
+            Ok(Arc::new(HandleConsumerStart(
+                r.get::<Arc<BrainHandleSlot>>()?,
+            )))
+        },
+    );
 }
 
 struct HandleConsumerStart(Arc<BrainHandleSlot>);

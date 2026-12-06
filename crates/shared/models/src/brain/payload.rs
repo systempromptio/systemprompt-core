@@ -28,6 +28,8 @@ pub struct RevisionLanded {
     pub on_behalf_of: Option<UserId>,
     pub folder_id: Option<DocumentFolderId>,
     pub content_sha256: ContentHash,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reemitted_by: Option<UserId>,
 }
 
 /// Where a resolved comment was anchored: its stable node and, optionally,

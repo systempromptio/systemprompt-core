@@ -1,0 +1,30 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT DISTINCT revision_id AS \"revision_id!: DocumentRevisionId\"\n               FROM brain_event_results\n               WHERE revision_id = ANY($1::text[])\n                 AND pipeline_version = $2\n                 AND outcome = ANY($3::text[])",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "revision_id!: DocumentRevisionId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "brain_event_results",
+            "name": "revision_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray",
+        "Text",
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "a894aa9ec5e98f5b3fb7491fdc70f60b72d855399f31b25286085be4339c5ae7"
+}

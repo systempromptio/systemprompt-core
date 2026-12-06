@@ -794,6 +794,17 @@ If any write in the set fails, the rules and their end times roll back together.
 
 Once the end time passes, the rule takes no part in decisions. The resolver's reads (`list_rules_for_entity`, `list_rules_bulk`) skip it straight away, apart from the resolver cache's TTL. `list_rule_records` still returns the row, with `RuleRecord::valid_until`, so a console can show it as expired. To delete expired rows, call `access.delete_expired_rules().await?` from a scheduled job. It returns how many rows it removed.
 
+### Reading folder ids with the instance's authority (`document-folder-ids`)
+
+A member that scopes instance work (a job, a brain capture filter) to a folder subtree declares the `document-folder-ids` conferral. Its handle resolves a live root folder by owner and name and lists a live folder's subtree, ids only. It makes no access decision, so never use it to answer a person's request. See the documents reference, "Folder ids for extensions".
+
+```rust
+c.conferral(InstallConferral::DocumentFolderIds);
+c.provide(|r: &Resolved<'_>| -> Result<Arc<MyFilterIndex>, ProvideError> {
+    Ok(Arc::new(MyFilterIndex { folders: r.document_folder_ids()? }))
+});
+```
+
 ### Sharing documents as a user (`document-grants`)
 
 A member that shares, revokes or lists grants on a document or folder on a user's behalf declares the `document-grants` conferral and calls the store in process, never over HTTP. The handle acts as the user the `GrantCaller` names, with the authorisation the sharing routes apply to that user: the account must be active and is checked with its current roles, a UI session older than `security.ui_session.step_up_max_age_secs` is refused with `DocumentGrantsError::StepUpRequired`, the call runs as the request's actor, and every sharing rule holds.

@@ -34,6 +34,10 @@ mod documents_blob_store;
 #[cfg(test)]
 mod documents_brain_facts;
 #[cfg(test)]
+mod documents_capture_reemit;
+#[cfg(test)]
+mod documents_capture_reemit_fixture;
+#[cfg(test)]
 mod documents_collab;
 #[cfg(test)]
 mod documents_collab_anchor_views;
@@ -91,6 +95,8 @@ mod documents_drive_paths;
 mod documents_engine_review;
 #[cfg(test)]
 mod documents_feed_delivery;
+#[cfg(test)]
+mod documents_folder_ids;
 #[cfg(test)]
 mod documents_folder_reconcile;
 #[cfg(test)]

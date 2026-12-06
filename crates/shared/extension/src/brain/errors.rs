@@ -19,6 +19,15 @@ pub enum BrainSinkError {
     Unavailable,
 }
 
+/// Why the capture ledger could not answer.
+#[derive(Debug, thiserror::Error)]
+pub enum CaptureLedgerError {
+    #[error("the brain is not enabled on this server")]
+    Unavailable,
+    #[error("the brain capture ledger could not be read")]
+    Repository(#[from] RepositoryError),
+}
+
 /// Why a model call through the gateway failed.
 #[derive(Debug, thiserror::Error)]
 pub enum BrainModelError {

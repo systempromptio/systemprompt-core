@@ -10,6 +10,8 @@ mod analysis_job;
 #[cfg(test)]
 mod analysis_store;
 #[cfg(test)]
+mod capture_ledger;
+#[cfg(test)]
 mod consumer_batch;
 #[cfg(test)]
 mod consumer_drain;

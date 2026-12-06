@@ -476,6 +476,12 @@ async fn no_open_value_carries_a_member_sealed_capability() {
             carrier::<systemprompt_documents::grants_conferral::DocumentGrantsIssuer>(),
         ),
         (
+            type_name::<
+                DynConferralIssuer<dyn systemprompt_models::document_folder_ids::DocumentFolderIds>,
+            >(),
+            carrier::<systemprompt_files::documents::DocumentFolderIdsIssuer>(),
+        ),
+        (
             type_name::<systemprompt_extension::router::DynDeviceCredentials>(),
             carrier::<systemprompt_marketplace::managed::consumer::ConsumerDeviceCredentials>(),
         ),

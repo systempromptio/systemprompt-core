@@ -40,7 +40,8 @@
 //! (`Resolved::member_cipher`, `Resolved::share_tokens`,
 //! `Resolved::git_source_sync`, `Resolved::token_minter`,
 //! `Resolved::broker_calls`, `Resolved::admitted_models`,
-//! `Resolved::agent_invoker`, `Resolved::document_grants`); a command's or a
+//! `Resolved::agent_invoker`, `Resolved::document_grants`,
+//! `Resolved::document_folder_ids`); a command's or a
 //! route set's resolution reads none, and an undeclared row, an absent issuer
 //! or an issuer from another provider is the `MissingDependency` of the
 //! handle type, so the provide fails typed and boot names the grant.
@@ -51,6 +52,7 @@
 use std::any::{TypeId, type_name};
 
 use systemprompt_models::auth::ScopedTokenMinter;
+use systemprompt_models::document_folder_ids::DocumentFolderIds;
 use systemprompt_models::document_grants::DocumentGrants;
 use systemprompt_traits::{
     AdmittedModels, AgentInvoker, BrokerCallVerifier, DynConferralIssuer, GitSourceSync,
@@ -144,6 +146,7 @@ pub enum InstallConferral {
     AdmittedModels,
     AgentInvocations,
     DocumentGrants,
+    DocumentFolderIds,
 }
 
 pub const INSTALL_CONFERRALS: &[InstallConferral] = &[
@@ -155,6 +158,7 @@ pub const INSTALL_CONFERRALS: &[InstallConferral] = &[
     InstallConferral::AdmittedModels,
     InstallConferral::AgentInvocations,
     InstallConferral::DocumentGrants,
+    InstallConferral::DocumentFolderIds,
 ];
 
 impl InstallConferral {
@@ -169,6 +173,7 @@ impl InstallConferral {
             Self::AdmittedModels => "admitted-models",
             Self::AgentInvocations => "agent-invocations",
             Self::DocumentGrants => "document-grants",
+            Self::DocumentFolderIds => "document-folder-ids",
         }
     }
 
@@ -191,6 +196,7 @@ impl InstallConferral {
             Self::AdmittedModels => TypeId::of::<DynConferralIssuer<dyn AdmittedModels>>(),
             Self::AgentInvocations => TypeId::of::<DynConferralIssuer<dyn AgentInvoker>>(),
             Self::DocumentGrants => TypeId::of::<DynConferralIssuer<dyn DocumentGrants>>(),
+            Self::DocumentFolderIds => TypeId::of::<DynConferralIssuer<dyn DocumentFolderIds>>(),
         }
     }
 
@@ -205,6 +211,7 @@ impl InstallConferral {
             Self::AdmittedModels => type_name::<DynConferralIssuer<dyn AdmittedModels>>(),
             Self::AgentInvocations => type_name::<DynConferralIssuer<dyn AgentInvoker>>(),
             Self::DocumentGrants => type_name::<DynConferralIssuer<dyn DocumentGrants>>(),
+            Self::DocumentFolderIds => type_name::<DynConferralIssuer<dyn DocumentFolderIds>>(),
         }
     }
 }

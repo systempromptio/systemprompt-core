@@ -29,7 +29,9 @@
 //! visibility and the issue-report visibility to the [`VisibilitySlot`] the
 //! notifications slot reads, and provides the document source access,
 //! folder-project membership and source content the brain slot reads, each a
-//! [`CoreSeam`]. A seam
+//! [`CoreSeam`], and, sealed, the issuer of the `document-folder-ids`
+//! install conferral, so only a member that declared the row reads folder
+//! ids. A seam
 //! called before the kernel binds the cell fails with `DocumentsUnbound`. The
 //! issue visibility asks the user-role audience resolver the `users` member
 //! provides for triage-role membership, so a composition without `users`
@@ -44,14 +46,16 @@ use systemprompt_database::DbPool;
 use systemprompt_extension::brain::{ProjectMembership, SourceAccess, SourceContent};
 use systemprompt_extension::content_files::DynLinkedFileSource;
 use systemprompt_extension::prelude::*;
-use systemprompt_extension::{NotificationAudienceResolver, ResourceVisibility, VisibilitySlot};
+use systemprompt_extension::{
+    ConferralsWithheld, NotificationAudienceResolver, ResourceVisibility, VisibilitySlot,
+};
+use systemprompt_models::document_folder_ids::DocumentFolderIds;
 use systemprompt_provider_contracts::documents::{DocumentCodec, DocumentTemplateProvider};
-use systemprompt_traits::CoreSeam;
 use systemprompt_traits::core_seam::{self, RoleAudience};
+use systemprompt_traits::{CoreSeam, DynConferralIssuer};
 
 use crate::contract::{AgentAccessSlot, BlobHolderSlot, DocumentsSlot};
 use crate::document_schemas::DOCUMENT_SCHEMAS;
-use crate::documents::DocumentsHandlesSlot;
 use crate::documents::codecs::core_codecs;
 use crate::documents::handles::{
     BoundDocumentVisibility, BoundIssueVisibility, BoundProjectMembership, BoundSourceAccess,
@@ -62,8 +66,9 @@ use crate::documents::jobs::{
     DocumentMediaBackfillJob, DocumentNodeIdsBackfillJob, DocumentPresenceSweepJob,
     DocumentTrashPurgeJob,
 };
-use crate::documents::repository::DOCUMENT_USER_PURGES;
+use crate::documents::repository::{DOCUMENT_USER_PURGES, DocumentFolderRepository};
 use crate::documents::templates::CoreTemplateProvider;
+use crate::documents::{DocumentFolderIdsIssuer, DocumentsHandlesSlot};
 use crate::issues::IssueRetentionJob;
 use crate::issues::repository::{ISSUE_ATTACHMENTS_HOLDER, ISSUE_USER_PURGES};
 use crate::jobs::{DocumentActorScope, FileIngestionJob};
@@ -262,6 +267,15 @@ fn provide_core_seams(c: &mut Contributions<'_>) {
             let seam: Arc<dyn ProjectMembership> =
                 Arc::new(BoundProjectMembership(r.get::<DocumentsHandlesSlot>()?));
             Ok(CoreSeam::new(seam))
+        },
+    )
+    .provide_sealed(
+        |r: &Resolved<'_>| -> Result<DynConferralIssuer<dyn DocumentFolderIds>, ProvideError> {
+            if r.optional::<ConferralsWithheld>().is_some() {
+                return Err(ProvideError::Withheld);
+            }
+            let folders = DocumentFolderRepository::new(&r.get::<DbPool>()?);
+            Ok(Arc::new(DocumentFolderIdsIssuer::new(folders)))
         },
     )
     .provide(

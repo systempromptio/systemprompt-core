@@ -197,7 +197,8 @@ fn the_install_tables_are_exactly_the_ruled_rows() {
             "broker-calls",
             "admitted-models",
             "agent-invocations",
-            "document-grants"
+            "document-grants",
+            "document-folder-ids"
         ]
     );
 }

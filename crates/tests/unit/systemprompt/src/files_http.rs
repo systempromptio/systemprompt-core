@@ -129,6 +129,12 @@ fn deleting_a_file_is_destructive_and_the_reads_preserve_data() {
     let grant = describe(&["admin", "documents", "grant", "--from-file", "grants.tsv"]);
     assert!(grant.is_destructive(), "a grant changes privilege");
     assert_eq!(grant.data_impact(), DataImpact::Destructive);
+    let reemit = describe(&["admin", "documents", "reemit", "--owner", "u", "--dry-run"]);
+    assert!(
+        reemit.is_destructive(),
+        "a backfill appends events the pipeline acts on"
+    );
+    assert_eq!(reemit.data_impact(), DataImpact::Destructive);
     for args in [
         ["core", "files", "list"].as_slice(),
         &["core", "files", "stats"],
