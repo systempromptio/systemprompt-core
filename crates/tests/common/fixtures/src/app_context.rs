@@ -24,7 +24,7 @@ use systemprompt_config::LoadedProfile;
 use systemprompt_database::DbPool;
 use systemprompt_extension::admitted::{AdmittedGatewayRoute, AdmittedMember, AdmittedRouteSet};
 use systemprompt_extension::reserved::Reservations;
-use systemprompt_extension::router::{Allowance, RouteCondition, RouteSet};
+use systemprompt_extension::router::{first_overlap, Allowance, RouteCondition, RouteSet};
 use systemprompt_extension::{Admitted, Extension, HandleId, StandingTag};
 use systemprompt_governance::authz::SharedAuthzHook;
 use systemprompt_identifiers::ExtensionId;
@@ -34,6 +34,7 @@ use systemprompt_manifest::profile::{
 };
 use systemprompt_manifest::Config;
 use systemprompt_marketplace::MarketplaceFilter;
+use systemprompt_models::auth::UserType;
 use systemprompt_runtime::{AppContext, AppContextBuilder};
 
 use crate::bootstrap::{ensure_test_bootstrap, TestBootstrap};
@@ -195,12 +196,14 @@ pub fn host_admitted() -> Admitted {
     admitted_of(systemprompt_test_migrate::core_members())
 }
 
-// Every member is admitted under core standing, with its route sets and gateway
-// route declarations admitted beside it as the facade admits a core member's:
-// owner and standing stamped, each set carrying the kernel handles its owner's
-// rows confer at the set's base, and a set conditioned on token revocations
-// withheld when the composition admits no `oauth` member. The server's mount
-// serves them, as it serves the facade's.
+// Every member is admitted under core standing, with owner and standing
+// stamped on its route sets and gateway route declarations, each set carrying
+// the kernel handles its owner's rows confer at the set's base, and a set
+// conditioned on token revocations withheld when the composition admits no
+// `oauth` member. The facade's per-set shape and backing checks are left out.
+// The composition-wide refusals are kept: overlapping routes, overlapping
+// gateway routes, and bearer-authenticated or gateway routes without `oauth`
+// panic.
 fn admitted_of(members: Vec<Box<dyn Extension>>) -> Admitted {
     let mut members: Vec<AdmittedMember> = members
         .iter()
@@ -234,6 +237,35 @@ fn admitted_of(members: Vec<Box<dyn Extension>>) -> Admitted {
             });
         }
     }
+    if let Some(o) = first_overlap(
+        routes
+            .iter()
+            .flat_map(|r| r.set.defs().iter().map(|d| (r.set.base(), d))),
+    ) {
+        panic!("fixture composition: routes overlap at {} {}", o.method, o.path);
+    }
+    if let Some(o) = first_overlap(gateway_routes.iter().flat_map(|g| {
+        g.decl
+            .router
+            .defs()
+            .iter()
+            .map(|d| (g.decl.router.base(), d))
+    })) {
+        panic!(
+            "fixture composition: gateway routes overlap at {} {}",
+            o.method, o.path
+        );
+    }
+    let bearer = routes.iter().any(|r| {
+        r.set.defs().iter().any(|d| {
+            d.spec.policy.handler_verifier().is_none() && !d.spec.policy.permits(UserType::Anon)
+        })
+    });
+    assert!(
+        oauth || (gateway_routes.is_empty() && !bearer),
+        "fixture composition: bearer-authenticated or gateway routes without oauth, which the \
+         facade refuses"
+    );
     Admitted::__from_facade(systemprompt_extension::admitted::AdmittedParts {
         withheld: Vec::new(),
         members,
