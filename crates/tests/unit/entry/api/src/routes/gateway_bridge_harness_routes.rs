@@ -71,8 +71,7 @@ async fn router_over(
     seed_user_row(&pool, owner, &format!("{owner}@harness-routes.invalid"))
         .await
         .expect("seed the organisation owner");
-    let app = systemprompt_api::routes::gateway::gateway_router(&ctx, ctx.admitted(), ctx.kernel())
-        .expect("gateway router");
+    let app = crate::routes::served_gateway::served_gateway(&ctx).expect("gateway router");
     let user = seed_bridge_credential(&pool, email)
         .await
         .expect("bridge credential");

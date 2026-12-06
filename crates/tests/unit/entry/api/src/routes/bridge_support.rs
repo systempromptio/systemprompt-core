@@ -7,8 +7,7 @@ use systemprompt_runtime::AppContext;
 use tower::ServiceExt;
 
 pub async fn manifest(ctx: &AppContext, headers: HeaderMap) -> Result<Response, ApiError> {
-    let app = systemprompt_api::routes::gateway::gateway_router(ctx, ctx.admitted(), ctx.kernel())
-        .expect("gateway router");
+    let app = crate::routes::served_gateway::served_gateway(ctx).expect("gateway router");
     let mut request = Request::builder()
         .uri(ApiPaths::gateway_relative(ApiPaths::BRIDGE_MANIFEST))
         .body(Body::empty())

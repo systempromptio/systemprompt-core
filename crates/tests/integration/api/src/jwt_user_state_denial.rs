@@ -8,11 +8,11 @@
 //! these tests mint a real credential and then remove or disable the account
 //! behind it.
 
+use crate::served_gateway::served_gateway;
 use anyhow::Result;
 use axum::Router;
 use axum::body::Body;
 use axum::http::{Request, header};
-use systemprompt_api::routes::gateway::gateway_router;
 use systemprompt_database::DbPool;
 use systemprompt_identifiers::UserId;
 use systemprompt_test_fixtures::{
@@ -27,10 +27,7 @@ async fn app() -> Result<(Router, DbPool)> {
     let b = ensure_test_bootstrap();
     let pool = test_db_pool().await;
     let ctx = test_app_context(&b.database_url).await;
-    Ok((
-        gateway_router(&ctx, ctx.admitted(), ctx.kernel()).expect("gateway router builds"),
-        pool,
-    ))
+    Ok((served_gateway(&ctx).expect("gateway router builds"), pool))
 }
 
 async fn credential(pool: &DbPool) -> Result<AuthedFixture> {

@@ -6,9 +6,9 @@
 
 use std::sync::Arc;
 
+use crate::routes::served_gateway::served_gateway;
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
-use systemprompt_api::routes::gateway::gateway_router;
 use systemprompt_models::ApiPaths;
 use systemprompt_models::bridge::gateway::SelfEnrollResponse;
 use systemprompt_runtime::AppContext;
@@ -43,7 +43,7 @@ async fn enroll(
     bearer: Option<&str>,
     fingerprint: String,
 ) -> Result<SelfEnrollResponse, (StatusCode, String)> {
-    let app = gateway_router(&h.ctx, h.ctx.admitted(), h.ctx.kernel()).expect("gateway router");
+    let app = served_gateway(&h.ctx).expect("gateway router");
     let mut builder = Request::builder()
         .method("POST")
         .uri(ApiPaths::gateway_relative(ApiPaths::BRIDGE_DEVICE))

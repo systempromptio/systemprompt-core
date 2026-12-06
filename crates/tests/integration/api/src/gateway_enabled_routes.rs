@@ -17,10 +17,10 @@
 
 use std::sync::OnceLock;
 
+use crate::served_gateway::served_gateway;
 use axum::Router;
 use axum::body::Body;
 use axum::http::{Request, header};
-use systemprompt_api::routes::gateway::gateway_router;
 use systemprompt_identifiers::headers::{GATEWAY_CONVERSATION_ID, SESSION_ID};
 use systemprompt_test_fixtures::{
     TestBootstrap, init_services_bootstrap, seed_admin_credential, test_app_context_on,
@@ -200,7 +200,7 @@ async fn zero_limit_is_an_explicit_empty_page_with_more_available() -> anyhow::R
 async fn app() -> anyhow::Result<Router> {
     let b = boot();
     let ctx = test_app_context_on(&b).await;
-    Ok(gateway_router(&ctx, ctx.admitted(), ctx.kernel()).expect("gateway router builds"))
+    Ok(served_gateway(&ctx).expect("gateway router builds"))
 }
 
 async fn authed_get(uri: &str, email: &str) -> anyhow::Result<Request<Body>> {

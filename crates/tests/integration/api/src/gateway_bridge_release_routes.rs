@@ -19,10 +19,10 @@
 
 use std::sync::OnceLock;
 
+use crate::served_gateway::served_gateway;
 use axum::Router;
 use axum::body::Body;
 use axum::http::{Request, header};
-use systemprompt_api::routes::gateway::gateway_router;
 use systemprompt_test_fixtures::{
     TestBootstrap, init_services_bootstrap, seed_admin_credential, test_app_context_on,
     test_db_pool,
@@ -103,7 +103,7 @@ async fn app() -> anyhow::Result<(Router, String)> {
     let fixture = seed_admin_credential(&pool, "bridge-release").await?;
     let ctx = test_app_context_on(&b).await;
     Ok((
-        gateway_router(&ctx, ctx.admitted(), ctx.kernel()).expect("gateway router builds"),
+        served_gateway(&ctx).expect("gateway router builds"),
         fixture.jwt.as_str().to_owned(),
     ))
 }

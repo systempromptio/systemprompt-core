@@ -204,6 +204,9 @@ shape	files-http	/api/v1/uploads	Path(Api(Uploads))	ContentAndMisc	HandlerVerifi
 shape	files-http	/api/v1/uploads	Path(Api(Uploads))	ContentAndMisc	HandlerVerified(DocumentUploadToken)	-	DocumentUploadToken	-	HandlerResolved	documents	Content	-	uploads.part_size_bytes+PART_BODY_SLACK(64KiB)	-
 shape	files-http	/api/v1/uploads	Path(Api(Uploads))	ContentAndMisc	UiSession	Admin,User	-	-	UserUi	documents	Content	-	Default	-
 shape	files-http	/s	Path(Api(PublicDocumentLinks))	ContentAndMisc	ReservedPrefix	A2a,Admin,Anon,Mcp,Service,User	-	public	Public	documents	Content	-	Default	-
+shape	gateway-http	/api/public/gateway	Path(Api(GatewayPublic))	Gateway	ReservedPrefix	A2a,Admin,Anon,Mcp,Service,User	-	public	Public	oauth_public	OauthPublic	-	Default	-
+shape	gateway-http	/v1	Gateway(OwnPrefixes)	Gateway	GatewayRoute	-	GatewayCredential	-	HandlerResolved	shared:bridge_release	PerSecond(5)	bearer	Default	-
+shape	gateway-http	/v1	Gateway(OwnPrefixes)	Gateway	GatewayRoute	-	GatewayCredential	-	HandlerResolved	shared:gateway	Gateway	bearer	Default	-
 shape	identity-http	/	Path(Web(Root))	Oauth	Plain	A2a,Admin,Anon,Mcp,Service,User	-	public	Public	oauth_public	OauthPublic	-	Default	GET /auth/link-passkey
 shape	identity-http	/api/v1/core/oauth	Path(Api(Oauth))	Oauth	ReservedPrefix	A2a,Admin,Anon,Mcp,Service,User	-	public	Public	oauth_public	OauthPublic	-	Default	-
 shape	identity-http	/api/v1/core/oauth	Path(Api(Oauth))	Oauth	ReservedPrefix	Admin,User	-	-	User	oauth_auth	OauthAuth	-	Default	-

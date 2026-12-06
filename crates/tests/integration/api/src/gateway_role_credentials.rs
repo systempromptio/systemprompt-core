@@ -8,6 +8,7 @@
 
 use std::time::Duration;
 
+use crate::served_gateway::served_gateway;
 use anyhow::Result;
 use axum::Router;
 use axum::body::Body;
@@ -16,7 +17,6 @@ use systemprompt_agent_runs::credentials::{
     IssueRunCredentials, RunCredentialLimits, RunCredentialService,
 };
 use systemprompt_agent_runs::repository::RunCredentialRepositories;
-use systemprompt_api::routes::gateway::gateway_router;
 use systemprompt_identifiers::{ContextId, SessionId};
 use systemprompt_models::ApiPaths;
 use systemprompt_models::sessions::role_purpose;
@@ -29,8 +29,7 @@ use tower::ServiceExt;
 use super::common::{edge_view, setup_ctx};
 
 fn mounted(ctx: &AppContext) -> Result<Router> {
-    let gateway =
-        gateway_router(ctx, ctx.admitted(), ctx.kernel())?.layer(axum::Extension(edge_view(ctx)));
+    let gateway = served_gateway(ctx)?.layer(axum::Extension(edge_view(ctx)));
     Ok(Router::new().nest(ApiPaths::GATEWAY_BASE, gateway))
 }
 

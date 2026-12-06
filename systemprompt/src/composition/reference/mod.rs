@@ -35,6 +35,7 @@ mod core_id;
 mod core_only;
 mod files_shapes;
 mod gateway_claims;
+mod gateway_shapes;
 mod identity_shapes;
 mod joined;
 mod messaging_shapes;

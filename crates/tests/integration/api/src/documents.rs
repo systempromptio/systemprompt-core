@@ -6,6 +6,7 @@
 use std::sync::Arc;
 use systemprompt_test_fixtures::AppContextSeeds as _;
 
+use crate::served_gateway::served_gateway;
 use anyhow::Result;
 use axum::Router;
 use axum::body::{Body, to_bytes};
@@ -15,7 +16,6 @@ use axum::response::IntoResponse;
 use base64::Engine;
 use chrono::{DateTime, Utc};
 use serde_json::{Value, json};
-use systemprompt_api::routes::gateway::gateway_router;
 use systemprompt_api::services::static_content::config::StaticContentMatcher;
 use systemprompt_api::services::static_content::static_files::{
     StaticContentState, serve_static_content,
@@ -486,7 +486,7 @@ async fn change_for(
 #[tokio::test]
 async fn a_drive_commit_of_a_new_file_appears_in_the_change_feed() -> Result<()> {
     let (pool, ctx) = setup_drive_ctx().await?;
-    let gateway = gateway_router(&ctx, ctx.admitted(), ctx.kernel())?;
+    let gateway = served_gateway(&ctx)?;
     let device = seed_drive_credential(&pool, "drive-feed").await?;
     let plain_bridge = seed_bridge_credential(&pool, "drive-feed-plain").await?;
 
@@ -580,7 +580,7 @@ async fn a_drive_commit_of_a_new_file_appears_in_the_change_feed() -> Result<()>
 #[tokio::test]
 async fn a_stale_drive_commit_is_409_with_the_head_content_hash() -> Result<()> {
     let (pool, ctx) = setup_drive_ctx().await?;
-    let gateway = gateway_router(&ctx, ctx.admitted(), ctx.kernel())?;
+    let gateway = served_gateway(&ctx)?;
     let device = seed_drive_credential(&pool, "drive-conflict").await?;
     let manifest = send(
         gateway.clone(),
@@ -1020,7 +1020,7 @@ async fn a_disabled_store_mounts_no_document_or_drive_route() -> Result<()> {
     }
 
     let manifest = send(
-        gateway_router(&ctx, ctx.admitted(), ctx.kernel())?,
+        served_gateway(&ctx)?,
         bridge(&device, Method::GET, "/bridge/drive/manifest")
             .body(Body::empty())
             .expect("request"),
@@ -1033,7 +1033,7 @@ async fn a_disabled_store_mounts_no_document_or_drive_route() -> Result<()> {
 #[tokio::test]
 async fn only_the_private_device_token_trades_for_a_drive_sync_token() -> Result<()> {
     let (pool, ctx) = setup_drive_ctx().await?;
-    let gateway = gateway_router(&ctx, ctx.admitted(), ctx.kernel())?;
+    let gateway = served_gateway(&ctx)?;
     let trade = |fixture: &AuthedFixture| {
         bridge(fixture, Method::POST, "/bridge/drive/token")
             .body(Body::empty())

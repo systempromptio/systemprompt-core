@@ -47,11 +47,10 @@ use systemprompt::{CompositionError, reference};
 use systemprompt_extension::admitted::{AbsentDependency, MemberWithheld};
 use systemprompt_extension::reserved::{BUILTIN_GATEWAY_PREFIXES, INSTALL_CONFERRALS};
 use systemprompt_extension::router::{
-    BodyLimit, RouteDef, RouteLimits, RouteSet, TokenGateDecl, full_path,
+    BaseRef, BodyLimit, GatewayPath, RouteDef, RouteLimits, RouteSet, TokenGateDecl, full_path,
 };
 use systemprompt_extension::{Admitted, AuthzPolicy, ContextKind, RateBudget};
 use systemprompt_models::auth::UserType;
-use systemprompt_models::modules::ApiPaths;
 
 use crate::probe::{moved_owner, profile};
 
@@ -302,10 +301,12 @@ fn admitted_routes(admitted: &Admitted) -> BTreeSet<String> {
         let group = gateway.decl.router.group();
         gateway.decl.router.defs().iter().map(move |def| {
             format!(
-                "{}\t{}{}\t{}\t{group:?}\t{}\t{ADMITTED}",
+                "{}\t{}\t{}\t{group:?}\t{}\t{ADMITTED}",
                 def.method,
-                ApiPaths::GATEWAY_BASE,
-                def.path.as_str(),
+                full_path(
+                    BaseRef::Gateway(GatewayPath::OwnPrefixes),
+                    def.path.as_str()
+                ),
                 gateway.owner.as_str(),
                 route_cells(&gateway.decl.router, def),
             )

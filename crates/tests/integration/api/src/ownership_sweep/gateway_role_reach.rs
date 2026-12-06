@@ -10,10 +10,11 @@
 //! key and no credential, each in every credential header, and with two
 //! headers at once: the role is refused everywhere but its allowlist whichever
 //! header carries it, and nothing else is. The same decision is then read off
-//! the real gateway mount (`gateway_router`, every part as the server builds
-//! it) with a token a role's own PAT signed in for: every refused route that
-//! is mounted answers with the role gate's refusal, and no allowed one does,
-//! so a part left outside the gate fails here, whatever its source says.
+//! the real gateway mount (`served_gateway`, every part through the server's
+//! own gateway mount) with a token a role's own PAT signed in for: every
+//! refused route that is mounted answers with the role gate's refusal, and no
+//! allowed one does, so a part left outside the gate fails here, whatever its
+//! source says.
 
 use std::collections::BTreeSet;
 use std::sync::Arc;
@@ -397,10 +398,9 @@ async fn mounted_call(
 #[tokio::test]
 async fn the_real_gateway_mount_refuses_a_role_on_every_refused_route() {
     let (_db, ctx) = setup_ctx().await.expect("context");
-    let gateway =
-        systemprompt_api::routes::gateway::gateway_router(&ctx, ctx.admitted(), ctx.kernel())
-            .expect("the gateway mount")
-            .layer(axum::Extension(edge_view(&ctx)));
+    let gateway = crate::served_gateway::served_gateway(&ctx)
+        .expect("the gateway mount")
+        .layer(axum::Extension(edge_view(&ctx)));
     let app = Router::new().nest(ApiPaths::GATEWAY_BASE, gateway);
     let role = role_signed_in(&ctx, &app).await;
     let mut gated = 0;
@@ -444,16 +444,20 @@ async fn the_real_gateway_mount_refuses_a_role_on_every_refused_route() {
 fn every_part_of_the_gateway_mount_leaves_behind_the_role_gate() {
     let source = std::fs::read_to_string(
         std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../../entry/api/src/routes/gateway/mod.rs"),
+            .join("../../../entry/api/src/services/server/routes/gateway.rs"),
     )
     .expect("read the gateway mount");
     for part in [
-        "traffic: confined(gated(traffic))",
-        "bridge_auth: confined(gated(bridge_auth))",
-        "bridge_release: confined(gated(routes.bridge_release))",
-        "public_sessions: gated(routes.public_sessions)",
-        "router: gated(group.router)",
+        "gated(drive_routes(admitted, kernel)?)",
+        "gated(bridge_auth)",
+        "gated(group.router)",
     ] {
         assert!(source.contains(part), "the gateway mount builds `{part}`");
     }
+    assert!(
+        systemprompt_gateway_entry::http::sets::public_session_routes()
+            .layers()
+            .contains(&systemprompt_extension::ProtectionLayer::GatewayRoleGate),
+        "the public session mint selects the gateway role gate"
+    );
 }

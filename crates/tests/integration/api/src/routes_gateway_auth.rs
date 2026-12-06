@@ -2,11 +2,11 @@
 //! the bridge manifest and event stream `gateway-http` builds, driven through
 //! the gateway router so each request crosses the member's own verification.
 
+use crate::served_gateway::served_gateway;
 use anyhow::Result;
 use axum::body::Body;
 use axum::http::{Method, Request, StatusCode};
 use axum::response::Response;
-use systemprompt_api::routes::gateway::gateway_router;
 use systemprompt_documents::actor::bearer_actor;
 use systemprompt_files::documents::agents::DocumentActor;
 use systemprompt_models::ApiPaths;
@@ -25,8 +25,7 @@ async fn send(
     headers: &[(&str, String)],
     body: Option<serde_json::Value>,
 ) -> Result<Response> {
-    let app = gateway_router(ctx, ctx.admitted(), ctx.kernel())?
-        .layer(axum::Extension(crate::common::edge_view(&ctx)));
+    let app = served_gateway(ctx)?.layer(axum::Extension(crate::common::edge_view(&ctx)));
     let mut builder = Request::builder().method(method).uri(path);
     for (name, value) in headers {
         builder = builder.header(*name, value);

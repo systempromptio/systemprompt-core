@@ -6,6 +6,7 @@
 //! wiremock upstream received and what the client got back; each refusal is
 //! paired with the count of upstream requests it must leave at zero.
 
+use crate::served_gateway::served_gateway;
 use anyhow::Result;
 use axum::Router;
 use axum::body::Body;
@@ -14,7 +15,6 @@ use axum::response::Response;
 use http_body_util::BodyExt;
 use std::sync::Arc;
 use std::time::Duration;
-use systemprompt_api::routes::gateway::gateway_router;
 use systemprompt_database::DbPool;
 use systemprompt_identifiers::headers::{SESSION_ID, SYSTEMPROMPT_AUTHORIZATION};
 use systemprompt_runtime::AppContext;
@@ -140,7 +140,7 @@ fn serve(
     upstream: &'static MockServer,
 ) -> (Router, Arc<AppContext>, &'static MockServer) {
     (
-        gateway_router(&ctx, ctx.admitted(), ctx.kernel()).expect("gateway router builds"),
+        served_gateway(&ctx).expect("gateway router builds"),
         ctx,
         upstream,
     )

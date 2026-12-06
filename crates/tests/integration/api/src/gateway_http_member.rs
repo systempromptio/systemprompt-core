@@ -5,10 +5,10 @@
 //! serves keep answering, the Drive routes included: they depend on the
 //! `documents` member alone.
 
+use crate::served_gateway::served_gateway;
 use axum::Router;
 use axum::body::Body;
 use axum::http::{Method, Request, header};
-use systemprompt_api::routes::gateway::gateway_router;
 use systemprompt_identifiers::ExtensionId;
 use systemprompt_test_fixtures::{
     Probe, ensure_test_bootstrap, fixture_admitted, fixture_admitted_of, fixture_admitted_without,
@@ -34,7 +34,7 @@ async fn router(admitted: std::sync::Arc<systemprompt_extension::Admitted>) -> R
     let ctx = fixture_app_context_with_extensions(fixture_config(&boot.database_url), admitted)
         .await
         .expect("context builds");
-    gateway_router(&ctx, ctx.admitted(), ctx.kernel()).expect("gateway router builds")
+    served_gateway(&ctx).expect("gateway router builds")
 }
 
 async fn call(app: &Router, method: &str, uri: &str, bearer: Option<&str>) -> (u16, String) {
@@ -168,7 +168,7 @@ async fn a_drive_token_view_from_a_member_other_than_documents_is_refused() {
     )
     .await
     .expect("context builds");
-    let app = gateway_router(&ctx, ctx.admitted(), ctx.kernel()).expect("gateway router builds");
+    let app = served_gateway(&ctx).expect("gateway router builds");
     assert_eq!(
         status(&app, "GET", DRIVE_MANIFEST, None).await,
         404,

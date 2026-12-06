@@ -79,9 +79,8 @@ pub use gateway_decl::{GatewayRouteDecl, GatewayVerification};
 pub use gateway_def::{GatewayDefRefusal, refused_gateway_def, refused_own_prefix_def};
 #[cfg(feature = "router")]
 pub use gateway_surface::{
-    DynGatewayKeyPurposes, DynGatewayOperations, DynGatewaySurface, GatewayKeyPurposes,
-    GatewayOperations, GatewayOperationsError, GatewayRouteState, GatewaySurface,
-    GatewaySurfaceError, GatewaySurfaceRoutes,
+    DynGatewayKeyPurposes, DynGatewayOperations, GatewayKeyPurposes, GatewayOperations,
+    GatewayOperationsError, GatewaySurfaceError,
 };
 pub use held::{
     ScopeAnchor, foreign_rate_scope, holds_base, holds_routes, shared_scope_anchor,

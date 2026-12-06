@@ -13,11 +13,11 @@
 
 use std::sync::Arc;
 
+use crate::served_gateway::served_gateway;
 use anyhow::Result;
 use axum::Router;
 use axum::body::Body;
 use axum::http::{Method, Request, StatusCode, header};
-use systemprompt_api::routes::gateway::gateway_router;
 use systemprompt_identifiers::{ClientId, ContextId, UserId};
 use systemprompt_identity_entry::http::oauth::public_router;
 use systemprompt_models::ApiPaths;
@@ -37,8 +37,7 @@ const TOKEN_EXCHANGE_GRANT: &str = "urn:ietf:params:oauth:grant-type:token-excha
 const ACCESS_TOKEN_TYPE: &str = "urn:ietf:params:oauth:token-type:access_token";
 
 fn gateway(ctx: &AppContext) -> Result<Router> {
-    let gateway =
-        gateway_router(ctx, ctx.admitted(), ctx.kernel())?.layer(axum::Extension(edge_view(ctx)));
+    let gateway = served_gateway(ctx)?.layer(axum::Extension(edge_view(ctx)));
     Ok(Router::new().nest(ApiPaths::GATEWAY_BASE, gateway))
 }
 

@@ -7,6 +7,7 @@
 //! a mock that answers `{}` and pins both halves: the client gets an error
 //! status, and the audit row is `failed`.
 
+use crate::served_gateway::served_gateway;
 use anyhow::Result;
 use axum::Router;
 use axum::body::Body;
@@ -14,7 +15,6 @@ use axum::http::{Request, header};
 use serde_json::json;
 use std::sync::Arc;
 use std::time::Duration;
-use systemprompt_api::routes::gateway::gateway_router;
 use systemprompt_database::DbPool;
 use systemprompt_identifiers::headers::SESSION_ID;
 use systemprompt_runtime::AppContext;
@@ -100,7 +100,7 @@ async fn app() -> Result<(Router, DbPool, Arc<AppContext>)> {
     let pool = test_db_pool().await;
     let ctx = test_app_context_on(&h.boot).await;
     Ok((
-        gateway_router(&ctx, ctx.admitted(), ctx.kernel()).expect("gateway router builds"),
+        served_gateway(&ctx).expect("gateway router builds"),
         pool,
         ctx,
     ))
