@@ -7984,7 +7984,6 @@ dependencies = [
  "parking_lot 0.13.0",
  "rand 0.10.3",
  "reqwest",
- "schemars 1.2.3",
  "semver",
  "serde",
  "serde_json",
@@ -7997,14 +7996,11 @@ dependencies = [
  "systemprompt-identifiers",
  "systemprompt-models",
  "systemprompt-provider-contracts",
- "systemprompt-remote",
- "systemprompt-remote-wire",
  "systemprompt-routines",
  "systemprompt-screens",
  "systemprompt-traits",
  "thiserror 2.0.21",
  "tokio",
- "tokio-tungstenite",
  "tokio-util",
  "tracing",
  "url",
@@ -8619,17 +8615,13 @@ dependencies = [
  "chrono-tz",
  "croner 5.0.1",
  "reqwest",
- "schemars 1.2.3",
  "serde",
  "serde_json",
  "systemprompt-device",
  "systemprompt-engine",
- "systemprompt-identifiers",
- "systemprompt-models",
  "thiserror 2.0.21",
  "tokio",
  "tracing",
- "url",
  "uuid",
 ]
 
@@ -8707,7 +8699,6 @@ name = "systemprompt-screens"
 version = "0.88.0"
 dependencies = [
  "chrono",
- "serde",
  "systemprompt-identifiers",
  "systemprompt-models",
  "thiserror 2.0.21",
@@ -8873,17 +8864,6 @@ dependencies = [
  "thiserror 2.0.21",
  "tokio",
  "tracing",
-]
-
-[[package]]
-name = "systemprompt-theme"
-version = "0.88.0"
-dependencies = [
- "schemars 1.2.3",
- "serde",
- "serde_json",
- "sha2 0.11.1",
- "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -9265,11 +9245,7 @@ checksum = "8f72a05e828585856dacd553fba484c242c46e391fb0e58917c942ee9202915c"
 dependencies = [
  "futures-util",
  "log",
- "rustls",
- "rustls-native-certs",
- "rustls-pki-types",
  "tokio",
- "tokio-rustls",
  "tungstenite",
 ]
 
@@ -9497,8 +9473,6 @@ dependencies = [
  "httparse",
  "log",
  "rand 0.9.5",
- "rustls",
- "rustls-pki-types",
  "sha1 0.10.7",
  "thiserror 2.0.21",
 ]
