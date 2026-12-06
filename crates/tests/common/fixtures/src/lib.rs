@@ -38,6 +38,7 @@ pub mod orphans;
 pub mod paths;
 pub mod pdf;
 pub mod poll;
+pub mod rate_budget;
 pub mod report_ports;
 pub mod schema_template;
 pub mod scratch_schema;

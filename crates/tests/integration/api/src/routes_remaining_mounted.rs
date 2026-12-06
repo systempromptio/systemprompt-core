@@ -28,6 +28,7 @@ use systemprompt_identifiers::{ExtensionId, JwtToken};
 use systemprompt_manifest::profile::{NodeRole, RateLimitsConfig};
 use systemprompt_models::modules::ApiPaths;
 use systemprompt_runtime::AppContext;
+use systemprompt_test_fixtures::rate_budget::{assert_drew_spent_budget, drain};
 use systemprompt_test_fixtures::{
     AppContextSeeds as _, ensure_test_bootstrap, fixture_app_context_with_extensions,
     fixture_config, seed_admin_credential, seed_bridge_credential, test_db_pool,
@@ -122,30 +123,26 @@ async fn call_with(
     Ok(app.clone().oneshot(request).await?.status())
 }
 
-struct Refusal {
-    route: usize,
-    sent: Instant,
-}
-
 async fn spend(
     app: &Router,
     routes: &[(Method, &str)],
     bearer: Option<&JwtToken>,
     peer: &str,
     body: &'static str,
-) -> Result<Refusal> {
-    for attempt in 0..400 {
-        let (method, uri) = &routes[attempt % routes.len()];
-        let sent = Instant::now();
-        let status = call_with(app, method.clone(), uri, bearer, peer, body).await?;
-        if status == StatusCode::TOO_MANY_REQUESTS {
-            return Ok(Refusal {
-                route: attempt % routes.len(),
-                sent,
-            });
+) -> Result<(usize, Instant)> {
+    let drained = drain(400, |attempt| {
+        let (method, uri) = routes[usize::try_from(attempt).unwrap_or(0) % routes.len()].clone();
+        async move {
+            let status = call_with(app, method, uri, bearer, peer, body).await?;
+            anyhow::Ok(status == StatusCode::TOO_MANY_REQUESTS)
         }
-    }
-    anyhow::bail!("the budget was never spent across {routes:?}")
+    })
+    .await?;
+    let refused_at = drained
+        .refused_at
+        .ok_or_else(|| anyhow::anyhow!("the budget was never spent across {routes:?}"))?;
+    let route = usize::try_from(drained.admitted)? % routes.len();
+    Ok((route, refused_at))
 }
 
 struct Target<'a> {
@@ -164,10 +161,7 @@ async fn assert_draws_the_spent_budget(
     budget: &str,
 ) -> Result<Instant> {
     let burst = per_second * BURST_SECONDS;
-    let mut admitted = 0;
-    let mut refused = None;
-    while admitted < burst {
-        let sent = Instant::now();
+    let drained = drain(burst, |_| async move {
         let status = call_with(
             app,
             target.method.clone(),
@@ -177,26 +171,14 @@ async fn assert_draws_the_spent_budget(
             target.body,
         )
         .await?;
-        if status == StatusCode::TOO_MANY_REQUESTS {
-            refused = Some(sent);
-            break;
-        }
-        admitted += 1;
-    }
-    let elapsed = since.elapsed();
-    let refilled = u64::try_from(elapsed.as_millis())? * per_second / 1000 + 1;
-    let (method, uri) = (&target.method, target.uri);
-    assert!(
-        admitted < burst,
-        "{method} {uri} draws on the {budget} budget another route spent: it admitted a whole \
-         burst of {burst}"
+        anyhow::Ok(status == StatusCode::TOO_MANY_REQUESTS)
+    })
+    .await?;
+    let what = format!(
+        "{} {} under the {budget} budget another route spent",
+        target.method, target.uri
     );
-    assert!(
-        admitted <= refilled,
-        "{method} {uri} draws on the {budget} budget another route spent: it admitted \
-         {admitted}, more than the {refilled} the bucket refilled in {elapsed:?}"
-    );
-    refused.ok_or_else(|| anyhow::anyhow!("{method} {uri} was never refused"))
+    assert_drew_spent_budget(&drained, burst, per_second, since, &what)
 }
 
 #[tokio::test]
@@ -263,7 +245,7 @@ async fn the_admin_cli_draws_on_the_budget_the_api_keys_spent() -> Result<()> {
         CLI_BODY,
     )
     .await?
-    .sent;
+    .1;
     for (method, uri) in [(Method::POST, CLI), (Method::GET, STATUS)] {
         let target = Target {
             method,
@@ -287,8 +269,9 @@ async fn one_caller_draws_one_agents_budget_across_both_proxy_routes() -> Result
         (Method::POST, "/api/v1/agents/budget-probe/tasks"),
     ];
     let peer = "203.0.113.44:40000";
-    let refusal = spend(&node.router, &routes, Some(&caller.jwt), peer, A2A_BODY).await?;
-    let (method, uri) = &routes[(refusal.route + 1) % routes.len()];
+    let (route, refused_at) =
+        spend(&node.router, &routes, Some(&caller.jwt), peer, A2A_BODY).await?;
+    let (method, uri) = &routes[(route + 1) % routes.len()];
     let target = Target {
         method: method.clone(),
         uri,
@@ -299,7 +282,7 @@ async fn one_caller_draws_one_agents_budget_across_both_proxy_routes() -> Result
     assert_draws_the_spent_budget(
         &node.router,
         &target,
-        refusal.sent,
+        refused_at,
         spent().agents_per_second,
         "agents",
     )
@@ -322,10 +305,9 @@ async fn one_caller_draws_one_mcp_budget_across_the_proxy_routes() -> Result<()>
         (Method::POST, "/api/v1/mcp/budget-probe/mcp"),
     ];
     let peer = "203.0.113.45:40000";
-    let refusal = spend(&node.router, &routes, None, peer, CLI_BODY).await?;
-    let mut since = refusal.sent;
+    let (route, mut since) = spend(&node.router, &routes, None, peer, CLI_BODY).await?;
     for offset in 1..routes.len() {
-        let (method, uri) = &routes[(refusal.route + offset) % routes.len()];
+        let (method, uri) = &routes[(route + offset) % routes.len()];
         let target = Target {
             method: method.clone(),
             uri,
