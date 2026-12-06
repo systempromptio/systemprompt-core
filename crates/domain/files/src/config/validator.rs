@@ -207,4 +207,10 @@ fn validate_documents(report: &mut ValidationReport, documents: &DocumentsConfig
             "Agent read audit retention must be at least one day",
         ));
     }
+    if !documents.search.has_valid_name() {
+        report.add_error(ValidationIssue::new(
+            "files.documents.search.textConfig",
+            "The text-search configuration must be a lowercase Postgres identifier, optionally schema-qualified",
+        ));
+    }
 }

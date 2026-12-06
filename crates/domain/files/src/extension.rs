@@ -60,7 +60,7 @@ use crate::documents::handles::{
 use crate::documents::jobs::{
     DocumentAgentReadRetentionJob, DocumentBlobGcJob, DocumentCollabUpdateSweepJob,
     DocumentMediaBackfillJob, DocumentNodeIdsBackfillJob, DocumentPresenceSweepJob,
-    DocumentTrashPurgeJob,
+    DocumentTextReconfigureJob, DocumentTrashPurgeJob,
 };
 use crate::documents::repository::DOCUMENT_USER_PURGES;
 use crate::documents::templates::CoreTemplateProvider;
@@ -204,6 +204,7 @@ fn contribute_documents_and_issues(c: &mut Contributions<'_>) {
         .job(DocumentMediaBackfillJob)
         .job(DocumentNodeIdsBackfillJob)
         .job(DocumentPresenceSweepJob)
+        .job(DocumentTextReconfigureJob)
         .job(DocumentTrashPurgeJob)
         .job_run_scope(Arc::new(DocumentActorScope));
     #[cfg(feature = "collab")]

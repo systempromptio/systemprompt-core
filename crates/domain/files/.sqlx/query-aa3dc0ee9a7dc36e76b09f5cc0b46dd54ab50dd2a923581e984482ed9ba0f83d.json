@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT EXISTS (\n                   SELECT 1 FROM pg_catalog.pg_ts_config c\n                   JOIN pg_catalog.pg_namespace n ON n.oid = c.cfgnamespace\n                   WHERE c.cfgname = split_part($1, '.', -1)\n                     AND CASE WHEN strpos($1, '.') > 0 THEN n.nspname = split_part($1, '.', 1)\n                              ELSE pg_catalog.pg_ts_config_is_visible(c.oid) END) AS \"exists!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "exists!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "aa3dc0ee9a7dc36e76b09f5cc0b46dd54ab50dd2a923581e984482ed9ba0f83d"
+}

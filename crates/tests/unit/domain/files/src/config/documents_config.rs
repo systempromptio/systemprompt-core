@@ -172,3 +172,27 @@ fn collab_owner_advertise_host_is_optional_and_parsed_from_yaml() {
         DocumentsConfig::default().collab.owner.advertise_port
     );
 }
+
+#[test]
+fn search_text_config_defaults_to_simple_and_rejects_a_malformed_name() {
+    assert_eq!(DocumentsConfig::default().search.text_config, "simple");
+    for name in ["english", "pg_catalog.english", "my_config2"] {
+        let yaml = format!("files:\n  documents:\n    search:\n      textConfig: {name}\n");
+        assert!(error_fields(&yaml).is_empty(), "{name}");
+    }
+    for name in [
+        "English",
+        "'two words'",
+        "a.b.c",
+        "1simple",
+        "simple;drop",
+        "\"\"",
+    ] {
+        let yaml = format!("files:\n  documents:\n    search:\n      textConfig: {name}\n");
+        assert_eq!(
+            error_fields(&yaml),
+            vec!["files.documents.search.textConfig".to_owned()],
+            "{name}"
+        );
+    }
+}

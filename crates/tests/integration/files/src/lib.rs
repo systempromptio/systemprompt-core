@@ -162,6 +162,12 @@ mod documents_root_name_moves;
 #[cfg(test)]
 mod documents_root_names;
 #[cfg(test)]
+mod documents_search_cap;
+#[cfg(test)]
+mod documents_search_config;
+#[cfg(test)]
+mod documents_search_forms;
+#[cfg(test)]
 mod documents_search_visibility;
 #[cfg(test)]
 mod documents_self_mentions;

@@ -10764,15 +10764,18 @@ name = "systemprompt-documents-tests"
 version = "0.0.11"
 dependencies = [
  "async-trait",
+ "axum",
  "chrono",
  "image",
  "serde_json",
  "sqlx",
  "systemprompt-database",
  "systemprompt-documents",
+ "systemprompt-files",
  "systemprompt-identifiers",
  "systemprompt-models",
  "systemprompt-test-hack",
+ "systemprompt-traits",
  "tokio",
 ]
 

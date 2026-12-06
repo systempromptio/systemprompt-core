@@ -94,6 +94,7 @@ mod proposals;
 mod provenance;
 mod publish;
 mod reads;
+mod search_config;
 mod suggested_write;
 mod support;
 mod types;
@@ -137,6 +138,7 @@ pub use proposal_body::ProposeBodyRequest;
 pub use proposal_reads::ProposalView;
 pub use proposal_review::{Accepted, ReviewRequest};
 pub use proposals::{EditModeRequest, ProposeRequest, Proposed};
+pub use search_config::SearchConfigError;
 pub use suggested_write::ExternalWrite;
 pub use types::{
     AcquireLockRequest, Author, CommentPolicy, CommitOutcome, CommitRequest, CommitWarning,

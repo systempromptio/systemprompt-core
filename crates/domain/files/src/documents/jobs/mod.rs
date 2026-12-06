@@ -12,7 +12,9 @@
 //! their retention window in bounded batches;
 //! [`DocumentNodeIdsBackfillJob`] mints node ids for revisions written before
 //! ids existed, once per release; [`DocumentMediaBackfillJob`] admits the
-//! images named by revisions written before admissions were recorded. All
+//! images named by revisions written before admissions were recorded;
+//! [`DocumentTextReconfigureJob`] rebuilds search index rows built with
+//! another text-search configuration. All
 //! are cluster-scoped and contributed by the files member's `contribute`. Each
 //! run builds its repositories from the job context's `DbPool` and takes file
 //! storage from the context's `Arc<dyn FileStorage>` kernel seed.
@@ -28,6 +30,7 @@ mod collab_update_sweep;
 mod media_backfill;
 mod node_ids_backfill;
 mod presence_sweep;
+mod text_reconfigure;
 mod trash_purge;
 
 pub use agent_read_retention::DocumentAgentReadRetentionJob;
@@ -38,4 +41,5 @@ pub use collab_update_sweep::DocumentCollabUpdateSweepJob;
 pub use media_backfill::DocumentMediaBackfillJob;
 pub use node_ids_backfill::{BackfillReport, DocumentNodeIdsBackfillJob};
 pub use presence_sweep::DocumentPresenceSweepJob;
+pub use text_reconfigure::DocumentTextReconfigureJob;
 pub use trash_purge::DocumentTrashPurgeJob;

@@ -12,14 +12,17 @@ workspace = true
 
 [dependencies]
 async-trait = { workspace = true }
+axum = { workspace = true }
 chrono = { workspace = true }
 image = { workspace = true }
 serde_json = { workspace = true }
 sqlx = { workspace = true }
 systemprompt-database = { workspace = true }
 systemprompt-documents = { workspace = true }
+systemprompt-files = { workspace = true }
 systemprompt-identifiers = { workspace = true }
 systemprompt-models = { workspace = true }
+systemprompt-traits = { workspace = true }
 tokio = { workspace = true, features = ["macros", "rt"] }
 systemprompt-test-hack = { version = "0.1", path = "../../../common/hack" }
 

@@ -37,6 +37,18 @@ impl DocumentsKernel for DocumentsKernelService {
             .map_err(|source| FilesSurfaceError::Reconcile(Box::new(source)))
     }
 
+    async fn verify_search_config(&self, kernel: &Resolved<'_>) -> Result<(), FilesSurfaceError> {
+        let handles =
+            crate::resolved_handles(kernel).map_err(|_unbound| FilesSurfaceError::Unbound)?;
+        let Some(service) = handles.service.as_ref() else {
+            return Ok(());
+        };
+        service
+            .verify_search_config()
+            .await
+            .map_err(|source| FilesSurfaceError::SearchConfig(Box::new(source)))
+    }
+
     // JSON: the block is merged verbatim into the discovery document, whose
     // wire shape this member owns.
     fn discovery(

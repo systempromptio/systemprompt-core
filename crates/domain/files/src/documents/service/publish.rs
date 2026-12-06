@@ -26,7 +26,12 @@ impl DocumentService {
             Ok(text) => self
                 .repos
                 .text_index
-                .upsert(&document.id, &revision.id, &text)
+                .upsert(
+                    &document.id,
+                    &revision.id,
+                    &text,
+                    &self.config.search.text_config,
+                )
                 .await
                 .map_err(DocumentsError::from),
             Err(error) => Err(error),
