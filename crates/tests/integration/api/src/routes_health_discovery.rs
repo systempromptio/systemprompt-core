@@ -14,10 +14,11 @@ use systemprompt_api::services::server::builder::{
 use systemprompt_files::{
     DocumentsConfig, ExternalSharingConfig, RemoteOrigin, RenderedHtmlConfig, RenderedHtmlTier,
 };
+use systemprompt_identifiers::ExtensionId;
 use systemprompt_models::modules::ApiPaths;
 use systemprompt_test_fixtures::{
-    AppContextSeeds as _, fixture_admitted, fixture_app_context_on_bootstrap, fixture_config,
-    init_documents_bootstrap,
+    AppContextSeeds as _, fixture_admitted, fixture_admitted_without,
+    fixture_app_context_on_bootstrap, fixture_config, init_documents_bootstrap,
 };
 use tower::ServiceExt;
 
@@ -240,5 +241,65 @@ async fn mcp_discovery_runs() -> anyhow::Result<()> {
     let resp = app.oneshot(empty_get(ApiPaths::MCP_BASE)).await?;
     let status = resp.status();
     assert!(status.is_success(), "{status}");
+    Ok(())
+}
+
+async fn data_of(app: Router, path: &str) -> anyhow::Result<serde_json::Value> {
+    let resp = app.oneshot(empty_get(path)).await?;
+    let (status, body) = body_to_string(resp).await?;
+    assert!(status.is_success(), "{status} {body}");
+    let v: serde_json::Value = serde_json::from_str(&body)?;
+    Ok(v.get("data").cloned().unwrap_or(v))
+}
+
+#[tokio::test]
+async fn discovery_advertises_the_surfaces_of_admitted_members() -> anyhow::Result<()> {
+    let (_pool, ctx) = setup_ctx().await?;
+    let root = data_of(discovery_router_over(&ctx), ApiPaths::DISCOVERY).await?;
+    for block in ["oauth", "core", "stream", "agents"] {
+        assert!(root["endpoints"].get(block).is_some(), "{block}: {root}");
+    }
+    assert!(
+        root["endpoints"]["agents"]["endpoints"]
+            .get("registry")
+            .is_some()
+    );
+    assert!(root["wellknown"].get("oauth").is_some());
+    assert!(root["wellknown"].get("agent").is_some());
+    let core = data_of(discovery_router_over(&ctx), ApiPaths::CORE_BASE).await?;
+    for entry in ["contexts", "tasks", "artifacts", "oauth"] {
+        assert!(core["endpoints"].get(entry).is_some(), "{entry}: {core}");
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn discovery_leaves_out_the_surfaces_of_absent_members() -> anyhow::Result<()> {
+    let bootstrap = init_documents_bootstrap(DocumentsConfig::default());
+    let config = fixture_config(&bootstrap.database_url);
+    let admitted = fixture_admitted_without(&[
+        ExtensionId::new("identity-http"),
+        ExtensionId::new("agent-http"),
+        ExtensionId::new("mcp-http"),
+    ]);
+    let ctx = fixture_app_context_on_bootstrap(&bootstrap, config, admitted).await?;
+    let root = data_of(discovery_router_over(&ctx), ApiPaths::DISCOVERY).await?;
+    for block in ["oauth", "core", "stream"] {
+        assert!(root["endpoints"].get(block).is_none(), "{block}: {root}");
+    }
+    let agents = &root["endpoints"]["agents"]["endpoints"];
+    assert!(agents.get("registry").is_none(), "{root}");
+    assert!(
+        agents.get("proxy").is_some(),
+        "the kernel's agent proxy stays listed"
+    );
+    assert!(root["wellknown"].get("oauth").is_none(), "{root}");
+    assert!(root["wellknown"].get("agent").is_none(), "{root}");
+    let core = data_of(discovery_router_over(&ctx), ApiPaths::CORE_BASE).await?;
+    assert_eq!(core["endpoints"], serde_json::json!({}));
+    let agents = data_of(discovery_router_over(&ctx), ApiPaths::AGENTS_BASE).await?;
+    assert!(agents["endpoints"].get("registry").is_none(), "{agents}");
+    let mcp = data_of(discovery_router_over(&ctx), ApiPaths::MCP_BASE).await?;
+    assert!(mcp["endpoints"].get("registry").is_none(), "{mcp}");
     Ok(())
 }

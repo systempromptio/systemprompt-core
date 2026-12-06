@@ -2,7 +2,12 @@
 //!
 //! Serves the root, core, agents, and MCP discovery documents that advertise
 //! the gateway's endpoint topology (URLs derived from the configured external
-//! base), and assembles the public [`discovery_router`] and the
+//! base). Each document advertises a member's surface only while that member
+//! is admitted (`identity-http` for OAuth, `agent-http` for the core
+//! conversation routes, the agent registry, the event streams and the agent
+//! card, `mcp-http` for the MCP registry), and the MCP proxy only while its
+//! backends are provided; the kernel's agent proxy is always listed. It
+//! assembles the public [`discovery_router`] and the
 //! [`authenticated_discovery_router`] for the detailed health surface.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
@@ -13,6 +18,8 @@ use axum::{Json, Router};
 use serde_json::json;
 use std::sync::Arc;
 use systemprompt_extension::SlotError;
+use systemprompt_extension::router::DynProxyBackendResolver;
+use systemprompt_identifiers::ExtensionId;
 
 use crate::error::ApiHttpError;
 use systemprompt_database::DbPool;
@@ -42,40 +49,120 @@ fn documents_block(ctx: &AppContext, base: &str) -> Result<serde_json::Value, Ap
     )
 }
 
-// JSON: an outgoing probe/discovery body is an open JSON document.
-pub async fn handle_root_discovery(
-    axum::extract::State(ctx): axum::extract::State<AppContext>,
-) -> Result<Json<SingleResponse<serde_json::Value>>, ApiHttpError> {
+const AGENT_HTTP: &str = "agent-http";
+const MCP_HTTP: &str = "mcp-http";
+const IDENTITY_HTTP: &str = "identity-http";
+
+fn admits(ctx: &AppContext, member: &str) -> bool {
+    ctx.admitted()
+        .built()
+        .standing_of(&ExtensionId::new(member))
+        .is_some()
+}
+
+fn proxies_mcp(ctx: &AppContext) -> bool {
+    ctx.kernel()
+        .state()
+        .find::<DynProxyBackendResolver>()
+        .is_some()
+}
+
+fn config_of(ctx: &AppContext) -> Result<Arc<Config>, ApiHttpError> {
     let config = ctx
         .kernel()
         .state()
         .get::<Arc<Config>>()
         .map_err(seed_error)?;
-    let base = &config.api_external_url;
-    let documents = documents_block(&ctx, base)?;
-    let data = json!({
-        "name": format!("{} API", config.sitename),
-        "version": env!("CARGO_PKG_VERSION"),
-        "build": ctx.kernel().state().get::<BuildIdentity>().map_err(seed_error)?,
-        "description": "systemprompt.io OS API Gateway",
+    Ok(Arc::clone(config))
+}
+
+// JSON: one block of the open root discovery document.
+fn oauth_block(config: &Config, base: &str) -> serde_json::Value {
+    json!({
+        "href": format!("{}{}", base, ApiPaths::OAUTH_BASE),
+        "description": "OAuth2/OIDC authentication and WebAuthn",
         "endpoints": {
-            "health": format!("{}{}", base, ApiPaths::HEALTH),
-            "oauth": {
-                "href": format!("{}{}", base, ApiPaths::OAUTH_BASE),
-                "description": "OAuth2/OIDC authentication and WebAuthn",
-                "endpoints": {
-                    "authorize": format!("{}{}", base, ApiPaths::OAUTH_AUTHORIZE),
-                    "token": format!("{}{}", base, ApiPaths::OAUTH_TOKEN),
-                    "userinfo": format!("{}{}/userinfo", base, ApiPaths::OAUTH_BASE),
-                    "introspect": format!("{}{}/introspect", base, ApiPaths::OAUTH_BASE),
-                    "revoke": format!("{}{}/revoke", base, ApiPaths::OAUTH_BASE),
-                    "webauthn": format!("{}{}/webauthn", base, ApiPaths::OAUTH_BASE)
-                },
-                "ui_session_supported": true,
-                "ui_session": UiSessionDiscovery::from_config(&config.ui_session),
-                "device_link_ui_session_supported": true
-            },
-            "core": {
+            "authorize": format!("{}{}", base, ApiPaths::OAUTH_AUTHORIZE),
+            "token": format!("{}{}", base, ApiPaths::OAUTH_TOKEN),
+            "userinfo": format!("{}{}/userinfo", base, ApiPaths::OAUTH_BASE),
+            "introspect": format!("{}{}/introspect", base, ApiPaths::OAUTH_BASE),
+            "revoke": format!("{}{}/revoke", base, ApiPaths::OAUTH_BASE),
+            "webauthn": format!("{}{}/webauthn", base, ApiPaths::OAUTH_BASE)
+        },
+        "ui_session_supported": true,
+        "ui_session": UiSessionDiscovery::from_config(&config.ui_session),
+        "device_link_ui_session_supported": true
+    })
+}
+
+// JSON: one block of the open root discovery document.
+fn agents_block(ctx: &AppContext, base: &str) -> serde_json::Value {
+    let mut endpoints = serde_json::Map::new();
+    let registry =
+        admits(ctx, AGENT_HTTP).then(|| format!("{}{}", base, ApiPaths::AGENTS_REGISTRY));
+    let href = registry
+        .clone()
+        .unwrap_or_else(|| format!("{}{}", base, ApiPaths::AGENTS_BASE));
+    if let Some(registry) = registry {
+        endpoints.insert("registry".to_owned(), json!(registry));
+    }
+    endpoints.insert(
+        "proxy".to_owned(),
+        json!(format!("{}{}{{agent_id}}", base, ApiPaths::AGENTS_BASE)),
+    );
+    json!({
+        "href": href,
+        "description": "A2A protocol agent registry and proxy",
+        "endpoints": endpoints
+    })
+}
+
+// JSON: one block of the open root discovery document.
+fn mcp_block(ctx: &AppContext, base: &str) -> Option<serde_json::Value> {
+    let mut endpoints = serde_json::Map::new();
+    if admits(ctx, MCP_HTTP) {
+        endpoints.insert(
+            "registry".to_owned(),
+            json!(format!("{}{}", base, ApiPaths::MCP_REGISTRY)),
+        );
+    }
+    if proxies_mcp(ctx) {
+        endpoints.insert(
+            "proxy".to_owned(),
+            json!(format!("{}{}{{server_name}}", base, ApiPaths::MCP_BASE)),
+        );
+    }
+    let href = endpoints
+        .get("registry")
+        .or_else(|| endpoints.get("proxy"))?
+        .clone();
+    Some(json!({
+        "href": href,
+        "description": "MCP server registry and lifecycle management",
+        "endpoints": endpoints
+    }))
+}
+
+// JSON: the endpoint blocks of the open root discovery document, one per
+// surface whose owner is admitted.
+fn root_endpoints(
+    ctx: &AppContext,
+    config: &Config,
+    base: &str,
+) -> Result<serde_json::Map<String, serde_json::Value>, ApiHttpError> {
+    let agent = admits(ctx, AGENT_HTTP);
+    let mut endpoints = serde_json::Map::new();
+    endpoints.insert(
+        "health".to_owned(),
+        json!(format!("{}{}", base, ApiPaths::HEALTH)),
+    );
+    if admits(ctx, IDENTITY_HTTP) {
+        endpoints.insert("oauth".to_owned(), oauth_block(config, base));
+    }
+    if agent {
+        endpoints.insert(
+            "core".to_owned(),
+            json!({
                 "href": format!("{}{}", base, ApiPaths::CORE_BASE),
                 "description": "Core conversation, task, and artifact management",
                 "endpoints": {
@@ -83,36 +170,55 @@ pub async fn handle_root_discovery(
                     "tasks": format!("{}{}", base, ApiPaths::CORE_TASKS),
                     "artifacts": format!("{}{}", base, ApiPaths::CORE_ARTIFACTS)
                 }
-            },
-            "agents": {
-                "href": format!("{}{}", base, ApiPaths::AGENTS_REGISTRY),
-                "description": "A2A protocol agent registry and proxy",
-                "endpoints": {
-                    "registry": format!("{}{}", base, ApiPaths::AGENTS_REGISTRY),
-                    "proxy": format!("{}{}{{agent_id}}", base, ApiPaths::AGENTS_BASE)
-                }
-            },
-            "mcp": {
-                "href": format!("{}{}", base, ApiPaths::MCP_REGISTRY),
-                "description": "MCP server registry and lifecycle management",
-                "endpoints": {
-                    "registry": format!("{}{}", base, ApiPaths::MCP_REGISTRY),
-                    "proxy": format!("{}{}{{server_name}}", base, ApiPaths::MCP_BASE)
-                }
-            },
-            "stream": {
+            }),
+        );
+    }
+    endpoints.insert("agents".to_owned(), agents_block(ctx, base));
+    if let Some(mcp) = mcp_block(ctx, base) {
+        endpoints.insert("mcp".to_owned(), mcp);
+    }
+    if agent {
+        endpoints.insert(
+            "stream".to_owned(),
+            json!({
                 "href": format!("{}{}", base, ApiPaths::STREAM_BASE),
                 "description": "Server-Sent Events (SSE) for real-time updates",
                 "endpoints": {
                     "contexts": format!("{}{}", base, ApiPaths::STREAM_CONTEXTS)
                 }
-            },
-            "documents": documents
-        },
-        "wellknown": {
-            "oauth": format!("{}{}", base, ApiPaths::WELLKNOWN_OAUTH_SERVER),
-            "agent": format!("{}{}", base, ApiPaths::WELLKNOWN_AGENT_CARD)
-        }
+            }),
+        );
+    }
+    endpoints.insert("documents".to_owned(), documents_block(ctx, base)?);
+    Ok(endpoints)
+}
+
+// JSON: an outgoing probe/discovery body is an open JSON document.
+pub async fn handle_root_discovery(
+    axum::extract::State(ctx): axum::extract::State<AppContext>,
+) -> Result<Json<SingleResponse<serde_json::Value>>, ApiHttpError> {
+    let config = config_of(&ctx)?;
+    let base = &config.api_external_url;
+    let mut wellknown = serde_json::Map::new();
+    if admits(&ctx, IDENTITY_HTTP) {
+        wellknown.insert(
+            "oauth".to_owned(),
+            json!(format!("{}{}", base, ApiPaths::WELLKNOWN_OAUTH_SERVER)),
+        );
+    }
+    if admits(&ctx, AGENT_HTTP) {
+        wellknown.insert(
+            "agent".to_owned(),
+            json!(format!("{}{}", base, ApiPaths::WELLKNOWN_AGENT_CARD)),
+        );
+    }
+    let data = json!({
+        "name": format!("{} API", config.sitename),
+        "version": env!("CARGO_PKG_VERSION"),
+        "build": ctx.kernel().state().get::<BuildIdentity>().map_err(seed_error)?,
+        "description": "systemprompt.io OS API Gateway",
+        "endpoints": root_endpoints(&ctx, &config, base)?,
+        "wellknown": wellknown
     });
 
     Ok(Json(SingleResponse::new(data)))
@@ -122,36 +228,48 @@ pub async fn handle_root_discovery(
 pub async fn handle_core_discovery(
     axum::extract::State(ctx): axum::extract::State<AppContext>,
 ) -> Result<Json<SingleResponse<serde_json::Value>>, ApiHttpError> {
-    let config = ctx
-        .kernel()
-        .state()
-        .get::<Arc<Config>>()
-        .map_err(seed_error)?;
+    let config = config_of(&ctx)?;
     let base = &config.api_external_url;
-    let data = json!({
-        "name": "Core Services",
-        "description": "Core conversation, task, and artifact management APIs",
-        "endpoints": {
-            "contexts": {
+    let mut endpoints = serde_json::Map::new();
+    if admits(&ctx, AGENT_HTTP) {
+        endpoints.insert(
+            "contexts".to_owned(),
+            json!({
                 "href": format!("{}{}", base, ApiPaths::CORE_CONTEXTS),
                 "description": "Conversation context management",
                 "methods": ["GET", "POST", "DELETE"]
-            },
-            "tasks": {
+            }),
+        );
+        endpoints.insert(
+            "tasks".to_owned(),
+            json!({
                 "href": format!("{}{}", base, ApiPaths::CORE_TASKS),
                 "description": "Task management for agent operations",
                 "methods": ["GET", "POST", "PUT", "DELETE"]
-            },
-            "artifacts": {
+            }),
+        );
+        endpoints.insert(
+            "artifacts".to_owned(),
+            json!({
                 "href": format!("{}{}", base, ApiPaths::CORE_ARTIFACTS),
                 "description": "Artifact storage and retrieval",
                 "methods": ["GET", "POST", "DELETE"]
-            },
-            "oauth": {
+            }),
+        );
+    }
+    if admits(&ctx, IDENTITY_HTTP) {
+        endpoints.insert(
+            "oauth".to_owned(),
+            json!({
                 "href": format!("{}{}", base, ApiPaths::OAUTH_BASE),
                 "description": "OAuth2/OIDC authentication endpoints"
-            }
-        }
+            }),
+        );
+    }
+    let data = json!({
+        "name": "Core Services",
+        "description": "Core conversation, task, and artifact management APIs",
+        "endpoints": endpoints
     });
     Ok(Json(SingleResponse::new(data)))
 }
@@ -160,27 +278,31 @@ pub async fn handle_core_discovery(
 pub async fn handle_agents_discovery(
     axum::extract::State(ctx): axum::extract::State<AppContext>,
 ) -> Result<Json<SingleResponse<serde_json::Value>>, ApiHttpError> {
-    let config = ctx
-        .kernel()
-        .state()
-        .get::<Arc<Config>>()
-        .map_err(seed_error)?;
+    let config = config_of(&ctx)?;
     let base = &config.api_external_url;
-    let data = json!({
-        "name": "Agent Services",
-        "description": "A2A protocol agent registry and proxy",
-        "endpoints": {
-            "registry": {
+    let mut endpoints = serde_json::Map::new();
+    if admits(&ctx, AGENT_HTTP) {
+        endpoints.insert(
+            "registry".to_owned(),
+            json!({
                 "href": format!("{}{}", base, ApiPaths::AGENTS_REGISTRY),
                 "description": "List and discover available agents",
                 "methods": ["GET"]
-            },
-            "proxy": {
-                "href": format!("{}{}/<agent_id>/", base, ApiPaths::AGENTS_BASE),
-                "description": "Proxy requests to specific agents",
-                "methods": ["GET", "POST"]
-            }
-        }
+            }),
+        );
+    }
+    endpoints.insert(
+        "proxy".to_owned(),
+        json!({
+            "href": format!("{}{}/<agent_id>/", base, ApiPaths::AGENTS_BASE),
+            "description": "Proxy requests to specific agents",
+            "methods": ["GET", "POST"]
+        }),
+    );
+    let data = json!({
+        "name": "Agent Services",
+        "description": "A2A protocol agent registry and proxy",
+        "endpoints": endpoints
     });
     Ok(Json(SingleResponse::new(data)))
 }
@@ -189,27 +311,33 @@ pub async fn handle_agents_discovery(
 pub async fn handle_mcp_discovery(
     axum::extract::State(ctx): axum::extract::State<AppContext>,
 ) -> Result<Json<SingleResponse<serde_json::Value>>, ApiHttpError> {
-    let config = ctx
-        .kernel()
-        .state()
-        .get::<Arc<Config>>()
-        .map_err(seed_error)?;
+    let config = config_of(&ctx)?;
     let base = &config.api_external_url;
-    let data = json!({
-        "name": "MCP Services",
-        "description": "Model Context Protocol server registry and proxy",
-        "endpoints": {
-            "registry": {
+    let mut endpoints = serde_json::Map::new();
+    if admits(&ctx, MCP_HTTP) {
+        endpoints.insert(
+            "registry".to_owned(),
+            json!({
                 "href": format!("{}{}", base, ApiPaths::MCP_REGISTRY),
                 "description": "List and discover available MCP servers",
                 "methods": ["GET"]
-            },
-            "proxy": {
+            }),
+        );
+    }
+    if proxies_mcp(&ctx) {
+        endpoints.insert(
+            "proxy".to_owned(),
+            json!({
                 "href": format!("{}{}/<server_name>/mcp", base, ApiPaths::MCP_BASE),
                 "description": "Proxy requests to specific MCP servers",
                 "methods": ["GET", "POST"]
-            }
-        }
+            }),
+        );
+    }
+    let data = json!({
+        "name": "MCP Services",
+        "description": "Model Context Protocol server registry and proxy",
+        "endpoints": endpoints
     });
     Ok(Json(SingleResponse::new(data)))
 }
