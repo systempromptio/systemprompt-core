@@ -1,6 +1,7 @@
 //! The API application the binary builds, over the reference composition:
 //! with every member admitted it resolves and mounts, and with oauth disabled
-//! it admits only once every bearer-authenticated member is disabled with it.
+//! it is refused: disabling every bearer-authenticated member with it reaches
+//! the required `scheduler`, whose admin routes need oauth.
 //! The admission, context and mount helpers here are the ones the composition
 //! proof (`super::composition_proof`) sweeps every context with.
 
@@ -9,7 +10,6 @@ use std::sync::Arc;
 use systemprompt::{CompositionError, reference};
 use systemprompt_api::services::server::routes::Composed;
 use systemprompt_api::services::server::{ReadinessState, setup_api_server};
-use systemprompt_extension::AbsentDependency;
 use systemprompt_identifiers::ExtensionId;
 use systemprompt_runtime::AppContext;
 use systemprompt_test_fixtures::{
@@ -115,39 +115,14 @@ fn oauth_disabled_with_bearer_routes_is_refused_naming_their_members() {
     );
 }
 
-#[tokio::test]
-async fn oauth_disabled_without_bearer_routes_admits_and_mounts() {
-    let disabled = with_dependants("oauth").expect("a composition without bearer routes admits");
-    let admitted = admit(&disabled).expect("oauth and the bearer members disabled admit");
-    let oauth = ExtensionId::new("oauth");
+#[test]
+fn oauth_disabled_is_refused_while_the_required_scheduler_holds_admin_routes() {
+    let error = with_dependants("oauth")
+        .expect_err("the required scheduler's admin routes need oauth, and it cannot be disabled");
     assert!(
-        admitted
-            .withheld()
-            .iter()
-            .any(|member| member.owner.as_str() == "identity-http"
-                && member.dependency == oauth
-                && member.because == AbsentDependency::Disabled),
-        "identity-http is withheld with oauth: {:?}",
-        admitted.withheld()
+        matches!(&error, CompositionError::RequiredDisabled(id) if id.as_str() == "scheduler"),
+        "{error:?}"
     );
-    assert!(
-        admitted
-            .routes()
-            .iter()
-            .all(|set| set.set.defs().iter().all(|def| def
-                .spec
-                .policy
-                .handler_verifier()
-                .is_some()
-                || def
-                    .spec
-                    .policy
-                    .permits(systemprompt_models::auth::UserType::Anon))),
-        "no bearer-authenticated route is admitted without oauth"
-    );
-    if let Err(error) = mount(&disabled).await {
-        panic!("the API application builds with oauth disabled: {error}");
-    }
 }
 
 #[test]
