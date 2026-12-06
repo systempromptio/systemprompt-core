@@ -22,8 +22,10 @@ use anyhow::Result;
 use systemprompt_analytics::FingerprintRepository;
 use systemprompt_config::LoadedProfile;
 use systemprompt_database::DbPool;
-use systemprompt_extension::admitted::AdmittedGatewayRoute;
-use systemprompt_extension::{Admitted, Extension, StandingTag};
+use systemprompt_extension::admitted::{AdmittedGatewayRoute, AdmittedMember, AdmittedRouteSet};
+use systemprompt_extension::reserved::Reservations;
+use systemprompt_extension::router::{Allowance, RouteCondition, RouteSet};
+use systemprompt_extension::{Admitted, Extension, HandleId, StandingTag};
 use systemprompt_governance::authz::SharedAuthzHook;
 use systemprompt_identifiers::ExtensionId;
 use systemprompt_loader::BootContext;
@@ -193,37 +195,68 @@ pub fn host_admitted() -> Admitted {
     admitted_of(systemprompt_test_migrate::core_members())
 }
 
-// Every member is admitted under core standing, with its gateway route
-// declarations admitted beside it as the facade admits a core member's (owner
-// stamped, no conferred handle), so the server's gateway mount serves them; the
-// member's route sets stay in its sink, served by the tests that name them.
+// Every member is admitted under core standing, with its route sets and gateway
+// route declarations admitted beside it as the facade admits a core member's:
+// owner and standing stamped, each set carrying the kernel handles its owner's
+// rows confer at the set's base, and a set conditioned on token revocations
+// withheld when the composition admits no `oauth` member. The server's mount
+// serves them, as it serves the facade's.
 fn admitted_of(members: Vec<Box<dyn Extension>>) -> Admitted {
-    let admit = |ext: &dyn Extension| {
-        systemprompt_test_migrate::admitted_member(ext, StandingTag::Core)
-            .unwrap_or_else(|e| panic!("{} contributes: {e}", ext.metadata().id))
-    };
-    let gateway_routes: Vec<AdmittedGatewayRoute> = members
+    let mut members: Vec<AdmittedMember> = members
         .iter()
-        .flat_map(|ext| {
-            let mut declared = admit(ext.as_ref());
-            let (_route_sets, decls) = declared.sink.take_routes();
-            let owner = declared.owner;
-            decls.into_iter().map(move |decl| AdmittedGatewayRoute {
-                owner: owner.clone(),
-                decl,
-            })
+        .map(|ext| {
+            systemprompt_test_migrate::admitted_member(ext.as_ref(), StandingTag::Core)
+                .unwrap_or_else(|e| panic!("{} contributes: {e}", ext.metadata().id))
         })
         .collect();
-    let members: Vec<_> = members.iter().map(|ext| admit(ext.as_ref())).collect();
     let reservations =
         crate::core_listing::reservations_listing(members.iter().map(|m| m.owner.as_str()));
+    let oauth = members.iter().any(|m| m.owner.as_str() == "oauth");
+    let mut routes = Vec::new();
+    let mut gateway_routes = Vec::new();
+    for member in &mut members {
+        let (sets, decls) = member.sink.take_routes();
+        for set in sets {
+            if !oauth && set.conditions().contains(&RouteCondition::TokenRevocations) {
+                continue;
+            }
+            routes.push(AdmittedRouteSet {
+                handles: conferred_handles(reservations, &member.owner, &set),
+                owner: member.owner.clone(),
+                standing: StandingTag::Core,
+                set,
+            });
+        }
+        for decl in decls {
+            gateway_routes.push(AdmittedGatewayRoute {
+                owner: member.owner.clone(),
+                decl,
+            });
+        }
+    }
     Admitted::__from_facade(systemprompt_extension::admitted::AdmittedParts {
         withheld: Vec::new(),
         members,
         reservations,
+        routes,
         gateway_routes,
         ..Default::default()
     })
+}
+
+fn conferred_handles(
+    reservations: Reservations,
+    owner: &ExtensionId,
+    set: &RouteSet,
+) -> Vec<HandleId> {
+    reservations
+        .shapes()
+        .filter(|row| row.owner == owner.as_str() && row.base == set.base())
+        .filter_map(|row| match row.allowance {
+            Allowance::KernelHandle(handle) => Some(handle),
+            _ => None,
+        })
+        .collect()
 }
 
 pub fn fixture_core_members() -> Vec<Box<dyn Extension>> {
