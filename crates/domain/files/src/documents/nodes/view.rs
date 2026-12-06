@@ -7,16 +7,25 @@
 //! refused as an unknown node, never resolved by position onto whichever node
 //! sits at that path now.
 //!
+//! An unlabelled node answers to no id (`ProjectionNode::answers_to`):
+//! `Projection::find` and [`to_paths`] resolve an id only to a labelled node
+//! holding it, so a labelled node that
+//! took a stored path-shaped id keeps it even where an unlabelled node sits at
+//! that path, and an id held only by unlabelled nodes is unknown.
+//!
 //! [`with_ids`] gives a node a stored id only when the stored entry's `hash8`
 //! equals the node's: nodes in document order take the first unused entry of
 //! the same path family (the path without its indices) and hash, entries in
 //! their stored document order, so equal nodes keep their order. A node no
-//! entry matches stays unlabelled (its id is its path, with no [`PATH_ATTR`]):
-//! an op naming it by a Markdown outline path is refused as unknown, a live
-//! seed keeps its own id for it, and it never donates an id when carried
-//! forward, so the next landing mints a fresh one. A stored id whose node is
-//! gone names nothing. A projection whose nodes all match their stored paths
-//! and hashes is labelled exactly as by path.
+//! entry matches while its family has stored entries is marked
+//! `UNLABELLED_ATTR` (its id is its path): an op naming it by a Markdown
+//! outline path is refused as unknown, a live seed keeps its own id for it,
+//! and it never donates an id when carried forward, so the next landing mints
+//! a fresh one. A node whose family has no stored entry at all (a revision
+//! saved before that family had ids) keeps its path as its id and carries it
+//! like any other id. A stored id whose node is gone names nothing. Entries
+//! from [`carry_forward`](super::carry_forward) are built from the very
+//! projection they label, so every node takes its own entry.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -25,6 +34,7 @@ use std::collections::{HashMap, HashSet, VecDeque};
 
 use systemprompt_identifiers::DocumentNodeId;
 use systemprompt_models::documents::{EditOp, NodeTarget, Projection, ProjectionNode};
+use systemprompt_provider_contracts::documents::UNLABELLED_ATTR;
 
 use crate::documents::error::DocumentsError;
 use crate::documents::models::NodeIdEntry;
@@ -40,15 +50,13 @@ pub fn with_ids(mut projection: Projection, entries: &[NodeIdEntry]) -> Projecti
     projection
 }
 
-#[must_use]
-pub fn unlabelled(node: &ProjectionNode) -> bool {
-    !node.attrs.contains_key(PATH_ATTR)
-}
-
 fn relabel(node: &mut ProjectionNode, ids: &mut StoredIds<'_>) {
     if let Some(id) = ids.take(node) {
         let path = std::mem::replace(&mut node.id, id.clone());
         node.attrs.insert(PATH_ATTR.to_owned(), path.to_string());
+    } else if ids.has_family(node) {
+        node.attrs
+            .insert(UNLABELLED_ATTR.to_owned(), "true".to_owned());
     }
     for child in &mut node.children {
         relabel(child, ids);
@@ -88,6 +96,10 @@ impl<'a> StoredIds<'a> {
         Self { entries, by_key }
     }
 
+    fn has_family(&self, node: &ProjectionNode) -> bool {
+        self.by_key.contains_key(family(node.id.as_str()).as_str())
+    }
+
     fn take(&mut self, node: &ProjectionNode) -> Option<&'a DocumentNodeId> {
         let index = self
             .by_key
@@ -119,27 +131,38 @@ fn is_outline_path(id: &str) -> bool {
 
 struct IdPaths<'a> {
     by_id: HashMap<&'a DocumentNodeId, DocumentNodeId>,
+    unlabelled: HashSet<&'a DocumentNodeId>,
     positions: HashSet<&'a str>,
 }
 
 impl<'a> IdPaths<'a> {
     fn of(ids: &'a Projection) -> Self {
         let mut by_id = HashMap::new();
+        let mut refused = HashSet::new();
         let mut positions = HashSet::new();
         for node in ids.nodes() {
-            let refused = unlabelled(node) && is_outline_path(node.id.as_str());
-            if !refused {
-                by_id.insert(&node.id, DocumentNodeId::new(path_of(node)));
+            if node.is_unlabelled() {
+                refused.insert(&node.id);
+            } else {
+                by_id
+                    .entry(&node.id)
+                    .or_insert_with(|| DocumentNodeId::new(path_of(node)));
             }
             positions.insert(path_of(node));
         }
-        Self { by_id, positions }
+        Self {
+            by_id,
+            unlabelled: refused,
+            positions,
+        }
     }
 
     fn path(&self, id: DocumentNodeId) -> Result<DocumentNodeId, DocumentsError> {
         match self.by_id.get(&id) {
             Some(path) => Ok(path.clone()),
-            None if is_outline_path(id.as_str()) && self.positions.contains(id.as_str()) => {
+            None if self.unlabelled.contains(&id)
+                || (is_outline_path(id.as_str()) && self.positions.contains(id.as_str())) =>
+            {
                 Err(DocumentsError::UnknownNode { node: id })
             },
             None => Ok(id),

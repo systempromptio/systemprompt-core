@@ -13,7 +13,7 @@ use std::collections::HashSet;
 
 use systemprompt_identifiers::DocumentNodeId;
 use systemprompt_models::documents::{
-    ContentAs, DocumentFormat, EditOp, NodeKind, NodeTarget, Projection,
+    ContentAs, DocumentFormat, EditOp, NodeKind, NodeTarget, Projection, ProjectionNode,
 };
 use systemprompt_provider_contracts::documents::{
     CodecError, DocumentCodec, NodeFragment, resolve_targets,
@@ -100,12 +100,12 @@ impl FragmentPass<'_> {
         };
         let entries = carry_forward(&self.head.ids, &current, &hints, &mut minter);
         let ids = with_ids(current.clone(), &entries);
-        let order: Vec<&DocumentNodeId> = ids.nodes().map(|node| &node.id).collect();
+        let order: Vec<&ProjectionNode> = ids.nodes().collect();
         let mut placed = Vec::with_capacity(anchored.len());
         for (index, (id, fragment)) in anchored.into_iter().enumerate() {
             let position = order
                 .iter()
-                .position(|candidate| **candidate == id)
+                .position(|candidate| candidate.answers_to(&id))
                 .ok_or_else(|| DocumentsError::UnknownNode { node: id.clone() })?;
             let path = ids
                 .find(&id)

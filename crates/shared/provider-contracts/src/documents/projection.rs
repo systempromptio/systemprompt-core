@@ -1,6 +1,12 @@
 //! The addressable node tree a codec projects a document into, and the
 //! hashline rendering agents read and edit against.
 //!
+//! A node marked [`UNLABELLED_ATTR`] (a node of a stored revision that no
+//! stored id matched; its `id` is its codec path) answers to no id:
+//! [`Projection::find`] and quote resolution skip it, and renderings show it
+//! under [`UNADDRESSED_ID`], so its path can never route an edit, anchor or
+//! read onto a labelled node that holds the same string as its id.
+//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
@@ -12,6 +18,9 @@ use sha2::{Digest, Sha256};
 use systemprompt_identifiers::{ContentHash, DocumentNodeId};
 
 use super::format::DocumentFormat;
+
+pub const UNLABELLED_ATTR: &str = "unlabelled";
+pub const UNADDRESSED_ID: &str = "-";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "type", rename_all = "snake_case")]
@@ -73,10 +82,29 @@ pub fn content_hash(bytes: &[u8]) -> ContentHash {
 
 impl ProjectionNode {
     #[must_use]
+    pub fn is_unlabelled(&self) -> bool {
+        self.attrs.contains_key(UNLABELLED_ATTR)
+    }
+
+    #[must_use]
+    pub fn answers_to(&self, id: &DocumentNodeId) -> bool {
+        self.id == *id && !self.is_unlabelled()
+    }
+
+    #[must_use]
+    pub fn shown_id(&self) -> &str {
+        if self.is_unlabelled() {
+            UNADDRESSED_ID
+        } else {
+            self.id.as_str()
+        }
+    }
+
+    #[must_use]
     pub fn hashline(&self) -> String {
         format!(
             "{}:{}| {}",
-            self.id.as_str(),
+            self.shown_id(),
             self.hash8,
             self.text.as_deref().unwrap_or_default()
         )
@@ -86,7 +114,7 @@ impl ProjectionNode {
 impl Projection {
     #[must_use]
     pub fn find(&self, id: &DocumentNodeId) -> Option<&ProjectionNode> {
-        self.nodes().find(|node| &node.id == id)
+        self.nodes().find(|node| node.answers_to(id))
     }
 
     #[must_use]
@@ -98,10 +126,10 @@ impl Projection {
                 let mut lines = Vec::new();
                 let mut inside = false;
                 for node in nodes {
-                    inside |= &node.id == start;
+                    inside |= node.answers_to(start);
                     if inside {
                         lines.push(node.hashline());
-                        if &node.id == end {
+                        if node.answers_to(end) {
                             break;
                         }
                     }

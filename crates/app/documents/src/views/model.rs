@@ -5,7 +5,8 @@
 //! Each top-level block that matches a node of the projection, in order,
 //! by text (or, for a table, by kind), carries that node's id, so the ids
 //! a model read answers are the ids `documents_edit` ops address. A block
-//! the projection does not show keeps its model id (`bN`). With a live
+//! the projection does not show, or whose node is unlabelled, keeps its
+//! model id (`bN`). With a live
 //! session open and no revision asked for, the model is read from the live
 //! bytes the live projection was built from, never from the head's.
 //!
@@ -89,7 +90,9 @@ fn name_blocks(model: &mut RichText, projection: &Projection) {
                 }
             });
         if let Some((at, node)) = found {
-            block.id = node.id.as_str().to_owned();
+            if !node.is_unlabelled() {
+                block.id = node.id.as_str().to_owned();
+            }
             cursor = at + 1;
         }
     }

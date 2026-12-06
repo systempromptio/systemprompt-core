@@ -12,7 +12,9 @@
 //!
 //! A block is a node with text, outside any subtree marked `read_only`,
 //! that has no descendant which also matches; a quote that spans two
-//! paragraphs therefore matches their container.
+//! paragraphs therefore matches their container. A node marked unlabelled
+//! (`UNLABELLED_ATTR`) is never a hit nor a closest block: a quote
+//! found only in such a node is not found.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -240,6 +242,7 @@ fn collect<'p>(nodes: &'p [ProjectionNode], needle: &str, hits: &mut Vec<&'p Pro
         let before = hits.len();
         collect(&node.children, needle, hits);
         if hits.len() == before
+            && !node.is_unlabelled()
             && node
                 .text
                 .as_deref()
@@ -273,6 +276,9 @@ fn closest(projection: &Projection, quote: &QuoteTarget) -> Option<ClosestBlock>
             continue;
         }
         stack.extend(node.children.iter().rev());
+        if node.is_unlabelled() {
+            continue;
+        }
         let Some(text) = node.text.as_deref() else {
             continue;
         };

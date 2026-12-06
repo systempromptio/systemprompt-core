@@ -9,8 +9,8 @@
 //! old node's (token Jaccard of at least 0.6; textless containers pair by
 //! kind), or when the commit rewrote it in place; anything else is minted. A
 //! node that moved keeps its id when an unpaired old node has the same kind and
-//! hash. An unlabelled old node (`view::unlabelled`) has no id to give, so
-//! the node it would pair with is minted.
+//! hash. An unlabelled old node (`ProjectionNode::is_unlabelled`) has no id to
+//! give, so the node it would pair with is minted.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -24,7 +24,6 @@ use systemprompt_models::documents::{NodeKind, Projection, ProjectionNode};
 
 use super::flat::flatten;
 use super::minter::NodeIdMinter;
-use super::view::unlabelled;
 use crate::documents::models::NodeIdEntry;
 
 const MAX_TABLE_CELLS: usize = 4_000_000;
@@ -62,7 +61,7 @@ pub fn carry_forward(
     let old: Vec<&ProjectionNode> = flatten(previous)
         .into_iter()
         .map(|f| f.node)
-        .filter(|node| !hints.retired.contains(&node.id) && !unlabelled(node))
+        .filter(|node| !hints.retired.contains(&node.id) && !node.is_unlabelled())
         .collect();
     let new: Vec<&ProjectionNode> = flatten(next).into_iter().map(|f| f.node).collect();
     let mut matched: Vec<Option<usize>> = vec![None; new.len()];

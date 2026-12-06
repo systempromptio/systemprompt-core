@@ -61,7 +61,7 @@ pub async fn read_view(
     let paths = if input.verbose {
         projection
             .nodes()
-            .map(|node| format!("{} {}", node.id, path_of(node)))
+            .map(|node| format!("{} {}", node.shown_id(), path_of(node)))
             .take(MAX_LINES)
             .collect()
     } else {
