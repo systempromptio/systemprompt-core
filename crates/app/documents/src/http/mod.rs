@@ -4,10 +4,9 @@
 //! They are the one mapping of document failures onto the error envelope
 //! ([`error`]), the conditional and ranged request headers ([`headers`]),
 //! the request body ceiling a document route admits, the internal link route
-//! ([`internal_links`]) and the [`kernel::DocumentsKernelService`] the
-//! `documents` member provides for the API. The `FilesSurface` contract the
-//! `files-http` member fulfils lives in `systemprompt-extension`, so the API
-//! mounts it without naming this crate.
+//! ([`internal_links`], the member's route set at `/api/v1/internal/links`)
+//! and the [`kernel::DocumentsKernelService`] the `documents` member provides
+//! for the API.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.

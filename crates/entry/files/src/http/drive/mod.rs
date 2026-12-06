@@ -19,18 +19,37 @@
 //! its `If-Match` names the revision the device last synced, and a newer head
 //! answers 409 so a delete never discards an edit the device has not seen.
 //!
+//! [`drive_routes`] is the gateway route declaration the `files-http` member
+//! contributes at its own built-in gateway prefixes: the gateway credential is
+//! verified by each handler (the Drive sync token, or the bridge token on
+//! `token`), the routes draw on the shared gateway traffic throttle with the
+//! bearer window, so a device's Drive and inference requests spend one budget,
+//! and every body is bounded at the configured document upload limit plus
+//! slack. It is mounted while `files.documents.enabled` is on and the gateway
+//! is composed.
+//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 use std::sync::Arc;
 
+use axum::Json;
 use axum::body::Body;
-use axum::extract::{DefaultBodyLimit, Path, Query, State};
-use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
+use axum::extract::{Path, Query, State};
+use axum::http::{HeaderMap, HeaderValue, Method, StatusCode, header};
 use axum::response::{IntoResponse, Response};
-use axum::routing::{get, post, put};
-use axum::{Json, Router};
 use serde::Deserialize;
+use systemprompt_documents::http::body_limit;
+use systemprompt_documents::http::error::DocumentsResult;
+use systemprompt_documents::http::headers::{hash_etag, none_match, range};
+use systemprompt_extension::router::{
+    BodyLimit, GatewayPath, GatewayRouteDecl, NamedBodyLimit, RouteCondition, RouteLimits,
+    RouteSet, RouteSpec,
+};
+use systemprompt_extension::{
+    AuthzPolicy, ContextKind, FromState, HandlerVerifier, MissingDependency, RateLimit, Resolved,
+    RouteGroup, SharedRateScope,
+};
 use systemprompt_files::documents::DocumentService;
 use systemprompt_files::documents::agents::act_as;
 use systemprompt_files::documents::service::parse_drive_cursor;
@@ -40,16 +59,11 @@ use systemprompt_models::api::ApiError;
 use systemprompt_models::documents::{
     DriveChanges, DriveManifest, DriveProposal, DriveProposals, PresenceBeacon,
 };
-
-use systemprompt_documents::http::error::DocumentsResult;
-use systemprompt_documents::http::headers::{hash_etag, none_match, range};
-use systemprompt_extension::prelude::Resolved;
-use systemprompt_extension::router::{DriveSurface, FilesSurfaceError};
-use systemprompt_files::documents::DocumentsHandlesSlot;
 use systemprompt_traits::{DriveTokens, DynDriveTokens};
 
 use self::commit::commit;
 use self::token::device_user;
+use crate::http::handles_of;
 
 mod commit;
 mod local;
@@ -82,66 +96,89 @@ impl DriveState {
     }
 }
 
-/// The `files-http` member's [`DriveSurface`]: the document service of the
-/// bound store and the Drive token view the `documents` member confers on
-/// `files-http`.
-#[derive(Debug, Clone, Copy, Default)]
-pub struct FilesDriveSurface;
-
-impl DriveSurface for FilesDriveSurface {
-    fn build(&self, resolved: &Resolved<'_>) -> Result<Option<Router>, FilesSurfaceError> {
-        let slot = resolved.get::<DocumentsHandlesSlot>()?;
-        let (Some(service), Some(tokens)) = (
-            slot.get().and_then(|handles| handles.service.clone()),
-            resolved.optional::<DynDriveTokens>(),
-        ) else {
-            return Ok(None);
-        };
-        Ok(Some(router(DriveState::new(service, tokens))))
+impl FromState for DriveState {
+    fn from_state(r: &Resolved<'_>) -> Result<Self, MissingDependency> {
+        let service = handles_of(r)?
+            .service
+            .clone()
+            .ok_or_else(MissingDependency::of::<Arc<DocumentService>>)?;
+        Ok(Self::new(service, r.get::<DynDriveTokens>()?))
     }
 }
 
-pub fn router(state: DriveState) -> Router {
-    let limit = systemprompt_documents::http::body_limit(&state.service);
-    Router::new()
+const DRIVE: RouteSpec = RouteSpec::new(
+    AuthzPolicy::handler_verified(HandlerVerifier::GatewayCredential),
+    ContextKind::HandlerResolved,
+    RouteLimits {
+        rate: RateLimit::shared(SharedRateScope::GatewayTraffic).with_bearer_window(),
+        body: BodyLimit::Named(NamedBodyLimit::DriveUpload),
+    },
+);
+
+#[must_use]
+pub fn drive_routes() -> GatewayRouteDecl {
+    let routes = RouteSet::gateway::<DriveState>(GatewayPath::OwnPrefixes, RouteGroup::Gateway)
+        .named_limit(NamedBodyLimit::DriveUpload, |state| {
+            body_limit(&state.service)
+        })
+        .when(RouteCondition::DocumentsEnabled)
+        .when(RouteCondition::GatewayOperations)
         .route(
+            Method::GET,
             ApiPaths::gateway_relative(ApiPaths::BRIDGE_DRIVE_MANIFEST),
-            get(manifest),
+            manifest,
+            DRIVE,
         )
         .route(
+            Method::GET,
             ApiPaths::gateway_relative(ApiPaths::BRIDGE_DRIVE_CHANGES),
-            get(changes),
+            changes,
+            DRIVE,
         )
         .route(
+            Method::GET,
             ApiPaths::gateway_relative(ApiPaths::BRIDGE_DRIVE_BLOB_ROUTE),
-            get(blob),
+            blob,
+            DRIVE,
         )
         .route(
+            Method::POST,
             ApiPaths::gateway_relative(ApiPaths::BRIDGE_DRIVE_COMMIT),
-            post(commit),
+            commit,
+            DRIVE,
         )
         .route(
+            Method::POST,
             ApiPaths::gateway_relative(ApiPaths::BRIDGE_DRIVE_TRASH),
-            post(local::trash),
+            local::trash,
+            DRIVE,
         )
         .route(
+            Method::POST,
             ApiPaths::gateway_relative(ApiPaths::BRIDGE_DRIVE_MOVE),
-            post(local::move_document),
+            local::move_document,
+            DRIVE,
         )
         .route(
+            Method::PUT,
             ApiPaths::gateway_relative(ApiPaths::BRIDGE_DRIVE_PRESENCE),
-            put(presence),
+            presence,
+            DRIVE,
         )
         .route(
+            Method::POST,
             ApiPaths::gateway_relative(ApiPaths::BRIDGE_DRIVE_TOKEN),
-            post(token::issue),
+            token::issue,
+            DRIVE,
         )
         .route(
+            Method::GET,
             ApiPaths::gateway_relative(ApiPaths::BRIDGE_DRIVE_PROPOSALS),
-            get(proposals),
+            proposals,
+            DRIVE,
         )
-        .layer(DefaultBodyLimit::max(limit))
-        .with_state(state)
+        .build();
+    GatewayRouteDecl::new(routes).verified_by_handler()
 }
 
 async fn manifest(

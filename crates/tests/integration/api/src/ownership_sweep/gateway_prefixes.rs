@@ -7,14 +7,15 @@
 //! `gateway-http` member's `gateway/http/` except its public session router
 //! (`sessions.rs`, mounted at the public gateway base), the `identity-http`
 //! member's bridge credential exchange (`identity/http/bridge/`), plus the
-//! bridge drive router (`files/http/drive/mod.rs::router`) the gateway
-//! merges. Its routes are every `.route(` call there, read for the path
-//! argument alone, so a route whose method router is built by a function call
-//! is still seen. A path argument is a string literal, an `ApiPaths`
-//! constant, or `ApiPaths::gateway_relative(ApiPaths::…)`; constants are
-//! resolved from the `ApiPaths` source itself, so no route or path is listed
-//! a second time, and any other path expression fails the test naming its
-//! site.
+//! `files-http` member's bridge Drive declaration at its own gateway prefixes
+//! (`files/http/drive/mod.rs::drive_routes`). Its routes are every `.route(`
+//! call there, read for the path argument alone (the second argument of a
+//! route set's `.route(Method::…, path, …)`), so a route whose method router
+//! is built by a function call is still seen. A path argument is a string
+//! literal, an `ApiPaths` constant, or
+//! `ApiPaths::gateway_relative(ApiPaths::…)`; constants are resolved from the
+//! `ApiPaths` source itself, so no route or path is listed a second time, and
+//! any other path expression fails the test naming its site.
 //!
 //! Any other way a surface router gains routes fails the test unless the scan
 //! sees it: a `.nest(`, `.nest_service(`, `.route_service(`, `.fallback(` or
@@ -105,7 +106,12 @@ pub(super) fn route_paths(sources: &[Source]) -> Vec<(String, String)> {
     let mut paths = Vec::new();
     for (rel, code) in sources {
         each_call(code, ".route(", |open, inner| {
-            let (path_arg, _) = split_first_arg(inner);
+            let (first, rest) = split_first_arg(inner);
+            let path_arg = if first.contains("Method::") {
+                split_first_arg(rest).0
+            } else {
+                first
+            };
             let site = format!("{rel}::{}", enclosing_fn(&code[..open]));
             paths.push((site, path_arg.split_whitespace().collect()));
         });
@@ -133,7 +139,7 @@ pub(super) fn on_builtin_surface(site: &str) -> bool {
     site.starts_with("routes/gateway/")
         || (site.starts_with("gateway/http/") && !site.starts_with("gateway/http/sessions.rs"))
         || site.starts_with("identity/http/bridge/")
-        || site == "files/http/drive/mod.rs::router"
+        || site == "files/http/drive/mod.rs::drive_routes"
 }
 
 fn builtin_routes(sources: &[Source]) -> Vec<(String, String)> {

@@ -1,11 +1,12 @@
 //! The routes the `files-http` member's surface builds, on the real router
-//! the API mount layers. Unauthenticated, documents, folders, uploads and
-//! issues answer 401 at their gates; the public-link open reaches its own
-//! handler, whose refusal page only it produces. With `files-http` disabled
-//! none of them is mounted and each answers 404 without that page. Through
-//! the enumerating mount of the folder route set itself, a cross-site cookie
-//! request to a stepped-up folder route gets the same-origin `403` before the
-//! step-up's `401`.
+//! the API mount layers. Unauthenticated, documents, live pages, folders,
+//! uploads and issues answer 401 at their gates; the public-link open reaches
+//! its own handler, whose refusal page only it produces. With `files-http`
+//! disabled none of them is mounted and each answers 404 without that page.
+//! Through the enumerating mount of the folder route set itself, a cross-site
+//! cookie request to a stepped-up folder route gets the same-origin `403`
+//! before the step-up's `401`. Through the enumerating mount of the live-page
+//! set, a body one byte over its 4 MiB named limit answers `413`.
 
 use std::net::SocketAddr;
 use std::sync::Arc;
@@ -17,6 +18,7 @@ use axum::extract::ConnectInfo;
 use axum::http::{Method, Request, StatusCode, header};
 use systemprompt_api::services::server::{ReadinessState, setup_api_server};
 use systemprompt_files_entry::http::documents::folders_routes;
+use systemprompt_files_entry::http::live_pages::live_pages_routes;
 use systemprompt_identifiers::ExtensionId;
 use systemprompt_manifest::profile::{RateLimitsConfig, UiSessionConfig};
 use systemprompt_security::http::EdgeConfigView;
@@ -29,8 +31,9 @@ use super::served_set::served_set;
 const UNAVAILABLE: &str = "This link is unavailable";
 const SITE: &str = "https://site.example";
 
-const GATED: [&str; 5] = [
+const GATED: [&str; 6] = [
     "/api/v1/documents",
+    "/api/v1/documents/live-pages/00000000-0000-4000-8000-000000000000/manifest",
     "/api/v1/document-folders",
     "/api/v1/uploads/00000000-0000-4000-8000-000000000000",
     "/api/v1/issues",
@@ -145,5 +148,23 @@ async fn a_cross_site_cookie_request_to_a_stepped_up_folder_route_gets_the_same_
         StatusCode::UNAUTHORIZED,
         "negative control: a same-origin request meets the step-up's challenge"
     );
+    Ok(())
+}
+
+const LIVE_PAGE_BODY_LIMIT: usize = 4 * 1024 * 1024;
+
+#[tokio::test]
+async fn a_live_page_body_over_its_named_limit_is_refused_413() -> Result<()> {
+    let (_pool, ctx) = setup_ctx().await?;
+    let caller = request_context("00000000-0000-4000-8000-000000000002").with_browser_session();
+    let app = served_set(&ctx, live_pages_routes(), caller);
+    let req = Request::builder()
+        .method(Method::POST)
+        .uri("/00000000-0000-4000-8000-000000000000/mcp/call")
+        .header(header::CONTENT_TYPE, "application/json")
+        .header(header::CONTENT_LENGTH, LIVE_PAGE_BODY_LIMIT + 1)
+        .body(Body::from(vec![b' '; LIVE_PAGE_BODY_LIMIT + 1]))?;
+    let resp = app.oneshot(req).await?;
+    assert_eq!(resp.status(), StatusCode::PAYLOAD_TOO_LARGE);
     Ok(())
 }

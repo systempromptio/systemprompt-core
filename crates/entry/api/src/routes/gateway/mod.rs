@@ -32,17 +32,6 @@
 //! upstream fetch on the operator's token, and a small fixed per-address rate
 //! bounds what an anonymous address can spend.
 //!
-//! The bridge Drive routes are the
-//! [`DriveSurface`](systemprompt_extension::router::DriveSurface) of the
-//! member the reservation table names as holder of the Drive prefixes
-//! (`files-http`), built with that member's route-scoped state: they hold the
-//! `DynDriveTokens` view
-//! the `documents` member confers on `files-http`, never the token
-//! authority, and do not depend on `gateway-http`'s standing. They are
-//! mounted when that member is admitted and the document store is enabled. A
-//! prefix no member holds, or whose holder is not admitted with core standing,
-//! mounts nothing.
-//!
 //! [`gateway_operations`] reads the `gateway` member's sealed
 //! [`GatewayOperations`](systemprompt_extension::router::GatewayOperations);
 //! their presence is the one test of whether the gateway is composed.
@@ -61,8 +50,8 @@ use std::sync::Arc;
 
 use axum::Router;
 use systemprompt_extension::router::{
-    DynDriveSurface, DynGatewayOperations, DynGatewaySurface, FilesSurfaceError, GatewayRouteState,
-    GatewaySurfaceError, GatewaySurfaceRoutes,
+    DynGatewayOperations, DynGatewaySurface, GatewayRouteState, GatewaySurfaceError,
+    GatewaySurfaceRoutes,
 };
 use systemprompt_extension::{Admitted, StandingTag};
 use systemprompt_identifiers::ExtensionId;
@@ -74,7 +63,6 @@ use self::builtin::confined;
 use crate::services::middleware::{RoleGatewayGate, role_gateway_gate};
 
 const TRAFFIC_PREFIX: &str = "/";
-const DRIVE_PREFIX: &str = "/bridge/drive/manifest";
 
 fn core_holder(admitted: &Admitted, prefix: &str) -> Option<ExtensionId> {
     admitted
@@ -97,18 +85,6 @@ fn surface_routes(
     surface.build(GatewayRouteState {
         resolved: kernel.route_scoped(&owner, StandingTag::Core, &[]),
     })
-}
-
-fn drive_routes(admitted: &Admitted, kernel: &Kernel) -> Result<Router, FilesSurfaceError> {
-    let (Some(owner), Some(surface)) = (
-        core_holder(admitted, DRIVE_PREFIX),
-        kernel.state().find::<DynDriveSurface>(),
-    ) else {
-        return Ok(Router::new());
-    };
-    Ok(surface
-        .build(&kernel.route_scoped(&owner, StandingTag::Core, &[]))?
-        .unwrap_or_default())
 }
 
 pub(crate) fn provided_by<T: Send + Sync + 'static>(
@@ -156,8 +132,7 @@ pub(crate) fn gateway_mount_parts(
         &authenticator,
         registered::devices(kernel),
     );
-    let drive = drive_routes(admitted, kernel)?;
-    let traffic = routes.traffic.merge(principal_bound).merge(drive);
+    let traffic = routes.traffic.merge(principal_bound);
     Ok(GatewayMountParts {
         traffic: confined(gated(traffic)),
         bridge_auth: confined(gated(bridge_auth)),

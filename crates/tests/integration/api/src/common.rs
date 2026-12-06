@@ -266,13 +266,10 @@ pub fn agent_http_state(ctx: &AppContext) -> systemprompt_agent_entry::http::Age
 
 pub fn documents_state(ctx: &Arc<AppContext>) -> Result<crate::served_set::ServedDocuments> {
     let owner = systemprompt_identifiers::ExtensionId::new("files-http");
-    let state = systemprompt_extension::router::FilesRouteState {
-        resolved: ctx
-            .kernel()
+    let state = <systemprompt_files_entry::http::documents::DocumentsState as systemprompt_extension::FromState>::from_state(
+        &ctx.kernel()
             .route_scoped(&owner, systemprompt_extension::StandingTag::Core, &[]),
-    };
-    let state = systemprompt_files_entry::http::documents::DocumentsState::build(&state)?
-        .ok_or_else(|| anyhow::anyhow!("the document store is disabled"))?;
+    )?;
     Ok(crate::served_set::ServedDocuments {
         ctx: Arc::clone(ctx),
         state,

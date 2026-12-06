@@ -1,0 +1,29 @@
+[root]
+section = "Changed"
+area = "Routes"
+text = "The live-page broker (`/api/v1/documents/live-pages`, 8 routes), the internal link route (`POST /api/v1/internal/links`) and the bridge Drive feed (`/v1/bridge/drive/*`, 9 routes) are member route sets mounted by the kernel, with the protection the API's hand mounts applied: the live pages handler-verified by the download token behind the download gate with a person's UI session as the inner user tier, the shared documents throttle, their 4 MiB body limit and the role-write refusal, mounted while `files.documents.enabled` is on and the live-page surface is provided; the internal link route handler-verified by the MCP hop token and charged per verified subject on the content rate, served on every node that runs managed MCP servers while `files.documents.enabled` is on; the Drive feed handler-verified by the gateway credential under the shared gateway traffic throttle with the bearer window and the document upload body limit, mounted while `files.documents.enabled` is on and the gateway is composed. Every caller's answer is unchanged. A composition without the `documents` member (which the reference composition requires) now refuses to build the gateway, where it mounted no Drive route."
+
+[[crate]]
+name = "systemprompt-extension"
+section = "Breaking"
+text = "Removed from `router`: `FilesSurface`, `DynFilesSurface`, `FilesRouteState`, `FilesRoutes`, `TokenGate`, `TokenGatedRoutes`, `DriveSurface`, `DynDriveSurface`, `DocumentsKernel::internal_links`, and the `FilesSurfaceError::Resolve` and `FilesSurfaceError::Disabled` variants."
+
+[[crate]]
+name = "systemprompt-files-entry"
+section = "Breaking"
+text = "New `http::live_pages::live_pages_routes` and `http::drive::drive_routes`; `LivePagesState` and `DriveState` implement `FromState`. Removed: `http::FilesHttpSurface`, `http::live_pages::router`, `http::drive::{router, FilesDriveSurface}` and `http::documents::DocumentsState::build`."
+
+[[crate]]
+name = "systemprompt-documents"
+section = "Breaking"
+text = "New `http::internal_links::{internal_links_routes, InternalLinksState}`; the internal link handler reads the per-subject limiter from the `SubjectChargeHandle` request extension and refuses `500` without one. Removed: `http::internal_links::links_router`."
+
+[[crate]]
+name = "systemprompt-api"
+section = "Breaking"
+text = "The server no longer mounts the live-page broker, the internal link route or the bridge Drive feed by hand; they reach the router only through the admitted route sets."
+
+[[crate]]
+name = "systemprompt"
+section = "Changed"
+text = "The reference table gains the `files-http` shapes at `/api/v1/documents/live-pages` (handler-verified by the download token, and the UI-session tier, both with the live-page body limit) and at its own gateway prefixes (the Drive feed under the shared gateway traffic throttle), and the `documents` shape at `/api/v1/internal/links` (handler-verified by the MCP hop token, unthrottled at the router); the `documents` member holds the conferrals of its core id."

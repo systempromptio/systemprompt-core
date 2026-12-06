@@ -1,11 +1,12 @@
 //! The composition confines a gateway route's defs to its claimed gateway
 //! path with the same primitive the kernel's re-check uses: a def outside the
 //! claim or under a built-in gateway prefix is refused, and every def of the
-//! reference composition's gateway routes lies within its claim.
+//! reference composition's gateway routes lies within its claim: a def at the
+//! own-prefixes claim under a built-in prefix its owner holds.
 
 use systemprompt_extension::RouteGroup;
 use systemprompt_extension::router::{
-    GatewayDefRefusal, GatewayPath, RouteSet, refused_gateway_def,
+    GatewayDefRefusal, GatewayPath, RouteSet, refused_gateway_def, refused_own_prefix_def,
 };
 
 use crate::probe::{PLAIN, ProbeState, build, ok};
@@ -72,12 +73,12 @@ fn every_reference_gateway_def_lies_within_its_claim() {
             .path()
             .expect("a gateway route claims a gateway path");
         for def in route.decl.router.defs() {
-            assert_eq!(
-                refused_gateway_def(claimed, def),
-                None,
-                "{}",
-                def.path.as_str()
-            );
+            let refused = if claimed == GatewayPath::OwnPrefixes {
+                refused_own_prefix_def(admitted.reservations(), route.owner.as_str(), def)
+            } else {
+                refused_gateway_def(claimed, def)
+            };
+            assert_eq!(refused, None, "{}", def.path.as_str());
         }
     }
 }

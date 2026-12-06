@@ -26,8 +26,12 @@
 //!
 //! With `http` it provides, sealed, the
 //! [`DocumentsKernelService`](crate::http::kernel::DocumentsKernelService) the
-//! API reaches through the shared `DocumentsKernel` contract: the internal
-//! link route, the folder-entity boot step and the discovery block.
+//! API reaches through the shared `DocumentsKernel` contract (the
+//! folder-entity boot step and the discovery block), and contributes the
+//! internal link route set at `/api/v1/internal/links`
+//! ([`internal_links_routes`](crate::http::internal_links::internal_links_routes)):
+//! handler-verified by the MCP hop token, charged per verified subject on the
+//! content subject rate, mounted while `files.documents.enabled` is on.
 //!
 //! It also provides, sealed, the user lookup a hosted MCP server's document
 //! tools read (`Arc<DocumentsMcpUsers>`), so the child host builds no user
@@ -150,7 +154,8 @@ impl Extension for DocumentsExtension {
             |_r: &Resolved<'_>| -> Result<systemprompt_extension::router::DynDocumentsKernel, ProvideError> {
                 Ok(Arc::new(crate::http::kernel::DocumentsKernelService))
             },
-        );
+        )
+        .routes(crate::http::internal_links::internal_links_routes());
         Ok(())
     }
 }

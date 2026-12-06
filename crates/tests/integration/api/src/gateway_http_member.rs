@@ -2,8 +2,10 @@
 //! the member admitted its inference, token-count, telemetry and
 //! personal-credential routes answer an unauthenticated caller 401; with it
 //! disabled they are not mounted (404) while the bridge routes the API still
-//! serves keep answering, the Drive routes included: they depend on the
-//! `documents` member alone.
+//! serves keep answering, the Drive routes included: they are the `files-http`
+//! member's gateway declaration and read the `documents` member's store and
+//! Drive token view, so a composition without that member refuses to build the
+//! gateway rather than serve them.
 
 use axum::Router;
 use axum::body::Body;
@@ -29,12 +31,18 @@ const INFERENCE: [&str; 4] = [
 const CREDENTIALS: &str = "/me/provider-credentials";
 const OTEL: &str = "/otel/v1/traces";
 
-async fn router(admitted: std::sync::Arc<systemprompt_extension::Admitted>) -> Router {
+async fn try_router(
+    admitted: std::sync::Arc<systemprompt_extension::Admitted>,
+) -> anyhow::Result<Router> {
     let boot = ensure_test_bootstrap();
     let ctx = fixture_app_context_with_extensions(fixture_config(&boot.database_url), admitted)
         .await
         .expect("context builds");
-    gateway_router(&ctx, ctx.admitted(), ctx.kernel()).expect("gateway router builds")
+    gateway_router(&ctx, ctx.admitted(), ctx.kernel())
+}
+
+async fn router(admitted: std::sync::Arc<systemprompt_extension::Admitted>) -> Router {
+    try_router(admitted).await.expect("gateway router builds")
 }
 
 async fn call(app: &Router, method: &str, uri: &str, bearer: Option<&str>) -> (u16, String) {
@@ -118,8 +126,13 @@ const DRIVE_MANIFEST: &str = "/bridge/drive/manifest";
 async fn the_drive_routes_depend_on_the_documents_member() {
     let app = router(fixture_admitted()).await;
     assert_eq!(status(&app, "GET", DRIVE_MANIFEST, None).await, 401);
-    let app = router(fixture_admitted_without(&[ExtensionId::new("documents")])).await;
-    assert_eq!(status(&app, "GET", DRIVE_MANIFEST, None).await, 404);
+    assert!(
+        try_router(fixture_admitted_without(&[ExtensionId::new("documents")]))
+            .await
+            .is_err(),
+        "without the documents member the Drive set's state does not resolve and the gateway is \
+         not built"
+    );
 }
 
 #[tokio::test]
@@ -161,17 +174,8 @@ async fn a_drive_token_view_from_a_member_other_than_documents_is_refused() {
         }))
             as Box<dyn systemprompt_extension::Extension>))
         .collect();
-    let boot = ensure_test_bootstrap();
-    let ctx = fixture_app_context_with_extensions(
-        fixture_config(&boot.database_url),
-        fixture_admitted_of(members),
-    )
-    .await
-    .expect("context builds");
-    let app = gateway_router(&ctx, ctx.admitted(), ctx.kernel()).expect("gateway router builds");
-    assert_eq!(
-        status(&app, "GET", DRIVE_MANIFEST, None).await,
-        404,
+    assert!(
+        try_router(fixture_admitted_of(members)).await.is_err(),
         "a Drive token view the documents member did not provide never serves the Drive routes"
     );
 }
