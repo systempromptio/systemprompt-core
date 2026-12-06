@@ -71,15 +71,17 @@ fn family(path: &str) -> String {
 
 struct StoredIds<'a> {
     entries: &'a [NodeIdEntry],
-    by_key: HashMap<(String, &'a str), VecDeque<usize>>,
+    by_key: HashMap<String, HashMap<&'a str, VecDeque<usize>>>,
 }
 
 impl<'a> StoredIds<'a> {
     fn of(entries: &'a [NodeIdEntry]) -> Self {
-        let mut by_key: HashMap<(String, &'a str), VecDeque<usize>> = HashMap::new();
+        let mut by_key: HashMap<String, HashMap<&'a str, VecDeque<usize>>> = HashMap::new();
         for (index, entry) in entries.iter().enumerate() {
             by_key
-                .entry((family(entry.path.as_str()), entry.hash8.as_str()))
+                .entry(family(entry.path.as_str()))
+                .or_default()
+                .entry(entry.hash8.as_str())
                 .or_default()
                 .push_back(index);
         }
@@ -89,7 +91,8 @@ impl<'a> StoredIds<'a> {
     fn take(&mut self, node: &ProjectionNode) -> Option<&'a DocumentNodeId> {
         let index = self
             .by_key
-            .get_mut(&(family(node.id.as_str()), node.hash8.as_str()))?
+            .get_mut(family(node.id.as_str()).as_str())?
+            .get_mut(node.hash8.as_str())?
             .pop_front()?;
         Some(&self.entries[index].node_id)
     }
