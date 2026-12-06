@@ -25,7 +25,7 @@ use systemprompt_manifest::profile::{
 use systemprompt_models::RequestContext;
 use systemprompt_models::execution::ContextExtractionError;
 use systemprompt_runtime::AppContext;
-use systemprompt_test_fixtures::{ensure_test_bootstrap, fixture_config};
+use systemprompt_test_fixtures::{AppContextSeeds, ensure_test_bootstrap, fixture_config};
 use systemprompt_users::UserRateLimitBucketRepository;
 
 #[derive(Clone)]
