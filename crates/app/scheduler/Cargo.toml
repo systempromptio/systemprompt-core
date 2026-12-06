@@ -46,7 +46,7 @@ systemprompt-client = { workspace = true }
 systemprompt-loader = { workspace = true }
 systemprompt-database = { workspace = true }
 systemprompt-events = { workspace = true }
-systemprompt-extension = { workspace = true }
+systemprompt-extension = { workspace = true, features = ["router"] }
 systemprompt-governance = { workspace = true }
 systemprompt-identifiers = { workspace = true }
 systemprompt-logging = { workspace = true }
@@ -58,6 +58,8 @@ systemprompt-traits = { workspace = true }
 
 
 reqwest = { workspace = true }
+axum = { workspace = true }
+async-stream = { workspace = true }
 metrics = { workspace = true }
 url = { workspace = true }
 

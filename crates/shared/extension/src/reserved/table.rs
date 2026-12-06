@@ -24,8 +24,8 @@ use systemprompt_provider_contracts::{Dependencies, DependencyProvider};
 
 use super::{
     ConditionRow, ConferralName, CoreOnlyType, GatewayPrefix, InstallConferral, InstallProvider,
-    KERNEL_CLI_PATHS, KERNEL_CORE_ONLY_TYPES, KERNEL_OWNER, KERNEL_PATHS, KERNEL_SHAPES,
-    PrivilegedShape, ReservedCliPath, ReservedPath, SealedConferral,
+    KERNEL_CLI_PATHS, KERNEL_CORE_ONLY_TYPES, KERNEL_OWNER, KERNEL_PATHS, PrivilegedShape,
+    ReservedCliPath, ReservedPath, SealedConferral,
 };
 use crate::cli::KernelGrant;
 use crate::router::ProvidedValue;
@@ -154,7 +154,7 @@ impl Reservations {
     }
 
     pub fn shapes(self) -> impl Iterator<Item = &'static PrivilegedShape> {
-        KERNEL_SHAPES.iter().chain(self.parts.shapes)
+        self.parts.shapes.iter()
     }
 
     pub fn cli(self) -> impl Iterator<Item = &'static ReservedCliPath> {

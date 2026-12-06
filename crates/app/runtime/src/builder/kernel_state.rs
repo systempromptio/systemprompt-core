@@ -92,7 +92,11 @@
 //! builds its routes. The dispatcher mints a token for the user it resolves
 //! and sends as them, so only kernel code and provide fns read it; the Slack
 //! and Teams members wrap it, in their own provide fns, in a handle that
-//! dispatches only a request their verifier has verified.
+//! dispatches only a request their verifier has verified. The API also seeds
+//! the two proxy engine handles (`AgentProxyEngine`, `McpProxyEngine`)
+//! unbound, sealed and recorded under the `agent-proxy-engine` and
+//! `mcp-proxy-engine` conferral rows, so each is read only by the member the
+//! row names; the API binds both to its proxy while it builds its routes.
 //!
 //! The API also seeds the loaded content configuration
 //! (`Arc<ContentConfigRaw>`, whose `ContentRouting` resolves a page URL to a
@@ -122,8 +126,10 @@ use super::conferred::{KernelTokenMinters, with_secret_issuers};
 use super::kernel_binders::{ApiKernelBinders, ApiLateBinders, KernelBinders};
 use systemprompt_extension::ConferralsWithheld;
 use systemprompt_extension::reserved::{
-    ConferralName, Reservations, SIGNING_KEYS_ROW, TOKEN_AUTHORITY_ROW,
+    AGENT_PROXY_ROW, ConferralName, MCP_PROXY_ROW, Reservations, SIGNING_KEYS_ROW,
+    TOKEN_AUTHORITY_ROW,
 };
+use systemprompt_extension::router::{AgentProxyEngine, McpProxyEngine, ProxyEngine};
 use systemprompt_governance::authz::GovernanceDecisionRepository;
 use systemprompt_identifiers::ExtensionId;
 use systemprompt_manifest::ConfigView;
@@ -223,6 +229,8 @@ pub fn kernel_state(
 ) -> (Dependencies, ApiKernelBinders) {
     let (agent_dispatch_cell, agent_dispatch) = late_pair::<dyn AgentDispatch>();
     let (messaging_cell, messaging) = late_pair::<dyn MessagingDispatcher>();
+    let (agent_proxy_cell, agent_proxy) = late_pair::<dyn ProxyEngine>();
+    let (mcp_proxy_cell, mcp_proxy) = late_pair::<dyn ProxyEngine>();
     let minter = minter_issuer(&seed);
     let secrets = Arc::clone(&seed.base.secrets);
     let (base, base_binders) = base_kernel_state(seed.base);
@@ -231,6 +239,16 @@ pub fn kernel_state(
         state,
         seed.signing_keys.clone(),
         conferred_on(reservations, SIGNING_KEYS_ROW),
+    );
+    let state = with_host_conferred(
+        state,
+        AgentProxyEngine::new(agent_proxy_cell),
+        conferred_on(reservations, AGENT_PROXY_ROW),
+    );
+    let state = with_host_conferred(
+        state,
+        McpProxyEngine::new(mcp_proxy_cell),
+        conferred_on(reservations, MCP_PROXY_ROW),
     );
     let mut state = with_host_conferred(
         state,
@@ -253,7 +271,11 @@ pub fn kernel_state(
         ApiKernelBinders {
             base: base_binders,
             messaging,
-            late: ApiLateBinders { agent_dispatch },
+            late: ApiLateBinders {
+                agent_dispatch,
+                agent_proxy,
+                mcp_proxy,
+            },
         },
     )
 }

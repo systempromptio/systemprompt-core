@@ -46,6 +46,8 @@ mod principal;
 #[cfg(feature = "router")]
 mod proxy_backend;
 #[cfg(feature = "router")]
+mod proxy_engine;
+#[cfg(feature = "router")]
 pub mod role_hold;
 #[cfg(feature = "router")]
 mod set;
@@ -70,22 +72,20 @@ pub use decl::{
 pub use fallback::SiteFallback;
 #[cfg(feature = "router")]
 pub use files_surface::{
-    ChargeRefused, ClientIpResolver, DocumentsKernel, DriveSurface, DynDocumentsKernel,
-    DynDriveSurface, DynFilesSurface, DynSubjectCharge, FilesRouteState, FilesRoutes, FilesSurface,
-    FilesSurfaceError, SubjectCharge, SubjectChargeHandle, TokenGate, TokenGatedRoutes,
+    ChargeRefused, ClientIpResolver, DocumentsKernel, DynDocumentsKernel, DynSubjectCharge,
+    FilesSurfaceError, SubjectCharge, SubjectChargeHandle,
 };
 #[cfg(feature = "router")]
 pub use gateway_decl::{GatewayRouteDecl, GatewayVerification};
 pub use gateway_def::{GatewayDefRefusal, refused_gateway_def, refused_own_prefix_def};
 #[cfg(feature = "router")]
 pub use gateway_surface::{
-    DynGatewayKeyPurposes, DynGatewayOperations, DynGatewaySurface, GatewayKeyPurposes,
-    GatewayOperations, GatewayOperationsError, GatewayRouteState, GatewaySurface,
-    GatewaySurfaceError, GatewaySurfaceRoutes,
+    DynGatewayKeyPurposes, DynGatewayOperations, GatewayKeyPurposes, GatewayOperations,
+    GatewayOperationsError, GatewaySurfaceError,
 };
 pub use held::{
-    ScopeAnchor, foreign_rate_scope, holds_base, holds_routes, shared_scope_anchor,
-    unheld_condition,
+    ScopeAnchor, foreign_rate_scope, holds_base, holds_parameter_subtrees, holds_routes,
+    shared_scope_anchor, unheld_condition,
 };
 #[cfg(feature = "router")]
 pub use http_error::{ApiHttpError, unreadable_body};
@@ -105,6 +105,11 @@ pub use principal::{
 pub use proxy_backend::{
     CallAudit, DynProxyBackendResolver, ExternalUpstream, GovernedToolCall, ProxiedCallGovernor,
     ProxyBackendError, ProxyBackendResolver, ProxyBodyStream,
+};
+#[cfg(feature = "router")]
+pub use proxy_engine::{
+    AgentProxyEngine, MCP_AUTHORIZATION_SERVER, MCP_PROTECTED_RESOURCE, McpProxyEngine,
+    ProxyEngine, ProxyFuture,
 };
 #[cfg(feature = "router")]
 pub use set::{

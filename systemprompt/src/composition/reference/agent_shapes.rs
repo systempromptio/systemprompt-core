@@ -1,16 +1,25 @@
-//! The `agent-http` member's route shapes: the conversation bases, the agent
-//! registry, the webhook broadcasts, the event streams and the well-known agent
-//! cards.
+//! The `agent-http` member's route shapes.
 //!
-//! The registry is pinned to `GET /` inside the kernel's agent proxy
-//! namespace, and the agent cards to their three routes at the web root.
+//! They cover the conversation bases, the agent proxy and its discovery
+//! document, the agent registry, the webhook broadcasts, the event streams and
+//! the well-known agent cards.
+//!
+//! At `/api/v1/agents` the proxy routes are authenticated with the A2A
+//! context, the agent body limit and the shared `agents` proxy scope, and the
+//! discovery document is pinned to a public, unthrottled `GET /`. The registry
+//! is pinned to `GET /` inside the member's own proxy namespace, and the agent
+//! cards to their three routes at the web root.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 use systemprompt_extension::reserved::{Method, PrivilegedShape, RoutePin};
-use systemprompt_extension::router::{Allowance, ApiBase, BasePath, BaseRef, WebBase};
-use systemprompt_extension::{AuthzPolicy, ContextKind, RateBudget, RateLimit, RouteGroup};
+use systemprompt_extension::router::{
+    Allowance, ApiBase, BasePath, BaseRef, BodyLimit, RouteLimits, WebBase,
+};
+use systemprompt_extension::{
+    AuthzPolicy, ContextKind, RateBudget, RateLimit, RouteGroup, SharedRateScope,
+};
 use systemprompt_models::modules::ApiPaths;
 
 use super::core_id::CoreId;
@@ -28,6 +37,7 @@ const fn agent_user(base: ApiBase, rate: RateLimit) -> PrivilegedShape {
 }
 
 pub(crate) const AGENT_REGISTRY_ROUTES: &[RoutePin] = &[(Method::GET, "/")];
+pub(crate) const AGENT_DISCOVERY_ROUTES: &[RoutePin] = &[(Method::GET, "/")];
 pub(crate) const AGENT_CARD_ROUTES: &[RoutePin] = &[
     (Method::GET, ApiPaths::WELLKNOWN_AGENT_CARD),
     (Method::GET, ApiPaths::WELLKNOWN_AGENT_CARDS),
@@ -35,6 +45,33 @@ pub(crate) const AGENT_CARD_ROUTES: &[RoutePin] = &[
 ];
 
 pub(super) const SHAPES: &[PrivilegedShape] = &[
+    PrivilegedShape {
+        owner: CoreId::AgentHttp.id(),
+        base: BaseRef::Path(BasePath::Api(ApiBase::Agents)),
+        group: RouteGroup::Agent,
+        allowance: Allowance::BodyLimit,
+        shape: shape(
+            AuthzPolicy::authenticated(),
+            ContextKind::A2a,
+            RouteLimits {
+                rate: RateLimit::shared(SharedRateScope::AgentProxy),
+                body: BodyLimit::Agent,
+            },
+        ),
+        routes: None,
+    },
+    PrivilegedShape {
+        owner: CoreId::AgentHttp.id(),
+        base: BaseRef::Path(BasePath::Api(ApiBase::Agents)),
+        group: RouteGroup::Discovery,
+        allowance: Allowance::ReservedPrefix,
+        shape: shape(
+            AuthzPolicy::public(),
+            ContextKind::Public,
+            limits(RateLimit::unthrottled()),
+        ),
+        routes: Some(AGENT_DISCOVERY_ROUTES),
+    },
     agent_user(
         ApiBase::CoreContexts,
         RateLimit::new("contexts", RateBudget::Contexts),

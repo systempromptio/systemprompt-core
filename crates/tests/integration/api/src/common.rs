@@ -128,14 +128,74 @@ async fn same_origin_fetch(
     next.run(request).await
 }
 
+fn bound_proxy_engines(ctx: &AppContext) {
+    use systemprompt_api::services::agent_dispatch::{DispatcherBindError, bind_dispatchers};
+    match bind_dispatchers(ctx) {
+        Ok(()) | Err(DispatcherBindError::BindersTaken) => {},
+        Err(error) => panic!("the kernel's proxy engines bind: {error}"),
+    }
+}
+
+pub fn member_routes(
+    ctx: &AppContext,
+    owner: &str,
+    set: systemprompt_extension::router::RouteSet,
+) -> axum::Router {
+    set.materialize(&ctx.kernel().route_scoped(
+        &systemprompt_identifiers::ExtensionId::new(owner),
+        systemprompt_extension::StandingTag::Core,
+        &[],
+    ))
+    .expect("the member's route scope holds the set's state")
+    .into_iter()
+    .fold(axum::Router::new(), axum::Router::merge)
+}
+
+pub fn identity_metadata_app(ctx: &AppContext) -> axum::Router {
+    member_routes(
+        ctx,
+        "identity-http",
+        systemprompt_identity_entry::http::oauth::oauth_metadata_routes(),
+    )
+}
+
+pub fn bridge_discovery_app(ctx: &AppContext) -> axum::Router {
+    member_routes(
+        ctx,
+        "gateway-http",
+        systemprompt_gateway_entry::http::wellknown_bridge::bridge_discovery_routes(),
+    )
+}
+
 pub fn mcp_proxy_router(ctx: &AppContext) -> axum::Router {
-    let backends = ctx
-        .kernel()
-        .state()
-        .get::<systemprompt_extension::router::DynProxyBackendResolver>()
-        .cloned()
-        .expect("the mcp-http member provides the MCP proxy backends");
-    systemprompt_api::routes::proxy::mcp::router(ctx, backends)
+    bound_proxy_engines(ctx);
+    member_routes(
+        ctx,
+        "mcp-http",
+        systemprompt_mcp_entry::http::proxy_routes::proxy_routes(),
+    )
+}
+
+pub fn agent_proxy_router(ctx: &AppContext) -> axum::Router {
+    bound_proxy_engines(ctx);
+    member_routes(
+        ctx,
+        "agent-http",
+        systemprompt_agent_entry::http::proxy::proxy_routes(),
+    )
+}
+
+pub fn scheduler_app(
+    ctx: &AppContext,
+    set: systemprompt_extension::router::RouteSet,
+    user: &str,
+) -> axum::Router {
+    crate::served_set::served_as(
+        ctx,
+        "scheduler",
+        set,
+        request_context(user).with_user_type(systemprompt_models::auth::UserType::Admin),
+    )
 }
 
 pub fn request_context(user: &str) -> RequestContext {
@@ -205,6 +265,28 @@ pub fn assert_forwarded_with_execution_stamp(forwarded: &[u8], upstream_body: &s
     assert_eq!(forwarded, upstream);
 }
 
+pub fn api_keys_app(ctx: &AppContext, caller: RequestContext) -> axum::Router {
+    crate::served_set::served_as(
+        ctx,
+        "identity-http",
+        systemprompt_identity_entry::http::admin_keys::api_keys_routes(),
+        caller,
+    )
+}
+
+pub fn identity_wellknown_app(ctx: &AppContext) -> axum::Router {
+    let owner = systemprompt_identifiers::ExtensionId::new("identity-http");
+    systemprompt_identity_entry::http::wellknown::wellknown_document_routes()
+        .materialize(&ctx.kernel().route_scoped(
+            &owner,
+            systemprompt_extension::StandingTag::Core,
+            &[],
+        ))
+        .expect("identity-http's route scope holds the well-known documents' state")
+        .into_iter()
+        .fold(axum::Router::new(), axum::Router::merge)
+}
+
 pub fn mounted_set(
     ctx: &AppContext,
     set: systemprompt_extension::router::RouteSet,
@@ -266,13 +348,10 @@ pub fn agent_http_state(ctx: &AppContext) -> systemprompt_agent_entry::http::Age
 
 pub fn documents_state(ctx: &Arc<AppContext>) -> Result<crate::served_set::ServedDocuments> {
     let owner = systemprompt_identifiers::ExtensionId::new("files-http");
-    let state = systemprompt_extension::router::FilesRouteState {
-        resolved: ctx
-            .kernel()
+    let state = <systemprompt_files_entry::http::documents::DocumentsState as systemprompt_extension::FromState>::from_state(
+        &ctx.kernel()
             .route_scoped(&owner, systemprompt_extension::StandingTag::Core, &[]),
-    };
-    let state = systemprompt_files_entry::http::documents::DocumentsState::build(&state)?
-        .ok_or_else(|| anyhow::anyhow!("the document store is disabled"))?;
+    )?;
     Ok(crate::served_set::ServedDocuments {
         ctx: Arc::clone(ctx),
         state,

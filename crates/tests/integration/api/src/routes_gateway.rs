@@ -4,8 +4,8 @@
 //! bad payload, unknown host) which still exercises the routing layer,
 //! credential extraction, JWT decode, and host-allowlist validation.
 
+use crate::served_gateway::served_gateway;
 use axum::Router;
-use systemprompt_api::routes::gateway::gateway_router;
 use tower::ServiceExt;
 
 use super::common::{empty_get, json_post, setup_ctx, with_config};
@@ -13,7 +13,7 @@ use super::common::{empty_get, json_post, setup_ctx, with_config};
 async fn router() -> anyhow::Result<Router> {
     let (_pool, ctx) = setup_ctx().await?;
     Ok(with_config(
-        gateway_router(&ctx, ctx.admitted(), ctx.kernel()).expect("gateway router builds"),
+        served_gateway(&ctx).expect("gateway router builds"),
         &ctx,
     ))
 }

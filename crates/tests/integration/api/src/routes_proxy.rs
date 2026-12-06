@@ -4,7 +4,6 @@
 
 use axum::Extension;
 use http::StatusCode;
-use systemprompt_api::routes::proxy::agents;
 use systemprompt_test_fixtures::AppContextSeeds as _;
 use tower::ServiceExt;
 
@@ -13,7 +12,7 @@ use super::common::{empty_get, request_context, setup_ctx};
 #[tokio::test]
 async fn agents_proxy_unknown_service_returns_error() -> anyhow::Result<()> {
     let (_pool, ctx) = setup_ctx().await?;
-    let app = super::common::with_config(agents::router(&ctx), &ctx);
+    let app = super::common::with_config(super::common::agent_proxy_router(&ctx), &ctx);
     let resp = app.oneshot(empty_get("/does-not-exist")).await?;
     assert!(resp.status().as_u16() >= 400);
     Ok(())
@@ -22,7 +21,7 @@ async fn agents_proxy_unknown_service_returns_error() -> anyhow::Result<()> {
 #[tokio::test]
 async fn agents_proxy_with_path_returns_error() -> anyhow::Result<()> {
     let (_pool, ctx) = setup_ctx().await?;
-    let app = super::common::with_config(agents::router(&ctx), &ctx);
+    let app = super::common::with_config(super::common::agent_proxy_router(&ctx), &ctx);
     let resp = app.oneshot(empty_get("/does-not-exist/foo/bar")).await?;
     assert!(resp.status().as_u16() >= 400);
     Ok(())

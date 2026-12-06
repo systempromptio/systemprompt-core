@@ -1,109 +1,66 @@
-//! Gateway route mount: the `gateway-http` surface, the `identity-http`
-//! bridge credential exchange and the public session routes. A gateway that
-//! cannot be built fails startup; a node that does not admit the `gateway`
-//! member has no gateway operations and mounts none of it, and a member that
-//! is not admitted contributes nothing (404).
+//! Gateway route mount: every admitted gateway declaration under `/v1`.
 //!
-//! The inference surface authenticates inside its handlers (its own
-//! credential extraction accepts `x-api-key`), so each of its parts —
-//! inference traffic, the bridge credential exchange and the bridge release
-//! feed — is protected as
-//! handler-verified by the gateway credential with its own rate limit and
-//! bearer window, and every admitted gateway route (the bridge inbox) carries
-//! the protection its admission resolved. Every part arrives behind the role
-//! gate, which refuses a remote role's credential outside its own routes
-//! inside the part's rate limit. The parts are merged under the `gateway`
-//! member's access log, which sits outside every limiter so a refused request
-//! is still recorded. The public session routes are a declaration like every
-//! other group.
+//! A gateway that cannot be built fails startup; a node that does not admit the
+//! `gateway` member has no gateway operations and mounts none of it, and a
+//! member that is not admitted contributes nothing (404).
+//!
+//! [`protected_gateway`] places every admitted gateway route with the
+//! protection its admission resolved: the `gateway-http` inference, bridge and
+//! release routes and the `identity-http` credential exchange, their handlers
+//! verifying the gateway credential, the principal-bound routes behind the
+//! kernel's gateway verifier, and the `files-http` bridge Drive feed. Every
+//! route arrives behind the role gate, which refuses a remote role's
+//! credential outside its own routes inside the route's rate limit. The routes
+//! are merged under the `gateway` member's access log, which sits outside
+//! every limiter so a refused request is still recorded.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 use axum::Router;
+use systemprompt_extension::LoaderError;
 use systemprompt_extension::router::DynGatewayOperations;
-use systemprompt_extension::{AuthzPolicy, ContextKind, RateBudget, RateLimit, RouteGroup};
+use systemprompt_identifiers::ExtensionId;
+use systemprompt_models::auth::DynRequestAuthenticator;
 use systemprompt_models::modules::ApiPaths;
 
 use super::RouteMountError;
-use super::protocol::{MountCtx, declare};
-use crate::routes::gateway::{GatewayMountParts, gateway_mount_parts};
-use crate::services::middleware::{gateway_protection, place};
+use super::mount_ctx::{Composed, MountCtx};
+use crate::routes::gateway::registered::admitted_gateway_routes;
+use crate::services::middleware::{MountLayers, place, protect, role_gateway_gate};
 
-// Why: a bridge reads the release feed on a timer and a phone downloads its
-// app once, so the rate per caller is fixed and small rather than a profile
-// budget.
-const BRIDGE_RELEASE_PER_SECOND: u64 = 5;
-
-fn mount_gateway(
-    mut router: Router,
-    mount: &MountCtx<'_>,
+pub fn protected_gateway(
+    composed: Composed<'_>,
+    layers: &MountLayers,
     gateway: &DynGatewayOperations,
-    identity_bridge_auth: Option<Router>,
-) -> Result<Router, RouteMountError> {
-    let ctx = mount.ctx;
+) -> anyhow::Result<Router> {
+    let Composed { admitted, kernel } = composed;
+    let role_gate = layers.guards.gateway_role.clone().ok_or_else(|| {
+        LoaderError::missing_provider::<DynRequestAuthenticator>(ExtensionId::new("users"))
+    })?;
+    let gated = |router: Router| role_gateway_gate(router, &role_gate);
     let base = ApiPaths::GATEWAY_BASE;
-    let GatewayMountParts {
-        traffic,
-        bridge_auth,
-        bridge_release,
-        public_sessions,
-        registered,
-    } = gateway_mount_parts(
-        ctx,
-        mount.composed.admitted,
-        mount.composed.kernel,
-        identity_bridge_auth.unwrap_or_default(),
-    )
-    .map_err(|source| RouteMountError::initialization("gateway", source))?;
-    let traffic = mount.protect(
-        traffic,
-        &gateway_protection("gateway", RateBudget::Gateway),
-        base,
-    )?;
-    let bridge_auth = mount.protect(
-        bridge_auth,
-        &gateway_protection("bridge_auth", RateBudget::BridgeAuth),
-        base,
-    )?;
-    let bridge_release = mount.protect(
-        bridge_release,
-        &gateway_protection(
-            "bridge_release",
-            RateBudget::PerSecond(BRIDGE_RELEASE_PER_SECOND),
-        ),
-        base,
-    )?;
-    let mut surface = traffic.merge(bridge_auth).merge(bridge_release);
-    for group in registered {
-        surface = surface.merge(mount.protect(group.router, &group.protection, base)?);
+    let mut surface = Router::new();
+    for group in admitted_gateway_routes(admitted, kernel, &role_gate.authenticator)? {
+        surface = surface.merge(protect(
+            gated(group.router),
+            &group.protection,
+            layers,
+            base,
+        )?);
     }
-    let surface = gateway
-        .access_log(&ctx.kernel().resolved(), surface)
-        .map_err(|source| RouteMountError::initialization("gateway_access_log", source))?;
-    router = place(router, base, surface);
-    router = mount.mount(
-        router,
-        declare(
-            public_sessions,
-            ApiPaths::GATEWAY_PUBLIC_BASE,
-            AuthzPolicy::public(),
-            ContextKind::Public,
-            RouteGroup::Gateway,
-        )
-        .with_rate_limit(RateLimit::new("oauth_public", RateBudget::OauthPublic)),
-    )?;
-    Ok(router)
+    Ok(gateway.access_log(&kernel.resolved(), surface)?)
 }
 
 pub(super) fn mount_gateway_routes(
     router: Router,
     mount: &MountCtx<'_>,
     gateway: Option<&DynGatewayOperations>,
-    identity_bridge_auth: Option<Router>,
 ) -> Result<Router, RouteMountError> {
     let Some(gateway) = gateway else {
         return Ok(router);
     };
-    mount_gateway(router, mount, gateway, identity_bridge_auth)
+    let surface = protected_gateway(mount.composed, mount.layers, gateway)
+        .map_err(|source| RouteMountError::initialization("gateway", source))?;
+    Ok(place(router, ApiPaths::GATEWAY_BASE, surface))
 }

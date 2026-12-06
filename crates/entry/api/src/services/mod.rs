@@ -12,6 +12,7 @@ pub mod agent_dispatch;
 pub mod health;
 pub mod middleware;
 pub mod proxy;
+mod proxy_engine;
 pub mod server;
 pub mod static_content;
 

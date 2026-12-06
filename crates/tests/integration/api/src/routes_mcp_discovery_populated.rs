@@ -7,7 +7,6 @@
 //! reach the per-server scopes the protected-resource document advertises.
 
 use std::sync::OnceLock;
-use systemprompt_test_fixtures::AppContextSeeds as _;
 
 use systemprompt_test_fixtures::{TestBootstrap, init_isolated_bootstrap, test_app_context_on};
 use tower::ServiceExt;
@@ -69,21 +68,9 @@ async fn protected_resource(path: &str) -> anyhow::Result<(u16, serde_json::Valu
     let b = boot();
     let ctx = test_app_context_on(&b).await;
     let (status, body) = body_to_string(
-        super::common::with_config(
-            systemprompt_identity_entry::http::oauth::wellknown_routes(
-                systemprompt_identity_entry::http::oauth::discovery::DiscoveryState::from_config(
-                    &systemprompt_oauth_issuance::surface::IdentityConfigView::of(ctx.config()),
-                    ctx.signing_keys(),
-                    ctx.kernel()
-                        .state()
-                        .find::<std::sync::Arc<dyn systemprompt_traits::McpRegistryProvider>>()
-                        .cloned(),
-                ),
-            ),
-            &ctx,
-        )
-        .oneshot(empty_get(path))
-        .await?,
+        super::common::with_config(crate::common::identity_metadata_app(&ctx), &ctx)
+            .oneshot(empty_get(path))
+            .await?,
     )
     .await?;
     Ok((status.as_u16(), serde_json::from_str(&body)?))

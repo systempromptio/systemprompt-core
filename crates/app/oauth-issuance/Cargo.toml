@@ -24,7 +24,6 @@ workspace = true
 [dependencies]
 tokio = { workspace = true }
 async-trait = { workspace = true }
-axum = { workspace = true }
 base64 = { workspace = true }
 chrono = { workspace = true }
 http = { workspace = true }

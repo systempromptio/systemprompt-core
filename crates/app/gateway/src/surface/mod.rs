@@ -1,9 +1,9 @@
 //! The gateway's side of the HTTP surface contract.
 //!
-//! The contract itself
-//! ([`GatewaySurface`](systemprompt_extension::router::GatewaySurface)
-//! and its route state, routes and error) lives in `systemprompt-extension`
-//! so the API mounts it without naming this crate. What stays here is what
+//! The contract itself (the route-set vocabulary and
+//! [`GatewaySurfaceError`](systemprompt_extension::router::GatewaySurfaceError))
+//! lives in `systemprompt-extension` so the API mounts the `gateway-http`
+//! route sets without naming this crate. What stays here is what
 //! the `gateway-http` handlers and the `gateway` member's kernel operations
 //! share: [`GatewayHostHandles`], the live process handles and profile facts
 //! the gateway reads, built from the host seeds by a core member's provide fn

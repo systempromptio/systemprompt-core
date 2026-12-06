@@ -9,6 +9,7 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use systemprompt_config::{ProfileBootstrapError, SecretsBootstrapError};
+use systemprompt_extension::router::IntoApiError;
 use systemprompt_governance::authz::{AuthzError, ScopeBindingError, SubjectAttributeError};
 use systemprompt_identifiers::error::IdValidationError;
 use systemprompt_loader::{BundleError, ConfigLoadError};
@@ -17,6 +18,7 @@ use systemprompt_models::errors::GlobalConfigError;
 use systemprompt_models::execution::ContextExtractionError;
 use systemprompt_oauth_issuance::DriveSyncError;
 use systemprompt_provider_contracts::MissingDependency;
+use systemprompt_runtime::services_refresh::{ServicesRefreshError, bundle_api_error};
 use systemprompt_traits::RepositoryError;
 
 use super::ApiHttpError;
@@ -101,20 +103,13 @@ impl From<ContextExtractionError> for ApiHttpError {
 
 impl From<BundleError> for ApiHttpError {
     fn from(err: BundleError) -> Self {
-        let api = match err {
-            e @ BundleError::Auth { .. } => ApiError::forbidden(e.to_string()),
-            e @ (BundleError::Verify(_)
-            | BundleError::Ownership { .. }
-            | BundleError::FileCollision { .. }
-            | BundleError::Policy { .. }
-            | BundleError::TooLarge { .. }) => ApiError::bad_request(e.to_string()),
-            e @ BundleError::SourceMissing { .. } => ApiError::not_found(e.to_string()),
-            e @ BundleError::NoSharedComposition { .. } => ApiError::conflict(e.to_string()),
-            e @ (BundleError::Fetch { .. } | BundleError::Extract { .. } | BundleError::Io(_)) => {
-                ApiError::internal("Services bundle operation failed", e)
-            },
-        };
-        Self(Box::new(api))
+        Self(Box::new(bundle_api_error(err)))
+    }
+}
+
+impl From<ServicesRefreshError> for ApiHttpError {
+    fn from(err: ServicesRefreshError) -> Self {
+        Self(Box::new(err.into_api_error()))
     }
 }
 

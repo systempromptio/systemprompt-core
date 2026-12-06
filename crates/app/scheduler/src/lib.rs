@@ -15,6 +15,8 @@
 //! - A [`JobPruneService`] that retires `scheduled_jobs` rows no admitted job
 //!   names, on an operator's request. A node's boot never deletes a row; it
 //!   schedules the admitted jobs and ignores the rest.
+//! - The admin HTTP surface ([`http`]): the CLI gateway and the services-bundle
+//!   status and refresh, contributed as route sets by [`SchedulerExtension`].
 //! - Process- and database-level service reconciliation primitives
 //!   ([`ServiceReconciler`], [`ServiceStateVerifier`], and the marker-verified
 //!   stops in [`services::orchestration::supervision`]), plus pure
@@ -57,6 +59,7 @@
 
 pub mod error;
 pub mod extension;
+pub mod http;
 pub mod jobs;
 pub mod models;
 pub mod repository;

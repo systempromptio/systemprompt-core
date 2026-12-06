@@ -1,21 +1,24 @@
-//! Mounting the discovery and well-known routes and the provider requirement
-//! they share.
+//! Mounting the kernel's discovery, probe and detailed-health routes and the
+//! provider requirement they share.
+//!
+//! The kernel serves the `/api/v1` and `/api/v1/core` discovery documents,
+//! the health documents and the probes. The `/api/v1/agents` and
+//! `/api/v1/mcp` discovery documents are the `agent-http` and `mcp-http`
+//! members' route sets, and every well-known document is a member's.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 use super::RouteMountError;
-use super::protocol::{MountCtx, declare};
+use super::mount_ctx::{MountCtx, declare};
 use axum::Router;
 use systemprompt_extension::reserved::WEB_ROOT_BASE_PATH;
 use systemprompt_extension::{AuthzPolicy, ContextKind, LoaderError, RouteGroup};
 use systemprompt_identifiers::ExtensionId;
-use systemprompt_runtime::AppContext;
 
 pub(super) fn mount_discovery(
     mut router: Router,
     mount: &MountCtx<'_>,
-    identity_wellknown: Option<Router>,
 ) -> Result<Router, RouteMountError> {
     let ctx = mount.ctx;
     let serves = mount.serves;
@@ -55,18 +58,6 @@ pub(super) fn mount_discovery(
             ),
         )?;
     }
-    if serves(RouteGroup::WellKnown) {
-        router = mount.mount(
-            router,
-            declare(
-                wellknown_router(ctx, identity_wellknown)?,
-                WEB_ROOT_BASE_PATH,
-                AuthzPolicy::public(),
-                ContextKind::Public,
-                RouteGroup::WellKnown,
-            ),
-        )?;
-    }
     Ok(router)
 }
 
@@ -75,15 +66,4 @@ pub(super) fn require_provider<T: std::any::Any>(
     provider: Option<T>,
 ) -> Result<T, LoaderError> {
     provider.ok_or_else(|| LoaderError::missing_provider::<T>(ExtensionId::new(extension)))
-}
-
-pub(super) fn wellknown_router(
-    ctx: &AppContext,
-    identity: Option<Router>,
-) -> Result<Router, LoaderError> {
-    let kernel = crate::routes::wellknown_router(ctx)?;
-    Ok(match identity {
-        Some(identity) => identity.merge(kernel),
-        None => kernel,
-    })
 }

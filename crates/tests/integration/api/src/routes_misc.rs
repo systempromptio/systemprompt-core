@@ -4,7 +4,6 @@
 
 use axum::Extension;
 use systemprompt_agent_entry::http::{artifacts_routes, contexts_routes, tasks_routes};
-use systemprompt_api::routes;
 use systemprompt_runtime::AppContext;
 use systemprompt_test_fixtures::AppContextSeeds as _;
 use tower::ServiceExt;
@@ -149,25 +148,23 @@ async fn webhook_router_smoke() -> anyhow::Result<()> {
 }
 
 #[tokio::test]
-async fn admin_cli_router_smoke() -> anyhow::Result<()> {
+async fn admin_cli_route_answers_a_get_with_method_not_allowed() -> anyhow::Result<()> {
     let ctx = ctx().await?;
-    let app = routes::admin::router()
-        .with_state((*ctx).clone())
-        .layer(Extension(request_context("u_admin")));
-    let resp = app.oneshot(empty_get("/cli/profile")).await?;
-    assert!(resp.status().as_u16() >= 200);
+    let app =
+        super::common::scheduler_app(&ctx, systemprompt_scheduler::http::cli_routes(), "u_admin");
+    let resp = app.oneshot(empty_get("/")).await?;
+    assert_eq!(resp.status().as_u16(), 405);
     Ok(())
 }
 
 #[tokio::test]
 async fn delete_unknown_api_key_returns_status() -> anyhow::Result<()> {
     let ctx = ctx().await?;
-    let app = routes::admin::router()
-        .with_state((*ctx).clone())
-        .layer(Extension(request_context("u_admin")));
-    let resp = app
-        .oneshot(empty_delete("/api-keys/key_does_not_exist"))
-        .await?;
+    let app = super::common::api_keys_app(
+        &ctx,
+        request_context("u_admin").with_user_type(systemprompt_models::auth::UserType::Admin),
+    );
+    let resp = app.oneshot(empty_delete("/key_does_not_exist")).await?;
     assert!(resp.status().as_u16() >= 200);
     Ok(())
 }

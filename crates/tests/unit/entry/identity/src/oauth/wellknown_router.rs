@@ -4,35 +4,34 @@
 //! each path is declared twice — with and without a trailing slash — because
 //! clients disagree about which they send. A missing twin is a client that
 //! cannot discover the server at all, and nothing else in the tree would
-//! notice. The suite drives the router rather than the handlers so the routing
-//! is what is under test.
+//! notice. The suite drives the `identity-http` metadata route set rather than
+//! the handlers so the routing is what is under test.
 
 #![allow(clippy::all, clippy::pedantic, clippy::nursery, clippy::cargo)]
 
 use axum::Router;
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
-use systemprompt_identity_entry::http::oauth::wellknown_routes;
+use systemprompt_extension::StandingTag;
+use systemprompt_identifiers::ExtensionId;
+use systemprompt_identity_entry::http::oauth::oauth_metadata_routes;
 use systemprompt_models::modules::ApiPaths;
-use systemprompt_test_fixtures::{
-    AppContextSeeds as _, ensure_test_bootstrap, test_app_context, test_database_url,
-};
+use systemprompt_test_fixtures::{ensure_test_bootstrap, test_app_context, test_database_url};
 use tower::ServiceExt;
 
 async fn router() -> Router {
     let url = test_database_url();
     ensure_test_bootstrap();
     let ctx = test_app_context(&url).await;
-    wellknown_routes(
-        systemprompt_identity_entry::http::oauth::discovery::DiscoveryState::from_config(
-            &systemprompt_oauth_issuance::surface::IdentityConfigView::of(ctx.config()),
-            ctx.signing_keys(),
-            ctx.kernel()
-                .state()
-                .find::<std::sync::Arc<dyn systemprompt_traits::McpRegistryProvider>>()
-                .cloned(),
-        ),
-    )
+    oauth_metadata_routes()
+        .materialize(&ctx.kernel().route_scoped(
+            &ExtensionId::new("identity-http"),
+            StandingTag::Core,
+            &[],
+        ))
+        .expect("identity-http's route scope holds the metadata documents' state")
+        .into_iter()
+        .fold(Router::new(), Router::merge)
 }
 
 async fn status(method: &str, uri: &str) -> StatusCode {

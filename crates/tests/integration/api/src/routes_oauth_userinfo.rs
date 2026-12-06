@@ -9,13 +9,11 @@
 //! rejects an unparseable `client_id` and an unregistered third-party client,
 //! and issues a session for the first-party default.
 
-use systemprompt_test_fixtures::AppContextSeeds;
-
 use axum::Router;
 use axum::body::Body;
 use axum::http::{Request, StatusCode, header};
 use systemprompt_identifiers::UserId;
-use systemprompt_identity_entry::http::oauth::{public_router, wellknown_routes};
+use systemprompt_identity_entry::http::oauth::public_router;
 use systemprompt_oauth::OAuthState;
 use systemprompt_test_fixtures::mint_admin_jwt;
 use systemprompt_traits::AppContext as _;
@@ -148,21 +146,7 @@ async fn userinfo_valid_token_returns_identity() -> anyhow::Result<()> {
 #[tokio::test]
 async fn wellknown_trailing_slash_variant_is_served() -> anyhow::Result<()> {
     let (_pool, ctx) = setup_ctx().await?;
-    let app = super::common::with_config(
-        wellknown_routes(
-            systemprompt_identity_entry::http::oauth::discovery::DiscoveryState::from_config(
-                &systemprompt_oauth_issuance::surface::IdentityConfigView::of(
-                    AppContextSeeds::config(&*ctx),
-                ),
-                AppContextSeeds::signing_keys(&*ctx),
-                ctx.kernel()
-                    .state()
-                    .find::<std::sync::Arc<dyn systemprompt_traits::McpRegistryProvider>>()
-                    .cloned(),
-            ),
-        ),
-        &ctx,
-    );
+    let app = super::common::with_config(crate::common::identity_metadata_app(&ctx), &ctx);
     let resp = app
         .oneshot(
             Request::builder()
@@ -179,21 +163,7 @@ async fn wellknown_trailing_slash_variant_is_served() -> anyhow::Result<()> {
 #[tokio::test]
 async fn wellknown_options_preflight_returns_200() -> anyhow::Result<()> {
     let (_pool, ctx) = setup_ctx().await?;
-    let app = super::common::with_config(
-        wellknown_routes(
-            systemprompt_identity_entry::http::oauth::discovery::DiscoveryState::from_config(
-                &systemprompt_oauth_issuance::surface::IdentityConfigView::of(
-                    AppContextSeeds::config(&*ctx),
-                ),
-                AppContextSeeds::signing_keys(&*ctx),
-                ctx.kernel()
-                    .state()
-                    .find::<std::sync::Arc<dyn systemprompt_traits::McpRegistryProvider>>()
-                    .cloned(),
-            ),
-        ),
-        &ctx,
-    );
+    let app = super::common::with_config(crate::common::identity_metadata_app(&ctx), &ctx);
     let resp = app
         .oneshot(
             Request::builder()

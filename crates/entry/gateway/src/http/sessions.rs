@@ -10,10 +10,9 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+use axum::Json;
 use axum::extract::Request;
 use axum::http::StatusCode;
-use axum::routing::post;
-use axum::{Json, Router};
 use serde::Serialize;
 use systemprompt_extension::router::ApiHttpError;
 use systemprompt_identifiers::SessionId;
@@ -90,14 +89,4 @@ pub async fn create_session(
             session_id: minted.session_id,
         }),
     ))
-}
-
-pub fn public_router(state: SessionsState) -> Router {
-    Router::new().route(
-        "/sessions",
-        post(move |request| {
-            let state = state.clone();
-            async move { create_session(state, request).await }
-        }),
-    )
 }

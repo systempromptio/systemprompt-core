@@ -41,8 +41,8 @@ use crate::services::middleware::{
 };
 
 pub use super::discovery::{
-    authenticated_discovery_router, discovery_router, handle_agents_discovery,
-    handle_core_discovery, handle_mcp_discovery, handle_root_discovery, probes_router,
+    authenticated_discovery_router, discovery_router, handle_core_discovery, handle_root_discovery,
+    probes_router,
 };
 pub use super::health::handle_health;
 

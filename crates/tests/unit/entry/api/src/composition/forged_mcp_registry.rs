@@ -1,9 +1,9 @@
-//! `mcp-http` holds exactly `/api/v1/mcp/registry` inside the kernel's
-//! `/api/v1/mcp` namespace, where the MCP proxy receives callers' bearer
-//! tokens. At the mount re-check its conferred set passes, and any other path
-//! under `/api/v1/mcp` it declares is refused: a second route at its base, a
-//! literal sibling or child of the registry path, a parameter or catch-all
-//! reaching the proxy's routes, and a service prefix.
+//! `mcp-http` holds the `/api/v1/mcp` namespace, where its MCP proxy receives
+//! callers' bearer tokens, and exactly `/api/v1/mcp/registry` inside it. At
+//! the mount re-check its conferred registry set passes; a second route at the
+//! registry base and a service prefix are refused, and so is any path under
+//! `/api/v1/mcp` another core member declares: a literal sibling or child of
+//! the registry path, or a parameter or catch-all reaching the proxy's routes.
 
 use axum::Router;
 use axum::routing::get;
@@ -51,7 +51,7 @@ fn a_second_route_at_the_registry_base_is_refused() {
 }
 
 #[test]
-fn mcp_http_reaching_any_other_path_under_the_mcp_base_is_refused() {
+fn another_core_member_reaching_any_path_under_the_mcp_base_is_refused() {
     let spec = spec_of(entry(
         "mcp-http",
         BaseRef::Path(REGISTRY),
@@ -66,7 +66,7 @@ fn mcp_http_reaching_any_other_path_under_the_mcp_base_is_refused() {
         "/api/v1/mcp",
     ] {
         let forged_set = routed(
-            OWNER,
+            "content-http",
             set(ROOT, RouteGroup::McpAndStream, &[(Method::GET, path, spec)]),
             vec![],
         );

@@ -25,7 +25,7 @@ fn entry_root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../entry")
 }
 
-const APP_ROUTE_CRATES: [&str; 1] = ["documents"];
+const APP_ROUTE_CRATES: [&str; 2] = ["documents", "scheduler"];
 
 fn app_root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../app")
@@ -150,6 +150,14 @@ fn strip_line_comments(text: &str) -> String {
 }
 
 fn scan_file(rel: &str, code: &str, sources: &[Source], keys: &mut BTreeSet<RouteKey>) {
+    each_call(code, ".route_any(", |open, inner| {
+        let (path, _) = split_first_arg(inner);
+        keys.insert(RouteKey {
+            site: format!("{rel}::{}", enclosing_fn(&code[..open])),
+            method: "ANY".to_owned(),
+            path: path.split_whitespace().collect(),
+        });
+    });
     each_call(code, ".route(", |open, inner| {
         let site = format!("{rel}::{}", enclosing_fn(&code[..open]));
         let (first, rest) = split_first_arg(inner);

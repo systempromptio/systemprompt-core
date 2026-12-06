@@ -6,7 +6,7 @@
 //! | `GET /api/v1/mcp/registry` | served | 404 |
 //!
 //! The set holds that one path: a path below it or beside it under
-//! `/api/v1/mcp` is the kernel MCP proxy's, which refuses an anonymous call.
+//! `/api/v1/mcp` is the member's MCP proxy's, which refuses an anonymous call.
 //! The `All`, `Api` and `Worker` roles serve the route, and a profile that
 //! disables `mcp` while `mcp-http` stays enabled is refused at boot.
 

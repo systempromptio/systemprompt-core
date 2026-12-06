@@ -10,7 +10,8 @@
 //! every store and removal is recorded with the user and credential only.
 //! The API mount places these routes behind the kernel's gateway verifier,
 //! which attaches the caller's [`GatewayPrincipal`]; the credential view is
-//! the one conferred on `gateway-http`.
+//! the one conferred on `gateway-http`, and while it is not conferred the
+//! routes answer `404` ([`super::sets`]).
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -20,8 +21,7 @@ use std::sync::Arc;
 use axum::extract::Path;
 use axum::extract::rejection::JsonRejection;
 use axum::http::StatusCode;
-use axum::routing::{get, put};
-use axum::{Extension, Json, Router};
+use axum::{Extension, Json};
 use systemprompt_ai::repository::UserProviderCredentialMeta;
 use systemprompt_ai::{
     PersonalKeyEntry, PersonalKeyError, PersonalProviderCredentials, personal_credential,
@@ -35,13 +35,14 @@ use systemprompt_models::bridge::profile::{
 };
 use systemprompt_traits::BoxedSource;
 
-use super::state::GatewayHttpState;
+use systemprompt_gateway::GatewayHostHandles;
 
-/// The personal-credential routes' state: the gateway state and the
-/// caller-bound credential view conferred on `gateway-http`.
+/// The personal-credential routes' state: the gateway host handles (the
+/// services catalogue) and the caller-bound credential view conferred on
+/// `gateway-http`.
 #[derive(Clone)]
 pub struct ProviderCredentialsState {
-    pub gateway: GatewayHttpState,
+    pub host: GatewayHostHandles,
     pub credentials: Arc<PersonalProviderCredentials>,
 }
 
@@ -115,7 +116,7 @@ pub async fn list(
         .list(&caller)
         .await
         .map_err(|e| ProviderCredentialsError::internal("personal key listing failed", e))?;
-    let catalog = state.gateway.host.services.catalog();
+    let catalog = state.host.services.catalog();
     let rows = personal_credentials(catalog)
         .into_iter()
         .map(|credential| {
@@ -135,7 +136,7 @@ pub async fn set(
     body: Result<Json<SetProviderCredentialRequest>, JsonRejection>,
 ) -> Result<Json<ProviderCredentialStatus>, ApiHttpError> {
     let Json(body) = body.map_err(ProviderCredentialsError::InvalidBody)?;
-    let catalog = state.gateway.host.services.catalog();
+    let catalog = state.host.services.catalog();
     let resolved = personal_credential(catalog, &credential).map_err(key_error)?;
     let meta = state
         .credentials
@@ -158,8 +159,8 @@ pub async fn delete(
     Extension(caller): Extension<GatewayPrincipal>,
     Path(credential): Path<String>,
 ) -> Result<StatusCode, ApiHttpError> {
-    let resolved = personal_credential(state.gateway.host.services.catalog(), &credential)
-        .map_err(key_error)?;
+    let resolved =
+        personal_credential(state.host.services.catalog(), &credential).map_err(key_error)?;
     let removed = state
         .credentials
         .remove(&caller, &resolved.id)
@@ -211,27 +212,4 @@ fn status_row(
         verified_at: meta.and_then(|m| m.verified_at),
         last_used_at: meta.and_then(|m| m.last_used_at),
     }
-}
-
-pub(super) fn routes(state: &ProviderCredentialsState) -> Router {
-    let (list_state, set_state, delete_state) = (state.clone(), state.clone(), state.clone());
-    Router::new()
-        .route(
-            "/me/provider-credentials",
-            get(move |caller| {
-                let state = list_state.clone();
-                async move { list(state, caller).await }
-            }),
-        )
-        .route(
-            "/me/provider-credentials/{credential}",
-            put(move |caller, path, body| {
-                let state = set_state.clone();
-                async move { set(state, caller, path, body).await }
-            })
-            .delete(move |caller, path| {
-                let state = delete_state.clone();
-                async move { delete(state, caller, path).await }
-            }),
-        )
 }

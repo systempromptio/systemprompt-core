@@ -1,0 +1,19 @@
+[root]
+section = "Changed"
+area = "Routes"
+text = "The gateway's inference, model catalogue, bridge, principal-bound and release routes, and the public API-key session mint, are `gateway-http` route sets admitted like every other member's, rather than routers the server mounts by hand. Each route keeps its policy, context, rate scope, budget, bearer window and body limit; the inference, bridge and principal-bound routes draw one shared gateway traffic budget per client and the bridge and harness release routes a second one. Every gateway route, and the session mint, is mounted only while the `gateway` member provides the gateway operations, and stays behind the role gate, which now reads an API key's purpose from the lookup `gateway-http` provides and refuses one with 503 when no holder of the gateway root prefix provides it. The bridge routes on a host that seeds no bridge views, and `/v1/me/provider-credentials` while the `ai` member confers no personal credential view, are now mounted and answer 404 from their handler; the latter answers 401 first to a request with no credential."
+
+[[crate]]
+name = "systemprompt-extension"
+section = "Breaking"
+text = "`GatewaySurface`, `DynGatewaySurface`, `GatewayRouteState` and `GatewaySurfaceRoutes` are removed: `gateway-http` contributes route sets, and provides its `DynGatewayKeyPurposes` to the kernel state. `GatewaySurfaceError::ReleaseFeed` is removed."
+
+[[crate]]
+name = "systemprompt-api"
+section = "Breaking"
+text = "`routes::gateway::gateway_router` and `routes::gateway::builtin` (`confined`) are removed: a gateway route outside the built-in prefixes its owner holds is refused at admission. `services::server::routes::protected_gateway` places every admitted gateway route (the bridge credential exchange and the Drive feed included) behind its protection, the role gate and the access log, as the server mounts them under `/v1`."
+
+[[crate]]
+name = "systemprompt-gateway-entry"
+section = "Breaking"
+text = "`http::GatewayHttpSurface`, `http::sessions::public_router`, `http::bridge::{routes, release_routes, principal_bound}` and `http::bridge::release::{latest_handler, download_handler, Reply}` are removed; `http::sets` declares the member's route sets and their states, and `http::bridge::release::download_release` serves one product's download. `http::provider_credentials::ProviderCredentialsState` holds the gateway host handles in place of the gateway state."

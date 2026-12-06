@@ -1,23 +1,24 @@
 //! Server discovery + health surfaces — `handle_root_discovery`,
-//! `handle_core_discovery`, `handle_agents_discovery`, `handle_mcp_discovery`,
-//! and `handle_health`. These are the unauthenticated discovery routes mounted
-//! by `discovery_router`; we mount the handlers directly (the full
-//! `discovery_router` additionally wants a process-global Prometheus handle)
-//! and assert each returns a JSON body with the expected shape.
+//! `handle_core_discovery` and `handle_health`, the unauthenticated discovery
+//! routes mounted by `discovery_router`; we mount the handlers directly (the
+//! full `discovery_router` additionally wants a process-global Prometheus
+//! handle) and assert each returns a JSON body with the expected shape. The
+//! agents and MCP discovery documents are the `agent-http` and `mcp-http`
+//! members' route sets, served here through each member's route scope.
 
 use axum::Router;
 use axum::routing::get;
 use systemprompt_api::services::server::builder::{
-    handle_agents_discovery, handle_core_discovery, handle_health, handle_mcp_discovery,
-    handle_root_discovery,
+    handle_core_discovery, handle_health, handle_root_discovery,
 };
 use systemprompt_files::{
     DocumentsConfig, ExternalSharingConfig, RemoteOrigin, RenderedHtmlConfig, RenderedHtmlTier,
 };
+use systemprompt_identifiers::ExtensionId;
 use systemprompt_models::modules::ApiPaths;
 use systemprompt_test_fixtures::{
-    AppContextSeeds as _, fixture_admitted, fixture_app_context_on_bootstrap, fixture_config,
-    init_documents_bootstrap,
+    AppContextSeeds as _, fixture_admitted, fixture_admitted_without,
+    fixture_app_context_on_bootstrap, fixture_config, init_documents_bootstrap,
 };
 use tower::ServiceExt;
 
@@ -34,8 +35,6 @@ fn discovery_router_over(ctx: &systemprompt_runtime::AppContext) -> Router {
         .route(ApiPaths::HEALTH, get(handle_health))
         .route("/health", get(handle_health))
         .route(ApiPaths::CORE_BASE, get(handle_core_discovery))
-        .route(ApiPaths::AGENTS_BASE, get(handle_agents_discovery))
-        .route(ApiPaths::MCP_BASE, get(handle_mcp_discovery))
         .layer(axum::Extension(std::sync::Arc::new(
             systemprompt_api::services::server::SchedulerHealth::new(),
         )))
@@ -226,19 +225,97 @@ async fn core_discovery_runs() -> anyhow::Result<()> {
 }
 
 #[tokio::test]
-async fn agents_discovery_runs() -> anyhow::Result<()> {
-    let app = discovery_app().await?;
-    let resp = app.oneshot(empty_get(ApiPaths::AGENTS_BASE)).await?;
-    let status = resp.status();
-    assert!(status.is_success(), "{status}");
+async fn agents_discovery_lists_the_registry_and_the_proxy() -> anyhow::Result<()> {
+    let (_pool, ctx) = setup_ctx().await?;
+    let app = super::common::member_routes(
+        &ctx,
+        "agent-http",
+        systemprompt_agent_entry::http::proxy::discovery_routes(),
+    );
+    let agents = data_of(app, "/").await?;
+    for entry in ["registry", "proxy"] {
+        assert!(
+            agents["endpoints"].get(entry).is_some(),
+            "{entry}: {agents}"
+        );
+    }
     Ok(())
 }
 
 #[tokio::test]
-async fn mcp_discovery_runs() -> anyhow::Result<()> {
-    let app = discovery_app().await?;
-    let resp = app.oneshot(empty_get(ApiPaths::MCP_BASE)).await?;
-    let status = resp.status();
-    assert!(status.is_success(), "{status}");
+async fn mcp_discovery_lists_the_proxy_exactly_when_the_proxy_is_served() -> anyhow::Result<()> {
+    let (_pool, ctx) = setup_ctx().await?;
+    let served = ctx
+        .kernel()
+        .state()
+        .find::<systemprompt_extension::router::DynProxyBackendResolver>()
+        .is_some();
+    assert!(served, "the reference composition serves the MCP proxy");
+    let app = super::common::member_routes(
+        &ctx,
+        "mcp-http",
+        systemprompt_mcp_entry::http::proxy_routes::discovery_routes(),
+    );
+    let mcp = data_of(app, "/").await?;
+    assert!(mcp["endpoints"].get("registry").is_some(), "{mcp}");
+    assert_eq!(
+        mcp["endpoints"].get("proxy").is_some(),
+        served,
+        "the proxy link is listed exactly when the proxy is served: {mcp}"
+    );
+    Ok(())
+}
+
+async fn data_of(app: Router, path: &str) -> anyhow::Result<serde_json::Value> {
+    let resp = app.oneshot(empty_get(path)).await?;
+    let (status, body) = body_to_string(resp).await?;
+    assert!(status.is_success(), "{status} {body}");
+    let v: serde_json::Value = serde_json::from_str(&body)?;
+    Ok(v.get("data").cloned().unwrap_or(v))
+}
+
+#[tokio::test]
+async fn discovery_advertises_the_surfaces_of_admitted_members() -> anyhow::Result<()> {
+    let (_pool, ctx) = setup_ctx().await?;
+    let root = data_of(discovery_router_over(&ctx), ApiPaths::DISCOVERY).await?;
+    for block in ["oauth", "core", "stream", "agents"] {
+        assert!(root["endpoints"].get(block).is_some(), "{block}: {root}");
+    }
+    assert!(
+        root["endpoints"]["agents"]["endpoints"]
+            .get("registry")
+            .is_some()
+    );
+    assert!(root["wellknown"].get("oauth").is_some());
+    assert!(root["wellknown"].get("agent").is_some());
+    let core = data_of(discovery_router_over(&ctx), ApiPaths::CORE_BASE).await?;
+    for entry in ["contexts", "tasks", "artifacts", "oauth"] {
+        assert!(core["endpoints"].get(entry).is_some(), "{entry}: {core}");
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn discovery_leaves_out_the_surfaces_of_absent_members() -> anyhow::Result<()> {
+    let bootstrap = init_documents_bootstrap(DocumentsConfig::default());
+    let config = fixture_config(&bootstrap.database_url);
+    let admitted = fixture_admitted_without(&[
+        ExtensionId::new("identity-http"),
+        ExtensionId::new("agent-http"),
+        ExtensionId::new("mcp-http"),
+    ]);
+    let ctx = fixture_app_context_on_bootstrap(&bootstrap, config, admitted).await?;
+    let root = data_of(discovery_router_over(&ctx), ApiPaths::DISCOVERY).await?;
+    for block in ["oauth", "core", "stream"] {
+        assert!(root["endpoints"].get(block).is_none(), "{block}: {root}");
+    }
+    assert!(
+        root["endpoints"].get("agents").is_none(),
+        "without agent-http neither its registry nor its proxy is listed: {root}"
+    );
+    assert!(root["wellknown"].get("oauth").is_none(), "{root}");
+    assert!(root["wellknown"].get("agent").is_none(), "{root}");
+    let core = data_of(discovery_router_over(&ctx), ApiPaths::CORE_BASE).await?;
+    assert_eq!(core["endpoints"], serde_json::json!({}));
     Ok(())
 }

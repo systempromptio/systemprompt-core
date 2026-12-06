@@ -6,9 +6,7 @@
 //! - Default implementations
 
 #[cfg(unix)]
-mod admin_cli_disconnect;
 mod admin_services;
-mod admin_services_refresh;
 mod bridge_profile_models;
 #[cfg(test)]
 mod bridge_support;
@@ -29,7 +27,7 @@ mod gateway_bridge_release_error;
 mod gateway_bridge_release_feed;
 mod gateway_bridge_release_flight;
 mod gateway_bridge_release_sums;
-mod gateway_builtin_confinement;
+mod gateway_declared_routes;
 mod gateway_extract_credential;
 mod gateway_harness_release_feed;
 mod gateway_harness_release_product;
@@ -54,6 +52,8 @@ mod gateway_upstream_credential_refusal;
 mod gateway_upstream_status_mapping;
 mod proxy_mcp_metadata;
 mod role_table;
+#[cfg(test)]
+mod served_gateway;
 mod sync_types;
 mod wellknown_association;
 mod wellknown_bridge_discovery;

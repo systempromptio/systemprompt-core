@@ -2,9 +2,10 @@
 //! its handlers behind the protection the kernel places in production: the
 //! user gate, the rate limit, the set's protection layers and its step-ups.
 //! The gate admits the given caller as a `user` (or, served anonymously, no
-//! caller), and a request path is read relative to the set's base and served
-//! as the full path, its original URI included. [`ServedDocuments`] holds the
-//! context a document test's state was resolved from, and serves the
+//! caller; or, through [`served_as`], the caller with its own user type for a
+//! named member's set), and a request path is read relative to the set's base
+//! and served as the full path, its original URI included. [`ServedDocuments`]
+//! holds the context a document test's state was resolved from, and serves the
 //! `files-http` document and upload route sets through it.
 
 use std::net::SocketAddr;
@@ -58,7 +59,7 @@ impl ContextExtractor for Caller {
 fn layers(ctx: &AppContext, caller: Option<&RequestContext>) -> MountLayers {
     let mut config = fixture_config(&ensure_test_bootstrap().database_url);
     config.rate_limits = RateLimitsConfig::disabled();
-    let user = Caller(caller.map(|caller| caller.clone().with_user_type(UserType::User)));
+    let user = Caller(caller.cloned());
     MountLayers {
         reservations: reservations(),
         limits: RateLimitState::new(
@@ -108,19 +109,23 @@ fn at_base(
 }
 
 pub fn served_set(ctx: &AppContext, set: RouteSet, caller: RequestContext) -> Router {
-    served(ctx, set, Some(caller))
+    served(ctx, OWNER, set, Some(caller.with_user_type(UserType::User)))
 }
 
 pub fn served_anonymously(ctx: &AppContext, set: RouteSet) -> Router {
-    served(ctx, set, None)
+    served(ctx, OWNER, set, None)
 }
 
-fn served(ctx: &AppContext, set: RouteSet, caller: Option<RequestContext>) -> Router {
+pub fn served_as(ctx: &AppContext, owner: &str, set: RouteSet, caller: RequestContext) -> Router {
+    served(ctx, owner, set, Some(caller))
+}
+
+fn served(ctx: &AppContext, owner: &str, set: RouteSet, caller: Option<RequestContext>) -> Router {
     let base = set.base().path();
     let admitted = Admitted::__from_facade(AdmittedParts {
         reservations: reservations(),
         routes: vec![AdmittedRouteSet {
-            owner: ExtensionId::new(OWNER),
+            owner: ExtensionId::new(owner),
             standing: StandingTag::Core,
             set,
             handles: Vec::new(),

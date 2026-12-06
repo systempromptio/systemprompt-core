@@ -1,0 +1,14 @@
+[root]
+section = "Changed"
+area = "Routes"
+text = "The admin API-key routes (`/api/v1/admin/api-keys`: issue, list, revoke) are an `identity-http` route set mounted by the kernel, with the protection the admin router applied before: the admin policy, the user context and one per-caller `admin` budget of 10 per second. The budget is a shared rate scope the API-key set and the kernel's admin CLI and services routes all draw on, so a caller has one admin budget across `/api/v1/admin` as before. Disabling `identity-http` still removes them (404). Every caller's answer is unchanged."
+
+[[crate]]
+name = "systemprompt-identity-entry"
+section = "Breaking"
+text = "`http::admin_keys::router` is removed; `http::admin_keys::api_keys_routes` is the route set and `ApiKeysState` is resolved from the member's route state (`FromState`)."
+
+[[crate]]
+name = "systemprompt"
+section = "Changed"
+text = "The reference table gains the `identity-http` shape at `/api/v1/admin/api-keys` (content role group, admin policy, user context, the shared `admin` scope)."

@@ -7,9 +7,6 @@
 //! credential under the shared consumer evidence rate scope and a 1 MiB body
 //! limit, in the managed role group.
 //!
-//! The kernel's own shape (the agent proxy's body limit) is the extension
-//! crate's.
-//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 

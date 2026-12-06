@@ -67,6 +67,9 @@ mod server_load_shed;
 mod routes_mcp_registry_mounted;
 
 #[cfg(test)]
+mod routes_remaining_mounted;
+
+#[cfg(test)]
 mod routes_wellknown;
 
 #[cfg(test)]
@@ -287,6 +290,9 @@ mod common;
 
 #[cfg(test)]
 mod served_set;
+
+#[cfg(test)]
+mod served_gateway;
 
 #[cfg(test)]
 mod oauth_register_owner_fk_present;
@@ -559,6 +565,9 @@ mod routes_admin_keys_seeded;
 
 #[cfg(test)]
 mod routes_admin_keys_bound_purpose;
+
+#[cfg(test)]
+mod routes_admin_keys_mounted;
 
 #[cfg(test)]
 mod routes_mcp_discovery_populated;

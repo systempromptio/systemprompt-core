@@ -4,17 +4,21 @@
 //! every handler extracts; [`RouteSet::gateway`] names a closed gateway path
 //! in place of the base, for a [`GatewayRouteDecl`]; [`RouteSetBuilder::route`]
 //! adds one method and path with its [`RouteSpec`];
-//! [`RouteSetBuilder::service`] nests one opaque service under a prefix,
-//! recorded as a single [`RouteMethod::Any`] def, and
+//! [`RouteSetBuilder::route_any`] adds every method at one parameterised path,
+//! recorded as a [`RouteMethod::Any`] def whose path names a parameter (a core
+//! word: admission refuses it for an install and outside a subtree the member
+//! holds whole); [`RouteSetBuilder::service`] nests one opaque service under
+//! a literal prefix, recorded as a single [`RouteMethod::Any`] def, and
 //! [`RouteSetBuilder::service_with`] does the same with a service built
 //! from the set's state `S` when the set is materialised, so a member's
 //! plane that needs its own provided values is mounted without a late cell. The
 //! set stores the handlers type-erased; the API mount resolves `S` through its
 //! hand-written [`FromState`] impl only after admission, and builds one router
-//! per declared route so it can apply each route's own spec. A malformed path,
-//! an unsupported method, an invalid extension base or a route naming a body
-//! limit the set never registers is recorded on the set and refused when the
-//! composition reads the member's contributions.
+//! per declared route so it can apply each route's own spec. A gateway set
+//! declares neither an every-method route nor a trailing-slash path. A
+//! malformed path, an unsupported method, an invalid extension base or a route
+//! naming a body limit the set never registers is recorded on the set and
+//! refused when the composition reads the member's contributions.
 //!
 //! A set also selects, from the kernel's closed vocabulary
 //! (`router::decl`), the protection layers, the token gate, the response
@@ -29,18 +33,15 @@
 //! See <https://systemprompt.io> for licensing details.
 
 mod extras;
+mod services;
 mod wraps;
 
-use std::convert::Infallible;
 use std::sync::Arc;
 
 use axum::Router;
-use axum::extract::Request;
 use axum::handler::Handler;
-use axum::response::IntoResponse;
 use axum::routing::MethodFilter;
 use systemprompt_provider_contracts::MissingDependency;
-use tower::Service;
 
 use self::extras::{GateWrap, MaterializeWraps, Selected, StateLimit};
 pub use self::wraps::{
@@ -185,6 +186,10 @@ impl<S: FromState + Clone + Send + Sync + 'static> RouteSetBuilder<S> {
             return self;
         };
         let path = match RoutePath::parse(p) {
+            Ok(path) if path.has_trailing_slash() && self.at_gateway() => {
+                self.error = Some(ContributionError::InvalidPath(p));
+                return self;
+            },
             Ok(path) => path,
             Err(error) => {
                 self.error = Some(error);
@@ -199,61 +204,6 @@ impl<S: FromState + Clone + Send + Sync + 'static> RouteSetBuilder<S> {
             openapi,
         };
         self.routes.push((def, Mounted::Built(router)));
-        self
-    }
-
-    pub fn service<T>(self, prefix: &'static str, service: T, spec: RouteSpec) -> Self
-    where
-        T: Service<Request, Error = Infallible> + Clone + Send + Sync + 'static,
-        T::Response: IntoResponse,
-        T::Future: Send + 'static,
-    {
-        self.push_service(prefix, spec, |prefix| {
-            Mounted::Built(Router::new().nest_service(prefix, service))
-        })
-    }
-
-    pub fn service_with<T, F>(self, prefix: &'static str, build: F, spec: RouteSpec) -> Self
-    where
-        F: Fn(&S) -> T + Send + Sync + 'static,
-        T: Service<Request, Error = Infallible> + Clone + Send + Sync + 'static,
-        T::Response: IntoResponse,
-        T::Future: Send + 'static,
-    {
-        self.push_service(prefix, spec, move |prefix| {
-            Mounted::Late(Arc::new(move |state: &S| {
-                Router::new().nest_service(prefix, build(state))
-            }))
-        })
-    }
-
-    fn push_service(
-        mut self,
-        prefix: &'static str,
-        spec: RouteSpec,
-        mount: impl FnOnce(&'static str) -> Mounted<S>,
-    ) -> Self {
-        if self.error.is_some() {
-            return self;
-        }
-        let path = match RoutePath::parse(prefix) {
-            Ok(path) if path.is_service_prefix() => path,
-            Ok(_) => {
-                self.error = Some(ContributionError::InvalidPath(prefix));
-                return self;
-            },
-            Err(error) => {
-                self.error = Some(error);
-                return self;
-            },
-        };
-        let def = RouteDef {
-            method: RouteMethod::Any,
-            path,
-            spec,
-            openapi: None,
-        };
-        self.routes.push((def, mount(prefix)));
         self
     }
 

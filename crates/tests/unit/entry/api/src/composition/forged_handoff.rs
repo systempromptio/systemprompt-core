@@ -247,13 +247,13 @@ fn every_listed_shape_refuses_drift_in_any_field_or_group() {
 }
 
 #[test]
-fn only_the_kernel_agent_proxy_lists_the_agent_body_limit() {
+fn only_the_agent_http_proxy_lists_the_agent_body_limit() {
     let agent: Vec<_> = systemprompt_test_fixtures::reservations()
         .shapes()
         .filter(|e| e.shape.limits.body == BodyLimit::Agent || e.allowance == Allowance::BodyLimit)
         .collect();
     assert_eq!(agent.len(), 1);
-    assert_eq!(agent[0].owner, "kernel");
+    assert_eq!(agent[0].owner, "agent-http");
     assert_eq!(agent[0].base, BaseRef::Path(BasePath::Api(ApiBase::Agents)));
     assert_eq!(agent[0].allowance, Allowance::BodyLimit);
 }

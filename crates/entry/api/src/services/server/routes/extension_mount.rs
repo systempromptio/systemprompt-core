@@ -13,16 +13,18 @@
 //! rule can run the services refresh in-process. The routes that moved here
 //! from the server's own mount (the webhook, the event streams, the
 //! tool-execution lookup, the services-tree sync, the OAuth, SSO, session,
-//! issue, public-link, document-folder, document, upload and managed consumer
-//! routes, and the web-root sets of the well-known agent cards and the
-//! passkey-link page) never carried either extension and are placed without
-//! them; the content routes at the web root keep both.
+//! issue, public-link, document-folder, document, upload, live-page,
+//! internal-link, public gateway session, managed consumer and admin API-key
+//! routes, the admin CLI and services routes, the agent and MCP proxies with
+//! their discovery documents, and the web-root sets of the well-known
+//! documents and the passkey-link page) never carried either extension and are
+//! placed without them; the content routes at the web root keep both.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 use super::RouteMountError;
-use super::protocol::MountCtx;
+use super::mount_ctx::MountCtx;
 use axum::{Extension, Router};
 use systemprompt_extension::RouteGroup;
 use systemprompt_extension::admitted::AdmittedRouteSet;
@@ -30,7 +32,7 @@ use systemprompt_extension::router::{ApiBase, BasePath, BaseRef, WebBase, full_p
 use systemprompt_governance::policy::GovernanceEngine;
 use systemprompt_traits::{ConfigWatch, StartupEvent, StartupEventSender};
 
-use crate::routes::admin::services::{RefreshLock, ServicesRefresh};
+use crate::routes::services::ServicesRefresh;
 use crate::services::middleware::mount_admitted;
 
 const UNDECORATED_BASES: &[BaseRef] = &[
@@ -46,8 +48,16 @@ const UNDECORATED_BASES: &[BaseRef] = &[
     BaseRef::Path(BasePath::Api(ApiBase::DocumentFolders)),
     BaseRef::Path(BasePath::Api(ApiBase::Documents)),
     BaseRef::Path(BasePath::Api(ApiBase::Uploads)),
+    BaseRef::Path(BasePath::Api(ApiBase::LivePages)),
+    BaseRef::Path(BasePath::Api(ApiBase::InternalLinks)),
     BaseRef::Path(BasePath::Api(ApiBase::Consumer)),
     BaseRef::Path(BasePath::Api(ApiBase::ConsumerDevices)),
+    BaseRef::Path(BasePath::Api(ApiBase::GatewayPublic)),
+    BaseRef::Path(BasePath::Api(ApiBase::AdminApiKeys)),
+    BaseRef::Path(BasePath::Api(ApiBase::AdminCli)),
+    BaseRef::Path(BasePath::Api(ApiBase::AdminServices)),
+    BaseRef::Path(BasePath::Api(ApiBase::Agents)),
+    BaseRef::Path(BasePath::Api(ApiBase::Mcp)),
 ];
 
 const UNDECORATED_AT: &[(BaseRef, RouteGroup)] = &[
@@ -69,7 +79,6 @@ pub fn carries_composition_extensions(base: BaseRef, group: RouteGroup) -> bool 
 pub(super) fn mount_extension_routes(
     router: Router,
     mount: &MountCtx<'_>,
-    refresh_lock: &RefreshLock,
     events: Option<&StartupEventSender>,
 ) -> Result<Router, RouteMountError> {
     let ctx = mount.ctx;
@@ -78,13 +87,14 @@ pub(super) fn mount_extension_routes(
         .state()
         .get::<ConfigWatch<GovernanceEngine>>()?
         .clone();
+    let services_refresh = ServicesRefresh::new(ctx)?;
     let decorate = |set: &AdmittedRouteSet, routes: Router| {
         if !carries_composition_extensions(set.set.base(), set.set.group()) {
             return routes;
         }
         routes
             .layer(Extension(governance.clone()))
-            .layer(Extension(ServicesRefresh::new(ctx, refresh_lock.clone())))
+            .layer(Extension(services_refresh.clone()))
     };
     let admitted = mount.composed.admitted;
     let router = mount_admitted(

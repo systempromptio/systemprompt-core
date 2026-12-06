@@ -33,6 +33,11 @@ pub(super) fn route_path_is_valid(path: &str, allow_params: bool) -> bool {
         })
 }
 
+pub(super) fn trailing_slash_literal(path: &str) -> bool {
+    path.strip_suffix('/')
+        .is_some_and(|head| head.len() > 1 && route_path_is_valid(head, false))
+}
+
 pub(super) fn validate_extension_base(path: &'static str) -> Result<(), ContributionError> {
     if !path.starts_with("/api/")
         || !route_path_is_valid(path, false)

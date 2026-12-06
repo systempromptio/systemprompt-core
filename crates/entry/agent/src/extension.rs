@@ -1,7 +1,10 @@
 //! [`AgentHttpExtension`] (`agent-http`): the agent conversation route sets
 //! and the agent, context and artifact commands.
 //!
-//! With `http` it contributes seven route sets (see [`crate::http`]):
+//! With `http` it contributes nine route sets (see [`crate::http`]): the A2A
+//! proxy at `/api/v1/agents` (authenticated, the A2A context, the agent body
+//! limit, the shared `agents` proxy scope) and its public `GET /api/v1/agents`
+//! discovery document,
 //! `/api/v1/core/{contexts,tasks,artifacts}` behind the user gate with a user
 //! request context under the `contexts`, `tasks` and `artifacts` rate-limit
 //! scopes, `GET /api/v1/agents/registry` behind the public gate with a public
@@ -33,14 +36,15 @@
 //! signals an agent: `admin agents status` reads the open status view and
 //! `admin agents delete` refuses a running agent.
 //!
-//! The `/api/v1/agents/{service}` proxy, the agent dispatch it sends
-//! through, agent supervision and the `admin agent-host run` child host are
-//! the kernel's; the A2A server that child host runs is this crate's
-//! [`crate::a2a_server`].
+//! The proxy routes are this member's and hand each request to the kernel's
+//! engine through the conferred `AgentProxyEngine`; the forwarding, the agent
+//! dispatch it sends through, agent supervision and the `admin agent-host
+//! run` child host are the kernel's; the A2A server that child host runs is
+//! this crate's [`crate::a2a_server`].
 //!
 //! | profile disables | routes | commands |
 //! |---|---|---|
-//! | `agent-http` | 404 (webhook, streams, agent cards, registry) | refused at dispatch |
+//! | `agent-http` | 404 (proxy, discovery, webhook, streams, agent cards, registry) | refused at dispatch |
 //! | `agent` | boot refused (unmet `Arc<AgentCardSite>`) | boot refused |
 //!
 //! [`ContextEventPublisher`]: crate::http::ContextEventPublisher
@@ -102,6 +106,7 @@ mod routes {
 
     use crate::a2a_server::serve::HostedAgentServer;
     use crate::http::agent_cards::agent_card_routes;
+    use crate::http::proxy::{discovery_routes, proxy_routes};
     use crate::http::stream::{StreamFeeds, stream_routes};
     use crate::http::webhook::webhook_routes;
     use crate::http::{
@@ -138,7 +143,9 @@ mod routes {
         .routes(registry_routes())
         .routes(webhook_routes())
         .routes(stream_routes())
-        .routes(agent_card_routes());
+        .routes(agent_card_routes())
+        .routes(proxy_routes())
+        .routes(discovery_routes());
     }
 
     fn messaging_dispatcher(

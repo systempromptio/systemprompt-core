@@ -1,8 +1,13 @@
 //! [`GatewayHttpExtension`] (`gateway-http`): the gateway's handler surface.
 //!
-//! With the `http` feature the member provides its
-//! [`GatewaySurface`](systemprompt_extension::router::GatewaySurface) (open: a
-//! builder that holds nothing) and, sealed, the
+//! With the `http` feature the member contributes its route sets (the
+//! gateway declarations at its own built-in prefixes, the public session
+//! mint, [`crate::http::sets`], and the bridge discovery document at the web
+//! root, [`crate::http::wellknown_bridge`]), provides the caller purpose its
+//! API keys
+//! bind ([`DynGatewayKeyPurposes`](systemprompt_extension::router::DynGatewayKeyPurposes),
+//! read by the kernel's gateway role gate only from this member, the holder
+//! of the gateway root prefix) and, sealed, the
 //! [`GatewayHostHandles`](systemprompt_gateway::GatewayHostHandles) it builds
 //! from the host seeds once the API context has sealed them (a seed that is
 //! missing then refuses the context, naming the type; a child host seals no
@@ -24,9 +29,9 @@
 //!
 //! | profile disables | inference, token count, `/otel` | `/me/provider-credentials` | bridge Drive (`/bridge/drive/*`) |
 //! |---|---|---|---|
-//! | `gateway-http` | 404 (confined) | 404 (confined) | mounted (the API's own routes) |
-//! | `ai` | mounted | 404: `ai` confers the credential view | mounted |
-//! | `documents` | mounted | mounted | 404: no Drive token view or document store |
+//! | `gateway-http` | 404 (not mounted) | 404 (not mounted) | mounted (`files-http`'s admitted gateway declaration) |
+//! | `ai` | mounted | 404 from the handler: `ai` confers the credential view | mounted |
+//! | `documents` | mounted | mounted | the gateway build is refused: the Drive declaration's state does not resolve (the reference composition requires `documents`) |
 //! | `gateway` | 404: no engines are built and nothing is mounted | 404 | 404 |
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
@@ -69,27 +74,36 @@ mod surface {
     use systemprompt_database::DbPool;
     use systemprompt_extension::prelude::*;
     use systemprompt_extension::profile_usage::DynProfileUsageSource;
-    use systemprompt_extension::router::DynGatewaySurface;
+    use systemprompt_extension::router::{DynGatewayKeyPurposes, GatewayRouteDecl};
     use systemprompt_gateway::GatewayHostHandles;
     use systemprompt_manifest::Config;
     use systemprompt_users::{ApiKeyLifetime, ApiKeyService, UserRepository};
 
     use crate::http::bridge::BridgeRepositories;
     use crate::http::bridge::admitted_models::AdmittedModelsIssuer;
+    use crate::http::consumer_catalog;
+    use crate::http::sets::{
+        bridge_routes, catalogue_routes, contribute_otel, principal_bound_routes,
+        public_session_routes, release_routes, traffic_routes,
+    };
     use crate::http::state::{GatewayApiKeys, GatewayHttpRepositories};
-    use crate::http::{GatewayHttpSurface, consumer_catalog};
+    use crate::http::wellknown_bridge::bridge_discovery_routes;
     use systemprompt_oauth::repository::{BridgeHostPrefsRepository, BridgeSessionRepository};
 
     pub(super) fn contribute(c: &mut Contributions<'_>) {
-        c.provide(
-            |_r: &Resolved<'_>| -> Result<DynGatewaySurface, ProvideError> {
-                Ok(Arc::new(GatewayHttpSurface))
-            },
-        )
-        .provide_sealed_after_governance(repositories)
-        .provide_sealed_after_host_seeds(host_handles)
-        .provide_conferred_after_host_seeds(CONSUMER_CATALOG_ROW, consumer_catalog)
-        .provide_sealed(AdmittedModelsIssuer::provide);
+        c.provide_after_governance(key_purposes)
+            .provide_sealed_after_governance(repositories)
+            .provide_sealed_after_host_seeds(host_handles)
+            .provide_conferred_after_host_seeds(CONSUMER_CATALOG_ROW, consumer_catalog)
+            .provide_sealed(AdmittedModelsIssuer::provide)
+            .routes(public_session_routes())
+            .routes(bridge_discovery_routes())
+            .gateway_route(GatewayRouteDecl::new(traffic_routes()).verified_by_handler())
+            .gateway_route(GatewayRouteDecl::new(catalogue_routes()).verified_by_handler())
+            .gateway_route(GatewayRouteDecl::new(bridge_routes()).verified_by_handler())
+            .gateway_route(GatewayRouteDecl::new(release_routes()).verified_by_handler())
+            .gateway_route(GatewayRouteDecl::new(principal_bound_routes()));
+        contribute_otel(c);
     }
 
     const CONSUMER_CATALOG_ROW: ConferralName = ConferralName::new("consumer-catalog");
@@ -98,15 +112,27 @@ mod surface {
         Ok(Arc::new(GatewayHostHandles::resolve(r)?))
     }
 
+    fn api_keys(
+        r: &Resolved<'_>,
+        users: &Arc<UserRepository>,
+    ) -> Result<GatewayApiKeys, ProvideError> {
+        let config = r.get::<Arc<Config>>()?;
+        Ok(GatewayApiKeys::new(ApiKeyService::new(
+            Arc::clone(users),
+            ApiKeyLifetime::from_max_days(config.api_key_max_lifetime_days),
+        )))
+    }
+
+    fn key_purposes(r: &Resolved<'_>) -> Result<DynGatewayKeyPurposes, ProvideError> {
+        let users = Arc::new(UserRepository::new(&r.get::<DbPool>()?));
+        Ok(Arc::new(api_keys(r, &users)?))
+    }
+
     fn repositories(r: &Resolved<'_>) -> Result<Arc<GatewayHttpRepositories>, ProvideError> {
         let db = r.get::<DbPool>()?;
-        let config = r.get::<Arc<Config>>()?;
         let users = Arc::new(UserRepository::new(&db));
         Ok(Arc::new(GatewayHttpRepositories {
-            api_keys: GatewayApiKeys::new(ApiKeyService::new(
-                Arc::clone(&users),
-                ApiKeyLifetime::from_max_days(config.api_key_max_lifetime_days),
-            )),
+            api_keys: api_keys(r, &users)?,
             bridge: BridgeRepositories {
                 users,
                 host_prefs: BridgeHostPrefsRepository::new(&db),

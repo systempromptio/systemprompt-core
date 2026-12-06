@@ -8,12 +8,12 @@
 //! The mock upstream records every hit, so "nothing was dispatched" is an
 //! assertion rather than an inference.
 
+use crate::served_gateway::served_gateway;
 use anyhow::Result;
 use axum::Router;
 use axum::body::Body;
 use axum::http::{Request, header};
 use serde_json::json;
-use systemprompt_api::routes::gateway::gateway_router;
 use systemprompt_database::DbPool;
 use systemprompt_identifiers::headers::SESSION_ID;
 use systemprompt_test_fixtures::{
@@ -101,10 +101,7 @@ async fn app() -> Result<(Router, DbPool)> {
     let h = harness().await;
     let pool = test_db_pool().await;
     let ctx = test_app_context_on(&h.boot).await;
-    Ok((
-        gateway_router(&ctx, ctx.admitted(), ctx.kernel()).expect("gateway router builds"),
-        pool,
-    ))
+    Ok((served_gateway(&ctx).expect("gateway router builds"), pool))
 }
 
 async fn credential(pool: &DbPool) -> Result<AuthedFixture> {

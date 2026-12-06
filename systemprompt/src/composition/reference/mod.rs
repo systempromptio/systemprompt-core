@@ -33,14 +33,18 @@ mod cli;
 mod conferrals;
 mod core_id;
 mod core_only;
+mod documents_shapes;
 mod files_shapes;
 mod gateway_claims;
+mod gateway_shapes;
 mod identity_shapes;
 mod joined;
+mod mcp_shapes;
 mod messaging_shapes;
 mod parts;
 mod paths;
 mod relay_shapes;
+mod scheduler_shapes;
 mod shapes;
 
 pub const CORE_MEMBER_IDS: &[&str] = &[
@@ -66,7 +70,7 @@ pub const CORE_MEMBER_IDS: &[&str] = &[
     "gateway",
     "agent_runs",
     "generator",
-    "scheduler",
+    CoreId::Scheduler.id(),
     "remote_runtime",
     "live_page_tools",
     CoreId::ContentHttp.id(),
@@ -163,7 +167,11 @@ fn domain_members() -> Vec<Member> {
         #[cfg(feature = "analytics")]
         Member::core::<systemprompt_analytics::AnalyticsExtension>(CoreTerms::REQUIRED),
         #[cfg(all(feature = "api", feature = "files"))]
-        Member::core::<systemprompt_documents::extension::DocumentsExtension>(CoreTerms::REQUIRED),
+        Member::core::<systemprompt_documents::extension::DocumentsExtension>(CoreTerms {
+            required: true,
+            core: Some(CoreId::Documents),
+            substitutable: &[],
+        }),
         #[cfg(all(feature = "api", feature = "files"))]
         Member::core::<systemprompt_files::FilesExtension>(CoreTerms::REQUIRED),
         #[cfg(feature = "content")]
@@ -190,7 +198,9 @@ fn domain_members() -> Vec<Member> {
 fn entry_members() -> Vec<Member> {
     vec![
         #[cfg(feature = "api")]
-        Member::core::<systemprompt_scheduler::SchedulerExtension>(CoreTerms::OPTIONAL),
+        Member::core::<systemprompt_scheduler::SchedulerExtension>(CoreTerms::required_core(
+            CoreId::Scheduler,
+        )),
         #[cfg(feature = "content")]
         Member::core::<systemprompt_content_entry::extension::ContentHttpExtension>(
             CoreTerms::conferred(CoreId::ContentHttp),

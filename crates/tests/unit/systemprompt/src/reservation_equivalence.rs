@@ -21,9 +21,11 @@
 //! equal it in every cell but the source, and the owner where
 //! `probe::OWNER_MOVES` gives the hand row's path to the member that serves it.
 //! The admitted extra cell is what the set selects: its token gate, its
-//! protection layers, its mount conditions and the route's own step-up; its
-//! body cell names a named body limit and its rate cells read `-` for an
-//! unthrottled route.
+//! protection layers, `rate-at-router` when it selects a subject rate (its
+//! handlers charge the limiter themselves), its mount conditions and the
+//! route's own step-up; its body cell names a named body limit and its rate
+//! cells read `-` for an unthrottled route, or, when the set selects a
+//! subject rate, the subject rate's label beside a `-` budget.
 //!
 //! A fixture row changes only for a stated reason. A privileged-shape row may
 //! be added by the lane that converts its routes to a member route set: the
@@ -47,11 +49,11 @@ use systemprompt::{CompositionError, reference};
 use systemprompt_extension::admitted::{AbsentDependency, MemberWithheld};
 use systemprompt_extension::reserved::{BUILTIN_GATEWAY_PREFIXES, INSTALL_CONFERRALS};
 use systemprompt_extension::router::{
-    BodyLimit, RouteDef, RouteLimits, RouteSet, TokenGateDecl, full_path,
+    BaseRef, BodyLimit, GatewayPath, RouteDef, RouteLimits, RouteSet, SubjectRate, TokenGateDecl,
+    full_path,
 };
 use systemprompt_extension::{Admitted, AuthzPolicy, ContextKind, RateBudget};
 use systemprompt_models::auth::UserType;
-use systemprompt_models::modules::ApiPaths;
 
 use crate::probe::{moved_owner, profile};
 
@@ -91,9 +93,12 @@ fn short_type(name: &str) -> String {
     out
 }
 
-fn limit_cells(limits: RouteLimits) -> String {
+fn limit_cells(limits: RouteLimits, subject: Option<SubjectRate>) -> String {
     let (scope, budget) = if limits.rate.budget == RateBudget::Unthrottled {
-        ("-".to_owned(), "-".to_owned())
+        (
+            subject.map_or("-", SubjectRate::label).to_owned(),
+            "-".to_owned(),
+        )
     } else {
         (
             limits
@@ -116,7 +121,12 @@ fn limit_cells(limits: RouteLimits) -> String {
     format!("{scope}\t{budget}\t{bearer}\t{body}")
 }
 
-fn spec_cells(policy: AuthzPolicy, context: ContextKind, limits: RouteLimits) -> String {
+fn spec_cells(
+    policy: AuthzPolicy,
+    context: ContextKind,
+    limits: RouteLimits,
+    subject: Option<SubjectRate>,
+) -> String {
     let mut allowed: Vec<String> = policy.allowed().iter().map(|t| format!("{t:?}")).collect();
     allowed.sort();
     let verifier = policy
@@ -130,7 +140,7 @@ fn spec_cells(policy: AuthzPolicy, context: ContextKind, limits: RouteLimits) ->
     format!(
         "{}\t{verifier}\t{public}\t{context:?}\t{}",
         dash(allowed.join(",")),
-        limit_cells(limits),
+        limit_cells(limits, subject),
     )
 }
 
@@ -138,6 +148,9 @@ fn extra_cell(set: &RouteSet, def: &RouteDef) -> String {
     let mut parts: Vec<String> = Vec::new();
     parts.extend(set.token_gate().map(TokenGateDecl::label));
     parts.extend(set.layers().iter().map(|layer| format!("layer:{layer:?}")));
+    if set.subject_rate().is_some() {
+        parts.push("rate-at-router".to_owned());
+    }
     let conditions: Vec<&str> = set.conditions().iter().map(|c| c.label()).collect();
     if !conditions.is_empty() {
         parts.push(conditions.join("&"));
@@ -151,7 +164,7 @@ fn route_cells(set: &RouteSet, def: &RouteDef) -> String {
     let Some(gate) = set.token_gate() else {
         return format!(
             "{}\t{}",
-            spec_cells(spec.policy, spec.context, spec.limits),
+            spec_cells(spec.policy, spec.context, spec.limits, set.subject_rate()),
             extra_cell(set, def)
         );
     };
@@ -170,7 +183,7 @@ fn route_cells(set: &RouteSet, def: &RouteDef) -> String {
         dash(allowed.join(",")),
         spec.context,
         gate.context,
-        limit_cells(spec.limits),
+        limit_cells(spec.limits, set.subject_rate()),
         extra_cell(set, def),
     )
 }
@@ -202,7 +215,12 @@ fn static_reservations(admitted: &Admitted) -> BTreeSet<String> {
             entry.base,
             entry.group,
             entry.allowance,
-            spec_cells(entry.shape.policy, entry.shape.context, entry.shape.limits),
+            spec_cells(
+                entry.shape.policy,
+                entry.shape.context,
+                entry.shape.limits,
+                None
+            ),
         ));
     }
     for cli in table.cli() {
@@ -302,10 +320,12 @@ fn admitted_routes(admitted: &Admitted) -> BTreeSet<String> {
         let group = gateway.decl.router.group();
         gateway.decl.router.defs().iter().map(move |def| {
             format!(
-                "{}\t{}{}\t{}\t{group:?}\t{}\t{ADMITTED}",
+                "{}\t{}\t{}\t{group:?}\t{}\t{ADMITTED}",
                 def.method,
-                ApiPaths::GATEWAY_BASE,
-                def.path.as_str(),
+                full_path(
+                    BaseRef::Gateway(GatewayPath::OwnPrefixes),
+                    def.path.as_str()
+                ),
                 gateway.owner.as_str(),
                 route_cells(&gateway.decl.router, def),
             )

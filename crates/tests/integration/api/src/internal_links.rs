@@ -1,10 +1,13 @@
 //! `POST /api/v1/internal/links` over HTTP, driven by the MCP server's own
-//! link client: the owner's hop token gets the links; another user's, a token
-//! for another server, a token from a foreign key and a missing token are
-//! refused, and a server hosting no documents or issues toolset is refused
-//! every link. On the real router the route answers under a rate limit keyed
-//! by the verified hop subject, so two users calling from one address keep
-//! separate budgets, and the route is absent when the document store is
+//! link client against the server the reference composition boots: the
+//! owner's hop token gets the links; another user's, a token for another
+//! server, a token from a foreign key and a missing token are refused, and a
+//! server hosting no documents or issues toolset is refused every link. On the
+//! real router the route answers under a rate limit keyed by the verified hop
+//! subject, so two users calling from one address keep separate budgets; a
+//! `SubjectChargeHandle` an outer wrap inserts never replaces the one the
+//! mount layers innermost; the route's handler refuses `500` when it is
+//! reached without a handle; and the route is absent when the document store is
 //! disabled.
 
 use std::net::SocketAddr;
@@ -18,13 +21,17 @@ use axum::extract::ConnectInfo;
 use axum::http::{Request, StatusCode, header};
 use systemprompt_api::services::server::{ReadinessState, setup_api_server};
 use systemprompt_database::DbPool;
-use systemprompt_documents::http::internal_links::links_router;
+use systemprompt_documents::http::internal_links::internal_links_routes;
 use systemprompt_documents::links::{
-    ApiLinkIssuer, IssuedLink, LinkIssueError, LinkIssuer, LinkMinter, LinkRefusal, LinkTarget,
+    ApiLinkIssuer, IssuedLink, LinkIssueError, LinkIssuer, LinkRefusal, LinkTarget,
 };
+use systemprompt_extension::StandingTag;
+use systemprompt_extension::router::SubjectChargeHandle;
 use systemprompt_files::DocumentsConfig;
 use systemprompt_files::uploads::models::NewUpload;
-use systemprompt_identifiers::{JwtToken, McpServerId, SessionId, TraceId, UserId, headers};
+use systemprompt_identifiers::{
+    ExtensionId, JwtToken, McpServerId, SessionId, TraceId, UserId, headers,
+};
 use systemprompt_manifest::profile::RateLimitsConfig;
 use systemprompt_models::auth::{AuthenticatedUser, McpHopIdentity, Permission, UserType};
 use systemprompt_models::documents::content_hash;
@@ -37,8 +44,6 @@ use systemprompt_test_fixtures::{
     fixture_context_builder, init_documents_bootstrap, seed_bridge_credential, services_hosting,
 };
 use tower::ServiceExt;
-
-use super::common::setup_ctx;
 
 const SERVER: &str = "links-srv";
 
@@ -77,21 +82,16 @@ async fn person(pool: &systemprompt_database::DbPool, prefix: &str) -> Result<Au
     ))
 }
 
-async fn serve(ctx: &Arc<AppContext>) -> Result<String> {
-    let minter = LinkMinter {
-        tokens: systemprompt_test_fixtures::document_link_tokens(ctx),
-        documents: systemprompt_test_fixtures::documents_handles(ctx)
-            .service
-            .clone()
-            .expect("the document store is enabled"),
-        uploads: Arc::clone(&systemprompt_test_fixtures::documents_handles(ctx).uploads),
-        services: services_hosting(SERVER, &["documents"]),
-        api_external_url: "https://links.example.test".to_owned(),
-    };
-    let app = Router::new().nest(ApiPaths::INTERNAL_LINKS, links_router(minter, None));
+async fn serve(app: Router) -> Result<String> {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
     let addr = listener.local_addr()?;
-    tokio::spawn(async move { axum::serve(listener, app).await });
+    tokio::spawn(async move {
+        axum::serve(
+            listener,
+            app.into_make_service_with_connect_info::<SocketAddr>(),
+        )
+        .await
+    });
     Ok(format!("http://{addr}"))
 }
 
@@ -137,8 +137,8 @@ fn refused_with(outcome: Result<IssuedLink, LinkIssueError>, status: u16) {
 
 #[tokio::test]
 async fn the_internal_links_route_signs_only_for_the_owner_of_a_verified_hop() -> Result<()> {
-    let (pool, ctx) = setup_ctx().await?;
-    let base = serve(&ctx).await?;
+    let (pool, ctx, app) = mounted_with(true, RateLimitsConfig::disabled()).await?;
+    let base = serve(app).await?;
     let issuer = ApiLinkIssuer::new(&base, McpServerId::new(SERVER))?;
     let owner = person(&pool, "links-owner").await?;
     let other = person(&pool, "links-other").await?;
@@ -150,7 +150,12 @@ async fn the_internal_links_route_signs_only_for_the_owner_of_a_verified_hop() -
     else {
         panic!("an upload link")
     };
-    assert!(links.parts_url.starts_with("https://links.example.test/"));
+    let external = ctx.config().api_external_url.trim_end_matches('/');
+    assert!(
+        links.parts_url.starts_with(&format!("{external}/")),
+        "the links point at the public API: {}",
+        links.parts_url
+    );
 
     refused_with(
         issuer
@@ -204,6 +209,16 @@ async fn the_internal_links_route_signs_only_for_the_owner_of_a_verified_hop() -
 static DOCUMENTS_DISABLED: std::sync::OnceLock<TestBootstrap> = std::sync::OnceLock::new();
 
 async fn mounted(documents_enabled: bool) -> Result<(DbPool, Arc<AppContext>, Router)> {
+    let mut limits = RateLimitsConfig::testing();
+    limits.content_per_second = 1;
+    limits.burst_multiplier = 1;
+    mounted_with(documents_enabled, limits).await
+}
+
+async fn mounted_with(
+    documents_enabled: bool,
+    limits: RateLimitsConfig,
+) -> Result<(DbPool, Arc<AppContext>, Router)> {
     let bootstrap = if documents_enabled {
         ensure_test_bootstrap()
     } else {
@@ -215,9 +230,7 @@ async fn mounted(documents_enabled: bool) -> Result<(DbPool, Arc<AppContext>, Ro
         })
     };
     let mut config = fixture_config(&bootstrap.database_url);
-    config.rate_limits = RateLimitsConfig::testing();
-    config.rate_limits.content_per_second = 1;
-    config.rate_limits.burst_multiplier = 1;
+    config.rate_limits = limits;
     config.trusted_proxies = Vec::new();
     let ctx = Arc::new(
         fixture_context_builder(bootstrap, config, fixture_admitted())?
@@ -338,5 +351,58 @@ async fn the_links_route_is_absent_when_the_document_store_is_disabled() -> Resu
         .oneshot(link_post(Some(&hop(&ctx, &owner, SERVER)), &target)?)
         .await?;
     assert_eq!(response.status(), StatusCode::NOT_FOUND);
+    Ok(())
+}
+
+#[tokio::test]
+async fn an_outer_subject_handle_never_replaces_the_one_the_mount_layers() -> Result<()> {
+    let (pool, ctx, app) = mounted(true).await?;
+    let app = app.layer(axum::Extension(SubjectChargeHandle::new(None)));
+    let owner = person(&pool, "links-outer-handle").await?;
+    let target = upload(&ctx, &owner.id).await?;
+    let hop = hop(&ctx, &owner, SERVER);
+
+    let mut limited = false;
+    for _ in 0..8 {
+        let status = app
+            .clone()
+            .oneshot(link_post(Some(&hop), &target)?)
+            .await?
+            .status();
+        if status == StatusCode::TOO_MANY_REQUESTS {
+            limited = true;
+            break;
+        }
+        assert_eq!(status, StatusCode::OK);
+    }
+    assert!(
+        limited,
+        "the handler charges the kernel's limiter, not the empty handle an outer wrap inserted"
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn the_links_route_refuses_a_request_that_reaches_it_without_a_subject_handle() -> Result<()>
+{
+    let (pool, ctx, _app) = mounted(true).await?;
+    let owner = person(&pool, "links-no-handle").await?;
+    let target = upload(&ctx, &owner.id).await?;
+    let set = internal_links_routes();
+    let resolved =
+        ctx.kernel()
+            .route_scoped(&ExtensionId::new("documents"), StandingTag::Core, &[]);
+    let routes = set
+        .materialize(&resolved)?
+        .into_iter()
+        .fold(Router::new(), |all, route| all.merge(route));
+    let mut request = link_post(Some(&hop(&ctx, &owner, SERVER)), &target)?;
+    *request.uri_mut() = "/".parse()?;
+    let response = routes.oneshot(request).await?;
+    assert_eq!(
+        response.status(),
+        StatusCode::INTERNAL_SERVER_ERROR,
+        "a route mounted without its subject rate refuses rather than serve unthrottled"
+    );
     Ok(())
 }

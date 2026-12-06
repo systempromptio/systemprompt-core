@@ -1,0 +1,9 @@
+[root]
+section = "Changed"
+area = "Routes"
+text = "Every route under `/v1` is now an admitted gateway declaration, so the server places no hand-protected gateway part beside them."
+
+[[crate]]
+name = "systemprompt-api"
+section = "Breaking"
+text = "`services::middleware::gateway_protection` is removed: no gateway route is protected outside its admitted declaration. A gateway route takes its protection from the `RouteSpec` of its `GatewayRouteDecl`."

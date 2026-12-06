@@ -6,37 +6,22 @@
 //! never run. Seeding the user first puts issue → list → revoke on their real
 //! paths, which is also the only way to reach the revoke-miss 404.
 
-use axum::{Extension, Router};
+use axum::Router;
 use http_body_util::BodyExt;
 use systemprompt_identifiers::UserId;
-use systemprompt_identity_entry::http::admin_keys;
+use systemprompt_models::auth::UserType;
 use systemprompt_runtime::AppContext;
-use systemprompt_test_fixtures::{AppContextSeeds as _, seed_user_row};
+use systemprompt_test_fixtures::seed_user_row;
 use tower::ServiceExt;
 use uuid::Uuid;
 
-use super::common::{empty_delete, empty_get, json_post, request_context, setup_ctx};
+use super::common::{api_keys_app, empty_delete, empty_get, json_post, request_context, setup_ctx};
 
 fn app(ctx: &AppContext, user: &UserId) -> Router {
-    let state = admin_keys::ApiKeysState {
-        keys: std::sync::Arc::new(systemprompt_users::ApiKeyService::new(
-            systemprompt_test_fixtures::user_repository(&ctx),
-            systemprompt_users::ApiKeyLifetime::from_max_days(
-                ctx.config().api_key_max_lifetime_days,
-            ),
-        )),
-        users: systemprompt_test_fixtures::user_repository(&ctx),
-        subjects: ctx
-            .kernel()
-            .state()
-            .find::<std::sync::Arc<systemprompt_governance::authz::SubjectProviderSet>>()
-            .cloned()
-            .expect("subject providers"),
-        issuable: ctx.config().api_key_issuable_purposes.clone(),
-    };
-    Router::new()
-        .nest("/api-keys", admin_keys::router(state))
-        .layer(Extension(request_context(user.as_str())))
+    api_keys_app(
+        ctx,
+        request_context(user.as_str()).with_user_type(UserType::Admin),
+    )
 }
 
 async fn json_body(
@@ -62,7 +47,7 @@ async fn issuing_a_key_returns_the_secret_exactly_once() -> anyhow::Result<()> {
     let name = format!("ci-{}", Uuid::new_v4().simple());
 
     let resp = app(&ctx, &user)
-        .oneshot(json_post("/api-keys", serde_json::json!({ "name": name })))
+        .oneshot(json_post("/", serde_json::json!({ "name": name })))
         .await?;
     assert_eq!(resp.status().as_u16(), 201, "{:?}", resp.status());
     let issued = json_body(resp).await?;
@@ -81,7 +66,7 @@ async fn issuing_a_key_returns_the_secret_exactly_once() -> anyhow::Result<()> {
 
     // The listing is the only later view of the key, and it must not be able to
     // hand the secret back out.
-    let listed = json_body(app(&ctx, &user).oneshot(empty_get("/api-keys")).await?).await?;
+    let listed = json_body(app(&ctx, &user).oneshot(empty_get("/")).await?).await?;
     let entries = listed.as_array().cloned().unwrap_or_default();
     assert_eq!(
         entries.len(),
@@ -105,10 +90,7 @@ async fn a_key_is_revoked_once_and_the_second_attempt_is_a_404() -> anyhow::Resu
     let (user, ctx) = seeded_user().await?;
     let issued = json_body(
         app(&ctx, &user)
-            .oneshot(json_post(
-                "/api-keys",
-                serde_json::json!({ "name": "revoke-me" }),
-            ))
+            .oneshot(json_post("/", serde_json::json!({ "name": "revoke-me" })))
             .await?,
     )
     .await?;
@@ -118,12 +100,12 @@ async fn a_key_is_revoked_once_and_the_second_attempt_is_a_404() -> anyhow::Resu
         .to_owned();
 
     let first = app(&ctx, &user)
-        .oneshot(empty_delete(&format!("/api-keys/{id}")))
+        .oneshot(empty_delete(&format!("/{id}")))
         .await?;
     assert_eq!(first.status().as_u16(), 204, "{:?}", first.status());
 
     let second = app(&ctx, &user)
-        .oneshot(empty_delete(&format!("/api-keys/{id}")))
+        .oneshot(empty_delete(&format!("/{id}")))
         .await?;
     assert_eq!(
         second.status().as_u16(),
@@ -139,17 +121,14 @@ async fn one_user_cannot_revoke_another_users_key() -> anyhow::Result<()> {
     let (attacker, _ctx2) = seeded_user().await?;
     let issued = json_body(
         app(&ctx, &owner)
-            .oneshot(json_post(
-                "/api-keys",
-                serde_json::json!({ "name": "owned" }),
-            ))
+            .oneshot(json_post("/", serde_json::json!({ "name": "owned" })))
             .await?,
     )
     .await?;
     let id = issued["id"].as_str().expect("issued id").to_owned();
 
     let resp = app(&ctx, &attacker)
-        .oneshot(empty_delete(&format!("/api-keys/{id}")))
+        .oneshot(empty_delete(&format!("/{id}")))
         .await?;
 
     assert_eq!(
@@ -157,7 +136,7 @@ async fn one_user_cannot_revoke_another_users_key() -> anyhow::Result<()> {
         404,
         "a key is scoped to its owner; another user must not be able to revoke it"
     );
-    let still_listed = json_body(app(&ctx, &owner).oneshot(empty_get("/api-keys")).await?).await?;
+    let still_listed = json_body(app(&ctx, &owner).oneshot(empty_get("/")).await?).await?;
     assert!(
         still_listed[0]["revoked_at"].is_null(),
         "the owner's key must survive the foreign revoke attempt: {still_listed}"
@@ -170,13 +149,10 @@ async fn a_users_listing_shows_only_their_own_keys() -> anyhow::Result<()> {
     let (owner, ctx) = seeded_user().await?;
     let (other, _) = seeded_user().await?;
     app(&ctx, &owner)
-        .oneshot(json_post(
-            "/api-keys",
-            serde_json::json!({ "name": "mine" }),
-        ))
+        .oneshot(json_post("/", serde_json::json!({ "name": "mine" })))
         .await?;
 
-    let theirs = json_body(app(&ctx, &other).oneshot(empty_get("/api-keys")).await?).await?;
+    let theirs = json_body(app(&ctx, &other).oneshot(empty_get("/")).await?).await?;
 
     assert_eq!(
         theirs.as_array().map(Vec::len),

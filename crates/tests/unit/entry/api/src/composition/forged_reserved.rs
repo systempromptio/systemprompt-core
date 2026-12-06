@@ -83,7 +83,7 @@ fn an_install_service_covering_a_kernel_namespace_is_refused_at_mount() {
 #[test]
 fn the_core_owner_holds_its_reserved_paths_at_mount() {
     for (owner, path) in [
-        ("kernel", "/api/v1/mcp/github/mcp"),
+        ("mcp-http", "/api/v1/mcp/github/mcp"),
         ("kernel", "/.well-known/x"),
         ("kernel", "/v1/x"),
         ("notifications-http", "/api/v1/admin/notifications/x"),
@@ -104,6 +104,7 @@ fn the_core_owner_holds_its_reserved_paths_at_mount() {
             "/api/v1/mcp/x",
             "/api/v1/mcp",
         ),
+        ("kernel", StandingTag::Core, "/api/v1/mcp/x", "/api/v1/mcp"),
         ("kernel", StandingTag::Install, "/v1/x", "/v1"),
     ] {
         let result = rechecked(page(owner, standing, path));

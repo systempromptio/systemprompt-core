@@ -1,3 +1,0 @@
-path	scope	budget	bearer_window	policy	context	owner	source
-/v1/bridge/notifications	bridge_notifications	Notifications	yes	handler_verified(GatewayCredential)	HandlerResolved	notifications-http	register_gateway_route! (crates/entry/notifications/src/extension.rs, factory bridge::routes)
-/v1/bridge/sessions	bridge_sessions	Tasks	yes	handler_verified(GatewayCredential)	HandlerResolved	agent_runs_api	GatewayRouteDecl (crates/entry/agent-runs/src/http/mod.rs, factory sessions::bridge_session_routes)

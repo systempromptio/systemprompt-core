@@ -7,11 +7,11 @@
 //! canonical-message flattening, the `GatewayAudit` mutators, and the bridge
 //! credential-exchange handlers.
 
+use crate::served_gateway::served_gateway;
 use anyhow::Result;
 use axum::Router;
 use axum::body::Body;
 use axum::http::{HeaderMap, HeaderValue, Request, StatusCode, header};
-use systemprompt_api::routes::gateway::gateway_router;
 use systemprompt_database::DbPool;
 use systemprompt_gateway::audit::GatewayAudit;
 use systemprompt_gateway::audit::message_text::flatten_message_content;
@@ -68,7 +68,7 @@ fn gw_repos(db: &systemprompt_database::DbPool) -> systemprompt_gateway::Gateway
 
 async fn router_and_pool() -> Result<(Router, DbPool)> {
     let (pool, ctx) = setup_ctx().await?;
-    let router = gateway_router(&ctx, ctx.admitted(), ctx.kernel()).expect("gateway router builds");
+    let router = served_gateway(&ctx).expect("gateway router builds");
     Ok((router, pool))
 }
 

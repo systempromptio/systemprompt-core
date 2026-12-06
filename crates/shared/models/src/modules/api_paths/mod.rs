@@ -79,6 +79,13 @@ impl ApiPaths {
     pub const WELLKNOWN_OAUTH_SERVER: &'static str = "/.well-known/oauth-authorization-server";
     pub const WELLKNOWN_OPENID_CONFIG: &'static str = "/.well-known/openid-configuration";
     pub const WELLKNOWN_OAUTH_PROTECTED: &'static str = "/.well-known/oauth-protected-resource";
+    pub const WELLKNOWN_OAUTH_SERVER_SLASHED: &'static str =
+        "/.well-known/oauth-authorization-server/";
+    pub const WELLKNOWN_OPENID_CONFIG_SLASHED: &'static str = "/.well-known/openid-configuration/";
+    pub const WELLKNOWN_OAUTH_PROTECTED_SLASHED: &'static str =
+        "/.well-known/oauth-protected-resource/";
+    pub const WELLKNOWN_OAUTH_PROTECTED_ROUTE: &'static str =
+        "/.well-known/oauth-protected-resource/{*path}";
     pub const WELLKNOWN_JWKS: &'static str = "/.well-known/jwks.json";
     pub const WELLKNOWN_BRIDGE: &'static str = "/.well-known/systemprompt-bridge";
     pub const WELLKNOWN_APPLE_APP_SITE_ASSOCIATION: &'static str =

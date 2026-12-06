@@ -21,6 +21,7 @@ systemprompt-identity-entry = { workspace = true, features = ["http"] }
 systemprompt-brain-entry = { workspace = true, features = ["http"] }
 systemprompt-gateway = { workspace = true }
 systemprompt-runtime = { workspace = true }
+systemprompt-scheduler = { workspace = true }
 systemprompt-documents = { workspace = true }
 systemprompt-storage = { workspace = true }
 systemprompt-models = { workspace = true }

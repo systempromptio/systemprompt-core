@@ -227,7 +227,7 @@ pub(super) fn degraded_services_source(
         })),
         ServicesProvenance::Bundled | ServicesProvenance::Fetched { .. } => {
             let profile = boot.profile();
-            crate::routes::admin::services::held_back_block(
+            crate::routes::services::held_back_block(
                 !profile.services.sources.is_empty(),
                 &BundleCache::new(cache_root(profile)),
             )

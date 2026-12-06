@@ -37,8 +37,7 @@ async fn provision_oauth_client(
     .parse()
     .expect("uri");
     parts.method = axum::http::Method::POST;
-    let app = systemprompt_api::routes::gateway::gateway_router(&ctx, ctx.admitted(), ctx.kernel())
-        .expect("gateway router");
+    let app = crate::routes::served_gateway::served_gateway(&ctx).expect("gateway router");
     let response = app
         .oneshot(Request::from_parts(parts, body))
         .await

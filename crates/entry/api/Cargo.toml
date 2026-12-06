@@ -23,7 +23,6 @@ http-body-util = "0.1"
 tokio = { workspace = true, features = ["fs", "process", "signal"] }
 anyhow = { workspace = true }
 async-trait = { workspace = true }
-async-stream = { workspace = true }
 
 # CLI
 

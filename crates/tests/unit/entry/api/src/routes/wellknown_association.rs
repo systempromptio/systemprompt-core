@@ -3,9 +3,9 @@
 //! document at all for a vendor it declares no app of.
 
 use serde_json::json;
-use systemprompt_api::routes::wellknown::ASSOCIATION_CACHE_CONTROL;
-use systemprompt_api::routes::wellknown::android::asset_links;
-use systemprompt_api::routes::wellknown::apple::apple_app_site_association;
+use systemprompt_identity_entry::http::wellknown::{
+    ASSOCIATION_CACHE_CONTROL, apple_app_site_association, asset_links,
+};
 use systemprompt_manifest::services::gateway::GatewayState;
 use systemprompt_manifest::services::{GatewayConfig, GatewayConfigSpec, ServicesConfig};
 

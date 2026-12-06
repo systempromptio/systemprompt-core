@@ -1,17 +1,11 @@
 //! HTTP route modules for the API server.
 //!
-//! Each submodule owns one functional area (admin, gateway, proxy, wellknown)
-//! and exposes
-//! a `Router` builder. The
-//! re-exports here surface the router constructors the API assembler composes
-//! into the top-level service.
+//! [`gateway`] builds the gateway surface the server mounts; [`services`]
+//! holds the in-process services refresh handle composition routes receive
+//! and the held-back block the health documents carry.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-pub mod admin;
 pub mod gateway;
-pub mod proxy;
-pub mod wellknown;
-
-pub use wellknown::wellknown_router;
+pub mod services;

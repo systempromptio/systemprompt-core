@@ -1,8 +1,9 @@
 //! The MCP HTTP surface.
 //!
-//! [`crate::extension::McpHttpExtension`] contributes two route sets:
-//! [`registry_routes`] and [`executions_routes`] (the tool-execution lookup
-//! under `/api/v1/mcp/executions`; see [`executions`]).
+//! [`crate::extension::McpHttpExtension`] contributes four route sets:
+//! [`registry_routes`], [`executions_routes`] (the tool-execution lookup
+//! under `/api/v1/mcp/executions`; see [`executions`]), and the MCP proxy and
+//! its discovery document at `/api/v1/mcp` ([`proxy_routes`]).
 //!
 //! `GET /api/v1/mcp/registry` lists the enabled MCP servers with the endpoint
 //! a client connects to, behind the public gate with a public request
@@ -12,8 +13,8 @@
 //! reads the MCP server registry the `mcp` member provides
 //! (`Arc<dyn McpRegistryProvider>`).
 //!
-//! The base is nested in the kernel's `/api/v1/mcp` namespace, where the MCP
-//! proxy serves `/{service_name}/...` and receives callers' bearer tokens.
+//! The base is nested in the member's own `/api/v1/mcp` namespace, where the
+//! MCP proxy serves `/{service_name}/...` and receives callers' bearer tokens.
 //! The conferral pins the set to `GET /` and the reserved entry holds
 //! `/api/v1/mcp/registry` exactly, so the set answers that one path and no
 //! other path under `/api/v1/mcp`.
@@ -23,6 +24,7 @@
 
 pub mod executions;
 pub mod proxy;
+pub mod proxy_routes;
 pub mod registry;
 
 use std::sync::Arc;

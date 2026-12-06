@@ -12,6 +12,10 @@
 #![allow(clippy::all)]
 
 #[cfg(test)]
+mod admin_cli_disconnect;
+#[cfg(test)]
+mod admin_services_refresh;
+#[cfg(test)]
 mod archived_purge_db;
 #[cfg(test)]
 mod bootstrap;
@@ -88,6 +92,8 @@ mod retention_targets_db;
 mod s5a_runs_db;
 #[cfg(test)]
 mod sealed_contexts_db;
+#[cfg(test)]
+mod served;
 #[cfg(test)]
 mod service_config_manifest;
 #[cfg(test)]

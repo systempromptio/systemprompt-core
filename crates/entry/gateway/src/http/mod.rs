@@ -1,26 +1,21 @@
-//! The `gateway-http` handlers and the surface that builds them.
+//! The `gateway-http` handlers and the route sets that serve them.
 //!
-//! [`GatewayHttpSurface`] implements
-//! [`GatewaySurface`] (the contract `systemprompt-extension` defines): from the
-//! route-scoped state of `gateway-http` it builds the inference proxy
-//! (`/messages`, `/responses`, `/chat/completions`, each bound to an
-//! [`InboundAdapter`]), `/messages/count_tokens` and, with the `otel`
-//! feature, the credential-gated `/otel` ingest, and — while the `ai` member
-//! provides the personal credential view conferred on `gateway-http` — the
-//! caller's `/me/provider-credentials` routes (absent, so a confined 404,
-//! when it does not), which it returns principal-bound: the API mount places
-//! them behind the kernel's gateway verifier and wraps everything in the
-//! gateway layering; nothing here verifies a principal, limits, confines or
-//! logs access. It also hands the mount the caller purpose its API keys bind,
-//! which the mount's role gate reads over the whole surface.
+//! [`sets`] declares every route the member contributes: the inference
+//! proxy (`/messages`, `/responses`, `/chat/completions`, each bound to an
+//! [`InboundAdapter`](systemprompt_gateway::protocol::inbound::InboundAdapter)),
+//! `/messages/count_tokens`, the model catalogue, with the `otel` feature
+//! the credential-gated `/otel` ingest, the caller's
+//! `/me/provider-credentials` routes, the bridge routes ([`bridge`]: profile,
+//! manifest, plugin files, device enrolment, host preferences, usage,
+//! heartbeat, event stream, release feeds) and the API-key session mint
+//! ([`sessions`]) at the public gateway base, and the bridge discovery
+//! document at `/.well-known/systemprompt-bridge` ([`wellknown_bridge`]). The
+//! API mount places them: the
+//! rate scopes, the role gate, the kernel's gateway verifier for the
+//! principal-bound routes and the access log are the kernel's.
 //!
-//! The bridge routes ([`bridge`]: profile, manifest, plugin files, device
-//! enrolment, host preferences, usage, heartbeat, event stream, release feed),
-//! `/models` and `/` join the traffic; the bridge profile is principal-bound;
-//! the API-key session mint ([`sessions`]) is its own part for the public
-//! gateway base.
-//!
-//! The gateway repositories are built per mount from the route-scoped state
+//! Each set's state is resolved from the route-scoped state of
+//! `gateway-http`. The gateway repositories are built from it
 //! ([`gateway_repositories`]), with the at-rest material conferred on
 //! `gateway-http` and the [`GatewayHostHandles`] the member built from the
 //! host seeds in its own sealed provide.
@@ -34,114 +29,53 @@ pub mod messages;
 pub mod models;
 #[cfg(feature = "otel")]
 pub mod otel;
-#[cfg(not(feature = "otel"))]
-mod otel {
-    pub(super) const fn routes(
-        router: axum::Router,
-        _state: &super::state::GatewayHttpState,
-    ) -> axum::Router {
-        router
-    }
-}
 pub mod provider_credentials;
 pub mod sessions;
+pub mod sets;
 pub mod state;
+pub mod wellknown_bridge;
 
 use std::sync::Arc;
 
-use axum::Router;
-use axum::routing::{get, post};
 use systemprompt_database::DbPool;
 use systemprompt_extension::bridge_catalog::DynBridgeCatalogSource;
-use systemprompt_extension::router::{
-    DynConsumerCatalog, DynGatewayKeyPurposes, GatewayRouteState, GatewaySurface,
-    GatewaySurfaceError, GatewaySurfaceRoutes,
-};
-use systemprompt_extension::{ProvideError, Resolved};
-use systemprompt_gateway::protocol::inbound::InboundAdapter;
-use systemprompt_gateway::protocol::inbound::anthropic_messages::AnthropicMessagesInbound;
-use systemprompt_gateway::protocol::inbound::openai_chat::OpenAiChatInbound;
-use systemprompt_gateway::protocol::inbound::openai_responses::OpenAiResponsesInbound;
+use systemprompt_extension::router::{DynConsumerCatalog, GatewaySurfaceError};
+use systemprompt_extension::{FromState, MissingDependency, ProvideError, Resolved};
 use systemprompt_gateway::surface::repositories::gateway_repositories;
-use systemprompt_gateway::{GatewayEngines, GatewayHostHandles};
-use systemprompt_traits::{DynContextMaterializer, DynGatewaySessionMint};
-
-use self::bridge::BridgeRouteState;
-use self::state::{GatewayHttpRepositories, GatewayHttpState};
 use systemprompt_gateway::surface::views::{
     BridgeEventStream, BridgeReleaseSource, GatewayManifestSigner, GatewaySettingsView,
 };
+use systemprompt_gateway::{GatewayEngines, GatewayHostHandles};
+use systemprompt_traits::DynContextMaterializer;
 
-/// The `gateway-http` member's [`GatewaySurface`].
-#[derive(Debug, Clone, Copy, Default)]
-pub struct GatewayHttpSurface;
+use self::bridge::BridgeRouteState;
+use self::state::{GatewayHttpRepositories, GatewayHttpState};
 
-impl GatewaySurface for GatewayHttpSurface {
-    fn build(
-        &self,
-        state: GatewayRouteState<'_>,
-    ) -> Result<GatewaySurfaceRoutes, GatewaySurfaceError> {
-        let GatewayRouteState { resolved } = state;
-        let own = resolved.get::<Arc<GatewayHttpRepositories>>()?;
-        let host: Arc<GatewayHostHandles> = resolved.get()?;
-        let host = GatewayHostHandles::clone(&host);
-        let db = resolved.get::<DbPool>()?;
-        let contexts = resolved.optional::<DynContextMaterializer>();
-        let repos = gateway_repositories(&resolved, &host, contexts, &db)?;
-        let credentials = resolved.optional::<Arc<systemprompt_ai::PersonalProviderCredentials>>();
-        let bridge = bridge_state(&resolved, &own, &host)?;
-        let session_mint = resolved.get::<DynGatewaySessionMint>()?;
-        let key_purposes: DynGatewayKeyPurposes = Arc::new(own.api_keys.clone());
-        let state = GatewayHttpState {
-            authenticator: resolved.get()?,
+fn unbuilt<T: 'static>(error: GatewaySurfaceError) -> MissingDependency {
+    match error {
+        GatewaySurfaceError::Resolve(missing) => missing,
+        GatewaySurfaceError::Journal(_) => {
+            tracing::error!(error = %error, "a gateway route state does not build");
+            MissingDependency::of::<T>()
+        },
+    }
+}
+
+impl FromState for GatewayHttpState {
+    fn from_state(r: &Resolved<'_>) -> Result<Self, MissingDependency> {
+        let own = r.get::<Arc<GatewayHttpRepositories>>()?;
+        let host = GatewayHostHandles::clone(&r.get::<Arc<GatewayHostHandles>>()?);
+        let db = r.get::<DbPool>()?;
+        let repos = gateway_repositories(r, &host, r.optional::<DynContextMaterializer>(), &db)
+            .map_err(unbuilt::<systemprompt_gateway::GatewayRepositories>)?;
+        Ok(Self {
+            authenticator: r.get()?,
             api_keys: own.api_keys.clone(),
-            session_mint: Arc::clone(&session_mint),
+            session_mint: r.get()?,
             repos: Arc::new(repos),
-            engines: resolved.get::<Arc<GatewayEngines>>()?,
+            engines: r.get::<Arc<GatewayEngines>>()?,
             host,
             db,
-        };
-        let bridge_routes = bridge.as_ref().map_or_else(Router::new, bridge::routes);
-        let bridge_release = match &bridge {
-            Some(bridge) => bridge::release_routes(bridge)
-                .map_err(|e| GatewaySurfaceError::ReleaseFeed(Box::new(e)))?,
-            None => Router::new(),
-        };
-        let models_state = models::ModelsState {
-            services: state.host.services.clone(),
-            settings: bridge.as_ref().map(|bridge| Arc::clone(&bridge.settings)),
-        };
-        let traffic = routes(&state)
-            .merge(bridge_routes)
-            .route(
-                "/models",
-                get(move |headers, query| {
-                    let state = models_state.clone();
-                    async move { models::list(&state, &headers, query) }
-                }),
-            )
-            .route("/", get(models::root));
-        let analytics = Arc::clone(&state.host.analytics);
-        let credential_routes = credentials.map_or_else(Router::new, |credentials| {
-            provider_credentials::routes(&provider_credentials::ProviderCredentialsState {
-                gateway: state,
-                credentials,
-            })
-        });
-        let credential_routes = match &bridge {
-            Some(bridge) => credential_routes.merge(bridge::principal_bound(bridge)),
-            None => credential_routes,
-        };
-        Ok(GatewaySurfaceRoutes {
-            traffic,
-            principal_bound: credential_routes,
-            bridge_release,
-            key_purposes: Some(key_purposes),
-            public_sessions: sessions::public_router(sessions::SessionsState {
-                mint: session_mint,
-                analytics,
-                settings: bridge.map(|bridge| bridge.settings),
-            }),
         })
     }
 }
@@ -164,7 +98,7 @@ pub fn consumer_catalog(r: &Resolved<'_>) -> Result<DynConsumerCatalog, ProvideE
     }
 }
 
-fn bridge_state(
+pub(crate) fn bridge_state(
     resolved: &Resolved<'_>,
     own: &GatewayHttpRepositories,
     host: &GatewayHostHandles,
@@ -207,42 +141,4 @@ fn bridge_state(
             .is_some_and(|operator| operator.admit),
         host: host.clone(),
     }))
-}
-
-fn routes(state: &GatewayHttpState) -> Router {
-    let router = Router::new()
-        .route(
-            "/messages",
-            inference(state, Arc::new(AnthropicMessagesInbound)),
-        )
-        .route(
-            "/responses",
-            inference(state, Arc::new(OpenAiResponsesInbound)),
-        )
-        .route(
-            "/chat/completions",
-            inference(state, Arc::new(OpenAiChatInbound)),
-        )
-        .route("/messages/count_tokens", token_count(state));
-    otel::routes(router, state)
-}
-
-fn token_count(state: &GatewayHttpState) -> axum::routing::MethodRouter {
-    let state = state.clone();
-    post(move |request| {
-        let state = state.clone();
-        async move { count_tokens::handle(state, request).await }
-    })
-}
-
-fn inference(
-    state: &GatewayHttpState,
-    inbound: Arc<dyn InboundAdapter>,
-) -> axum::routing::MethodRouter {
-    let state = state.clone();
-    post(move |request| {
-        let state = state.clone();
-        let inbound = Arc::clone(&inbound);
-        async move { messages::handle(inbound, state, request).await }
-    })
 }

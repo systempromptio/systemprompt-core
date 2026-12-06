@@ -10,12 +10,12 @@
 //! refused device credential is logged with its reason kind, which the
 //! response does not carry beyond `invalid_device_credential`.
 
+use crate::served_gateway::served_gateway;
 use anyhow::Result;
 use axum::Router;
 use axum::body::Body;
 use axum::http::{Method, Request, StatusCode};
 use chrono::Utc;
-use systemprompt_api::routes::gateway::gateway_router;
 use systemprompt_identifiers::headers::DEVICE_CREDENTIAL;
 use systemprompt_identifiers::{AgentName, ContextId, DeviceId};
 use systemprompt_models::ApiPaths;
@@ -56,8 +56,7 @@ async fn mounted() -> Result<(
         super::common::reference_admitted(&[])?,
     )
     .await?;
-    let gateway =
-        gateway_router(&ctx, ctx.admitted(), ctx.kernel())?.layer(axum::Extension(edge_view(&ctx)));
+    let gateway = served_gateway(&ctx)?.layer(axum::Extension(edge_view(&ctx)));
     Ok((
         Router::new().nest(ApiPaths::GATEWAY_BASE, gateway),
         pool,

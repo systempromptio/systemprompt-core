@@ -23,6 +23,7 @@ pub(crate) enum CoreId {
     IdentityHttp,
     Issues,
     RelayHttp,
+    Scheduler,
 }
 
 impl CoreId {
@@ -45,6 +46,7 @@ impl CoreId {
             Self::IdentityHttp => "identity-http",
             Self::Issues => "issues",
             Self::RelayHttp => "relay-http",
+            Self::Scheduler => "scheduler",
         }
     }
 }

@@ -15,7 +15,8 @@ use crate::protection::RateBudget;
 /// the core holder of the built-in gateway prefix covering a def at the
 /// own-prefixes claim when that prefix is one of the scope's own (the bridge
 /// credential exchange, the bridge release routes, or the remaining traffic
-/// and Drive prefixes). A route set of any other member, or of an install, is
+/// and Drive prefixes), and the holder of the agents or MCP base for the two
+/// proxy scopes. A route set of any other member, or of an install, is
 /// refused at admission and at the kernel re-check. A route that names only the
 /// same scope text through [`RateLimit::new`](crate::RateLimit::new) keeps a
 /// throttle of its own.
@@ -27,6 +28,8 @@ pub enum SharedRateScope {
     BridgeAuth,
     BridgeRelease,
     Admin,
+    AgentProxy,
+    McpProxy,
 }
 
 impl SharedRateScope {
@@ -39,6 +42,8 @@ impl SharedRateScope {
             Self::BridgeAuth => "bridge_auth",
             Self::BridgeRelease => "bridge_release",
             Self::Admin => "admin",
+            Self::AgentProxy => "agents",
+            Self::McpProxy => "mcp",
         }
     }
 
@@ -50,6 +55,8 @@ impl SharedRateScope {
             Self::GatewayTraffic => RateBudget::Gateway,
             Self::BridgeAuth => RateBudget::BridgeAuth,
             Self::BridgeRelease => RateBudget::PerSecond(5),
+            Self::AgentProxy => RateBudget::Agents,
+            Self::McpProxy => RateBudget::Mcp,
         }
     }
 
@@ -62,6 +69,8 @@ impl SharedRateScope {
             Self::BridgeAuth => "shared:bridge_auth",
             Self::BridgeRelease => "shared:bridge_release",
             Self::Admin => "shared:admin",
+            Self::AgentProxy => "shared:agents",
+            Self::McpProxy => "shared:mcp",
         }
     }
 }
