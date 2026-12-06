@@ -6,8 +6,10 @@
 //! evidence scope and `files-http` does not. The consumer catalogue condition
 //! is `marketplace-http`'s alone, and an install selecting the consumer origin
 //! layer is refused. In the reference composition the admin scope is drawn by
-//! `identity-http`'s API-key set alone, on every one of its routes, and the
-//! bridge credential scope by `identity-http`'s handler-verified own-prefixes
+//! exactly `identity-http`'s API-key set and the `scheduler`'s admin CLI and
+//! services sets, on every one of their routes, and is refused to a member
+//! drawing it at a base of the scope it does not hold; the bridge credential
+//! scope is drawn by `identity-http`'s handler-verified own-prefixes
 //! declaration alone.
 
 use systemprompt::composition::reservations;
@@ -28,6 +30,15 @@ const SHARED: RouteSpec = RouteSpec::new(
     ContextKind::User,
     RouteLimits {
         rate: RateLimit::shared(SharedRateScope::Documents),
+        body: BodyLimit::Default,
+    },
+);
+
+const ADMIN_SHARED: RouteSpec = RouteSpec::new(
+    AuthzPolicy::admin(),
+    ContextKind::User,
+    RouteLimits {
+        rate: RateLimit::shared(SharedRateScope::Admin),
         body: BodyLimit::Default,
     },
 );
@@ -232,7 +243,7 @@ fn an_install_set_selecting_the_consumer_origin_layer_is_refused() {
 }
 
 #[test]
-fn the_admin_scope_is_drawn_by_the_api_key_set_of_identity_http_alone() {
+fn the_admin_scope_is_drawn_by_the_api_key_set_and_the_scheduler_admin_sets_alone() {
     let admitted = reference()
         .build(&profile(&[]))
         .expect("the reference composition admits");
@@ -243,30 +254,62 @@ fn the_admin_scope_is_drawn_by_the_api_key_set_of_identity_http_alone() {
             .iter()
             .any(|def| def.spec.limits.rate.shared_scope == Some(SharedRateScope::Admin))
     };
-    let drawing: Vec<(&str, BaseRef)> = admitted
+    let keys = BaseRef::Path(BasePath::Api(ApiBase::AdminApiKeys));
+    let cli = BaseRef::Path(BasePath::Api(ApiBase::AdminCli));
+    let services = BaseRef::Path(BasePath::Api(ApiBase::AdminServices));
+    let mut drawing: Vec<(&str, String)> = admitted
         .routes()
         .iter()
         .filter(draws_admin)
-        .map(|route| (route.owner.as_str(), route.set.base()))
+        .map(|route| (route.owner.as_str(), format!("{:?}", route.set.base())))
         .collect();
-    let keys = BaseRef::Path(BasePath::Api(ApiBase::AdminApiKeys));
-    assert_eq!(drawing, vec![("identity-http", keys)]);
-    let set = admitted
-        .routes()
-        .iter()
-        .find(|route| route.set.base() == keys)
-        .expect("identity-http's API-key set is admitted");
-    assert_eq!(set.set.defs().len(), 3);
-    assert!(
-        set.set
-            .defs()
+    drawing.sort_unstable();
+    let mut expected = vec![
+        ("identity-http", format!("{keys:?}")),
+        ("scheduler", format!("{cli:?}")),
+        ("scheduler", format!("{services:?}")),
+    ];
+    expected.sort_unstable();
+    assert_eq!(drawing, expected);
+    for (base, routes) in [(keys, 3), (cli, 1), (services, 2)] {
+        let set = admitted
+            .routes()
             .iter()
-            .all(
-                |def| def.spec.limits.rate.shared_scope == Some(SharedRateScope::Admin)
+            .find(|route| route.set.base() == base)
+            .unwrap_or_else(|| panic!("the set at {base:?} is admitted"));
+        assert_eq!(set.set.defs().len(), routes, "{base:?}");
+        assert!(
+            set.set.defs().iter().all(|def| {
+                def.spec.limits.rate.shared_scope == Some(SharedRateScope::Admin)
                     && def.spec.policy == AuthzPolicy::admin()
                     && def.spec.context == ContextKind::User
-            ),
-        "every API-key route is admin-only with the user context on the shared admin scope"
+            }),
+            "every route at {base:?} is admin-only with the user context on the shared admin scope"
+        );
+    }
+    let table = admitted.reservations();
+    let at_cli =
+        RouteSet::at::<ProbeState>(BasePath::Api(ApiBase::AdminCli), RouteGroup::ContentAndMisc)
+            .route(http::Method::POST, "/", ok, ADMIN_SHARED)
+            .build();
+    assert_eq!(
+        foreign_rate_scope(table, at_cli.base(), at_cli.defs(), "scheduler"),
+        None
+    );
+    for owner in ["identity-http", "content-http"] {
+        assert_eq!(
+            foreign_rate_scope(table, at_cli.base(), at_cli.defs(), owner),
+            Some(SharedRateScope::Admin),
+            "{owner} does not hold the admin CLI base"
+        );
+    }
+    let at_extension = RouteSet::at::<ProbeState>(EXT_BASE, RouteGroup::Extensions)
+        .route(http::Method::GET, "/x", ok, ADMIN_SHARED)
+        .build();
+    assert_eq!(
+        foreign_rate_scope(table, at_extension.base(), at_extension.defs(), "scheduler"),
+        Some(SharedRateScope::Admin),
+        "a base outside the scope's anchors never draws it"
     );
 }
 
