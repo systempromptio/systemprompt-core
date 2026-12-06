@@ -2,8 +2,8 @@
 //! `identity-http` route set beside the scheduler's admin services set: a
 //! signed-in caller who is not an administrator is refused `403` on every
 //! API-key route, and the API-key set and the services set draw on one shared
-//! `admin` budget, so a caller who exhausts it through the API keys is
-//! answered `429` by the services status as well.
+//! `admin` budget, so once a caller exhausts it through the API keys the
+//! services status admits no more than the bucket refilled since.
 
 use std::net::SocketAddr;
 use std::sync::Arc;
@@ -15,8 +15,10 @@ use axum::extract::ConnectInfo;
 use axum::http::{Method, Request, StatusCode, header};
 use systemprompt_api::services::server::{ReadinessState, setup_api_server};
 use systemprompt_database::DbPool;
+use systemprompt_extension::SharedRateScope;
 use systemprompt_identifiers::JwtToken;
 use systemprompt_manifest::profile::{NodeRole, RateLimitsConfig};
+use systemprompt_test_fixtures::rate_budget::{assert_drew_spent_budget, drain};
 use systemprompt_test_fixtures::{
     ensure_test_bootstrap, fixture_app_context_with_extensions, fixture_config,
     seed_admin_credential, seed_bridge_credential, test_db_pool,
@@ -25,6 +27,7 @@ use tower::ServiceExt;
 
 const API_KEYS: &str = "/api/v1/admin/api-keys";
 const SERVICES_STATUS: &str = "/api/v1/admin/services/status";
+const BURST_SECONDS: u64 = 10;
 
 async fn node(limits: RateLimitsConfig) -> Result<(DbPool, Router)> {
     let bootstrap = ensure_test_bootstrap();
@@ -80,26 +83,36 @@ async fn a_non_admin_is_refused_every_api_key_route() -> Result<()> {
 #[tokio::test]
 async fn the_api_keys_and_the_admin_router_share_one_admin_budget() -> Result<()> {
     let mut limits = RateLimitsConfig::testing();
-    limits.burst_multiplier = 1;
+    limits.burst_multiplier = BURST_SECONDS;
+    let per_second = SharedRateScope::Admin.budget().per_second(&limits);
+    let burst = per_second * BURST_SECONDS;
     let (pool, app) = node(limits).await?;
     let admin = seed_admin_credential(&pool, "api-keys-budget").await?;
+    let (app, jwt) = (&app, &admin.jwt);
 
-    let mut limited = false;
-    for _ in 0..40 {
-        let status = call(&app, Method::GET, API_KEYS, &admin.jwt).await?;
-        if status == StatusCode::TOO_MANY_REQUESTS {
-            limited = true;
-            break;
+    let spent = drain(400, |_| async move {
+        let status = call(app, Method::GET, API_KEYS, jwt).await?;
+        if status != StatusCode::TOO_MANY_REQUESTS {
+            assert_eq!(status, StatusCode::OK, "the admin lists their keys");
         }
-        assert_eq!(status, StatusCode::OK, "the admin lists their keys");
-    }
-    assert!(limited, "the API-key routes answer under the admin budget");
+        anyhow::Ok(status == StatusCode::TOO_MANY_REQUESTS)
+    })
+    .await?;
+    let since = spent
+        .refused_at
+        .ok_or_else(|| anyhow::anyhow!("the API-key routes answer under the admin budget"))?;
 
-    let status = call(&app, Method::GET, SERVICES_STATUS, &admin.jwt).await?;
-    assert_eq!(
-        status,
-        StatusCode::TOO_MANY_REQUESTS,
-        "the services status draws on the budget the API keys exhausted"
-    );
+    let drained = drain(burst, |_| async move {
+        let status = call(app, Method::GET, SERVICES_STATUS, jwt).await?;
+        anyhow::Ok(status == StatusCode::TOO_MANY_REQUESTS)
+    })
+    .await?;
+    assert_drew_spent_budget(
+        &drained,
+        burst,
+        per_second,
+        since,
+        "the services status, under the budget the API keys exhausted",
+    )?;
     Ok(())
 }
