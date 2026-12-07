@@ -126,7 +126,11 @@ GET	/api/v1/core/tasks/{task_id}	user	User	tasks/Tasks	Default	Agent	agent-http	
 DELETE	/api/v1/core/tasks/{task_id}	user	User	tasks/Tasks	Default	Agent	agent-http	-
 GET	/api/v1/core/tasks/{task_id}/artifacts	user	User	tasks/Tasks	Default	Agent	agent-http	-
 GET	/api/v1/core/tasks/{task_id}/messages	user	User	tasks/Tasks	Default	Agent	agent-http	-
+GET	/api/v1/core/users/me/devices	user	User	oauth_auth/OauthAuth	Default	ContentAndMisc	identity-http	-
+DELETE	/api/v1/core/users/me/devices/{id}	user	User	oauth_auth/OauthAuth	Default	ContentAndMisc	identity-http	-
+GET	/api/v1/core/users/me/sessions	user	User	oauth_auth/OauthAuth	Default	ContentAndMisc	identity-http	-
 POST	/api/v1/core/users/me/sessions/revoke_all	user	User	oauth_auth/OauthAuth	Default	ContentAndMisc	identity-http	-
+DELETE	/api/v1/core/users/me/sessions/{id}	user	User	oauth_auth/OauthAuth	Default	ContentAndMisc	identity-http	-
 GET	/api/v1/document-folders	user	UserUi	documents/Content	Default	ContentAndMisc	files-http	files.documents.enabled
 POST	/api/v1/document-folders	user	UserUi	documents/Content	Default	ContentAndMisc	files-http	files.documents.enabled
 PATCH	/api/v1/document-folders/{id}	user	UserUi	documents/Content	Default	ContentAndMisc	files-http	files.documents.enabled

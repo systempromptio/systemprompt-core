@@ -9,6 +9,8 @@ DELETE	/api/v1/core/contexts/{id}	agent-http	Agent	Admin,User	-	-	User	contexts	
 DELETE	/api/v1/core/oauth/clients/{client_id}	kernel	Oauth	Admin,User	-	-	User	oauth_auth	OauthAuth	-	Default	layer:RefuseFileManagedClientWrites	hand:crates/entry/identity/src/http/oauth/routes.rs:163
 DELETE	/api/v1/core/oauth/register/{client_id}	kernel	Oauth	A2a,Admin,Anon,Mcp,Service,User	-	public	Public	oauth_public	OauthPublic	-	Default	-	hand:crates/entry/identity/src/http/oauth/routes.rs:101
 DELETE	/api/v1/core/tasks/{task_id}	agent-http	Agent	Admin,User	-	-	User	tasks	Tasks	-	Default	-	admitted
+DELETE	/api/v1/core/users/me/devices/{id}	identity-http	ContentAndMisc	Admin,User	-	-	User	oauth_auth	OauthAuth	-	Default	-	admitted
+DELETE	/api/v1/core/users/me/sessions/{id}	identity-http	ContentAndMisc	Admin,User	-	-	User	oauth_auth	OauthAuth	-	Default	-	admitted
 DELETE	/api/v1/document-folders/{id}	kernel	ContentAndMisc	Admin,User	-	-	UserUi	documents	Content	-	Default	layer:SameOriginActorScope;layer:RoleHold;files.documents.enabled;step-up:recent-sign-in(ui_session.step_up_max_age_secs)	hand:crates/entry/files/src/http/documents/folders.rs:56
 DELETE	/api/v1/document-folders/{id}/grants	kernel	ContentAndMisc	Admin,User	-	-	UserUi	documents	Content	-	Default	layer:SameOriginActorScope;layer:RoleHold;files.documents.enabled;step-up:recent-sign-in(ui_session.step_up_max_age_secs)	hand:crates/entry/files/src/http/documents/folders.rs:56
 DELETE	/api/v1/documents/live-pages/{id}/permissions/{scope}	kernel	ContentAndMisc	Admin,User	DocumentDownloadToken	-	HandlerResolved>UserUi	shared:documents	Content	-	live_pages::MAX_BODY_BYTES(4MiB)	token-gate:handler_verified(DocumentDownloadToken)>user;files.documents.enabled&provided:live-pages	hand:crates/entry/files/src/http/live_pages/mod.rs:150
@@ -102,6 +104,8 @@ GET	/api/v1/core/tasks	agent-http	Agent	Admin,User	-	-	User	tasks	Tasks	-	Defaul
 GET	/api/v1/core/tasks/{task_id}	agent-http	Agent	Admin,User	-	-	User	tasks	Tasks	-	Default	-	admitted
 GET	/api/v1/core/tasks/{task_id}/artifacts	agent-http	Agent	Admin,User	-	-	User	tasks	Tasks	-	Default	-	admitted
 GET	/api/v1/core/tasks/{task_id}/messages	agent-http	Agent	Admin,User	-	-	User	tasks	Tasks	-	Default	-	admitted
+GET	/api/v1/core/users/me/devices	identity-http	ContentAndMisc	Admin,User	-	-	User	oauth_auth	OauthAuth	-	Default	-	admitted
+GET	/api/v1/core/users/me/sessions	identity-http	ContentAndMisc	Admin,User	-	-	User	oauth_auth	OauthAuth	-	Default	-	admitted
 GET	/api/v1/document-folders	kernel	ContentAndMisc	Admin,User	-	-	UserUi	documents	Content	-	Default	layer:SameOriginActorScope;layer:RoleHold;files.documents.enabled	hand:crates/entry/files/src/http/documents/folders.rs:56
 GET	/api/v1/document-folders/{id}/access	kernel	ContentAndMisc	Admin,User	-	-	UserUi	documents	Content	-	Default	layer:SameOriginActorScope;layer:RoleHold;files.documents.enabled	hand:crates/entry/files/src/http/documents/folders.rs:56
 GET	/api/v1/document-folders/{id}/agent-cap	kernel	ContentAndMisc	Admin,User	-	-	UserUi	documents	Content	-	Default	layer:SameOriginActorScope;layer:RoleHold;files.documents.enabled	hand:crates/entry/files/src/http/documents/folders.rs:56

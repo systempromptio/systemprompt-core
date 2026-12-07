@@ -152,6 +152,9 @@ mod session_schedule_agents;
 mod routes_admin_keys;
 
 #[cfg(test)]
+mod routes_users_me;
+
+#[cfg(test)]
 mod routes_users_sessions;
 
 #[cfg(test)]

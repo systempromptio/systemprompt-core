@@ -215,7 +215,11 @@ The OIDC and OAuth authorization-server documents list `prompt_values_supported`
 
 | Method | Path | Purpose |
 |--------|------|---------|
+| GET | `/api/v1/core/users/me/devices` | List the caller's active enrolled devices (id, label, enrolment time). |
+| DELETE | `/api/v1/core/users/me/devices/{id}` | Revoke one of the caller's devices; another person's or an unknown id answers 404. |
+| GET | `/api/v1/core/users/me/sessions` | List the caller's live sessions (id, start, last activity, expiry, user agent, `current`). |
 | POST | `/api/v1/core/users/me/sessions/revoke_all` | Revoke all of the caller's sessions. |
+| DELETE | `/api/v1/core/users/me/sessions/{id}` | End one of the caller's sessions, the current one included; another person's or an unknown id answers 404. |
 
 ### Context webhooks — base `/api/v1/webhook` (Authenticated)
 

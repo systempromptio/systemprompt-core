@@ -1,0 +1,9 @@
+[root]
+section = "Added"
+area = "Identity"
+text = "a signed-in person lists their own live sessions (`GET /api/v1/core/users/me/sessions`: id, start, last activity, expiry, user agent and whether it is the session the request rides on) and active devices (`GET /api/v1/core/users/me/devices`: id, label, enrolment time), and ends one (`DELETE /api/v1/core/users/me/sessions/{id}`, the current session included; `DELETE /api/v1/core/users/me/devices/{id}`). The subject is always the caller; another person's id and an unknown id both answer 404 with the same body, and no token, fingerprint or hash is serialised."
+
+[[crate]]
+name = "systemprompt-identity-entry"
+section = "Added"
+text = "`http::users::{devices, sessions}` serve the caller's own devices and sessions under `/me` (`list_mine`, `remove_mine`, `end_mine`); `SessionsState` gains `users: UserService` and `devices: DeviceCertService`, built from the member's own user repository."

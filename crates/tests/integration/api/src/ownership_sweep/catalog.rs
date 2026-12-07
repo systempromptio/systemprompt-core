@@ -10,6 +10,7 @@ const INFERENCE: &str =
     "AI gateway call acting on the caller's own request; no stored resource is addressed";
 const BRIDGE_SELF: &str = "bridge self-service route acting only on the authenticated caller's own profile, device or session; no foreign id is addressable";
 const ENTITLED: &str = "serves a marketplace plugin file to the authenticated bridge caller after resolving that caller's own plugin entitlement; the path names a catalog plugin, not another user's resource";
+const CALLER_OWNED: &str = "acts only on the authenticated caller's own devices or sessions; the handler resolves the id inside the caller's own list and answers another person's id with the same not_found as an unknown one, proven in systemprompt-api-integration-tests routes_users_me";
 const CALLER: &str = "acts only on the authenticated caller's own identity or sessions; the path carries no resource id";
 const WEBHOOK: &str =
     "inbound platform webhook authenticated by the platform's signature, not by a user";
@@ -201,7 +202,11 @@ pub(super) const NOT_USER_OWNED: &[Row] = &[
     free("cloud/http/mod.rs::router", "GET", r#""/files""#, SERVICE),
     free("cloud/http/mod.rs::router", "GET", r#""/files/manifest""#, SERVICE),
     free("teams/http/mod.rs::routes", "POST", r#""/messages""#, WEBHOOK),
+    free("identity/http/users/mod.rs::sessions_routes", "GET", r#""/me/devices""#, CALLER),
+    free("identity/http/users/mod.rs::sessions_routes", "DELETE", r#""/me/devices/{id}""#, CALLER_OWNED),
+    free("identity/http/users/mod.rs::sessions_routes", "GET", r#""/me/sessions""#, CALLER),
     free("identity/http/users/mod.rs::sessions_routes", "POST", r#""/me/sessions/revoke_all""#, CALLER),
+    free("identity/http/users/mod.rs::sessions_routes", "DELETE", r#""/me/sessions/{id}""#, CALLER_OWNED),
     free("agent/http/agent_cards.rs::router", "GET", "ApiPaths::WELLKNOWN_AGENT_CARD_ROUTE", PUBLIC),
     free("agent/http/agent_cards.rs::router", "GET", "ApiPaths::WELLKNOWN_AGENT_CARD", PUBLIC),
     free("agent/http/agent_cards.rs::router", "GET", "ApiPaths::WELLKNOWN_AGENT_CARDS", PUBLIC),
