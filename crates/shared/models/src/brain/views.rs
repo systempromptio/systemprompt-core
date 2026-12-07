@@ -17,6 +17,7 @@ use systemprompt_identifiers::{
 };
 
 pub use super::graph_views::{BrainGraph, GraphEdge, GraphNode, GraphRef};
+pub use super::usage_views::{BrainStats, StatsBy, StatsRow};
 use super::{BrainFact, FactStatus, FieldType, WithheldReason};
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]

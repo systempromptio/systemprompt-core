@@ -36,6 +36,7 @@ mod plane;
 mod plane_docs;
 mod proposals;
 mod recall_listing;
+mod recall_stats;
 mod recalls;
 mod retention;
 mod revisions;
@@ -73,6 +74,7 @@ pub use plane::{
 pub use plane_docs::ConfigDocRepository;
 pub use proposals::{ProposalRepository, StoredProposal};
 pub use recall_listing::{RecallReceiptRow, RecallTotals};
+pub use recall_stats::STATS_ALL;
 pub use recalls::RecallRepository;
 pub use retention::RetentionRepository;
 pub use revisions::FactRevisionRepository;

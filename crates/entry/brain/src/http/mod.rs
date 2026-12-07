@@ -27,6 +27,7 @@ mod mount;
 mod proposals;
 mod read_params;
 mod subscriptions;
+mod usage;
 mod views;
 
 use std::ops::Deref;
@@ -52,7 +53,7 @@ pub use dto::{
 pub use error::BrainHttpError;
 pub use mount::{admin_routes, user_routes};
 pub use read_params::{
-    DisputeParams, GraphParams, RecallParams, SubscriptionParams, TextSearchParams,
+    DisputeParams, GraphParams, RecallParams, StatsParams, SubscriptionParams, TextSearchParams,
 };
 
 /// Router-scoped state of the brain routes.

@@ -1,11 +1,11 @@
 //! The query parameters of the read views: search, recalls, the subject
-//! graph and disputes.
+//! graph, the usage stats, the sources and disputes.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 use serde::Deserialize;
-use systemprompt_models::brain::views::DisputeState;
+use systemprompt_models::brain::views::{DisputeState, StatsBy};
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -55,6 +55,15 @@ pub struct GraphParams {
 pub struct SubscriptionParams {
     #[serde(default)]
     pub subject: Option<String>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct StatsParams {
+    #[serde(default)]
+    pub by: Option<StatsBy>,
+    #[serde(default)]
+    pub days: Option<u32>,
 }
 
 #[derive(Debug, Default, Deserialize)]

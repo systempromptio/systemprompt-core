@@ -25,6 +25,7 @@ mod rescope;
 pub mod subscription_view;
 mod subscriptions;
 mod text_search;
+mod usage;
 mod visibility;
 
 use std::sync::Arc;
@@ -43,6 +44,7 @@ pub use disputes::{DisputeOutcome, DisputeResolution, FACT_DISPUTED, FACT_SUBJEC
 pub use graph::GraphQuery;
 pub use reads::FactWhy;
 pub use text_search::TextQuery;
+pub use usage::withheld_counts;
 pub(crate) use visibility::NoSourceAccess;
 
 use crate::error::{BrainError, BrainResult};

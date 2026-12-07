@@ -120,3 +120,5 @@ mod subscription_models;
 mod subscription_view;
 #[cfg(test)]
 mod usage_rates;
+#[cfg(test)]
+mod usage_stats;

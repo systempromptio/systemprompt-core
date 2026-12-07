@@ -40,6 +40,7 @@ pub mod statement;
 pub mod status;
 pub mod subject;
 pub mod subscription;
+pub mod usage_views;
 pub mod version;
 pub mod views;
 
