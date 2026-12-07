@@ -297,4 +297,22 @@ impl SessionRepository {
         .await?;
         Ok(count)
     }
+
+    pub async fn count_active_remote_all(conn: &mut PgConnection) -> SessionsResult<i64> {
+        let count = sqlx::query_scalar!(
+            r#"
+            SELECT COUNT(*) AS "count!" FROM session_records
+            WHERE mode = 'remote'
+              AND state IN ('running', 'awaiting_approval', 'idle')
+            "#,
+        )
+        .fetch_one(&mut *conn)
+        .await?;
+        Ok(count)
+    }
+
+    pub async fn count_active_remote_fleet(&self) -> SessionsResult<i64> {
+        let mut conn = self.pool.acquire().await?;
+        Self::count_active_remote_all(&mut conn).await
+    }
 }
