@@ -26,12 +26,16 @@ pub(crate) struct TestGovernor {
     pub(crate) tool_calls: Mutex<Vec<ToolCall>>,
     pub(crate) enabled: Option<EnabledExtensions>,
     pub(crate) endpoint_headers: Vec<(String, String)>,
+    pub(crate) more_models: Vec<ModelSpec>,
+    pub(crate) default_model: Option<String>,
 }
 
 #[async_trait]
 impl Governor for TestGovernor {
     fn models(&self) -> Vec<ModelSpec> {
-        vec![model()]
+        let mut models = vec![model()];
+        models.extend(self.more_models.iter().cloned());
+        models
     }
 
     fn mcp_servers(&self) -> Vec<McpSpec> {
@@ -76,6 +80,10 @@ impl Governor for TestGovernor {
 
     fn generation(&self) -> u64 {
         1
+    }
+
+    fn default_model(&self) -> Option<String> {
+        self.default_model.clone()
     }
 }
 

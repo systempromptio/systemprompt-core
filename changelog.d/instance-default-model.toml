@@ -1,0 +1,14 @@
+[root]
+section = "Fixed"
+area = "Engine"
+text = "A prompt that names no model, on a session, agent and settings that name none, runs on the instance's default model (`gateway.default_model`, as the projected gateway carries it) when it is on offer, instead of the first model listed."
+
+[[crate]]
+name = "systemprompt-engine"
+section = "Added"
+text = "`Governor::default_model` (default `None`): the instance's default, taken by model resolution after the prompt, agent, session and settings, and before the first model on offer."
+
+[[crate]]
+name = "systemprompt-harness"
+section = "Fixed"
+text = "`Governance` and `GovernorSlot` report the projected `Gateway::default_model` as the Governor's default, so the headless Remote role and the desktop harness run a session with no model on the instance's default."

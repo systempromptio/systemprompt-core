@@ -194,3 +194,15 @@ async fn a_provider_credential_refusal_never_mints_a_token_or_signs_out() {
     ));
     assert_eq!(rig.credentials.rejected.load(Ordering::SeqCst), 1);
 }
+
+#[tokio::test]
+async fn the_projected_default_model_is_the_governors_default() {
+    let rig = rig(true, 3_600);
+    assert!(rig.governance.default_model().is_none());
+    let mut parts = rig.parts(true, None);
+    parts.applied.gateway.default_model = Some("gpt-x".to_owned());
+    rig.governance.install(parts).unwrap();
+    assert_eq!(rig.governance.default_model().as_deref(), Some("gpt-x"));
+    let unapplied = Governance::new(&CancellationToken::new(), HostId::new("harness"));
+    assert!(unapplied.default_model().is_none());
+}

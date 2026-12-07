@@ -138,4 +138,8 @@ impl Governor for GovernorSlot {
     fn governed_by(&self) -> Option<String> {
         self.current().governed_by()
     }
+
+    fn default_model(&self) -> Option<String> {
+        self.current().default_model()
+    }
 }

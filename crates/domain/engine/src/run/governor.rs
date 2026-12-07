@@ -41,7 +41,10 @@ use crate::run::extension::EnabledExtensions;
 /// instance's enablement: `None`, or an id missing from the set, withholds
 /// that extension, and only required extensions contribute regardless. The
 /// generation bumps when models or MCP servers changed, and the engine then
-/// re-reads both. `governed_by` names the organisation whose policy reviews
+/// re-reads both. `default_model` is the instance's own default, taken when
+/// neither the prompt, the session, the agent nor the user's settings name a
+/// model and it is among `models`; without one the first model on offer
+/// runs. `governed_by` names the organisation whose policy reviews
 /// tool calls in the system prompt. What the Governor only needs to hear (new
 /// user messages, finished tool calls, session lifecycle) reaches it as an
 /// extension's [`GovernorObserver`](crate::run::extension::GovernorObserver).
@@ -56,6 +59,9 @@ pub trait Governor: Send + Sync {
     fn extensions(&self) -> Option<EnabledExtensions>;
     fn generation(&self) -> u64;
     fn governed_by(&self) -> Option<String> {
+        None
+    }
+    fn default_model(&self) -> Option<String> {
         None
     }
 }

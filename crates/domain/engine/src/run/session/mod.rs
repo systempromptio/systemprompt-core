@@ -44,7 +44,8 @@ use crate::run::start::record as start_record;
 /// A user prompt.
 ///
 /// Agent and model fall back to the session's, then the
-/// configuration's, then the first model on offer. `form` is a submitted form
+/// configuration's; a model then falls back to the instance's default when it
+/// is on offer, and only then to the first model on offer. `form` is a submitted form
 /// artifact's values, stored on the user message as their own part; `effort`
 /// the reasoning effort level the session takes from this prompt on (the
 /// provider's default for `EffortLevel::DEFAULT`), `None` keeping the

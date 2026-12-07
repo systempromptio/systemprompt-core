@@ -71,6 +71,10 @@ impl Governed {
         self.governor.governed_by()
     }
 
+    pub(crate) fn default_model(&self) -> Option<String> {
+        self.governor.default_model()
+    }
+
     pub(crate) fn current(&self) -> Arc<Contributions> {
         let generation = self.governor.generation();
         let enabled = self.governor.extensions();

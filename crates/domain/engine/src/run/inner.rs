@@ -170,7 +170,14 @@ impl Inner {
                 .ok_or_else(|| EngineError::ModelNotOffered {
                     model: id.to_owned(),
                 }),
-            None => models.into_iter().next().ok_or(EngineError::NoModels),
+            None => {
+                let default = self.governed.default_model();
+                let chosen = default
+                    .as_deref()
+                    .and_then(|id| models.iter().position(|model| model.id == id))
+                    .unwrap_or(0);
+                models.into_iter().nth(chosen).ok_or(EngineError::NoModels)
+            },
         }
     }
 

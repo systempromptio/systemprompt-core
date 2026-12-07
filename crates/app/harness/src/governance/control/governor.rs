@@ -71,6 +71,11 @@ impl Governor for Governance {
             .unwrap_or_default()
     }
 
+    fn default_model(&self) -> Option<String> {
+        self.current()
+            .and_then(|instance| instance.applied.gateway.default_model.clone())
+    }
+
     async fn authorize(&self, call: &ModelCall) -> Result<Endpoint, GovernError> {
         let Some(instance) = self.current() else {
             return Err(GovernError::NotSignedIn);

@@ -6,6 +6,7 @@ mod bound_reply_tests;
 mod builtin_extension_tests;
 mod compaction_tests;
 mod credential_refusal_tests;
+mod default_model_tests;
 mod delivery_tests;
 mod denial_tests;
 mod error_tests;
