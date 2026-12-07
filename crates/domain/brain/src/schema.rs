@@ -152,6 +152,11 @@ pub const BRAIN_SCHEMAS: &[SchemaEntry] = &[
         include_str!("../schema/brain_search_terms.sql"),
         &["word", "ndoc"],
     ),
+    (
+        "brain_subscriptions",
+        include_str!("../schema/brain_subscriptions.sql"),
+        &["subject_kind", "subject_id", "topic_id", "state", "set_by", "set_at"],
+    ),
 ];
 
 pub const BRAIN_VIEWS: &[&str] = &[

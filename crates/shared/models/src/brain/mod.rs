@@ -39,6 +39,7 @@ pub mod source;
 pub mod statement;
 pub mod status;
 pub mod subject;
+pub mod subscription;
 pub mod version;
 pub mod views;
 
@@ -91,4 +92,9 @@ pub use statement::{
 };
 pub use status::{FactStatus, UnknownFactStatus};
 pub use subject::{MAX_SUBJECT_ID_LEN, MAX_SUBJECT_KIND_LEN, SubjectKey, SubjectKeyError};
+pub use subscription::{
+    AudienceKind, AudienceView, Subscriber, SubscriberKind, Subscription, SubscriptionChange,
+    SubscriptionOrigin, SubscriptionParseError, SubscriptionState, SubscriptionWrite,
+    SubscriptionsView, TopicState, TopicSubscriptionView,
+};
 pub use version::{BRAIN_CODE_VERSION, PipelineVersionInputs};

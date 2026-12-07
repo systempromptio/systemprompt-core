@@ -43,6 +43,7 @@ mod search_index;
 mod search_terms;
 mod subject_links;
 mod subjects;
+mod subscriptions;
 mod synonyms;
 mod tombstones;
 mod usage;
@@ -79,6 +80,7 @@ pub use search_index::SearchIndexRepository;
 pub use search_terms::{SearchTerms, SearchTermsRepository};
 pub use subject_links::{SubjectLink, SubjectLinkRepository};
 pub use subjects::{AliasMatch, AliasRepository, SubjectRepository};
+pub use subscriptions::SubscriptionRepository;
 pub use synonyms::{SYNONYMS_DOC_ID, SynonymsRepository};
 pub use tombstones::TombstoneRepository;
 pub use usage::{FactUsageRates, UsageCounts, UsageRepository};
@@ -107,6 +109,7 @@ pub struct BrainRepositories {
     pub proposals: Arc<ProposalRepository>,
     pub retention: Arc<RetentionRepository>,
     pub usage: Arc<UsageRepository>,
+    pub subscriptions: Arc<SubscriptionRepository>,
     pools: Pools,
 }
 
@@ -134,6 +137,7 @@ impl BrainRepositories {
             proposals: Arc::new(ProposalRepository::new(pools.clone())),
             retention: Arc::new(RetentionRepository::new(pools.clone())),
             usage: Arc::new(UsageRepository::new(pools.clone())),
+            subscriptions: Arc::new(SubscriptionRepository::new(pools.clone())),
             pools,
         }
     }
