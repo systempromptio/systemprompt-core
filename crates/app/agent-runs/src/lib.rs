@@ -73,5 +73,5 @@ pub use runner::{
 };
 pub use schedules::{ScheduleError, ScheduleService};
 pub use sessions::{
-    DynSessionRuntime, PolicyRefusal, SessionRuntime, SessionService, SessionsError,
+    DynSessionRuntime, PolicyRefusal, SessionRuntime, SessionService, SessionsError, opening_title,
 };

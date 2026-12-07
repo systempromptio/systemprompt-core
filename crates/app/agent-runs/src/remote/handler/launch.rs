@@ -25,7 +25,7 @@ use super::super::pump::{FIRST_TURN, Pump, prompt_events};
 use super::super::runtime::ControlReceiver;
 use super::super::workspace::{SessionDirs, discard, provision};
 use super::{RemoteRunHandler, StartOrigin};
-use crate::sessions::{CappedStart, NewSession, Opening};
+use crate::sessions::{CappedStart, NewSession, Opening, opening_title};
 
 const TASK_NAME: &str = "remote_session";
 
@@ -94,6 +94,7 @@ impl RemoteRunHandler {
                     key: &request.message_id,
                     turn: FIRST_TURN,
                     events: prompt_events(request.message_id.clone(), &request.prompt),
+                    title: opening_title(&request.prompt),
                 },
             )
             .await?;

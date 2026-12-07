@@ -1,4 +1,5 @@
-//! What an owner changes on a `session_records` row: its title, whether it
+//! The title a start records from its first prompt, and what an owner
+//! changes on a `session_records` row: its title, whether it
 //! is archived, and deleting it. Each is keyed by the session and its owner
 //! together, so another user's session is never changed.
 //!
@@ -11,6 +12,7 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+use sqlx::PgConnection;
 use systemprompt_identifiers::{ContextId, UserId};
 
 use super::SessionRepository;
@@ -32,6 +34,21 @@ impl SessionRepository {
         .execute(self.pool())
         .await?;
         Ok(updated.rows_affected() == 1)
+    }
+
+    pub async fn update_opening_title(
+        conn: &mut PgConnection,
+        context_id: &ContextId,
+        title: &str,
+    ) -> SessionsResult<()> {
+        sqlx::query!(
+            r#"UPDATE session_records SET title = $2 WHERE context_id = $1 AND title IS NULL"#,
+            context_id as _,
+            title,
+        )
+        .execute(&mut *conn)
+        .await?;
+        Ok(())
     }
 
     pub async fn update_archived(

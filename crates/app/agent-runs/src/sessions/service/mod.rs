@@ -99,12 +99,13 @@ pub enum CappedStart {
 }
 
 /// The opening prompt a capped start records with its record, under the
-/// client's key for the start.
+/// client's key for the start, and the title the record takes from it.
 #[derive(Debug, Clone)]
 pub struct Opening<'a> {
     pub key: &'a MessageId,
     pub turn: TurnIndex,
     pub events: Vec<AgUiEvent>,
+    pub title: Option<String>,
 }
 
 /// A session's record with the user who owns it.
@@ -216,6 +217,9 @@ impl SessionService {
                 })?);
             }
             self.record(&mut tx, context_id, &pending).await?;
+            if let Some(title) = opening.title.as_deref() {
+                SessionRepository::update_opening_title(&mut tx, context_id, title).await?;
+            }
         }
         tx.commit().await?;
         Ok(if created {

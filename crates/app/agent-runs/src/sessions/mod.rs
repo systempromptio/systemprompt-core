@@ -23,9 +23,11 @@
 //! from; a live device-reported session whose device has gone quiet is read
 //! as `Offline`.
 //!
-//! An owner names a session, archives or restores it, and deletes it once it
-//! is no longer live; an archived session leaves the list unless the list
-//! asks for the archived ones.
+//! A `Remote` session takes its title from its first prompt
+//! ([`opening_title`]) until its owner names it. An owner names a session,
+//! archives or restores it, and deletes it once it is no longer live; an
+//! archived session leaves the list unless the list asks for the archived
+//! ones.
 //!
 //! [`SessionDetail`]: systemprompt_models::sessions::SessionDetail
 //! [`ClientSessionEvent`]: systemprompt_models::sessions::ClientSessionEvent
@@ -40,6 +42,7 @@ mod redaction;
 pub mod repository;
 mod runtime;
 pub(crate) mod service;
+mod title;
 mod transcript;
 
 pub use error::{MAX_SESSION_TITLE_LEN, PolicyRefusal, SessionsError, SessionsResult};
@@ -48,6 +51,7 @@ pub use redaction::AuditRedaction;
 pub(crate) use repository::records::ClaimedRecord;
 pub use repository::{NewSessionRecord, SessionRepository, SessionRow};
 pub use runtime::{DynSessionRuntime, SessionRuntime, SessionRuntimeError};
+pub use title::{OPENING_TITLE_LEN, opening_title};
 pub use service::{
     ARTIFACT_REPLAY_LIMIT, ARTIFACT_REPLAY_SCAN, CONTROL_TTL, CappedStart, ControlDelivery,
     MessageStanding, NewSession, Opening, PublishingDevice, SESSION_EVENT_PAGE, SessionOwner,
