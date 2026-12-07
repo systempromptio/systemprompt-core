@@ -96,9 +96,6 @@ impl Marks {
                     Some(*timestamp);
             },
             AgUiEvent::Custom { payload, .. } => self.custom(payload),
-            Ok(SessionCustomEvent::ToolDenied(refused)) => {
-                entry(&mut self.calls, refused.tool_call_id.as_str()).denied = Some(true);
-            },
             _ => {},
         }
     }
@@ -128,6 +125,9 @@ impl Marks {
                     marks.child_agent.clone_from(&started.agent);
                     marks.child_description.clone_from(&started.description);
                 }
+            },
+            Ok(SessionCustomEvent::ToolDenied(refused)) => {
+                entry(&mut self.calls, refused.tool_call_id.as_str()).denied = Some(true);
             },
             _ => {},
         }
