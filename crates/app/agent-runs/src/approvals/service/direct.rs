@@ -12,6 +12,10 @@
 //! pending answers its call id, and a decided one is settled through the
 //! ledger's admission, which spends an allow once or names why it is refused.
 //!
+//! A hold naming a rule under the `settings_proposal:` prefix is refused
+//! (`not_allowed`) and nothing is opened: only the settings proposal tool
+//! opens such a held call, through the service's own hold.
+//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
@@ -20,7 +24,7 @@ use systemprompt_governance::policy::{
     wait_for_decision,
 };
 use systemprompt_identifiers::CallId;
-use systemprompt_models::sessions::HeldTarget;
+use systemprompt_models::sessions::{HeldTarget, SETTINGS_PROPOSAL_RULE_PREFIX};
 use systemprompt_traits::{
     HeldCallAdmission, HeldCallClaim, HeldCallRefusal, HeldHolder, HoldOutcome, HoldRequest,
 };
@@ -31,6 +35,21 @@ use crate::sessions::SessionsResult;
 
 impl ApprovalService {
     pub async fn hold_for_caller(&self, request: &HoldRequest<'_>) -> SessionsResult<HoldOutcome> {
+        if request.rule.starts_with(SETTINGS_PROPOSAL_RULE_PREFIX) {
+            tracing::warn!(
+                rule = request.rule,
+                server = %request.server,
+                "a hold named a rule reserved for settings proposals; nothing is held"
+            );
+            return Ok(HoldOutcome::Refused(HeldCallRefusal::NotAllowed));
+        }
+        self.hold_any_rule(request).await
+    }
+
+    pub(super) async fn hold_any_rule(
+        &self,
+        request: &HoldRequest<'_>,
+    ) -> SessionsResult<HoldOutcome> {
         let digest = args_digest(request.arguments);
         let open = self
             .store

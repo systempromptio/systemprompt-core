@@ -1,7 +1,8 @@
 //! [`NotificationRuleRepository`]: declared rules (no owner, written by the
 //! config plane) and each user's own rules. A rule's owner and source never
-//! change after it is written: replacing a user's rules refuses an id a
-//! declared rule holds and answers that id.
+//! change after it is written: replacing a user's rules, or switching named
+//! ones (removing and writing only those ids, in one transaction), refuses an
+//! id a declared rule holds and answers that id.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -110,25 +111,8 @@ impl NotificationRuleRepository {
     ) -> Result<Option<NotificationRuleId>, RepositoryError> {
         let mut tx = self.pools.write.begin().await?;
         let ids: Vec<String> = rules.iter().map(|r| r.id.as_str().to_owned()).collect();
-        let taken = sqlx::query!(
-            r#"SELECT id::text AS "id!: NotificationRuleId", owner_user_id IS NULL AS "declared!"
-               FROM notification_rules
-               WHERE id = ANY($1::text[]::uuid[]) AND owner_user_id IS DISTINCT FROM $2
-               ORDER BY id LIMIT 1"#,
-            &ids,
-            owner as _,
-        )
-        .fetch_optional(&mut *tx)
-        .await?;
-        if let Some(taken) = taken {
-            if taken.declared {
-                return Ok(Some(taken.id));
-            }
-            return Err(RepositoryError::conflict(
-                "notification_rule",
-                &taken.id,
-                "the id belongs to another user's rule",
-            ));
+        if let Some(declared) = held_by_other(&mut *tx, owner, &ids).await? {
+            return Ok(Some(declared));
         }
         sqlx::query!(
             "DELETE FROM notification_rules WHERE owner_user_id = $1",
@@ -137,6 +121,36 @@ impl NotificationRuleRepository {
         .execute(&mut *tx)
         .await?;
         for rule in rules {
+            insert(&mut *tx, &rule, Some(owner), source).await?;
+        }
+        tx.commit().await?;
+        Ok(None)
+    }
+
+    pub async fn switch_owner_rules(
+        &self,
+        owner: &UserId,
+        clear: &[NotificationRuleId],
+        write: Vec<RuleDecl>,
+        source: &str,
+    ) -> Result<Option<NotificationRuleId>, RepositoryError> {
+        let mut tx = self.pools.write.begin().await?;
+        let ids: Vec<String> = clear
+            .iter()
+            .chain(write.iter().map(|rule| &rule.id))
+            .map(|id| id.as_str().to_owned())
+            .collect();
+        if let Some(declared) = held_by_other(&mut *tx, owner, &ids).await? {
+            return Ok(Some(declared));
+        }
+        sqlx::query!(
+            "DELETE FROM notification_rules WHERE owner_user_id = $1 AND id = ANY($2::text[]::uuid[])",
+            owner as _,
+            &ids,
+        )
+        .execute(&mut *tx)
+        .await?;
+        for rule in write {
             insert(&mut *tx, &rule, Some(owner), source).await?;
         }
         tx.commit().await?;
@@ -188,6 +202,34 @@ impl NotificationRuleRepository {
         .await?;
         Ok(())
     }
+}
+
+async fn held_by_other(
+    executor: impl PgExecutor<'_>,
+    owner: &UserId,
+    ids: &[String],
+) -> Result<Option<NotificationRuleId>, RepositoryError> {
+    let taken = sqlx::query!(
+        r#"SELECT id::text AS "id!: NotificationRuleId", owner_user_id IS NULL AS "declared!"
+               FROM notification_rules
+               WHERE id = ANY($1::text[]::uuid[]) AND owner_user_id IS DISTINCT FROM $2
+               ORDER BY id LIMIT 1"#,
+        ids,
+        owner as _,
+    )
+    .fetch_optional(executor)
+    .await?;
+    let Some(taken) = taken else {
+        return Ok(None);
+    };
+    if taken.declared {
+        return Ok(Some(taken.id));
+    }
+    Err(RepositoryError::conflict(
+        "notification_rule",
+        &taken.id,
+        "the id belongs to another user's rule",
+    ))
 }
 
 async fn insert(

@@ -96,7 +96,8 @@ pub use appearance::{Appearance, AppearanceSource, InstanceThemeMode};
 pub use approvals::{
     AbsolutePath, ApprovalDecision, ApprovalOutcome, ApprovalSession, ApprovalView, Approvals,
     ApprovalsListener, ApprovalsSnapshot, CallId, DecidedApproval, DecisionFault, HeldTarget,
-    NetworkDestination, PathAccess, PolicyWidening, Recording,
+    KindSwitch, NetworkDestination, PathAccess, PolicyWidening, ProposedApprovalDefault, Recording,
+    SettingsProposal, TopicFollow,
 };
 #[cfg(feature = "brain")]
 pub use brain::Brain;

@@ -1,0 +1,29 @@
+[root]
+section = "Added"
+area = "Approvals"
+text = "an agent may propose a change to its owner's settings with the `propose_settings_change` MCP tool (toolset `agent_settings`): notification kinds to switch on or off, `approval_default: \"ask_every_time\"`, and a required reason. The call is always held for the signed-in person through the held-call ledger (rule `settings_proposal:always_held`), whatever the governance rules, the approval default or a session grant say, and nothing changes until that person allows it on `POST /api/v1/approvals/{call_id}/decision`; the recorded allow applies it once and its response carries `applied` (`notification_kinds`, `approval_default`: `not_proposed` | `applied` | `unavailable` | `failed`). A deny or an expiry applies nothing. Proposing `follow_rules`, topics, or nothing at all is refused before anything is held. A muted kind is the person's own rule with id UUIDv5(URL namespace, `urn:notification-kind-switch:<kind>`); applying a proposal clears and writes only those reserved ids, in one transaction, and never rewrites the person's other rules. The owner's approval view (`GET /api/v1/approvals`, `GET /api/v1/approvals/{call_id}`) of a held proposal carries `proposal`, the proposal exactly as recorded (`notification_kinds`, `topics`, `approval_default`, `reason`), so a client can draw what would change; every other approval view omits the key. The rule names `settings_proposal` and `approval_default` are reserved: a `require_approval` pattern whose tool or name starts with either rejects the governance configuration, and the held-call ledger refuses to open a hold under the `settings_proposal:` prefix."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Added"
+text = "`sessions::{SettingsProposal, KindSwitch, TopicFollow, ProposedApprovalDefault, ProposalRefusal, SettingsApplied, PartApplied, PROPOSE_SETTINGS_CHANGE, SETTINGS_PROPOSAL_RULE_PREFIX, APPROVAL_DEFAULT_RULE_PREFIX, RESERVED_HOLD_RULE_PREFIXES, is_reserved_hold_rule, kind_switch_rule_id, kind_mute_rule, kind_switch_changes, with_kind_switches}`; `ApprovalDecisionResponse.applied` and `ApprovalView.proposal` (optional, omitted when absent)."
+
+[[crate]]
+name = "systemprompt-extension"
+section = "Added"
+text = "`NotificationInbox::switch_own_rules` (remove the person's rules with the given ids and write the given rules, in one transaction), a default method answering `Unavailable`."
+
+[[crate]]
+name = "systemprompt-notifications"
+section = "Added"
+text = "`NotificationsService::switch_own_rules` and `NotificationRuleRepository::switch_owner_rules`; the provided inbox switches a person's own rules by id through `NotificationInbox`."
+
+[[crate]]
+name = "systemprompt-governance"
+section = "Changed"
+text = "a `require_approval` pattern whose tool or name starts with `settings_proposal` or `approval_default` rejects the configuration (`PolicyConfigurationError::ReservedRule`)."
+
+[[crate]]
+name = "systemprompt-agent-runs"
+section = "Added"
+text = "`ApprovalService::hold_settings_proposal` (`ProposalHold`, `ProposalHoldError`, `PROPOSAL_RULE`), `ApprovalDecider::with_notification_rules`, and the `mcp` module (`SettingsProposalTools`, `ProposeHandler`, toolset `agent_settings` contributed to the MCP host's `ToolsetSlot`). The crate now depends on `systemprompt-mcp-host`, `rmcp` and `schemars`."

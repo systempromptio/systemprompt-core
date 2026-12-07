@@ -83,6 +83,12 @@ pub enum PolicyConfigurationError {
     )]
     ToothlessSecretScan,
 
+    #[error(
+        "require_approval rule `{rule}` starts with a name core reserves for its own holds \
+         (settings_proposal, approval_default)"
+    )]
+    ReservedRule { rule: String },
+
     #[error("a contributed policy carries its own settings; its config entry may not set `params`")]
     ContributedPolicyParams,
 

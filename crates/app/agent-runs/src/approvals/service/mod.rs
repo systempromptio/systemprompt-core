@@ -42,10 +42,12 @@ mod decider;
 mod direct;
 mod granted;
 mod held;
+mod proposal;
 mod seal;
 mod settle;
 
 pub use decider::ApprovalDecider;
+pub use proposal::{PROPOSAL_RULE, ProposalHold, ProposalHoldError};
 pub use seal::DecisionSealer;
 
 pub const APPROVAL_REQUESTED_KIND: &str = "session.approval_requested";
@@ -93,6 +95,7 @@ fn expired_response(call_id: &CallId, decided_at: DateTime<Utc>) -> ApprovalDeci
         decided_by: None,
         decided_by_name: None,
         decided_at,
+        applied: None,
     }
 }
 
@@ -115,6 +118,7 @@ fn recorded_response(
         decided_by: request.approver_id.clone(),
         decided_by_name: request.approver_username.clone(),
         decided_at: request.decided_at.unwrap_or_else(Utc::now),
+        applied: None,
     })
 }
 
@@ -230,6 +234,7 @@ impl ApprovalService {
             .as_ref()
             .and_then(held_target);
         let offers = session_allow(session, request, target.as_ref())? == SessionAllow::Granted;
+        let proposal = proposal::recorded_proposal(request, target.as_ref());
         Ok(ApprovalView {
             call_id: request.call_id.clone(),
             session: held_by,
@@ -240,6 +245,7 @@ impl ApprovalService {
             session_allow: offers,
             widening,
             rule: Some(request.rule.clone()).filter(|rule| !rule.is_empty()),
+            proposal,
             requested_at: request.created_at,
             expires_at: request.expires_at,
         })

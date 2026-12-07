@@ -31,6 +31,7 @@ pub mod host;
 pub mod launcher;
 pub mod layout;
 pub mod lease;
+pub mod mcp;
 pub mod notify;
 pub mod outcome;
 pub mod remote;

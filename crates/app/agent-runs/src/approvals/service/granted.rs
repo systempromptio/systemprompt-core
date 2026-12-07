@@ -15,6 +15,10 @@
 //! session grant and an allow for the session given to one is refused
 //! (`SessionAllow::Refused`) with nothing recorded.
 //!
+//! A settings proposal (`propose_settings_change`) is never answered from a
+//! session grant either, and an allow for the session given to one is
+//! recorded as a single allow: each proposal is confirmed on its own.
+//!
 //! A call the proxy held only because its owner asks every time
 //! ([`ASK_EVERY_TIME_RULE`]) is never answered from a session grant either,
 //! and an allow for the session given to one is recorded as a single allow.
@@ -45,6 +49,7 @@ use systemprompt_models::sessions::{DriveWrite, ExecutionMode, HeldTarget, Widen
 use systemprompt_traits::ASK_EVERY_TIME_RULE;
 
 use super::ApprovalDecider;
+use super::proposal::is_settings_proposal;
 use crate::approvals::repository::{HeldCallRow, HeldCallScope};
 use crate::sessions::service::summary_of;
 use crate::sessions::{PolicyRefusal, SessionRow, SessionsError, SessionsResult};
@@ -90,6 +95,9 @@ pub(super) fn session_allow(
     if target.is_some_and(DriveWrite::is_engine_write) {
         return Ok(SessionAllow::Refused);
     }
+    if is_settings_proposal(request, target) {
+        return Ok(SessionAllow::Once);
+    }
     let Some(session) = session else {
         return Ok(SessionAllow::Once);
     };
@@ -121,7 +129,10 @@ impl ApprovalDecider {
         request: &ApprovalRequest,
         target: Option<&HeldTarget>,
     ) -> SessionsResult<bool> {
-        if is_widening(request) || target.is_some_and(DriveWrite::is_engine_write) {
+        if is_widening(request)
+            || target.is_some_and(DriveWrite::is_engine_write)
+            || is_settings_proposal(request, target)
+        {
             return Ok(false);
         }
         let standing = match target {

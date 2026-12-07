@@ -1,5 +1,6 @@
 //! [`NotificationInbox`] over the service: the feed other capabilities'
-//! surfaces work, with every service error classified for the caller.
+//! surfaces work and the person's own rules, with every service error
+//! classified for the caller.
 //! [`SlotInbox`] is the provided handle: it reads the late-bound service on
 //! each call and answers `Unavailable` until it is bound.
 //!
@@ -9,9 +10,9 @@
 use std::sync::Arc;
 
 use systemprompt_extension::{InboxError, NotificationInbox};
-use systemprompt_identifiers::{NotificationId, UserId};
+use systemprompt_identifiers::{NotificationId, NotificationRuleId, UserId};
 use systemprompt_models::notifications::{
-    Escalate, FeedQuery, MarkRead, MarkReadOutcome, Notification, NotificationPage,
+    Escalate, FeedQuery, MarkRead, MarkReadOutcome, Notification, NotificationPage, RuleDecl,
 };
 use systemprompt_traits::RepositoryError;
 
@@ -67,6 +68,17 @@ impl NotificationInbox for NotificationsService {
             .await
             .map_err(classify)
     }
+
+    async fn switch_own_rules(
+        &self,
+        user: &UserId,
+        clear: Vec<NotificationRuleId>,
+        write: Vec<RuleDecl>,
+    ) -> Result<(), InboxError> {
+        Self::switch_own_rules(self, user, clear, write)
+            .await
+            .map_err(classify)
+    }
 }
 
 /// The provided inbox: the service the notifications slot binds, read per call.
@@ -105,5 +117,14 @@ impl NotificationInbox for SlotInbox {
         surface: &'static str,
     ) -> Result<Notification, InboxError> {
         NotificationInbox::escalate(self.service()?, user, id, escalate, surface).await
+    }
+
+    async fn switch_own_rules(
+        &self,
+        user: &UserId,
+        clear: Vec<NotificationRuleId>,
+        write: Vec<RuleDecl>,
+    ) -> Result<(), InboxError> {
+        NotificationInbox::switch_own_rules(self.service()?, user, clear, write).await
     }
 }

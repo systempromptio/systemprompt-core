@@ -27,6 +27,7 @@ mod remote;
 mod reply;
 mod role;
 mod schedule;
+mod settings_proposal;
 mod snapshot;
 mod step;
 mod widen;
@@ -80,6 +81,13 @@ pub use schedule::{
     CreateScheduleRequest, ScheduleCadence, ScheduleDetail, ScheduleListQuery, SchedulePage,
     SchedulePauseReason, ScheduleState, ScheduleSummary, SetSchedulePausedRequest,
     UpdateScheduleRequest,
+};
+pub use settings_proposal::{
+    APPROVAL_DEFAULT_RULE_PREFIX, KIND_SWITCH_RULE_NAME_PREFIX, KindSwitch,
+    MAX_PROPOSAL_REASON_CHARS, PROPOSE_SETTINGS_CHANGE, PartApplied, ProposalRefusal,
+    ProposedApprovalDefault, RESERVED_HOLD_RULE_PREFIXES, SETTINGS_PROPOSAL_RULE_PREFIX,
+    SettingsApplied, SettingsProposal, TopicFollow, is_reserved_hold_rule, kind_mute_rule,
+    kind_switch_changes, kind_switch_rule_id, with_kind_switches,
 };
 pub use snapshot::SnapshotMarks;
 pub use step::{StepFinishedPayload, StepUsage, SubtaskStartedPayload, ToolDeniedPayload};

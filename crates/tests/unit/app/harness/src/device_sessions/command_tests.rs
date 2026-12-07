@@ -44,6 +44,7 @@ fn decided(outcome: ApprovalOutcome) -> RecordedDecision {
         decided_by: None,
         decided_by_name: None,
         decided_at: Utc::now(),
+        applied: None,
     })
     .unwrap()
 }

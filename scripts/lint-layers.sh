@@ -181,6 +181,7 @@ for name, banned in SHARED_NEVER.items():
         violations.append(f"  {name} -> {dep}: the runtime models crate must not depend on {dep}")
 
 APP_PEER_EDGES = {
+    ("systemprompt-agent-runs", "systemprompt-mcp-host"),
     ("systemprompt-documents", "systemprompt-mcp-host"),
     ("systemprompt-documents", "systemprompt-oauth-issuance"),
     ("systemprompt-issues", "systemprompt-documents"),

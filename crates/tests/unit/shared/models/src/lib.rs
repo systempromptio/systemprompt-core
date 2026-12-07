@@ -35,6 +35,9 @@ mod sessions_connections;
 mod sessions_contract;
 
 #[cfg(test)]
+mod settings_proposal;
+
+#[cfg(test)]
 mod sessions_held_target;
 
 #[cfg(test)]

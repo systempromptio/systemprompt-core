@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM notification_rules WHERE owner_user_id = $1 AND id = ANY($2::text[]::uuid[])",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "08dc0f009083452aa34c9e67ee63a21aec53d37180c6931d35ad28655ed6f94b"
+}

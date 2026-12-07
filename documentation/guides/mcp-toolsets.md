@@ -109,7 +109,7 @@ fn build(host: &HostContext, server: &McpServerId) -> ToolsetBuildResult {
 
 A toolset that serves resources overrides `serves_resources`, `list_resources` and `read_resource`. `read_resource` answers `None` for a URI the toolset does not own, so the host asks the next toolset.
 
-Core contributes two toolsets: `issues` (wrapping `IssuesMcpTools`) and `documents` (wrapping `DocumentsMcpTools`). The libraries stay public for servers that compose them by hand.
+Core contributes three toolsets: `issues` (wrapping `IssuesMcpTools`), `documents` (wrapping `DocumentsMcpTools`) and `agent_settings` (wrapping `SettingsProposalTools`: `propose_settings_change`, always held for the signed-in person and applied only when that person allows it on `POST /api/v1/approvals/{call_id}/decision`). The libraries stay public for servers that compose them by hand.
 
 ## The server binary
 

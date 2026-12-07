@@ -227,7 +227,7 @@ fn mcp_host_opens_the_toolset_slot() {
     let admitted = build(reference()).expect("the reference composition admits");
     assert_eq!(
         slot_owners::<ToolsetSlot>(&admitted),
-        ["mcp_host", "documents", "issues"]
+        ["mcp_host", "documents", "issues", "agent_runs"]
     );
 }
 

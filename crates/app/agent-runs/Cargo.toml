@@ -37,7 +37,7 @@ async-trait = { workspace = true }
 thiserror = { workspace = true }
 
 systemprompt-database = { workspace = true }
-systemprompt-extension = { workspace = true, features = ["sqlx"] }
+systemprompt-extension = { workspace = true, features = ["sqlx", "mcp"] }
 systemprompt-governance = { workspace = true }
 systemprompt-logging = { workspace = true }
 systemprompt-identifiers = { workspace = true }
@@ -50,6 +50,9 @@ systemprompt-security = { workspace = true }
 systemprompt-manifest = { workspace = true }
 systemprompt-config = { workspace = true }
 systemprompt-provider-contracts = { workspace = true }
+systemprompt-mcp-host = { workspace = true }
+rmcp = { workspace = true }
+schemars = { workspace = true }
 tracing = { workspace = true }
 walkdir = { workspace = true }
 sha2 = { workspace = true }

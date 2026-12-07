@@ -20,6 +20,7 @@ use systemprompt_identifiers::{AgentName, CallId, ContextId, UserId};
 use super::mode::ExecutionMode;
 use super::record::SessionProvenance;
 use super::role::HeldTarget;
+use super::settings_proposal::{SettingsApplied, SettingsProposal};
 use super::widen::PolicyWidening;
 
 pub const APPROVAL_POLICY_DENIED: &str = "approval_policy_denied";
@@ -32,18 +33,23 @@ pub const SESSION_ALLOW_UNAVAILABLE: &str = "session_allow_unavailable";
 /// call no session holds, the user whose call was held) is shown it.
 /// `summary` is the server's redaction of the input, by the same rules as audit
 /// views (`systemprompt_logging::sanitize`); the raw arguments never leave the
-/// instance on this route. `session` is the session that holds the call,
-/// absent for a call no session holds; on the wire its fields sit beside the
-/// view's own and are omitted together. The instance's own
-/// verdict ran before a person was asked, so what is offered here is only
-/// what policy left to a person. `rule` names the governance rule that held
-/// the call, when the instance recorded one. `target` names the managed MCP
-/// server and the tool, as two fields, when the held call is a remote role's
-/// call to one; `tool` is then the governed name the policy evaluates.
-/// `session_allow` says whether an allow for the session is offered: it is
-/// false for a remote role's Drive write, which is allowed once only, and for
-/// a sandbox widening asked in a `Remote` session or by a call no session
+/// instance on this route, except a settings proposal's (`proposal`). `session`
+/// is the session that holds the call, absent for a call no session holds; on
+/// the wire its fields sit beside the view's own and are omitted together. The
+/// instance's own verdict ran before a person was asked, so what is offered
+/// here is only what policy left to a person. `rule` names the governance rule
+/// that held the call, when the instance recorded one. `target` names the
+/// managed MCP server and the tool, as two fields, when the held call is a
+/// remote role's call to one; `tool` is then the governed name the policy
+/// evaluates. `session_allow` says whether an allow for the session is offered:
+/// it is false for a remote role's Drive write, which is allowed once only, and
+/// for a sandbox widening asked in a `Remote` session or by a call no session
 /// holds, whose allow for the session is recorded as a single allow.
+/// `proposal` is the settings proposal exactly as the agent recorded it, so
+/// its owner can confirm what would change: present only for a call held
+/// under the settings proposal rule whose tool is `propose_settings_change`
+/// and whose recorded arguments still read as a valid proposal, omitted
+/// otherwise.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ApprovalView {
     pub call_id: CallId,
@@ -61,6 +67,8 @@ pub struct ApprovalView {
     pub widening: Option<PolicyWidening>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rule: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub proposal: Option<SettingsProposal>,
     pub requested_at: DateTime<Utc>,
     pub expires_at: DateTime<Utc>,
 }
@@ -198,6 +206,8 @@ pub enum DecisionRecording {
 /// It is the caller's own only when `recording` is `Recorded`. The first
 /// decision wins and a later one cannot overturn it. `decided_by_name` is the
 /// decider's user name as the instance recorded it beside `decided_by`.
+/// `applied` is present only on the recorded allow of a settings proposal
+/// (`propose_settings_change`) and says, part by part, what it changed.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ApprovalDecisionResponse {
     pub call_id: CallId,
@@ -208,6 +218,8 @@ pub struct ApprovalDecisionResponse {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub decided_by_name: Option<String>,
     pub decided_at: DateTime<Utc>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub applied: Option<SettingsApplied>,
 }
 
 /// The `approval_requested` custom event: a call is held for its owner.

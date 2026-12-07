@@ -2,13 +2,17 @@
 //!
 //! Rules without conditions match by tool name. An invalid rule definition
 //! rejects the policy configuration (and so the boot); a valid rule whose
-//! conditions cannot be evaluated at call time requires approval.
+//! conditions cannot be evaluated at call time requires approval. A rule whose
+//! tool or name starts with a reserved hold rule name (`settings_proposal`,
+//! `approval_default`) rejects the configuration: those rule ids mark core's
+//! own holds, and a governance hold carrying one could be read as such.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 use serde::Deserialize;
 use serde_yaml::Value as YamlValue;
+use systemprompt_models::sessions::is_reserved_hold_rule;
 
 use super::operators::{Op, erase_indices};
 use crate::policy::GovernedScalar;
@@ -178,6 +182,18 @@ pub(super) fn compile(v: &YamlValue) -> Result<Vec<Rule>, PolicyConfigurationErr
 // Why: a rule that cannot be compiled must reject the config rather than be
 // dropped — dropping it silently removes the approval gate for that tool.
 fn compile_one(entry: &YamlValue) -> Result<Rule, PolicyConfigurationError> {
+    let rule = compile_spec(entry)?;
+    for named in std::iter::once(&rule.tool).chain(rule.name.as_ref()) {
+        if is_reserved_hold_rule(named) {
+            return Err(PolicyConfigurationError::ReservedRule {
+                rule: named.clone(),
+            });
+        }
+    }
+    Ok(rule)
+}
+
+fn compile_spec(entry: &YamlValue) -> Result<Rule, PolicyConfigurationError> {
     match serde_yaml::from_value::<RuleSpec>(entry.clone()) {
         Ok(RuleSpec::Bare(tool)) => Ok(Rule {
             tool,

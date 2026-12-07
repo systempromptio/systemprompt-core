@@ -30,6 +30,7 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use chrono::{DateTime, SubsecRound, Utc};
+use systemprompt_extension::DynNotificationInbox;
 use systemprompt_extension::prelude::{ProvideError, Resolved};
 use systemprompt_governance::policy::{
     ApprovalRepository, ApprovalRequest, ApprovalStatus, ApprovalVerdict, GovernanceEngine,
@@ -42,6 +43,7 @@ use systemprompt_models::sessions::{
 use systemprompt_traits::ConfigWatch;
 
 use super::granted::{SessionAllow, held_target, session_allow, unseen_input};
+use super::proposal::NotificationRules;
 use super::seal::SealInput;
 use super::{ApprovalService, expired_response, recorded_response};
 use crate::approvals::DecisionPolicy;
@@ -53,8 +55,9 @@ use crate::sessions::{SessionRepository, SessionRow, SessionsError, SessionsResu
 /// against.
 #[derive(Debug, Clone)]
 pub struct ApprovalDecider {
-    approvals: ApprovalService,
+    pub(super) approvals: ApprovalService,
     policy: DecisionPolicy,
+    pub(super) rules: NotificationRules,
 }
 
 fn status_of<'d>(
@@ -81,14 +84,19 @@ fn status_of<'d>(
 impl ApprovalDecider {
     #[must_use]
     pub const fn new(approvals: ApprovalService, policy: DecisionPolicy) -> Self {
-        Self { approvals, policy }
+        Self {
+            approvals,
+            policy,
+            rules: NotificationRules(None),
+        }
     }
 
     pub fn provide(r: &Resolved<'_>) -> Result<Self, ProvideError> {
         Ok(Self::new(
             r.get::<ApprovalService>()?,
             DecisionPolicy::new(r.get::<ConfigWatch<GovernanceEngine>>()?),
-        ))
+        )
+        .with_notification_rules(r.optional::<DynNotificationInbox>()))
     }
 
     #[must_use]
@@ -156,10 +164,14 @@ impl ApprovalDecider {
                 .as_deref()
                 .map(|seal| SealedAllow { admits_until, seal }),
         };
-        match session {
-            Some(session) => self.record_for_session(&session, &request, &verdict).await,
-            None => self.record_sessionless(&request, &verdict).await,
-        }
+        let response = match session {
+            Some(session) => {
+                self.record_for_session(&session, &request, &verdict)
+                    .await?
+            },
+            None => self.record_sessionless(&request, &verdict).await?,
+        };
+        Ok(self.settle_proposal(&held, &request, response).await)
     }
 
     fn sealed(

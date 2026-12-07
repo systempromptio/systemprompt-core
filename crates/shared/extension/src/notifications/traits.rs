@@ -5,10 +5,10 @@
 
 use std::sync::Arc;
 
-use systemprompt_identifiers::{NotificationId, UserId};
+use systemprompt_identifiers::{NotificationId, NotificationRuleId, UserId};
 use systemprompt_models::notifications::{
     Attention, AudienceSubject, Escalate, FeedQuery, MarkRead, MarkReadOutcome, Notification,
-    NotificationEvent, NotificationPage, RoutePlan, StreamDecl, SubjectRef,
+    NotificationEvent, NotificationPage, RoutePlan, RuleDecl, StreamDecl, SubjectRef,
 };
 
 #[cfg(feature = "sqlx")]
@@ -165,9 +165,14 @@ pub trait NotificationChannel: Send + Sync {
 
 /// A user's notification feed, as another capability's surface works it.
 ///
-/// It lists a page, marks read and escalates to the person. The notifications
-/// member provides it as [`DynNotificationInbox`]; a surface offers its inbox
-/// only while one is provided.
+/// It lists a page, marks read and escalates to the person, and switches
+/// named rules among the person's own routing rules (the list `GET` and `PUT`
+/// `/api/v1/notifications/rules` serve): `switch_own_rules` removes the
+/// person's rules with the given ids and writes the given rules, in one
+/// transaction, leaving every other rule of the person's as it is. The
+/// notifications member provides it as [`DynNotificationInbox`]; a surface
+/// offers its inbox only while one is provided. An inbox that keeps no rules
+/// answers `Unavailable`.
 ///
 /// `#[async_trait]` keeps the trait dyn-compatible: surfaces hold it as
 /// `Arc<dyn NotificationInbox>`.
@@ -189,6 +194,15 @@ pub trait NotificationInbox: Send + Sync {
         escalate: Escalate,
         surface: &'static str,
     ) -> Result<Notification, InboxError>;
+
+    async fn switch_own_rules(
+        &self,
+        _user: &UserId,
+        _clear: Vec<NotificationRuleId>,
+        _write: Vec<RuleDecl>,
+    ) -> Result<(), InboxError> {
+        Err(InboxError::Unavailable)
+    }
 }
 
 pub type DynNotificationInbox = Arc<dyn NotificationInbox>;

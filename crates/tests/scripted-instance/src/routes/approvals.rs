@@ -126,6 +126,7 @@ pub(crate) async fn decide(
             decided_by,
             decided_by_name: None,
             decided_at,
+            applied: None,
         },
         ApprovalScript::Pending { .. }
         | ApprovalScript::RefusedByPolicy { .. }
@@ -139,6 +140,7 @@ pub(crate) async fn decide(
                 decided_by: None,
                 decided_by_name: None,
                 decided_at: view.expires_at,
+                applied: None,
             }
         },
         ApprovalScript::Pending { .. }
@@ -167,6 +169,7 @@ pub(crate) async fn decide(
                 decided_by,
                 decided_by_name: None,
                 decided_at: now,
+                applied: None,
             }
         },
     };

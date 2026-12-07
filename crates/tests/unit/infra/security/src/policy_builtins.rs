@@ -1081,6 +1081,28 @@ governance:
     }
 
     #[test]
+    fn a_rule_named_like_a_core_hold_rejects_the_configuration() {
+        const RESERVED: &str = r"
+governance:
+  policies:
+  - id: require_approval
+    enabled: true
+    patterns:
+    - settings_proposal:always_held
+";
+        let err = GovernanceEngine::from_config(
+            &GovernanceConfig::parse(RESERVED).unwrap(),
+            &systemprompt_governance::policy::PolicyCatalog::builtin(),
+            Some(crate::offline_rate_windows()),
+        )
+        .expect_err("a reserved rule name rejects the policy configuration");
+        assert!(
+            matches!(&err, GovernanceEngineError::InvalidPolicyConfiguration { id, .. } if id == "require_approval"),
+            "{err}"
+        );
+    }
+
+    #[test]
     fn a_condition_without_a_usable_operand_rejects_the_configuration() {
         const BROKEN: &str = r"
 governance:

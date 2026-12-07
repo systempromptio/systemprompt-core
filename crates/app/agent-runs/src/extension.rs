@@ -32,6 +32,9 @@
 //! record takes a device's published local sessions is the profile's
 //! `device_sessions:` block ([`DeviceSessionsProfile`]).
 //!
+//! It contributes the `agent_settings` toolset (`propose_settings_change`)
+//! to the MCP host's `ToolsetSlot`.
+//!
 //! It is the crate's composition root: it provides the
 //! [`AgentRunRepository`], the [`DynAgentRunLauncher`] over it and the
 //! [`AgentRunRetention`] window the retention job reads, narrowed from the
@@ -60,6 +63,7 @@ use systemprompt_extension::revision_bundles::DynRevisionBundleSource;
 use systemprompt_governance::policy::ApprovalRepository;
 use systemprompt_manifest::Config;
 use systemprompt_manifest::profile::{DeviceSessionsProfile, RemoteProfile};
+use systemprompt_mcp_host::contract::ToolsetSlot;
 use systemprompt_oauth::repository::OAuthRepositories;
 use systemprompt_security::keys::SigningKeys;
 use systemprompt_traits::{DynAgentRunLauncher, RunnerService};
@@ -95,6 +99,7 @@ impl Extension for AgentRunsExtension {
         schemas(c);
         remote(c);
         c.slot::<RunOriginSlot>().origin(a2a_origin());
+        crate::mcp::contribute(c.slot::<ToolsetSlot>());
         c.slot::<VisibilitySlot>()
             .seam(
                 HeldCallVisibility::KINDS,

@@ -27,6 +27,10 @@
 //! owner sees that notice ([`HeldCallVisibility`]); deciding, expiring or
 //! timing out the held call marks the notice read.
 //!
+//! A settings proposal (`propose_settings_change`) is always held for the
+//! person the agent runs for and applied by that person's allow, once
+//! ([`ApprovalService::hold_settings_proposal`]).
+//!
 //! What a decider is shown is built by the instance, from the store's row and
 //! the session's record; the summary is the audit redaction of the input,
 //! never the raw arguments.
@@ -49,5 +53,6 @@ pub use repository::{
 };
 pub use service::{
     APPROVAL_REQUESTED_KIND, ApprovalDecider, ApprovalService, DecisionClock, DecisionSealer,
+    PROPOSAL_RULE, ProposalHold, ProposalHoldError,
 };
 pub use visibility::HeldCallVisibility;

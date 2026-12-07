@@ -222,6 +222,7 @@ pub(crate) fn approval(expires_in_minutes: i64) -> ApprovalView {
         session_allow: true,
         widening: None,
         rule: None,
+        proposal: None,
         requested_at: now - TimeDelta::minutes(5),
         expires_at: now + TimeDelta::minutes(expires_in_minutes),
     }

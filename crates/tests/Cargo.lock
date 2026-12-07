@@ -8728,6 +8728,8 @@ dependencies = [
  "croner 3.0.1",
  "hex",
  "nix",
+ "rmcp",
+ "schemars 1.2.3",
  "semver",
  "serde",
  "serde_json",
@@ -8741,6 +8743,7 @@ dependencies = [
  "systemprompt-identifiers",
  "systemprompt-logging",
  "systemprompt-manifest",
+ "systemprompt-mcp-host",
  "systemprompt-models",
  "systemprompt-oauth",
  "systemprompt-provider-contracts",
@@ -12415,6 +12418,7 @@ dependencies = [
 name = "systemprompt-mobile-tests"
 version = "0.0.11"
 dependencies = [
+ "chrono",
  "futures-util",
  "reqwest",
  "semver",
