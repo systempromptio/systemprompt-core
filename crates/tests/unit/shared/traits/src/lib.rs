@@ -5,6 +5,9 @@
 //! - Test: `crates/tests/unit/shared/traits/src/auth.rs`
 
 #[cfg(test)]
+mod approval_default;
+
+#[cfg(test)]
 mod auth;
 
 #[cfg(test)]

@@ -20,6 +20,7 @@ use crate::config::Paths;
 use crate::llm::{Endpoint, ResponseHead, Usage};
 use parking_lot::RwLock;
 use systemprompt_models::session::run::ModelSpec;
+use systemprompt_traits::ApprovalDefault;
 
 pub(crate) use contributions::Contributions;
 use contributions::Reading;
@@ -73,6 +74,10 @@ impl Governed {
 
     pub(crate) fn default_model(&self) -> Option<String> {
         self.governor.default_model()
+    }
+
+    pub(crate) fn approval_default(&self) -> ApprovalDefault {
+        self.governor.approval_default()
     }
 
     pub(crate) fn current(&self) -> Arc<Contributions> {

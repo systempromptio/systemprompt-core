@@ -6,6 +6,14 @@
 //! that needs its owner's approval. The ledger is also the one the hold of
 //! any other caller's governed call (the sibling `caller` module) asks.
 //!
+//! The owner's approval default is read from the same ledger
+//! ([`asks_every_time`]): under `ask_every_time` a call the chain would
+//! forward needs the owner's approval too. A host with no conferred ledger
+//! keeps the rules' decision (no store answers the value there) and warns
+//! once that no approval default is enforced on it; a ledger
+//! that cannot read the value holds the call, so an unread value never lets
+//! a call through that the owner asked to be asked about.
+//!
 //! The ledger is the agent-runs member's (`DynHeldCallLedger`), read only as
 //! the sealed value conferred under the reserved `held-call-ledger` row; a
 //! host without it, a ledger any other member provided, a role credential
@@ -18,7 +26,7 @@
 use std::sync::Arc;
 
 use systemprompt_extension::reserved::HELD_CALL_LEDGER_ROW;
-use systemprompt_identifiers::{CallId, McpServerId, McpToolName, ServiceName};
+use systemprompt_identifiers::{CallId, McpServerId, McpToolName, ServiceName, UserId};
 use systemprompt_loader::ServicesState;
 use systemprompt_models::RequestContext;
 use systemprompt_models::bridge::ids::ToolPolicy;
@@ -67,16 +75,48 @@ pub(super) struct HeldCheck<'a> {
     pub arguments: &'a serde_json::Value,
 }
 
-pub(super) fn ledger(ctx: &AppContext, service: &ServiceName) -> Option<DynHeldCallLedger> {
+fn conferred_ledger(ctx: &AppContext) -> Option<DynHeldCallLedger> {
     let state = ctx.kernel().state();
     let conferred = state
         .conferral_of::<DynHeldCallLedger>()
         .is_some_and(|conferred| conferred.row == HELD_CALL_LEDGER_ROW.as_str());
     if !conferred || !state.is_sealed::<DynHeldCallLedger>() {
-        tracing::warn!(%service, "no held-call ledger is conferred on the proxy");
         return None;
     }
     state.find::<DynHeldCallLedger>().map(Arc::clone)
+}
+
+pub(super) fn ledger(ctx: &AppContext, service: &ServiceName) -> Option<DynHeldCallLedger> {
+    let ledger = conferred_ledger(ctx);
+    if ledger.is_none() {
+        tracing::warn!(%service, "no held-call ledger is conferred on the proxy");
+    }
+    ledger
+}
+
+pub(super) async fn asks_every_time(
+    ctx: &AppContext,
+    owner: &UserId,
+    service: &ServiceName,
+) -> bool {
+    let Some(ledger) = conferred_ledger(ctx) else {
+        tracing::debug!(
+            %service,
+            "no held-call ledger is conferred, so no person's approval default is enforced on this host"
+        );
+        return false;
+    };
+    match ledger.approval_default(owner).await {
+        Ok(chosen) => chosen.asks_every_time(),
+        Err(error) => {
+            tracing::warn!(
+                %error,
+                %service,
+                "the owner's approval default could not be read, so the call is held"
+            );
+            true
+        },
+    }
 }
 
 pub(super) async fn admit(

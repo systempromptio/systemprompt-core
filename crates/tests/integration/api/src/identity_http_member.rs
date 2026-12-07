@@ -27,7 +27,7 @@ const PUBLIC: [(&str, &str); 3] = [
     ("GET", "/api/v1/core/oauth/health"),
     ("GET", "/auth/link-passkey"),
 ];
-const GATED: [(&str, &str); 8] = [
+const GATED: [(&str, &str); 10] = [
     ("GET", "/api/v1/core/oauth/userinfo"),
     ("POST", "/api/v1/core/oauth/revoke"),
     ("POST", "/api/v1/core/users/me/sessions/revoke_all"),
@@ -37,6 +37,8 @@ const GATED: [(&str, &str); 8] = [
         "/api/v1/core/users/me/sessions/sess_00000000-0000-0000-0000-000000000000",
     ),
     ("GET", "/api/v1/core/users/me/devices"),
+    ("GET", "/api/v1/core/users/me/approval-default"),
+    ("PUT", "/api/v1/core/users/me/approval-default"),
     ("DELETE", "/api/v1/core/users/me/devices/unknown-device"),
     ("GET", "/api/v1/admin/api-keys"),
 ];

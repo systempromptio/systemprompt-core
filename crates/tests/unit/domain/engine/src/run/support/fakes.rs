@@ -11,6 +11,7 @@ use systemprompt_engine::run::{
     ResponseAction, ToolCall, Usage, Verdict,
 };
 use systemprompt_models::session::run::ModelSpec;
+use systemprompt_traits::ApprovalDefault;
 use tokio::sync::Notify;
 use url::Url;
 
@@ -28,6 +29,7 @@ pub(crate) struct TestGovernor {
     pub(crate) endpoint_headers: Vec<(String, String)>,
     pub(crate) more_models: Vec<ModelSpec>,
     pub(crate) default_model: Option<String>,
+    pub(crate) approval_default: ApprovalDefault,
 }
 
 #[async_trait]
@@ -84,6 +86,10 @@ impl Governor for TestGovernor {
 
     fn default_model(&self) -> Option<String> {
         self.default_model.clone()
+    }
+
+    fn approval_default(&self) -> ApprovalDefault {
+        self.approval_default
     }
 }
 

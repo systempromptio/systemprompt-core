@@ -34,6 +34,11 @@
 //! opens one, waits up to the request's hold for its owner's decision, and
 //! answers the spent allow, the still-pending call id or the refusal.
 //!
+//! [`HeldCallLedger::approval_default`] answers the owner's approval default.
+//! Under `ask_every_time` the proxy holds a call the governance chain would
+//! forward, as it holds a pending one; a ledger that cannot read the value is
+//! an error, and the proxy then holds the call rather than forward it.
+//!
 //! [`DriveHeldWrites`] is the same ledger as the document routes consult it
 //! for a remote role's Drive write, conferred on the files surface under its
 //! own reserved row, so that surface reads it and no other member does.
@@ -47,6 +52,7 @@ use std::time::Duration;
 use async_trait::async_trait;
 use systemprompt_identifiers::{CallId, ContextId, McpServerId, McpToolName, UserId};
 
+use crate::approval_default::ApprovalDefault;
 use crate::repository::BoxedSource;
 
 /// Who holds a held call: a remote role's session, or a caller with no
@@ -144,6 +150,8 @@ pub trait HeldCallLedger: Send + Sync {
     async fn admit(&self, claim: HeldCallClaim<'_>) -> Result<HeldCallAdmission, BoxedSource>;
 
     async fn hold(&self, request: HoldRequest<'_>) -> Result<HoldOutcome, BoxedSource>;
+
+    async fn approval_default(&self, owner: &UserId) -> Result<ApprovalDefault, BoxedSource>;
 }
 
 pub type DynHeldCallLedger = Arc<dyn HeldCallLedger>;

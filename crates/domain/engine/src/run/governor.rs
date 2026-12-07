@@ -19,6 +19,7 @@ use serde_json::Value;
 use systemprompt_identifiers::engine::{CallId, MessageId, SessionId};
 use systemprompt_identifiers::{McpServerId, ModelId};
 use systemprompt_models::session::run::ModelSpec;
+use systemprompt_traits::ApprovalDefault;
 
 use crate::run::extension::EnabledExtensions;
 
@@ -44,10 +45,16 @@ use crate::run::extension::EnabledExtensions;
 /// re-reads both. `default_model` is the instance's own default, taken when
 /// neither the prompt, the session, the agent nor the user's settings name a
 /// model and it is among `models`; without one the first model on offer
-/// runs. `governed_by` names the organisation whose policy reviews
-/// tool calls in the system prompt. What the Governor only needs to hear (new
-/// user messages, finished tool calls, session lifecycle) reaches it as an
-/// extension's [`GovernorObserver`](crate::run::extension::GovernorObserver).
+/// runs. `approval_default` is the signed-in person's choice: under
+/// `AskEveryTime` a call the permission rules allow is asked about as a call
+/// they ask about is, and a host that cannot read the person's value answers
+/// `AskEveryTime`; the default follows the rules. No host in core fills it
+/// yet (the device harness keeps the default), so on a device the value is
+/// enforced only where a call reaches the instance's MCP proxy. `governed_by`
+/// names the organisation whose policy reviews tool calls in the system prompt.
+/// What the Governor only needs to hear (new user messages, finished tool
+/// calls, session lifecycle) reaches it as an extension's
+/// [`GovernorObserver`](crate::run::extension::GovernorObserver).
 #[async_trait::async_trait]
 pub trait Governor: Send + Sync {
     fn models(&self) -> Vec<ModelSpec>;
@@ -63,6 +70,9 @@ pub trait Governor: Send + Sync {
     }
     fn default_model(&self) -> Option<String> {
         None
+    }
+    fn approval_default(&self) -> ApprovalDefault {
+        ApprovalDefault::FollowRules
     }
 }
 

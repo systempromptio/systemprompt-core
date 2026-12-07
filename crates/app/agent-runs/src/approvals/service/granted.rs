@@ -15,6 +15,10 @@
 //! session grant and an allow for the session given to one is refused
 //! (`SessionAllow::Refused`) with nothing recorded.
 //!
+//! A call the proxy held only because its owner asks every time
+//! ([`ASK_EVERY_TIME_RULE`]) is never answered from a session grant either,
+//! and an allow for the session given to one is recorded as a single allow.
+//!
 //! A request to widen the sandbox policy (its input is a
 //! [`WidenPolicyRequest`]) is never answered from a session grant: a grant
 //! names a tool, and the tool a widening names is the one the sandbox denied,
@@ -38,6 +42,7 @@
 use systemprompt_governance::policy::ApprovalRequest;
 use systemprompt_identifiers::{ContextId, UserId};
 use systemprompt_models::sessions::{DriveWrite, ExecutionMode, HeldTarget, WidenPolicyRequest};
+use systemprompt_traits::ASK_EVERY_TIME_RULE;
 
 use super::ApprovalDecider;
 use crate::approvals::repository::{HeldCallRow, HeldCallScope};
@@ -79,6 +84,9 @@ pub(super) fn session_allow(
     request: &ApprovalRequest,
     target: Option<&HeldTarget>,
 ) -> SessionsResult<SessionAllow> {
+    if request.rule == ASK_EVERY_TIME_RULE {
+        return Ok(SessionAllow::Once);
+    }
     if target.is_some_and(DriveWrite::is_engine_write) {
         return Ok(SessionAllow::Refused);
     }

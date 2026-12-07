@@ -63,6 +63,7 @@ mod extension_schema_tests {
                 "api_key_sessions",
                 "federated_identities",
                 "sso_login_events",
+                "user_approval_defaults",
             ]
         );
     }

@@ -202,6 +202,8 @@ pub(super) const NOT_USER_OWNED: &[Row] = &[
     free("cloud/http/mod.rs::router", "GET", r#""/files""#, SERVICE),
     free("cloud/http/mod.rs::router", "GET", r#""/files/manifest""#, SERVICE),
     free("teams/http/mod.rs::routes", "POST", r#""/messages""#, WEBHOOK),
+    free("identity/http/users/mod.rs::sessions_routes", "GET", r#""/me/approval-default""#, CALLER),
+    free("identity/http/users/mod.rs::sessions_routes", "PUT", r#""/me/approval-default""#, CALLER),
     free("identity/http/users/mod.rs::sessions_routes", "GET", r#""/me/devices""#, CALLER),
     free("identity/http/users/mod.rs::sessions_routes", "DELETE", r#""/me/devices/{id}""#, CALLER_OWNED),
     free("identity/http/users/mod.rs::sessions_routes", "GET", r#""/me/sessions""#, CALLER),

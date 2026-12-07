@@ -16,7 +16,9 @@
 //! once, strictly ([`read_strict`]), and the frame forwarded is that value
 //! written back:
 //!
-//! - an allow or a warn on a tool the server's tool policy allows is forwarded;
+//! - an allow or a warn on a tool the server's tool policy allows is forwarded,
+//!   unless the owner's approval default is `ask_every_time`, when it needs its
+//!   owner's approval as a pending verdict does;
 //! - a pending verdict (require-approval), or a tool the tool policy marks
 //!   `prompt` (or names no policy for), needs its owner's approval: the
 //!   held-call ledger must spend the allow of the held call the frame names

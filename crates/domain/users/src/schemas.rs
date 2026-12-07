@@ -97,6 +97,7 @@ pub(super) fn schemas() -> Vec<SchemaDefinition> {
     .chain(device_schemas())
     .chain(std::iter::once(api_key_session_schema()))
     .chain(federation_schemas())
+    .chain(std::iter::once(approval_default_schema()))
     .collect()
 }
 
@@ -121,6 +122,14 @@ fn federation_schemas() -> [SchemaDefinition; 2] {
             "occurred_at".into(),
         ]),
     ]
+}
+
+fn approval_default_schema() -> SchemaDefinition {
+    SchemaDefinition::new(
+        "user_approval_defaults",
+        include_str!("../schema/user_approval_defaults.sql"),
+    )
+    .with_required_columns(vec!["user_id".into(), "approval_default".into()])
 }
 
 fn api_key_session_schema() -> SchemaDefinition {

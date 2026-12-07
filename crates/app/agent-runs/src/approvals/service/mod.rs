@@ -8,6 +8,9 @@
 //! one else sees or decides it, an administrator included. A held call no
 //! session holds is listed and shown to its requester with no session.
 //!
+//! The owner's approval default is the users member's, read through the
+//! service's user repository ([`ApprovalService::approval_default`]).
+//!
 //! Decisions are timed, and an allow's window is checked, by the service's
 //! [`DecisionClock`], the wall clock unless the composition root gives
 //! another.
@@ -25,6 +28,7 @@ use systemprompt_models::sessions::{
     ApprovalDecisionResponse, ApprovalOutcome, ApprovalSession, ApprovalView, DecisionRecording,
     PendingApprovals, PolicyWidening,
 };
+use systemprompt_traits::ApprovalDefault;
 use systemprompt_users::UserRepository;
 
 use super::repository::ApprovalLinkRepository;
@@ -262,5 +266,12 @@ impl ApprovalService {
     pub async fn view(&self, owner: &UserId, call_id: &CallId) -> SessionsResult<ApprovalView> {
         let (request, session) = self.owned(owner, call_id).await?;
         self.view_of(&request, session.as_ref(), None).await
+    }
+
+    pub async fn approval_default(&self, owner: &UserId) -> SessionsResult<ApprovalDefault> {
+        self.users
+            .approval_default(owner)
+            .await
+            .map_err(SessionsError::ApprovalDefault)
     }
 }

@@ -3,7 +3,8 @@
 //! Hosts the `/me` endpoints: the caller's own sign-in sessions in
 //! [`sessions`] (listed through the users member's user service, ended one at a
 //! time or all at once through the sign-in session view conferred on
-//! `identity-http`) and the caller's own enrolled devices in [`devices`]. The
+//! `identity-http`), the caller's own enrolled devices in [`devices`] and the
+//! caller's own approval default in [`approval_default`]. The
 //! subject of every route is the authenticated caller; no route takes a user
 //! id, and an id the caller does not own answers as an unknown one does.
 //! [`sessions_routes`] is the route set the member
@@ -13,6 +14,7 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+pub mod approval_default;
 pub mod devices;
 pub mod sessions;
 
@@ -75,6 +77,18 @@ pub fn sessions_routes() -> RouteSet {
     RouteSet::at::<SessionsState>(
         BasePath::Api(ApiBase::CoreUsers),
         RouteGroup::ContentAndMisc,
+    )
+    .route(
+        Method::GET,
+        "/me/approval-default",
+        approval_default::get_mine,
+        SESSIONS,
+    )
+    .route(
+        Method::PUT,
+        "/me/approval-default",
+        approval_default::set_mine,
+        SESSIONS,
     )
     .route(Method::GET, "/me/devices", devices::list_mine, SESSIONS)
     .route(

@@ -215,6 +215,8 @@ The OIDC and OAuth authorization-server documents list `prompt_values_supported`
 
 | Method | Path | Purpose |
 |--------|------|---------|
+| GET | `/api/v1/core/users/me/approval-default` | Read the caller's approval default: `{"approval_default": "follow_rules"}` (also when none is stored) or `"ask_every_time"`. |
+| PUT | `/api/v1/core/users/me/approval-default` | Set the caller's approval default; the body is the same shape and the answer is the stored value. Any other key or value answers 400. Under `ask_every_time` a tool call the rules allow is held for the caller; calls the rules ask about or deny are unchanged. |
 | GET | `/api/v1/core/users/me/devices` | List the caller's active enrolled devices (id, label, enrolment time). |
 | DELETE | `/api/v1/core/users/me/devices/{id}` | Revoke one of the caller's devices; another person's or an unknown id answers 404. |
 | GET | `/api/v1/core/users/me/sessions` | List the caller's live sessions (id, start, last activity, expiry, user agent, `current`). |

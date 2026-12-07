@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT approval_default FROM user_approval_defaults WHERE user_id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "approval_default",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "user_approval_defaults",
+            "name": "approval_default"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "cbb4e066ce5436674acfb0372dc38ec79264902478c6adce1cb9ee523a1076e7"
+}

@@ -5,7 +5,9 @@
 //! each `tools/call` they post with the instance's chain (`decide`, the one
 //! evaluation that charges the call). Any other frame is forwarded as it was
 //! read; a batch carrying a `tools/call`, a frame naming no valid tool and an
-//! unreadable body are refused and recorded. An allow or a warn is forwarded.
+//! unreadable body are refused and recorded. An allow or a warn is forwarded,
+//! unless the caller's approval default is `ask_every_time`: then it is held
+//! as a pending verdict is, under the rule `approval_default:ask_every_time`.
 //! A deny is refused. A pending verdict (require-approval) is held through
 //! the held-call ledger for the caller, the server, the tool and the input:
 //! the ledger waits up to the require-approval hold for the owner's decision,
@@ -39,7 +41,7 @@ use systemprompt_governance::policy::{ApprovalSettings, GovernanceEngine};
 use systemprompt_identifiers::{CallId, McpServerId, McpToolName, ServiceName};
 use systemprompt_models::RequestContext;
 use systemprompt_runtime::AppContext;
-use systemprompt_traits::{ConfigWatch, HoldOutcome, HoldRequest};
+use systemprompt_traits::{ASK_EVERY_TIME_RULE, ConfigWatch, HoldOutcome, HoldRequest};
 
 use super::super::super::backend::ProxyError;
 use super::super::external_governance::{
@@ -153,7 +155,13 @@ async fn governed(
             "governance_unavailable",
             "the call could not be checked against the governance policy".to_owned(),
         ),
-        Some(Decision::Allow { .. } | Decision::Warn { .. }) => Settlement::Forward,
+        Some(Decision::Allow { .. } | Decision::Warn { .. }) => {
+            if super::approval::asks_every_time(ctx, caller.user_id(), call.service).await {
+                hold(ctx, caller, call, ASK_EVERY_TIME_RULE).await
+            } else {
+                Settlement::Forward
+            }
+        },
         Some(Decision::Deny { reason }) => {
             return Some(answer(
                 id,
@@ -161,7 +169,10 @@ async fn governed(
                 &format!("the governance policy refused this call: {reason}"),
             ));
         },
-        Some(Decision::Pending { reason }) => hold(ctx, caller, call, &reason).await,
+        Some(Decision::Pending { reason }) => {
+            let PendingReason::ApprovalRequired { rule, .. } = &reason;
+            hold(ctx, caller, call, rule).await
+        },
     };
     match settled {
         Settlement::Forward => None,
@@ -192,7 +203,7 @@ async fn hold(
     ctx: &AppContext,
     caller: &RequestContext,
     call: &CallerCall<'_>,
-    reason: &PendingReason,
+    rule: &str,
 ) -> Settlement {
     if !super::approval::enabled_internal(ctx, call.service) {
         return Settlement::Refuse(
@@ -216,7 +227,6 @@ async fn hold(
     let Some(settings) = approval_settings(ctx) else {
         return unavailable();
     };
-    let PendingReason::ApprovalRequired { rule, .. } = reason;
     let request = HoldRequest {
         owner: caller.user_id(),
         server: &server,

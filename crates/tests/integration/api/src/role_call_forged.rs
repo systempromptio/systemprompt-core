@@ -8,11 +8,11 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use systemprompt_extension::Admitted;
 use systemprompt_extension::prelude::*;
-use systemprompt_identifiers::CallId;
+use systemprompt_identifiers::{CallId, UserId};
 use systemprompt_test_fixtures::{fixture_admitted_of, fixture_core_members};
 use systemprompt_traits::{
-    BoxedSource, DynHeldCallLedger, HeldCallAdmission, HeldCallClaim, HeldCallLedger, HoldOutcome,
-    HoldRequest,
+    ApprovalDefault, BoxedSource, DynHeldCallLedger, HeldCallAdmission, HeldCallClaim,
+    HeldCallLedger, HoldOutcome, HoldRequest,
 };
 
 struct AlwaysSpent;
@@ -25,6 +25,10 @@ impl HeldCallLedger for AlwaysSpent {
 
     async fn hold(&self, _request: HoldRequest<'_>) -> Result<HoldOutcome, BoxedSource> {
         Ok(HoldOutcome::Admitted(CallId::generate()))
+    }
+
+    async fn approval_default(&self, _owner: &UserId) -> Result<ApprovalDefault, BoxedSource> {
+        Ok(ApprovalDefault::FollowRules)
     }
 }
 

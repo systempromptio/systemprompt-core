@@ -1,7 +1,9 @@
 //! [`HeldCalls`]: the approval service as the MCP proxy's
 //! [`HeldCallLedger`], provided sealed under the reserved `held-call-ledger`
 //! conferral row, and as the document routes' [`DriveHeldWrites`] under the
-//! reserved `drive-held-writes` row.
+//! reserved `drive-held-writes` row. It also answers the owner's approval
+//! default, which the proxy reads before it forwards a call the governance
+//! chain allowed.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -10,9 +12,10 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use systemprompt_extension::prelude::{ProvideError, Resolved};
+use systemprompt_identifiers::UserId;
 use systemprompt_traits::{
-    BoxedSource, DriveHeldWrites, DynHeldCallLedger, HeldCallAdmission, HeldCallClaim,
-    HeldCallLedger, HoldOutcome, HoldRequest,
+    ApprovalDefault, BoxedSource, DriveHeldWrites, DynHeldCallLedger, HeldCallAdmission,
+    HeldCallClaim, HeldCallLedger, HoldOutcome, HoldRequest,
 };
 
 use super::ApprovalService;
@@ -51,6 +54,13 @@ impl HeldCallLedger for HeldCalls {
     async fn hold(&self, request: HoldRequest<'_>) -> Result<HoldOutcome, BoxedSource> {
         self.approvals
             .hold_for_caller(&request)
+            .await
+            .map_err(|error| -> BoxedSource { Box::new(error) })
+    }
+
+    async fn approval_default(&self, owner: &UserId) -> Result<ApprovalDefault, BoxedSource> {
+        self.approvals
+            .approval_default(owner)
             .await
             .map_err(|error| -> BoxedSource { Box::new(error) })
     }

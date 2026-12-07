@@ -118,6 +118,9 @@ pub enum SessionsError {
     #[error("decider lookup failed: {0}")]
     Decider(#[source] systemprompt_users::UserError),
 
+    #[error("approval default lookup failed: {0}")]
+    ApprovalDefault(#[source] systemprompt_users::UserError),
+
     #[error("notification kind: {0}")]
     NotificationKind(#[from] NotificationKindError),
 

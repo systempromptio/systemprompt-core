@@ -1,6 +1,7 @@
 //! The permission gate one tool call asks before anything with side effects.
 //!
-//! The configured rules decide allow, deny or ask; an ask goes to the user; the
+//! The configured rules decide allow, deny or ask; an ask goes to the user, and
+//! so does an allow when the person's approval default is ask every time; the
 //! first allowed request then goes to the Governor for its verdict, and to the
 //! admitted extensions' reviewers once the Governor allowed it. A call the user
 //! allowed when asked is held: its MCP `tools/call` names the held call. A
@@ -202,6 +203,9 @@ impl PermissionGate for Gate {
                 return Err(ToolError::Denied { reason });
             },
             Action::Ask => self.ask_user(&request).await?,
+            Action::Allow if self.inner.governed.approval_default().asks_every_time() => {
+                self.ask_user(&request).await?;
+            },
             Action::Allow => {},
         }
         self.review().await

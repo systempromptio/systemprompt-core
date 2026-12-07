@@ -2,7 +2,10 @@
 //!
 //! The governance decision (the one evaluation that charges the call), the
 //! manifest's tool policy, the held-call ledger for a call that needs its
-//! owner's approval, and the record of every refusal and admission.
+//! owner's approval, and the record of every refusal and admission. A call
+//! the chain and the tool policy would forward needs its owner's approval
+//! too when the owner's approval default is `ask_every_time`, and then only
+//! the held call it names admits it: a standing grant given earlier does not.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -10,7 +13,7 @@
 use systemprompt_identifiers::{CallId, McpToolName, ServiceName};
 use systemprompt_models::RequestContext;
 use systemprompt_runtime::AppContext;
-use systemprompt_traits::HeldCallAdmission;
+use systemprompt_traits::{HeldCallAdmission, HeldCallRefusal};
 
 use super::super::external_governance::{Settled, decide, record_admission, record_refusal};
 use super::approval::{self, HeldCheck};
@@ -48,8 +51,15 @@ pub(super) async fn govern_call(
         |_| verdict(None, None),
         |policy| verdict(decision.as_ref(), policy),
     );
+    let asks = matches!(judged, RoleVerdict::Forward)
+        && approval::asks_every_time(ctx, caller.user_id(), call.service).await;
+    let judged = if asks {
+        RoleVerdict::NeedsApproval
+    } else {
+        judged
+    };
     let settled = match judged {
-        RoleVerdict::NeedsApproval => approve(ctx, caller, &call, &arguments).await,
+        RoleVerdict::NeedsApproval => approve(ctx, caller, &call, &arguments, asks).await,
         other => other,
     };
     let (reason, message) = match settled {
@@ -88,6 +98,7 @@ async fn approve(
     call: &Call<'_>,
     // JSON: the tool's arguments, whose schema the MCP server owns.
     arguments: &serde_json::Value,
+    asks_every_time: bool,
 ) -> RoleVerdict {
     if !approval::enabled_internal(ctx, call.service) {
         return RoleVerdict::Refuse {
@@ -102,7 +113,12 @@ async fn approve(
         held: call.held,
         arguments,
     };
-    let admission = approval::admit(ctx, caller, check).await;
+    let admission = match approval::admit(ctx, caller, check).await {
+        Some(HeldCallAdmission::Standing) if asks_every_time => {
+            Some(HeldCallAdmission::Refused(HeldCallRefusal::Missing))
+        },
+        other => other,
+    };
     let admitted_by = match (admission, call.held) {
         (Some(HeldCallAdmission::Spent), Some(held)) => Some(format!("held call {held}")),
         (Some(HeldCallAdmission::Standing), _) => Some("the session's standing grant".to_owned()),

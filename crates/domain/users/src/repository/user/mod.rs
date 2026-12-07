@@ -15,6 +15,7 @@
 //! See <https://systemprompt.io> for licensing details.
 
 mod activity;
+mod approval_default;
 mod archive;
 mod bulk;
 mod declared;

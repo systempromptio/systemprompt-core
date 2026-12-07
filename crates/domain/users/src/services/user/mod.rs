@@ -24,6 +24,7 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+mod approval_default;
 mod archive;
 
 pub use archive::PurgedArchive;

@@ -1,0 +1,34 @@
+[root]
+section = "Added"
+area = "Approvals"
+text = "a person may ask to be asked every time: `GET` and `PUT /api/v1/core/users/me/approval-default` read and set the caller's own `{\"approval_default\": \"follow_rules\" | \"ask_every_time\"}` (no stored value reads `follow_rules`; any other key or value answers 400). The value only tightens: under `ask_every_time` a tool call the rules allow is held for the person, at the MCP proxy (the governance chain's allow or warn is held through the held-call ledger, rule `approval_default:ask_every_time`; a remote role's call then needs its own held call, and a standing or session grant given earlier does not admit it) and at the engine's permission gate (the call is asked about and the Governor still reviews it); calls the rules ask about or deny are unchanged. A value the proxy cannot read holds the call; a host with no held-call ledger does not enforce the value and warns once. No host in core sets the engine's value yet, so on a device the setting is enforced only where a call reaches the instance's MCP proxy. New table `user_approval_defaults` (users migration 039)."
+
+[[crate]]
+name = "systemprompt-traits"
+section = "Added"
+text = "`ApprovalDefault` (`FollowRules` by default, `AskEveryTime`) and `ASK_EVERY_TIME_RULE`; `HeldCallLedger::approval_default(owner)` is a new required method."
+
+[[crate]]
+name = "systemprompt-users"
+section = "Added"
+text = "the `user_approval_defaults` table (migration 039, removed with its user); `UserRepository::{approval_default, set_approval_default}` and `UserService::{approval_default, set_approval_default}`."
+
+[[crate]]
+name = "systemprompt-engine"
+section = "Added"
+text = "`Governor::approval_default` (default `FollowRules`): under `AskEveryTime` the permission gate asks about a call the rules allow, through the same path as a rule's ask. A host sets it from the person's value and answers `AskEveryTime` when it cannot read one."
+
+[[crate]]
+name = "systemprompt-agent-runs"
+section = "Added"
+text = "`ApprovalService::approval_default` and the held-call ledger's `approval_default`; `SessionsError::ApprovalDefault`."
+
+[[crate]]
+name = "systemprompt-identity-entry"
+section = "Added"
+text = "`http::users::approval_default` (`get_mine`, `set_mine`, `ApprovalDefaultBody`) under `/me/approval-default` in `sessions_routes`."
+
+[[crate]]
+name = "systemprompt-api"
+section = "Changed"
+text = "the MCP proxy holds a call the governance chain allows when its owner's approval default is `ask_every_time`, and holds it when the value cannot be read; such a remote role's call is admitted only by its own held call, never by a standing grant."
