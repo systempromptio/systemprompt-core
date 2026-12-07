@@ -1,18 +1,19 @@
-//! The subscription routes: the audiences view, one subject's topics and
-//! the write that subscribes, mutes or resets one topic. The service
-//! authorizes each; a person's role is read here from the role directory.
+//! The subscription routes: the audiences view, one subject's topics, one
+//! topic's subscribers and the write that subscribes, mutes or resets one
+//! topic. The service authorizes each; a person's role is read here from the role directory.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use axum::extract::Query;
+use axum::extract::{Path, Query};
 use axum::{Extension, Json};
-use systemprompt_identifiers::UserId;
+use systemprompt_identifiers::{TopicId, UserId};
 use systemprompt_models::RequestContext;
 use systemprompt_models::api::ApiError;
 use systemprompt_models::auth::BaseRoles;
 use systemprompt_models::brain::{
     AudienceKind, AudienceView, Subscriber, SubscriptionWrite, SubscriptionsView,
+    TopicSubscribersView,
 };
 
 use super::read_params::SubscriptionParams;
@@ -53,6 +54,15 @@ pub(super) async fn subscriptions(
         None => Subscriber::user(&caller.user_id),
     };
     Ok(Json(service.subscriptions(&caller, &subject).await?))
+}
+
+pub(super) async fn topic(
+    state: OpenBrain,
+    Extension(req_ctx): Extension<RequestContext>,
+    Path(topic): Path<TopicId>,
+) -> Result<Json<TopicSubscribersView>, BrainHttpError> {
+    let (service, caller) = state.open(&req_ctx)?;
+    Ok(Json(service.topic_subscribers(&caller, &topic).await?))
 }
 
 pub(super) async fn set(

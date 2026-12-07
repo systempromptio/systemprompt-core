@@ -40,6 +40,7 @@ pub mod statement;
 pub mod status;
 pub mod subject;
 pub mod subscription;
+pub mod topic_subscribers;
 pub mod usage_views;
 pub mod version;
 pub mod views;
@@ -98,4 +99,5 @@ pub use subscription::{
     SubscriptionOrigin, SubscriptionParseError, SubscriptionState, SubscriptionWrite,
     SubscriptionsView, TopicState, TopicSubscriptionView,
 };
+pub use topic_subscribers::{TopicSubscriberKind, TopicSubscriberView, TopicSubscribersView};
 pub use version::{BRAIN_CODE_VERSION, PipelineVersionInputs};

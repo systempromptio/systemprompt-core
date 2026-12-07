@@ -67,6 +67,9 @@ impl From<BrainError> for BrainHttpError {
             BrainError::ProposalNotFound(_) => {
                 ApiError::not_found(error.to_string()).with_error_key("proposal_not_found")
             },
+            BrainError::TopicNotFound(_) => {
+                ApiError::not_found(error.to_string()).with_error_key("topic_not_found")
+            },
             BrainError::ReplayUnavailable => {
                 ApiError::service_unavailable("brain replay is unavailable")
                     .with_error_key("replay_unavailable")

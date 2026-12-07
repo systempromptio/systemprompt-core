@@ -14,7 +14,7 @@ use systemprompt_extension::brain::{
     BrainExtractError, BrainModelError, BrainSinkError, BrainValidateError, SourceContentError,
 };
 use systemprompt_extension::notifications::NotificationSinkError;
-use systemprompt_identifiers::{BrainFactId, BrainProposalId, FactKindId};
+use systemprompt_identifiers::{BrainFactId, BrainProposalId, FactKindId, TopicId};
 use systemprompt_models::brain::{
     BrainDeclError, BrainEventKind, ProposalStatus, StatementError, SubjectKeyError,
 };
@@ -52,6 +52,8 @@ pub enum BrainError {
     NotFound(BrainFactId),
     #[error("proposal {0} not found")]
     ProposalNotFound(BrainProposalId),
+    #[error("topic {0} not found")]
+    TopicNotFound(TopicId),
     #[error("proposal replay is not configured")]
     ReplayUnavailable,
     #[error("proposal {id} cannot be replayed")]

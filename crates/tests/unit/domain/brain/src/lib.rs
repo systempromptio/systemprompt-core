@@ -123,6 +123,8 @@ mod subscription_models;
 #[cfg(test)]
 mod subscription_view;
 #[cfg(test)]
+mod topic_subscribers;
+#[cfg(test)]
 mod usage_rates;
 #[cfg(test)]
 mod usage_sources;

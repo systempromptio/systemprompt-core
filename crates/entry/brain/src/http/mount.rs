@@ -44,6 +44,12 @@ pub fn user_routes() -> RouteSet {
         .route(Method::GET, "/subscriptions", subscriptions::subscriptions, USER)
         .route(Method::PUT, "/subscriptions", subscriptions::set, USER)
         .route(
+            Method::GET,
+            "/subscriptions/topic/{topic_id}",
+            subscriptions::topic,
+            USER,
+        )
+        .route(
             Method::POST,
             "/facts/{id}/confirm",
             lifecycle::confirm,

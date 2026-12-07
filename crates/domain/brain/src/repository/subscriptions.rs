@@ -98,6 +98,23 @@ impl SubscriptionRepository {
         rows.into_iter().map(Row::into_subscription).collect()
     }
 
+    pub async fn list_for_topic(
+        &self,
+        topic: &TopicId,
+    ) -> Result<Vec<Subscription>, RepositoryError> {
+        let rows = sqlx::query_as!(
+            Row,
+            r#"SELECT subject_kind, subject_id, topic_id, state, set_by, set_at
+               FROM brain_subscriptions
+               WHERE topic_id = $1
+               ORDER BY subject_kind, subject_id"#,
+            topic.as_str(),
+        )
+        .fetch_all(&*self.pools.read)
+        .await?;
+        rows.into_iter().map(Row::into_subscription).collect()
+    }
+
     pub async fn set(
         &self,
         subscriber: &Subscriber,

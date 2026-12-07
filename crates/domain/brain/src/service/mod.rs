@@ -27,6 +27,7 @@ mod sources;
 pub mod subscription_view;
 mod subscriptions;
 mod text_search;
+pub mod topic_subscribers;
 mod usage;
 mod visibility;
 
