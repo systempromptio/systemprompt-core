@@ -11,7 +11,8 @@
 //! (query-time expansion), [`fusion`] (reciprocal rank fusion),
 //! [`visible`] (the per-fact visibility decision), [`score`] (in-context
 //! importance), [`rerank`] (the reranker's merge rule), [`budget`] (quota
-//! and token fill), [`limits`] (the tiers' row limits), [`signal`] (the kinds a
+//! and token fill), [`subscribed`] (runtime subscriptions after
+//! visibility), [`limits`] (the tiers' row limits), [`signal`] (the kinds a
 //! message asks and the names it carries) and [`reuse`] (same-turn block
 //! reuse). [`declared`] supplies the plane declarations recall and the
 //! lifecycle services read.
@@ -42,6 +43,7 @@ pub mod signal;
 mod store;
 mod store_receipt;
 mod store_tiers;
+pub mod subscribed;
 pub mod synonyms;
 pub mod tiers;
 pub mod visible;

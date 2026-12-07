@@ -9,7 +9,8 @@
 //! every tier by reciprocal rank, drops facts the lifecycle or `visible()`
 //! withholds, lets the first registered reranker reorder what is left
 //! (see [`super::rerank`]), and fills the token budget by in-context
-//! importance (an extension injection policy first); see
+//! importance (an extension injection policy first); runtime
+//! subscriptions raise or mute visible facts before the reranker; see
 //! [`super::new_turn`]. No visible fact is a `NoFacts`
 //! skip. The gateway enforces the deadline; every tier is bounded by the
 //! retrieval document's limits.
@@ -34,6 +35,7 @@ use super::introduce::FactLoader;
 use super::reuse::parse_stored;
 use crate::membership::ProjectAdmission;
 use crate::outcomes::OutcomeService;
+use crate::repository::SubscriptionRepository;
 
 pub const STALE_MARKER: &str = " [stale: its source changed since it was confirmed]";
 
@@ -53,6 +55,7 @@ pub struct BrainRecallService {
     pub(super) projects: ProjectAdmission,
     pub(super) source_timeout: Duration,
     pub(super) outcomes: Option<OutcomeService>,
+    pub(super) subscriptions: Option<Arc<SubscriptionRepository>>,
 }
 
 #[must_use]

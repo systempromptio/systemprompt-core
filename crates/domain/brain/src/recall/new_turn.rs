@@ -49,6 +49,7 @@ use super::lifecycle::lifecycle_withheld;
 use super::limits::tier_limits;
 use super::score::{self, ScoreInput};
 use super::service::{BrainRecallService, fact_text};
+use super::subscribed;
 use super::visible::Visibility;
 use super::{fusion, introduce, query, rerank, signal};
 
@@ -209,6 +210,7 @@ impl BrainRecallService {
                 None => ranked.push(scored),
             }
         }
+        let subscribers = subscribed::subscribers_of(&request.principal, &held);
         let visibility = Visibility::new(Arc::clone(&self.source_access), self.source_timeout)
             .with_audiences(self.audiences.clone())
             .with_topics(declared.topics.clone())
@@ -217,6 +219,10 @@ impl BrainRecallService {
         for (reason, count) in hidden.by_reason {
             *withheld.by_reason.entry(reason).or_default() += count;
         }
+        let visible = self
+            .topic_priority(&subscribers)
+            .await
+            .apply(visible, &mut withheld);
         let signal = signal::signal_of(&visible, kind_asked);
         Ok((visible, withheld, signal))
     }

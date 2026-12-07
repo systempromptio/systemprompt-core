@@ -23,6 +23,7 @@ use super::introduce::FactLoader;
 use super::service::BrainRecallService;
 use crate::membership::ProjectAdmission;
 use crate::outcomes::OutcomeService;
+use crate::repository::SubscriptionRepository;
 
 impl std::fmt::Debug for BrainRecallService {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -33,6 +34,7 @@ impl std::fmt::Debug for BrainRecallService {
             .field("importance", &self.importance.len())
             .field("audiences", &self.audiences.len())
             .field("outcomes", &self.outcomes.is_some())
+            .field("subscriptions", &self.subscriptions.is_some())
             .finish_non_exhaustive()
     }
 }
@@ -68,6 +70,7 @@ impl BrainRecallService {
                 projects: ProjectAdmission::default(),
                 source_timeout,
                 outcomes: None,
+                subscriptions: None,
             },
         }
     }
@@ -119,6 +122,12 @@ impl BrainRecallServiceBuilder {
     #[must_use]
     pub fn outcomes(mut self, outcomes: OutcomeService) -> Self {
         self.service.outcomes = Some(outcomes);
+        self
+    }
+
+    #[must_use]
+    pub fn subscriptions(mut self, subscriptions: Arc<SubscriptionRepository>) -> Self {
+        self.service.subscriptions = Some(subscriptions);
         self
     }
 

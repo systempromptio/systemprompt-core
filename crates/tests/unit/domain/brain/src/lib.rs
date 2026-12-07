@@ -93,6 +93,8 @@ mod recall_search_plan;
 #[cfg(test)]
 mod recall_signal;
 #[cfg(test)]
+mod recall_subscribed;
+#[cfg(test)]
 mod recall_synonyms;
 #[cfg(test)]
 mod recall_visible;

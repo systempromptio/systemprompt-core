@@ -82,6 +82,7 @@ pub(crate) fn bind_handle(
             .audiences(seams.audiences.clone())
             .projects(projects)
             .importance(seams.importance.clone())
+            .subscriptions(Arc::clone(&repos.subscriptions))
             .outcomes(OutcomeService::new(
                 Arc::clone(&repos.recalls),
                 Arc::clone(&repos.outcomes),

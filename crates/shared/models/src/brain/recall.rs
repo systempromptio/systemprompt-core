@@ -51,6 +51,7 @@ pub enum WithheldReason {
     UnknownName,
     NoSignal,
     Unavailable,
+    Muted,
 }
 
 impl WithheldReason {
@@ -71,6 +72,7 @@ impl WithheldReason {
             Self::UnknownName => "unknown_name",
             Self::NoSignal => "no_signal",
             Self::Unavailable => "unavailable",
+            Self::Muted => "muted",
         }
     }
 }
