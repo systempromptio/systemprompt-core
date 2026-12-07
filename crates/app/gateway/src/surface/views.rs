@@ -8,7 +8,7 @@
 //! |---|---|---|---|
 //! | [`GatewayManifestSigner`] | `SigningKeys` | seal a bridge manifest (canonical payload signed with the manifest key); publish that key's public half | mint or verify a JWT, read the token signing key, rotate a key |
 //! | [`BridgeReleaseSource`] | the secret lookup | read the one custom secret a bridge release spec names as its token | read a built-in secret (signing keys, pepper, database URLs, provider keys), or any secret by a name it chooses |
-//! | [`GatewaySettingsView`] | `Config`, the system admin, the services root, the secret lookup | answer the external URL, the API-key lifetime, the trusted proxies, the organisation owner, the services root, and whether a named custom secret or provider key is configured | return a secret value, answer for a signing key, the pepper or a database URL, change any setting |
+//! | [`GatewaySettingsView`] | `Config`, the system admin, the services root, the secret lookup | answer the external and internal URLs, the API-key lifetime, the trusted proxies, the organisation owner, the services root, and whether a named custom secret or provider key is configured | return a secret value, answer for a signing key, the pepper or a database URL, change any setting |
 //! | [`BridgeEventStream`] | the kernel's `EventRouter` | open a per-user `AgUI` subscription with its connection guard | publish an event, reach another broadcaster |
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
@@ -112,6 +112,7 @@ impl std::fmt::Debug for BridgeReleaseSource {
 #[derive(Clone)]
 pub struct GatewaySettingsView {
     api_external_url: String,
+    api_internal_url: String,
     api_key_max_lifetime_days: Option<u32>,
     trusted_proxies: Vec<ipnet::IpNet>,
     system_admin: UserId,
@@ -133,6 +134,7 @@ impl GatewaySettingsView {
     pub fn new(source: GatewaySettingsSource<'_>) -> Self {
         Self {
             api_external_url: source.config.api_external_url.clone(),
+            api_internal_url: source.config.api_internal_url.clone(),
             api_key_max_lifetime_days: source.config.api_key_max_lifetime_days,
             trusted_proxies: source.config.trusted_proxies.clone(),
             system_admin: source.system_admin,
@@ -144,6 +146,11 @@ impl GatewaySettingsView {
     #[must_use]
     pub fn api_external_url(&self) -> &str {
         &self.api_external_url
+    }
+
+    #[must_use]
+    pub fn api_internal_url(&self) -> &str {
+        &self.api_internal_url
     }
 
     #[must_use]

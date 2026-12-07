@@ -1,0 +1,14 @@
+[root]
+section = "Fixed"
+area = "Sessions"
+text = "A `Remote` role reaches the instance's own MCP servers through the internal URL it signs in to, with its owner's token, whatever the instance's public URL is; a third-party MCP server keeps its declared address."
+
+[[crate]]
+name = "systemprompt-gateway-entry"
+section = "Fixed"
+text = "The bridge manifest served to a caller whose token carries a Remote role purpose names every MCP server under `/api/v1/mcp/` on the external URL at the internal URL instead (`http::bridge::manifest::role_mcp::addressed_for_caller`); every other server and caller is unchanged."
+
+[[crate]]
+name = "systemprompt-gateway"
+section = "Added"
+text = "`GatewaySettingsView::api_internal_url` answers the instance's internal URL."

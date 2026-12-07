@@ -16,6 +16,7 @@ systemprompt-catalog-fixtures = { workspace = true }
 systemprompt-governance = { workspace = true }
 systemprompt-identifiers = { workspace = true }
 systemprompt-manifest = { workspace = true }
+systemprompt-models = { workspace = true }
 systemprompt-wire = { workspace = true }
 async-trait = { workspace = true }
 tokio = { workspace = true }

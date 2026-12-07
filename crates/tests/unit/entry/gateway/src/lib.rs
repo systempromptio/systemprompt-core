@@ -6,3 +6,5 @@
 mod bridge_admission_concurrency;
 #[cfg(test)]
 mod model_admission;
+#[cfg(test)]
+mod role_mcp;

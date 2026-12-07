@@ -3,13 +3,16 @@
 //! Loads auth, version, tenant, and per-user context, resolves the user's
 //! catalogue through the `DynBridgeCatalogSource` the `managed_resources`
 //! member provides (catalogue assembly, marketplace scoping and per-user
-//! filtering), and signs the manifest.
+//! filtering), and signs the manifest. A Remote role's manifest names the
+//! instance's own MCP servers at the internal URL it signs in to
+//! ([`role_mcp`]).
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 pub mod hosts;
 mod per_user;
+pub mod role_mcp;
 pub mod shape;
 
 use std::time::Instant;
@@ -95,7 +98,12 @@ pub async fn manifest(
         rules: entries.rules,
         agents: entries.agents,
         hooks: entries.hooks,
-        managed_mcp_servers: entries.managed_mcp_servers,
+        managed_mcp_servers: role_mcp::addressed_for_caller(
+            entries.managed_mcp_servers,
+            claims.purpose.as_deref(),
+            state.settings.api_external_url(),
+            state.settings.api_internal_url(),
+        ),
         revocations,
         members: None,
         enabled_hosts,

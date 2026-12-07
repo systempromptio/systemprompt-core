@@ -11367,6 +11367,7 @@ dependencies = [
  "systemprompt-governance",
  "systemprompt-identifiers",
  "systemprompt-manifest",
+ "systemprompt-models",
  "systemprompt-test-hack",
  "systemprompt-wire",
  "tokio",
