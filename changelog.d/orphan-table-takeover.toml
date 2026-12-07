@@ -1,12 +1,12 @@
 [root]
 section = "Added"
 area = "Database"
-text = "A member can take over a table recorded to a member the binary no longer compiles: `Contributions::orphan_table_takeover(OrphanTableTakeover { table, former_owner })` asks the installer to drop the table (no `CASCADE`) with its ownership record, the former owner's records of its indexes, sequences and triggers, and the former owner's purge declarations over it, in one transaction under the bootstrap lock. The installer refuses (`LoaderError::OrphanTakeoverRefused`) unless the record names exactly the declared former owner, that owner is compiled into the binary in no form (admitted, disabled, withheld or held back), the record's standing is not core while the declaring member's is install, no member of the composition names the table in its schema, migrations or cross-member tables, and the table is neither a kernel ledger nor a security table. A table with no record is left alone, so the declaration is a no-op once applied and on a fresh database. Each takeover is reported as a `warn` event naming the member, the table and the former owner."
+text = "A member can take over a table recorded to a member the binary no longer compiles: `Contributions::orphan_table_takeover(OrphanTableTakeover { table, former_owner })` asks the installer to drop the table (no `CASCADE`) with its ownership record, the former owner's records of its indexes, sequences and triggers, and the former owner's purge declarations over it, in one transaction under the bootstrap lock. The installer refuses (`LoaderError::OrphanTakeoverRefused`) unless the record names exactly the declared former owner, that owner is compiled into the binary in no form (admitted, disabled, withheld, removed or held back), the record's standing is not core while the declaring member's is install, no member of the composition names the table in its schema, migrations or cross-member tables, and the table is neither a kernel ledger nor a security table. A table with no record is left alone, so the declaration is a no-op once applied and on a fresh database. Each takeover is reported as a `warn` event naming the member, the table and the former owner. A takeover assumes this binary is the only installer of the database: another binary that still compiles the former owner and installs against the same database would lose the table."
 
 [[crate]]
 name = "systemprompt-extension"
 section = "Breaking"
-text = "`LoaderError` gains `OrphanTakeoverRefused { member, table, recorded_owner, reason: OrphanTakeoverRefusal }`; `AdmittedParts` gains `unadmitted` (every compiled member the composition dropped or withheld), read through `BuiltState::unadmitted`. `OrphanTableTakeover`, `Contributions::orphan_table_takeover` and `ContributionSink::orphan_table_takeovers` are added. Migrate by adding the arm to exhaustive matches and `unadmitted` to `AdmittedParts` literals."
+text = "`LoaderError` gains `OrphanTakeoverRefused { member, table, recorded_owner, reason: OrphanTakeoverRefusal }`; `AdmittedParts` gains `unadmitted` (every compiled member the composition disabled, withheld or removed), read through `BuiltState::unadmitted`. `OrphanTableTakeover`, `Contributions::orphan_table_takeover` and `ContributionSink::orphan_table_takeovers` are added. Migrate by adding the arm to exhaustive matches and `unadmitted` to `AdmittedParts` literals."
 
 [[crate]]
 name = "systemprompt-database"
@@ -16,4 +16,4 @@ text = "`SchemaUnit` gains `orphan_takeovers` and `SchemaMember` the required `o
 [[crate]]
 name = "systemprompt"
 section = "Changed"
-text = "Admission records every compiled member it dropped as disabled or withheld in `AdmittedParts::unadmitted`."
+text = "Admission records every compiled member it dropped as disabled, withheld or removed (`Composition::without`) in `AdmittedParts::unadmitted`."

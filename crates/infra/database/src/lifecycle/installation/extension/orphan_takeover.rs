@@ -5,8 +5,9 @@
 //! and only its owner releases it (`ownership`), so a table whose member's
 //! code is gone would stay recorded forever. A member declares an
 //! [`OrphanTableTakeover`] to end that. Under the bootstrap lock, after the
-//! records are read and before the migration ownership rule judges anything,
-//! each declaration of each judged member is taken in order:
+//! table ownership is validated and before the records are read for the
+//! recorded-owner check and the migration ownership rule, each declaration of
+//! each judged member is taken in order (a held-back member's are not taken):
 //!
 //! - the table must be a plain identifier and neither a kernel ledger
 //!   ([`KERNEL_LEDGERS`]) nor a security table
@@ -15,8 +16,8 @@
 //!   declaration is a no-op once applied and on a fresh database;
 //! - the record must name exactly the declared former owner;
 //! - the install must know every member the binary compiles, and the former
-//!   owner must be none of them: a disabled, withheld or held-back member
-//!   still has its code and keeps its data;
+//!   owner must be none of them: a disabled, withheld, removed or held-back
+//!   member still has its code and keeps its data;
 //! - an install member never takes a record of core standing;
 //! - no member of the composition, the declaring one included, may name the
 //!   table in its declarative schema, its migrations or its cross-member
@@ -31,6 +32,11 @@
 //! a structured `warn` event naming the member, the table and the former
 //! owner.
 //!
+//! "Compiled" means compiled into this binary: a takeover assumes this binary
+//! is the only installer of the database. Another binary that still compiles
+//! the former owner and installs against the same database would lose the
+//! table.
+//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
@@ -43,7 +49,6 @@ use tracing::warn;
 
 use super::super::migration_owners::{KERNEL_LEDGERS, MigrationMembers};
 use super::super::undeclared::qualify;
-use super::ExtensionSet;
 use super::ownership::{TableOwners, present, recorded_table_owners};
 use crate::error::RepositoryError;
 use crate::lifecycle::schema_member::SchemaMember;
@@ -89,9 +94,8 @@ struct Takeover {
 pub(super) async fn take_over_orphan_tables(
     db: &dyn DatabaseProvider,
     members: MigrationMembers<'_>,
-    schema_extensions: &ExtensionSet,
 ) -> Result<(), LoaderError> {
-    for member in schema_extensions {
+    for member in members.judged() {
         for declared in member.orphan_takeovers() {
             let owners = recorded_table_owners(db).await?;
             if let Some(takeover) = judge(member.as_ref(), declared, &owners, members)? {

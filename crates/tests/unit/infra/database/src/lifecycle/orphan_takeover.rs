@@ -130,7 +130,7 @@ async fn scalar(pool: &DbPool, sql: &str) -> Option<String> {
 }
 
 async fn table_present(pool: &DbPool) -> bool {
-    let probe = "SELECT to_regclass('public.legacy_payments')::text";
+    let probe = "SELECT 'present' WHERE to_regclass('public.legacy_payments') IS NOT NULL";
     scalar(pool, probe).await.is_some()
 }
 
@@ -227,7 +227,7 @@ async fn a_compiled_owner_that_is_not_admitted_keeps_its_table() {
         &["database", "payments", "web"],
     )
     .await
-    .expect_err("a disabled or withheld owner still owns its data");
+    .expect_err("a disabled, withheld or removed owner still owns its data");
 
     assert_eq!(
         refusal(&err),
@@ -326,11 +326,7 @@ async fn a_table_a_live_member_declares_is_never_taken() {
 
     let err = install(
         &pool,
-        vec![
-            ledger(),
-            taker(vec![TAKEOVER]),
-            migrating_creator(),
-        ],
+        vec![ledger(), taker(vec![TAKEOVER]), migrating_creator()],
         &["database", "web", "ledgers"],
     )
     .await

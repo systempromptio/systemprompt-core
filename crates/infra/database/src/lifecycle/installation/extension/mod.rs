@@ -266,7 +266,7 @@ async fn prepare_and_check(
         prepared.push(prepare_extension_schema(ext.as_ref())?);
     }
     validate_table_ownership(&prepared, members.held_back(), schema_extensions)?;
-    take_over_orphan_tables(db, members, schema_extensions).await?;
+    take_over_orphan_tables(db, members).await?;
     let owners = recorded_table_owners(db).await?;
     check_recorded_owners(&owners, &prepared)?;
     check_pending_migration_owners(

@@ -174,6 +174,7 @@ impl Composition {
                 sink,
             });
         }
+        let removed_ids = removed.iter().map(|(_, id)| id.clone()).collect();
         let (withheld, _removed_with_dependency) =
             withhold_dependants(&mut declared, removed, AbsentDependency::Removed)?;
         check_member_dependencies(&declared)?;
@@ -183,6 +184,7 @@ impl Composition {
         Ok(Declared {
             members: declared,
             withheld,
+            removed: removed_ids,
             #[cfg(feature = "cli")]
             commands,
             #[cfg(feature = "config")]

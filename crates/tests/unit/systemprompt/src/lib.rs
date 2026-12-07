@@ -105,6 +105,8 @@ mod remaining_routers;
 #[cfg(test)]
 mod remote_role;
 #[cfg(test)]
+mod removed_unadmitted;
+#[cfg(test)]
 mod reservation_equivalence;
 #[cfg(test)]
 mod reserved_grants;

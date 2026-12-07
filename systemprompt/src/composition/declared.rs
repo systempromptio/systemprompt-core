@@ -44,6 +44,7 @@ pub(super) struct DeclaredMember {
 pub struct Declared {
     pub(super) members: Vec<DeclaredMember>,
     pub(super) withheld: Vec<MemberWithheld>,
+    pub(super) removed: Vec<ExtensionId>,
     #[cfg(feature = "cli")]
     pub(super) commands: Vec<AdmittedCommand>,
     #[cfg(feature = "config")]
@@ -87,34 +88,9 @@ impl Declared {
     }
 
     fn admit_with(self, extensions: &ExtensionsConfig) -> Result<Admitted, CompositionError> {
-        let disabled = disabled_members(&self.members, &extensions.disabled)?;
-        granted_members(&self.members, extensions)?;
-        let (mut enabled, dropped): (Vec<DeclaredMember>, Vec<DeclaredMember>) = self
-            .members
-            .into_iter()
-            .partition(|member| !disabled.contains(&member.id));
-        let absent = dropped
-            .iter()
-            .map(|member| (member.type_id, member.id.clone()))
-            .collect();
-        let mut unadmitted: Vec<ExtensionId> =
-            dropped.iter().map(|member| member.id.clone()).collect();
-        let mut withheld = self.withheld;
-        let (cascaded, held_back) =
-            withhold_dependants(&mut enabled, absent, AbsentDependency::Disabled)?;
-        let carried: Vec<_> = held_back
-            .iter()
-            .zip(&cascaded)
-            .map(|(member, record)| (member, &record.dependency))
-            .collect();
-        check_providers(&enabled, &dropped, &carried)?;
-        check_conferrals(&enabled)?;
-        check_visibility_seams(&enabled)?;
-        drop(carried);
-        drop(dropped);
-        drop(held_back);
-        withheld.extend(cascaded);
-        unadmitted.extend(withheld.iter().map(|record| record.owner.clone()));
+        let (enabled, withheld, mut unadmitted) =
+            partition_members(self.members, self.withheld, extensions)?;
+        unadmitted.extend(self.removed);
         let mut members = Vec::with_capacity(enabled.len());
         #[cfg(feature = "api")]
         let mut routes = Vec::new();
@@ -167,6 +143,39 @@ impl Declared {
             site_fallback,
         }))
     }
+}
+
+fn partition_members(
+    members: Vec<DeclaredMember>,
+    mut withheld: Vec<MemberWithheld>,
+    extensions: &ExtensionsConfig,
+) -> Result<(Vec<DeclaredMember>, Vec<MemberWithheld>, Vec<ExtensionId>), CompositionError> {
+    let disabled = disabled_members(&members, &extensions.disabled)?;
+    granted_members(&members, extensions)?;
+    let (mut enabled, dropped): (Vec<DeclaredMember>, Vec<DeclaredMember>) = members
+        .into_iter()
+        .partition(|member| !disabled.contains(&member.id));
+    let absent = dropped
+        .iter()
+        .map(|member| (member.type_id, member.id.clone()))
+        .collect();
+    let mut unadmitted: Vec<ExtensionId> = dropped.iter().map(|member| member.id.clone()).collect();
+    let (cascaded, held_back) =
+        withhold_dependants(&mut enabled, absent, AbsentDependency::Disabled)?;
+    let carried: Vec<_> = held_back
+        .iter()
+        .zip(&cascaded)
+        .map(|(member, record)| (member, &record.dependency))
+        .collect();
+    check_providers(&enabled, &dropped, &carried)?;
+    check_conferrals(&enabled)?;
+    check_visibility_seams(&enabled)?;
+    drop(carried);
+    drop(dropped);
+    drop(held_back);
+    withheld.extend(cascaded);
+    unadmitted.extend(withheld.iter().map(|record| record.owner.clone()));
+    Ok((enabled, withheld, unadmitted))
 }
 
 #[cfg(feature = "api")]
