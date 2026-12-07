@@ -1,5 +1,5 @@
 use systemprompt_brain::recall::held::HeldKeys;
-use systemprompt_brain::service::subscription_view::{origin_of, topic_views};
+use systemprompt_brain::service::subscription_view::{origin_of, topic_views, topic_views_from};
 use systemprompt_models::brain::{
     Granularity, Subscriber, Subscription, SubscriptionOrigin, SubscriptionState, TopicDecl,
     TopicState,
@@ -83,4 +83,32 @@ fn rows_add_chosen_topics_and_mute_inherited_ones() {
     assert_eq!(views[0].origin, SubscriptionOrigin::Role);
     assert_eq!(views[1].state, TopicState::On);
     assert_eq!(views[1].origin, SubscriptionOrigin::Chosen);
+}
+
+#[test]
+fn a_role_row_decides_a_topic_the_user_has_no_row_for() {
+    let ana = sub("user:ana");
+    let lead = sub("role:lead");
+    let topics = vec![
+        decl("pricing", vec![AudienceSubject::Everyone]),
+        decl("hiring", vec![AudienceSubject::Role("hr".to_owned())]),
+    ];
+    let row = |who: &Subscriber, id: &str, state| Subscription {
+        subscriber: who.clone(),
+        topic: topic(id),
+        state,
+        set_by: uid("admin"),
+        set_at: at(1_700_000_000),
+    };
+    let rows = vec![
+        row(&lead, "pricing", SubscriptionState::Muted),
+        row(&ana, "pricing", SubscriptionState::Subscribed),
+        row(&lead, "hiring", SubscriptionState::Subscribed),
+    ];
+    let views = topic_views_from(&[ana, lead], &topics, Some(&held(&["role:lead"])), &rows);
+    assert_eq!(views.len(), 2);
+    assert_eq!(views[0].state, TopicState::On);
+    assert_eq!(views[0].origin, SubscriptionOrigin::Role);
+    assert_eq!(views[1].topic, topic("hiring"));
+    assert_eq!(views[1].origin, SubscriptionOrigin::Role);
 }

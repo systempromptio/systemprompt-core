@@ -6,8 +6,10 @@
 //! asks for `subscribed`, `muted` or `default` (the row is removed). It
 //! changes priority inside what the subject may already see, never access.
 //! The audiences view lists every person who was given facts in the last
-//! 30 days and every user or agent holding a row; a non-admin sees only
-//! their own row. A person's name is their id and their role is left for
+//! 30 days, every agent whose recalls were given facts in that window and
+//! every user or agent holding a row; a non-admin sees only their own row.
+//! A user's view also takes the rows of the roles they hold, the first
+//! holding a row deciding a topic, as recall does. A person's name is their id and their role is left for
 //! the HTTP layer, which reads the role directory.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
@@ -24,17 +26,25 @@ use systemprompt_models::brain::{
 
 use super::BrainService;
 use super::authority::BrainCaller;
-use super::subscription_view::topic_views;
+use super::subscription_view::topic_views_from;
 use crate::error::{BrainError, BrainResult};
 use crate::recall::held::{self, HeldKeys};
 
 const GIVEN_WINDOW_DAYS: i64 = 30;
 
-fn given_to(given: &BTreeMap<String, u64>, subject: &Subscriber) -> u64 {
-    match subject.kind {
-        SubscriberKind::User => given.get(&subject.id).copied().unwrap_or(0),
-        _ => 0,
+const ROLE_PREFIX: &str = "role:";
+
+fn inherited(subscriber: &Subscriber, held: Option<&HeldKeys>) -> Vec<Subscriber> {
+    let mut subscribers = vec![subscriber.clone()];
+    if let Some(held) = held {
+        subscribers.extend(
+            held.keys
+                .iter()
+                .filter_map(|key| key.strip_prefix(ROLE_PREFIX))
+                .map(|role| Subscriber::new(SubscriberKind::Role, role)),
+        );
     }
+    subscribers
 }
 
 fn may_manage(caller: &BrainCaller, subscriber: &Subscriber) -> BrainResult<()> {
@@ -58,13 +68,22 @@ impl BrainService {
     async fn subscriptions_of(
         &self,
         subscriber: &Subscriber,
-        rows: &[Subscription],
+        rows: Option<&[Subscription]>,
     ) -> BrainResult<SubscriptionsView> {
         let declared = self.declared.load().await?;
         let held = self.held_of(subscriber).await;
+        let subscribers = inherited(subscriber, held.as_ref());
+        let read;
+        let rows = match rows {
+            Some(rows) => rows,
+            None => {
+                read = self.repos.subscriptions.list_for(&subscribers).await?;
+                read.as_slice()
+            },
+        };
         Ok(SubscriptionsView {
             subject: subscriber.clone(),
-            topics: topic_views(subscriber, &declared.topics, held.as_ref(), rows),
+            topics: topic_views_from(&subscribers, &declared.topics, held.as_ref(), rows),
         })
     }
 
@@ -74,12 +93,7 @@ impl BrainService {
         subscriber: &Subscriber,
     ) -> BrainResult<SubscriptionsView> {
         may_manage(caller, subscriber)?;
-        let rows = self
-            .repos
-            .subscriptions
-            .list_for(std::slice::from_ref(subscriber))
-            .await?;
-        self.subscriptions_of(subscriber, &rows).await
+        self.subscriptions_of(subscriber, None).await
     }
 
     pub async fn set_subscription(
@@ -116,18 +130,23 @@ impl BrainService {
 
     pub async fn audiences(&self, caller: &BrainCaller) -> BrainResult<Vec<AudienceView>> {
         let since = Utc::now() - Duration::days(GIVEN_WINDOW_DAYS);
-        let given: BTreeMap<String, u64> = self
-            .repos
-            .subscriptions
+        let repo = &self.repos.subscriptions;
+        let mut given: BTreeMap<Subscriber, u64> = repo
             .list_given_since(since)
             .await?
             .into_iter()
-            .map(|(user, count)| (user.as_str().to_owned(), count))
+            .map(|(user, count)| (Subscriber::user(&user), count))
             .collect();
-        let rows = self.repos.subscriptions.list_all().await?;
+        given.extend(
+            repo.list_agent_given_since(since)
+                .await?
+                .into_iter()
+                .map(|(agent, count)| (Subscriber::new(SubscriberKind::Agent, agent), count)),
+        );
+        let rows = repo.list_all().await?;
         let mut subjects: Vec<Subscriber> = given
             .keys()
-            .map(|id| Subscriber::new(SubscriberKind::User, id.clone()))
+            .cloned()
             .chain(rows.iter().map(|row| row.subscriber.clone()))
             .filter(|s| matches!(s.kind, SubscriberKind::User | SubscriberKind::Agent))
             .collect();
@@ -138,7 +157,7 @@ impl BrainService {
         }
         let mut views = Vec::with_capacity(subjects.len());
         for subject in subjects {
-            let view = self.subscriptions_of(&subject, &rows).await?;
+            let view = self.subscriptions_of(&subject, Some(&rows)).await?;
             let count = |state| {
                 rows.iter()
                     .filter(|row| row.subscriber == subject && row.state == state)
@@ -159,7 +178,7 @@ impl BrainService {
                 topics: u32::try_from(on).unwrap_or(u32::MAX),
                 chosen: u32::try_from(count(SubscriptionState::Subscribed)).unwrap_or(u32::MAX),
                 muted: u32::try_from(count(SubscriptionState::Muted)).unwrap_or(u32::MAX),
-                given_30d: given_to(&given, &subject),
+                given_30d: given.get(&subject).copied().unwrap_or(0),
                 subject,
             });
         }

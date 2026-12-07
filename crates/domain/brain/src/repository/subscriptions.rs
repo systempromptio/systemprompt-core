@@ -1,6 +1,6 @@
 //! [`SubscriptionRepository`]: the runtime subscriptions in
 //! `brain_subscriptions`, one row per subscriber and topic, and the
-//! per-principal injection counts the audiences view reports.
+//! per-principal and per-agent injection counts the audiences view reports.
 //!
 //! A write is an upsert or, for `default`, a delete; neither touches a
 //! fact, so no revision is recorded.
@@ -156,6 +156,28 @@ impl SubscriptionRepository {
         Ok(rows
             .into_iter()
             .map(|row| (row.principal, u64::try_from(row.given).unwrap_or(0)))
+            .collect())
+    }
+
+    pub async fn list_agent_given_since(
+        &self,
+        since: DateTime<Utc>,
+    ) -> Result<Vec<(String, u64)>, RepositoryError> {
+        let rows = sqlx::query!(
+            r#"SELECT agent AS "agent!",
+                      COALESCE(sum(jsonb_array_length(injected)), 0)::BIGINT AS "given!"
+               FROM brain_recalls
+               WHERE created_at >= $1 AND skipped IS NULL AND tokens > 0
+                 AND agent IS NOT NULL
+               GROUP BY agent
+               ORDER BY agent"#,
+            since,
+        )
+        .fetch_all(&*self.pools.read)
+        .await?;
+        Ok(rows
+            .into_iter()
+            .map(|row| (row.agent, u64::try_from(row.given).unwrap_or(0)))
             .collect())
     }
 }

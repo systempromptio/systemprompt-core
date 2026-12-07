@@ -2,7 +2,10 @@
 //! view: a topic's declared audience gives it a `role` origin (everyone,
 //! the user, or a role the subscriber holds) or a `project` origin (a
 //! project or other dimension the subscriber holds); a stored row with no
-//! such origin is `chosen`. A muted row turns any of them `muted`.
+//! such origin is `chosen`. A muted row turns any of them `muted`. With
+//! several subscribers, most specific first, the first holding a row for a
+//! topic decides it, as recall does, and a row inherited from a role or
+//! project gives that origin.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -61,13 +64,37 @@ pub fn topic_views(
     held: Option<&HeldKeys>,
     rows: &[Subscription],
 ) -> Vec<TopicSubscriptionView> {
+    topic_views_from(std::slice::from_ref(subscriber), topics, held, rows)
+}
+
+const fn inherited_origin(from: SubscriberKind) -> SubscriptionOrigin {
+    match from {
+        SubscriberKind::Project => SubscriptionOrigin::Project,
+        _ => SubscriptionOrigin::Role,
+    }
+}
+
+#[must_use]
+pub fn topic_views_from(
+    subscribers: &[Subscriber],
+    topics: &[TopicDecl],
+    held: Option<&HeldKeys>,
+    rows: &[Subscription],
+) -> Vec<TopicSubscriptionView> {
+    let Some(subscriber) = subscribers.first() else {
+        return Vec::new();
+    };
     topics
         .iter()
         .filter_map(|decl| {
-            let row = rows
-                .iter()
-                .find(|row| &row.subscriber == subscriber && row.topic == decl.id);
-            let origin = origin_of(subscriber, decl, held);
+            let row = subscribers.iter().find_map(|wanted| {
+                rows.iter()
+                    .find(|row| &row.subscriber == wanted && row.topic == decl.id)
+            });
+            let origin = origin_of(subscriber, decl, held).or_else(|| {
+                row.filter(|row| &row.subscriber != subscriber)
+                    .map(|row| inherited_origin(row.subscriber.kind))
+            });
             if origin.is_none() && row.is_none() {
                 return None;
             }
