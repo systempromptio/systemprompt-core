@@ -15,14 +15,22 @@ use systemprompt_models::session::run::Question;
 use crate::client::chat::composer::AttachmentSpec;
 use crate::client::core::Fault;
 
+/// One text message of the conversation. `created_at` and `completed_at`
+/// are the times its start and end were recorded, from the live events or
+/// the snapshot's marks; absent when neither carried them.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ChatMessage {
     pub message_id: MessageId,
     pub role: MessageRole,
     pub text: String,
     pub complete: bool,
+    pub created_at: Option<DateTime<Utc>>,
+    pub completed_at: Option<DateTime<Utc>>,
 }
 
+/// One tool call of the conversation. `created_at` is when it started,
+/// `completed_at` when its result was recorded and `failed` the `failed` of
+/// its `tool_output`, each absent until known.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ToolActivity {
     pub tool_call_id: AiToolCallId,
@@ -30,6 +38,9 @@ pub struct ToolActivity {
     pub arguments: String,
     pub finished: bool,
     pub has_result: bool,
+    pub created_at: Option<DateTime<Utc>>,
+    pub completed_at: Option<DateTime<Utc>>,
+    pub failed: Option<bool>,
 }
 
 /// A message this device sent, as it was sent: `attachments` holds only the

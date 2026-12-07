@@ -1,0 +1,24 @@
+[root]
+section = "Added"
+area = "Sessions"
+text = "A session's `MESSAGES_SNAPSHOT` marks each text message with the times its start and end were recorded, and each tool call with when it started, when its result was recorded and whether it failed, so a client that joins or reloads a session holds what one following the live events holds. Absent marks read as before."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Added"
+text = "`SnapshotMarks` (`createdAt`, `completedAt`, `failed`, each skipped when absent), merged into a snapshot message or tool-call entry."
+
+[[crate]]
+name = "systemprompt-agent-runs"
+section = "Added"
+text = "The session detail marks its snapshot's messages from the log; `SessionRepository::list_marking_events_through`."
+
+[[crate]]
+name = "systemprompt-harness"
+section = "Added"
+text = "`ChatMessage` gains `created_at` and `completed_at`; `ToolActivity` gains `created_at`, `completed_at` and `failed`, set from the live events and from a snapshot's marks."
+
+[[crate]]
+name = "systemprompt-mobile"
+section = "Added"
+text = "The `ChatMessage` and `ToolActivity` records carry the same fields."

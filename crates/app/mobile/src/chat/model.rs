@@ -24,6 +24,8 @@ pub struct ChatMessage {
     pub role: MessageRole,
     pub text: String,
     pub complete: bool,
+    pub created_at: Option<DateTime<Utc>>,
+    pub completed_at: Option<DateTime<Utc>>,
 }
 
 #[uniffi::remote(Record)]
@@ -33,6 +35,9 @@ pub struct ToolActivity {
     pub arguments: String,
     pub finished: bool,
     pub has_result: bool,
+    pub created_at: Option<DateTime<Utc>>,
+    pub completed_at: Option<DateTime<Utc>>,
+    pub failed: Option<bool>,
 }
 
 #[uniffi::remote(Record)]

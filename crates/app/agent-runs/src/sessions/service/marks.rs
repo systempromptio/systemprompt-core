@@ -1,0 +1,137 @@
+//! Marking a snapshot's messages with what the log recorded of them
+//! ([`SnapshotMarks`]): when each text message started and ended, when each
+//! tool call started and was answered, and whether it failed. A message the
+//! log holds nothing for, and a tool result, is left as stored.
+//!
+//! Copyright (c) systemprompt.io — Business Source License 1.1.
+//! See <https://systemprompt.io> for licensing details.
+
+use std::collections::HashMap;
+
+use serde_json::{Map, Value};
+use systemprompt_identifiers::ContextId;
+use systemprompt_models::agui::{AgUiEvent, CustomPayload};
+use systemprompt_models::sessions::{SessionCustomEvent, SessionEventName, SnapshotMarks};
+
+use super::super::error::SessionsResult;
+use super::SessionService;
+
+const MARKING_TYPES: &[&str] = &[
+    "TEXT_MESSAGE_START",
+    "TEXT_MESSAGE_END",
+    "TOOL_CALL_START",
+    "TOOL_CALL_RESULT",
+];
+
+impl SessionService {
+    // JSON: the transcript's client parts are AG-UI messages.
+    pub(super) async fn mark_parts(
+        &self,
+        context_id: &ContextId,
+        through: i64,
+        parts: &mut [Value],
+    ) -> SessionsResult<()> {
+        let marking: Vec<String> = MARKING_TYPES.iter().map(|t| (*t).to_owned()).collect();
+        let marks = Marks::read(
+            self.repo
+                .list_marking_events_through(
+                    context_id,
+                    &marking,
+                    SessionEventName::ToolOutput.as_str(),
+                    through,
+                )
+                .await?,
+        );
+        for part in parts.iter_mut() {
+            marks.apply(part);
+        }
+        Ok(())
+    }
+}
+
+#[derive(Debug, Default)]
+struct Marks {
+    texts: HashMap<String, SnapshotMarks>,
+    calls: HashMap<String, SnapshotMarks>,
+}
+
+impl Marks {
+    // JSON: stored AG-UI events, as the log holds them.
+    fn read(events: Vec<Value>) -> Self {
+        let mut marks = Self::default();
+        for raw in events {
+            if let Ok(event) = serde_json::from_value::<AgUiEvent>(raw) {
+                marks.note(&event);
+            }
+        }
+        marks
+    }
+
+    fn note(&mut self, event: &AgUiEvent) {
+        match event {
+            AgUiEvent::TextMessageStart { timestamp, payload } => {
+                entry(&mut self.texts, payload.message_id.as_str()).created_at = Some(*timestamp);
+            },
+            AgUiEvent::TextMessageEnd { timestamp, payload } => {
+                entry(&mut self.texts, payload.message_id.as_str()).completed_at = Some(*timestamp);
+            },
+            AgUiEvent::ToolCallStart { timestamp, payload } => {
+                entry(&mut self.calls, payload.tool_call_id.as_str()).created_at = Some(*timestamp);
+            },
+            AgUiEvent::ToolCallResult { timestamp, payload } => {
+                entry(&mut self.calls, payload.tool_call_id.as_str()).completed_at =
+                    Some(*timestamp);
+            },
+            AgUiEvent::Custom { payload, .. } => self.output(payload),
+            _ => {},
+        }
+    }
+
+    fn output(&mut self, payload: &CustomPayload) {
+        let CustomPayload::Generic(generic) = payload else {
+            return;
+        };
+        let decoded = serde_json::to_value(generic)
+            .and_then(serde_json::from_value::<SessionCustomEvent>);
+        if let Ok(SessionCustomEvent::ToolOutput(output)) = decoded {
+            entry(&mut self.calls, output.tool_call_id.as_str()).failed = Some(output.failed);
+        }
+    }
+
+    // JSON: a client part is an AG-UI message.
+    fn apply(&self, message: &mut Value) {
+        let Some(object) = message.as_object_mut() else {
+            return;
+        };
+        if object.contains_key("toolCallId") {
+            return;
+        }
+        if let Some(Value::Array(calls)) = object.get_mut("toolCalls") {
+            for call in calls {
+                if let Some(entry) = call.as_object_mut() {
+                    stamp(&self.calls, entry);
+                }
+            }
+            return;
+        }
+        stamp(&self.texts, object);
+    }
+}
+
+fn entry<'a>(held: &'a mut HashMap<String, SnapshotMarks>, id: &str) -> &'a mut SnapshotMarks {
+    held.entry(id.to_owned()).or_default()
+}
+
+// JSON: an AG-UI message or tool-call entry, marked in place.
+fn stamp(held: &HashMap<String, SnapshotMarks>, object: &mut Map<String, Value>) {
+    let Some(marks) = object
+        .get("id")
+        .and_then(Value::as_str)
+        .and_then(|id| held.get(id))
+    else {
+        return;
+    };
+    if let Ok(Value::Object(fields)) = serde_json::to_value(marks) {
+        object.extend(fields);
+    }
+}

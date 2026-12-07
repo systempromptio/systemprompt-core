@@ -13,7 +13,9 @@
 //! this device sent stay in `sent` but leave the transcript, because the
 //! snapshot holds them as the session's own user messages. Live events after it
 //! extend the transcript as usual. A message whose shape is not one of the
-//! three is skipped.
+//! three is skipped. The times and failure an instance marks a message or
+//! tool call with ([`SnapshotMarks`]) are taken as the live events would set
+//! them; an instance that sends none leaves them absent.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -22,6 +24,7 @@ use serde::Deserialize;
 use serde_json::Value;
 use systemprompt_identifiers::{AiToolCallId, MessageId};
 use systemprompt_models::agui::MessageRole;
+use systemprompt_models::sessions::SnapshotMarks;
 
 use super::events::{push_message, push_tool, tool};
 use super::{ChatMessage, ConversationState, ToolActivity};
@@ -38,12 +41,16 @@ struct Snapshotted {
     tool_calls: Vec<SnapshottedCall>,
     #[serde(default)]
     tool_call_id: Option<String>,
+    #[serde(flatten)]
+    marks: SnapshotMarks,
 }
 
 #[derive(Deserialize)]
 struct SnapshottedCall {
     id: String,
     function: SnapshottedFunction,
+    #[serde(flatten)]
+    marks: SnapshotMarks,
 }
 
 #[derive(Deserialize)]
@@ -85,6 +92,9 @@ pub(super) fn apply_snapshot(state: &mut ConversationState, messages: &[Value]) 
                     arguments: call.function.arguments,
                     finished: true,
                     has_result: false,
+                    created_at: call.marks.created_at,
+                    completed_at: call.marks.completed_at,
+                    failed: call.marks.failed,
                 },
             );
         }
@@ -94,6 +104,7 @@ pub(super) fn apply_snapshot(state: &mut ConversationState, messages: &[Value]) 
                 MessageId::new(message.id),
                 message.role,
                 text,
+                message.marks,
             );
             push_message(state, snapshotted);
         }
@@ -106,6 +117,7 @@ fn recorded(
     message_id: MessageId,
     role: MessageRole,
     text: String,
+    marks: SnapshotMarks,
 ) -> ChatMessage {
     let streaming = open_messages.iter().find(|open| {
         open.message_id == message_id
@@ -117,6 +129,8 @@ fn recorded(
         role,
         text,
         complete: true,
+        created_at: marks.created_at,
+        completed_at: marks.completed_at,
     })
 }
 

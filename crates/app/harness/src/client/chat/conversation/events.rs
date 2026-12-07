@@ -2,7 +2,9 @@
 //! into messages and tool activity, each new one placed in the transcript,
 //! the calls held for approval and widening, the questions and desk requests
 //! waiting for an answer, the todo list, reasoning, tool output and artifacts,
-//! and a messages snapshot, in log order, each event once. A `RUN_ERROR`
+//! and a messages snapshot, in log order, each event once. A message and a
+//! tool call take their times from the events' timestamps, and a tool call
+//! its failure from its `tool_output`, as a snapshot's marks carry them. A `RUN_ERROR`
 //! after a message this conversation sent records `SendFault::RunFailed`, so
 //! `Retry` re-sends that message. The raw events
 //! kept beside the folded state are the last `MAX_KEPT_EVENTS`: a long reply
@@ -11,6 +13,7 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+use chrono::{DateTime, Utc};
 use systemprompt_identifiers::{AiToolCallId, MessageId};
 use systemprompt_models::agui::{AgUiEvent, CustomPayload, MessageRole, TextMessageContentPayload};
 use systemprompt_models::sessions::{
@@ -34,22 +37,27 @@ pub(super) fn absorb(state: &mut ConversationState, event: &ObservedEvent) {
     keep(state, event);
     state.phase = Phase::Content;
     match event.agui() {
-        AgUiEvent::TextMessageStart { payload, .. } => push_message(
+        AgUiEvent::TextMessageStart { timestamp, payload } => push_message(
             state,
             ChatMessage {
                 message_id: payload.message_id.clone(),
                 role: payload.role,
                 text: String::new(),
                 complete: false,
+                created_at: Some(*timestamp),
+                completed_at: None,
             },
         ),
-        AgUiEvent::TextMessageContent { payload, .. } => extend_message(state, payload),
-        AgUiEvent::TextMessageEnd { payload, .. } => {
+        AgUiEvent::TextMessageContent { timestamp, payload } => {
+            extend_message(state, payload, *timestamp);
+        },
+        AgUiEvent::TextMessageEnd { timestamp, payload } => {
             if let Some(message) = message(state, &payload.message_id) {
                 message.complete = true;
+                message.completed_at = Some(*timestamp);
             }
         },
-        AgUiEvent::ToolCallStart { payload, .. } => push_tool(
+        AgUiEvent::ToolCallStart { timestamp, payload } => push_tool(
             state,
             ToolActivity {
                 tool_call_id: payload.tool_call_id.clone(),
@@ -57,6 +65,9 @@ pub(super) fn absorb(state: &mut ConversationState, event: &ObservedEvent) {
                 arguments: String::new(),
                 finished: false,
                 has_result: false,
+                created_at: Some(*timestamp),
+                completed_at: None,
+                failed: None,
             },
         ),
         AgUiEvent::ToolCallArgs { payload, .. } => {
@@ -69,9 +80,10 @@ pub(super) fn absorb(state: &mut ConversationState, event: &ObservedEvent) {
                 tool.finished = true;
             }
         },
-        AgUiEvent::ToolCallResult { payload, .. } => {
+        AgUiEvent::ToolCallResult { timestamp, payload } => {
             if let Some(tool) = tool(state, &payload.tool_call_id) {
                 tool.has_result = true;
+                tool.completed_at = Some(*timestamp);
             }
         },
         AgUiEvent::MessagesSnapshot { payload, .. } => apply_snapshot(state, &payload.messages),
@@ -94,7 +106,11 @@ fn keep(state: &mut ConversationState, event: &ObservedEvent) {
     }
 }
 
-fn extend_message(state: &mut ConversationState, payload: &TextMessageContentPayload) {
+fn extend_message(
+    state: &mut ConversationState,
+    payload: &TextMessageContentPayload,
+    at: DateTime<Utc>,
+) {
     match message(state, &payload.message_id) {
         Some(message) => message.text.push_str(&payload.delta),
         None => push_message(
@@ -104,6 +120,8 @@ fn extend_message(state: &mut ConversationState, payload: &TextMessageContentPay
                 role: MessageRole::Assistant,
                 text: payload.delta.clone(),
                 complete: false,
+                created_at: Some(at),
+                completed_at: None,
             },
         ),
     }
@@ -174,6 +192,9 @@ fn fold(state: &mut ConversationState, event: SessionCustomEvent) {
         },
         SessionCustomEvent::Reasoning(reasoning) => reason(state, reasoning),
         SessionCustomEvent::ToolOutput(output) => {
+            if let Some(activity) = tool(state, &output.tool_call_id) {
+                activity.failed = Some(output.failed);
+            }
             state
                 .outputs
                 .retain(|held| held.tool_call_id != output.tool_call_id);

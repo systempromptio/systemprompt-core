@@ -26,6 +26,7 @@ mod remote;
 mod reply;
 mod role;
 mod schedule;
+mod snapshot;
 mod widen;
 
 pub use agent_override::{AGENT_OVERRIDE_FILE, AgentOverrideSpec, NameScope};
@@ -77,4 +78,5 @@ pub use schedule::{
     SchedulePauseReason, ScheduleState, ScheduleSummary, SetSchedulePausedRequest,
     UpdateScheduleRequest,
 };
+pub use snapshot::SnapshotMarks;
 pub use widen::{NetworkDestination, PathAccess, PolicyWidening, WidenPolicyRequest};

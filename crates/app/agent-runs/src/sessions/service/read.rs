@@ -1,5 +1,6 @@
 //! Reading sessions: a page of the owner's sessions and one session's detail
-//! with the snapshot its stream resumes from.
+//! with the snapshot its stream resumes from, each message marked with what
+//! the log recorded of it.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -129,7 +130,8 @@ impl SessionService {
             .repo
             .count_completed_through(context_id, &completing, through)
             .await?;
-        let parts = self.repo.list_client_parts(context_id, completed).await?;
+        let mut parts = self.repo.list_client_parts(context_id, completed).await?;
+        self.mark_parts(context_id, through, &mut parts).await?;
         let cursor = cursor_of(through)?;
         let state = snapshot
             .map(|stored| -> SessionsResult<ClientEvent> {
