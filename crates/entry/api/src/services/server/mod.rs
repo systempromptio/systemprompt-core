@@ -53,6 +53,7 @@ pub mod shutdown;
 pub mod startup;
 
 pub use builder::*;
+pub use metrics::{HttpLoadSnapshot, http_load_snapshot};
 pub use readiness::{ReadinessEvent, ReadinessState};
 pub use runner::*;
 pub use scheduler_health::SchedulerHealth;

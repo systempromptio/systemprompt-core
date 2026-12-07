@@ -5,7 +5,9 @@
 //! See <https://systemprompt.io> for licensing details.
 
 pub use systemprompt_api::routes::services::ServicesRefresh;
-pub use systemprompt_api::services::server::{EarlyServer, bind_and_serve};
+pub use systemprompt_api::services::server::{
+    EarlyServer, HttpLoadSnapshot, bind_and_serve, http_load_snapshot,
+};
 pub use systemprompt_api::{
     A2AContextMiddleware, ContextExtractor, HealthChecker, HealthSummary, McpContextMiddleware,
     ModuleHealth, ProcessMonitor, PublicContextMiddleware, UserOnlyContextMiddleware, error,
