@@ -162,25 +162,18 @@ impl Inner {
 
     pub(crate) fn resolve_model(&self, id: Option<&str>) -> Result<ModelSpec, EngineError> {
         let models = self.models();
-        if models.is_empty() {
-            return Err(EngineError::NoModels);
+        let named = id.map(str::trim).filter(|id| !id.is_empty());
+        let wanted = named.map_or_else(|| self.governed.default_model(), |id| Some(id.to_owned()));
+        let found = wanted.and_then(|id| models.iter().position(|model| model.id == id));
+        if let (None, Some(id), false) = (found, named, models.is_empty()) {
+            return Err(EngineError::ModelNotOffered {
+                model: id.to_owned(),
+            });
         }
-        match id.map(str::trim).filter(|id| !id.is_empty()) {
-            Some(id) => models
-                .into_iter()
-                .find(|model| model.id == id)
-                .ok_or_else(|| EngineError::ModelNotOffered {
-                    model: id.to_owned(),
-                }),
-            None => {
-                let default = self.governed.default_model();
-                let chosen = default
-                    .as_deref()
-                    .and_then(|id| models.iter().position(|model| model.id == id))
-                    .unwrap_or(0);
-                models.into_iter().nth(chosen).ok_or(EngineError::NoModels)
-            },
-        }
+        models
+            .into_iter()
+            .nth(found.unwrap_or(0))
+            .ok_or(EngineError::NoModels)
     }
 
     pub(crate) fn is_offered(&self, id: &str) -> bool {
