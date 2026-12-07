@@ -26,6 +26,7 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+mod agents;
 mod apply;
 mod bundle;
 mod defaults;

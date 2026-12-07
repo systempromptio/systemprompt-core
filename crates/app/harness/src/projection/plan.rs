@@ -3,8 +3,9 @@
 //! Entries are kept only when they target the host and have a plain id. Skills
 //! need a body; their directory is the id lowercased with every run of other
 //! characters one `-`, and two skills that share a directory, or an id that
-//! cannot name one, are dropped with a warning (the first stays). The
-//! manifest's `agents` are not projected: agents come from the plugin bundles.
+//! cannot name one, are dropped with a warning (the first stays). Agents come
+//! from the plugin bundles, and a manifest agent that names its kit plugin and
+//! no bundle delivers is projected as an agent file too (see `agents`).
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -20,7 +21,7 @@ use systemprompt_models::bridge::manifest::SkillEntry;
 
 use crate::projection::input::ProjectionInput;
 use crate::projection::model::{Counts, Projection, SkillFile, SkillPublication, SkillSet};
-use crate::projection::{bundle, defaults, gateway, mcp, rules, skill_md};
+use crate::projection::{agents, bundle, defaults, gateway, mcp, rules, skill_md};
 
 #[must_use]
 pub fn plan(input: &ProjectionInput<'_>) -> Projection {
@@ -36,7 +37,7 @@ pub fn plan(input: &ProjectionInput<'_>) -> Projection {
     let mut warnings = Vec::new();
     let selected = select_skills(manifest, input.host, &mut warnings);
     let skills = skill_set(manifest, &selected, &mut warnings);
-    let bundle_files = bundle::project(manifest, input.host, input.bundle_files, &mut warnings);
+    let mut bundle_files = bundle::project(manifest, input.host, input.bundle_files, &mut warnings);
     let selected_rules = rules::select(&manifest.rules, input.host, &mut warnings);
     let rules_block = rules::block(&selected_rules);
     rules::check_budget(rules_block.as_deref(), &mut warnings);
@@ -47,6 +48,9 @@ pub fn plan(input: &ProjectionInput<'_>) -> Projection {
         .map(|set| set.files.as_slice())
         .unwrap_or_default();
     let (publications, skill_owners) = skill_links(files, &selected);
+    let agent_files = agents::project(manifest, files, &skill_owners, &bundle_files, &mut warnings);
+    bundle_files.extend(agent_files);
+    bundle_files.sort_by(|a, b| a.path.cmp(&b.path));
     let counts = Counts {
         skills: count(files.len()),
         agents: count(

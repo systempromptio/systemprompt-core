@@ -4,9 +4,10 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use systemprompt_identifiers::{AgentId, AgentName, ModelId, ProviderId};
+use systemprompt_identifiers::{AgentId, AgentName, ModelId, PluginId, ProviderId};
 use systemprompt_manifest::services::{AgentConfig, ServicesConfig};
 use systemprompt_models::bridge::manifest::AgentEntry;
+use systemprompt_models::plugin::ComponentSource;
 
 use crate::error::MarketplaceError;
 
@@ -25,7 +26,10 @@ pub fn load_agents(services: &ServicesConfig, api_external_url: &str) -> Vec<Age
     for key in keys {
         let cfg = &services.agents[key];
         match build_agent_entry(key, cfg, base) {
-            Ok(entry) => out.push(entry),
+            Ok(mut entry) => {
+                entry.plugin = owning_plugin(services, key);
+                out.push(entry);
+            },
             Err(e) => {
                 tracing::warn!(
                     agent = %key,
@@ -74,5 +78,28 @@ fn build_agent_entry(
         skills: cfg.metadata.skills.clone(),
         tags: cfg.tags.clone(),
         system_prompt: cfg.metadata.system_prompt.clone(),
+        plugin: None,
     })
+}
+
+// Why: an agent's kit is the plugin whose explicit `agents` list names it; a
+// plugin sharing the agent's id wins, then the first by id. No such plugin
+// leaves the entry without one, which is the default and changes nothing.
+fn owning_plugin(services: &ServicesConfig, key: &str) -> Option<PluginId> {
+    let mut owners: Vec<&String> = services
+        .plugins
+        .iter()
+        .filter(|(_, plugin)| {
+            plugin.enabled
+                && plugin.agents.source == ComponentSource::Explicit
+                && plugin.agents.include.iter().any(|id| id == key)
+        })
+        .map(|(id, _)| id)
+        .collect();
+    owners.sort();
+    owners
+        .iter()
+        .find(|id| id.as_str() == key)
+        .or_else(|| owners.first())
+        .map(|id| PluginId::new(id.as_str()))
 }

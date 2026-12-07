@@ -120,6 +120,45 @@ fn manifest_agent_entry_skills_mirror_metadata_skills() {
     );
 }
 
+#[test]
+fn manifest_agent_entry_names_the_plugin_whose_agents_list_it() {
+    let plugin: systemprompt_manifest::services::PluginConfig =
+        serde_json::from_value(serde_json::json!({
+            "id": "phantom_agent",
+            "name": "Phantom",
+            "description": "The phantom agent's kit.",
+            "version": "1.0.0",
+            "author": { "name": "test", "email": "test@example.com" },
+            "keywords": [],
+            "license": "BSL-1.1",
+            "category": "demo",
+            "skills": { "source": "explicit", "include": ["foo"] },
+            "agents": { "source": "explicit", "include": ["phantom_agent"] },
+        }))
+        .expect("plugin json");
+    let mut services = ServicesConfig::default();
+    services
+        .agents
+        .insert("phantom_agent".to_owned(), phantom_agent());
+    let unowned = load_agents(&services, "http://127.0.0.1");
+    let json = serde_json::to_value(&unowned).expect("serialise");
+    assert!(
+        json[0].get("plugin").is_none(),
+        "an agent with no kit plugin serialises without the key: {json}"
+    );
+
+    services.plugins.insert("phantom_agent".to_owned(), plugin);
+    let owned = load_agents(&services, "http://127.0.0.1");
+    let entry = owned.first().expect("one agent");
+    assert_eq!(
+        entry.plugin.as_ref().map(|p| p.as_str()),
+        Some("phantom_agent"),
+        "AgentEntry.plugin names the plugin whose agents list the agent"
+    );
+    let json = serde_json::to_value(&owned).expect("serialise");
+    assert_eq!(json[0]["plugin"], "phantom_agent");
+}
+
 // --- Marketplace scoping (0.12.2) -------------------------------------------
 //
 // These tests cover the spec contract documented in

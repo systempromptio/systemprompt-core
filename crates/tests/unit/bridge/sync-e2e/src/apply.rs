@@ -83,6 +83,7 @@ fn agent(name: &str) -> AgentEntry {
         skills: Default::default(),
         tags: vec![],
         system_prompt: Some(format!("You are {name}.")),
+        plugin: None,
     }
 }
 

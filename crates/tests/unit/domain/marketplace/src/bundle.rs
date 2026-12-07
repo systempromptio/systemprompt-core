@@ -81,6 +81,7 @@ fn agent_entry(id: &str, description: &str, prompt: Option<&str>) -> AgentEntry 
         skills: PluginComponentRef::default(),
         tags: vec![],
         system_prompt: prompt.map(str::to_owned),
+        plugin: None,
     }
 }
 
@@ -1477,4 +1478,90 @@ fn build_plugin_bundle_no_rules_selected_emits_no_rules_dir() {
     let bundle = bundle_with_rules(&rules, &config);
 
     assert!(!bundle.keys().any(|k| k.starts_with("rules/")));
+}
+
+fn kit_bundle(agent_plugin: Option<&str>) -> String {
+    let mut agent = agent_entry("sales", "the sales agent", Some("You sell."));
+    agent.plugin = agent_plugin.map(PluginId::new);
+    let agents = vec![agent];
+    let skills = vec![
+        skill_entry("crm_pipeline", "pipeline", "body"),
+        skill_entry("team_messages", "messages", "body"),
+    ];
+    let servers = vec![mcp_server(
+        "systemprompt",
+        "https://api.example.com/mcp/systemprompt",
+    )];
+    let content = BundleContent {
+        skills: &skills,
+        rules: &[],
+        agents: &agents,
+        mcp_servers: &servers,
+        disabled_mcp_servers: &NO_DISABLED,
+        artifacts: &[],
+        plugins_root: Path::new("/nonexistent"),
+        managed_files: &BTreeMap::new(),
+        managed_plugin_files: &BTreeMap::new(),
+    };
+    let mut config = plugin_config(
+        "sales",
+        explicit(&["crm_pipeline", "team_messages"]),
+        explicit(&["sales"]),
+    );
+    config.mcp_servers = explicit(&["systemprompt", "missing"]);
+    let bundle = build_plugin_bundle(&config, &content).expect("build");
+    String::from_utf8(bundle["agents/sales.md"].bytes.clone()).expect("utf8 agent md")
+}
+
+#[test]
+fn agent_md_names_its_kit_when_the_plugin_is_its_own() {
+    let md = kit_bundle(Some("sales"));
+    assert!(
+        md.contains("skills:\n  - \"crm-pipeline\"\n  - \"team-messages\"\n"),
+        "the kit's skills are listed by bundle name: {md}",
+    );
+    assert!(
+        md.contains("mcpServers:\n  - \"systemprompt\"\n"),
+        "only the kit's resolvable servers are listed: {md}",
+    );
+    assert!(
+        !md.contains("missing"),
+        "an unknown server is not named: {md}"
+    );
+}
+
+#[test]
+fn agent_md_without_a_kit_plugin_has_no_scope_keys() {
+    for plugin in [None, Some("other")] {
+        let md = kit_bundle(plugin);
+        assert!(!md.contains("skills:"), "no skills key: {md}");
+        assert!(!md.contains("mcpServers:"), "no mcpServers key: {md}");
+    }
+}
+
+#[test]
+fn agent_md_names_each_skill_as_the_bundle_names_its_directory() {
+    let mut agent = agent_entry("ops", "the ops agent", Some("You run ops."));
+    agent.plugin = Some(PluginId::new("ops"));
+    let agents = vec![agent];
+    let skills = vec![skill_entry("Release_Notes", "notes", "body")];
+    let content = BundleContent {
+        skills: &skills,
+        rules: &[],
+        agents: &agents,
+        mcp_servers: &[],
+        disabled_mcp_servers: &NO_DISABLED,
+        artifacts: &[],
+        plugins_root: Path::new("/nonexistent"),
+        managed_files: &BTreeMap::new(),
+        managed_plugin_files: &BTreeMap::new(),
+    };
+    let config = plugin_config("ops", explicit(&["Release_Notes"]), explicit(&["ops"]));
+    let bundle = build_plugin_bundle(&config, &content).expect("build");
+    let md = String::from_utf8(bundle["agents/ops.md"].bytes.clone()).expect("utf8 agent md");
+    assert!(md.contains("  - \"Release-Notes\"\n"), "{md}");
+    assert!(!md.contains("Release_Notes"), "{md}");
+    let skill = String::from_utf8(bundle["skills/Release-Notes/SKILL.md"].bytes.clone())
+        .expect("utf8 skill md");
+    assert!(skill.contains("name: Release-Notes\n"), "{skill}");
 }

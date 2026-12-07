@@ -81,6 +81,7 @@ fn sample_agent() -> AgentEntry {
         skills: Default::default(),
         tags: vec![],
         system_prompt: None,
+        plugin: None,
     }
 }
 

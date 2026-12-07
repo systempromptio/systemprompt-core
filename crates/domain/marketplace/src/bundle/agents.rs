@@ -1,6 +1,12 @@
 //! Agent component projection: selecting a plugin's agents from the resolved
 //! catalogue and laying them out as `agents/<id>.md`.
 //!
+//! An agent whose entry names this plugin as its kit carries the kit in its
+//! front matter: `skills` (the bundle names of the plugin's resolved skills)
+//! and `mcpServers` (the plugin's enabled MCP servers), so a host scopes the
+//! agent to them. An empty list is left out, as is every key for an agent with
+//! no kit plugin: an absent key means unscoped.
+//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
@@ -9,7 +15,8 @@ use systemprompt_manifest::services::PluginConfig;
 use systemprompt_models::bridge::manifest::AgentEntry;
 use systemprompt_models::plugin::ComponentSource;
 
-use super::{BundleFile, PluginBundle};
+use super::skills::{resolve_skill_ids, targets_bundle_hosts};
+use super::{BundleContent, BundleFile, PluginBundle};
 
 pub(crate) fn resolve_agents(config: &PluginConfig, agents: &[AgentEntry]) -> Vec<AgentId> {
     match config.agents.source {
@@ -28,23 +35,59 @@ pub(crate) fn resolve_agents(config: &PluginConfig, agents: &[AgentEntry]) -> Ve
     }
 }
 
+/// The kit an agent's front matter names: skill names and MCP server names.
+#[derive(Debug, Default)]
+struct Kit {
+    skills: Vec<String>,
+    mcp_servers: Vec<String>,
+}
+
 pub(super) fn append_agent_files(
-    agents: &[AgentEntry],
+    config: &PluginConfig,
+    content: &BundleContent<'_>,
     agent_ids: &[AgentId],
     bundle: &mut PluginBundle,
 ) {
-    for agent in agents.iter().filter(|a| agent_ids.contains(&a.id)) {
+    let kit = plugin_kit(config, content, agent_ids);
+    for agent in content.agents.iter().filter(|a| agent_ids.contains(&a.id)) {
+        let own = agent.plugin.as_ref() == Some(&config.id);
         bundle.insert(
             format!("agents/{}.md", agent.id.as_str()),
             BundleFile {
-                bytes: agent_md(agent).into_bytes(),
+                bytes: agent_md(agent, own.then_some(&kit)).into_bytes(),
                 executable: false,
             },
         );
     }
 }
 
-fn agent_md(agent: &AgentEntry) -> String {
+fn plugin_kit(config: &PluginConfig, content: &BundleContent<'_>, agent_ids: &[AgentId]) -> Kit {
+    let selected = resolve_skill_ids(config, content, agent_ids);
+    let skills = content
+        .skills
+        .iter()
+        .filter(|s| selected.contains(&s.id) && targets_bundle_hosts(&s.hosts))
+        .map(|s| s.id.as_str().replace('_', "-"))
+        .collect();
+    let mcp_servers = config
+        .mcp_servers
+        .include
+        .iter()
+        .filter(|name| {
+            content
+                .mcp_servers
+                .iter()
+                .any(|server| server.name.as_str() == name.as_str())
+        })
+        .cloned()
+        .collect();
+    Kit {
+        skills,
+        mcp_servers,
+    }
+}
+
+fn agent_md(agent: &AgentEntry, kit: Option<&Kit>) -> String {
     let body = match agent.system_prompt.as_deref().map(str::trim) {
         Some(prompt) if !prompt.is_empty() => prompt.to_owned(),
         _ => format!("# {}\n\n{}", agent.display_name, agent.description),
@@ -62,5 +105,19 @@ fn agent_md(agent: &AgentEntry) -> String {
     {
         front.push_str(&format!("model: \"{}\"\n", model.replace('"', "\\\"")));
     }
+    if let Some(kit) = kit {
+        push_list(&mut front, "skills", &kit.skills);
+        push_list(&mut front, "mcpServers", &kit.mcp_servers);
+    }
     format!("{front}---\n\n{body}\n")
+}
+
+fn push_list(front: &mut String, key: &str, items: &[String]) {
+    if items.is_empty() {
+        return;
+    }
+    front.push_str(&format!("{key}:\n"));
+    for item in items {
+        front.push_str(&format!("  - \"{}\"\n", item.replace('"', "\\\"")));
+    }
 }

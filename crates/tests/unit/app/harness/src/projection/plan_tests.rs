@@ -221,3 +221,96 @@ fn plan_is_total_on_odd_entries() {
     );
     assert_eq!(projection.counts.rules, 1);
 }
+
+fn agent(id: &str, patch: serde_json::Value) -> serde_json::Value {
+    let mut base = json!({
+        "id": id,
+        "name": id,
+        "display_name": id,
+        "description": "Sells.",
+        "version": "1.0.0",
+        "endpoint": "",
+        "enabled": true,
+        "is_default": false,
+        "is_primary": false,
+        "system_prompt": "You sell.",
+        "mcp_servers": { "include": ["systemprompt", "absent"] },
+    });
+    fixtures::merge(&mut base, patch);
+    base
+}
+
+fn kit_manifest(agents: serde_json::Value) -> systemprompt_device::protocol::manifest::Manifest {
+    fixtures::manifest(json!({
+        "skills": [
+            skill("crm_pipeline", json!({ "plugins": ["sales"] })),
+            skill("seo_report", json!({ "plugins": ["content"] })),
+        ],
+        "managed_mcp_servers": [
+            { "id": "systemprompt", "name": "systemprompt", "url": "https://sp.example.com/api/v1/mcp/systemprompt/mcp" }
+        ],
+        "agents": agents,
+    }))
+}
+
+#[test]
+fn a_manifest_agent_naming_its_kit_is_projected_with_its_scope() {
+    let manifest = kit_manifest(json!([agent("sales", json!({ "plugin": "sales" }))]));
+    let projection = projected(&manifest, &BundleFiles::new());
+    let file = projection
+        .bundle_files
+        .iter()
+        .find(|file| file.path == "agents/sales.md")
+        .expect("the kit agent is projected");
+    let md = String::from_utf8(file.bytes.clone()).expect("utf8");
+    assert!(md.starts_with("---\nmode: subagent\nname: sales\n"), "{md}");
+    assert!(md.contains("skills:\n  - \"crm-pipeline\"\n"), "{md}");
+    assert!(
+        !md.contains("seo-report"),
+        "another plugin's skill is not named: {md}"
+    );
+    assert!(md.contains("mcpServers:\n  - \"systemprompt\"\n"), "{md}");
+    assert!(
+        !md.contains("absent"),
+        "an unmanaged server is not named: {md}"
+    );
+    assert!(md.ends_with("You sell.\n"), "{md}");
+    assert_eq!(projection.counts.agents, 1);
+}
+
+#[test]
+fn a_manifest_agent_without_a_kit_or_disabled_is_not_projected() {
+    let manifest = kit_manifest(json!([
+        agent("loose", json!({})),
+        agent("off", json!({ "plugin": "sales", "enabled": false })),
+    ]));
+    let projection = projected(&manifest, &BundleFiles::new());
+    assert_eq!(
+        projection.bundle_files,
+        Vec::<systemprompt_harness::projection::BundleFile>::new()
+    );
+    assert_eq!(projection.counts.agents, 0);
+    assert!(projection.warnings.is_empty(), "{:?}", projection.warnings);
+}
+
+#[test]
+fn a_bundle_agent_file_wins_over_the_manifest_agent() {
+    let bundled = "---\nname: sales\n---\n\nFrom the bundle.\n";
+    let manifest = fixtures::manifest(json!({
+        "agents": [agent("sales", json!({ "plugin": "sales" }))],
+        "plugins": [{ "id": "sales", "files": [
+            { "path": "agents/sales.md", "sha256": sha256_hex(bundled.as_bytes()) }
+        ] }],
+    }));
+    let mut files = BundleFiles::new();
+    files.insert(
+        &PluginId::new("sales"),
+        "agents/sales.md",
+        bundled.as_bytes().to_vec(),
+    );
+    let projection = projected(&manifest, &files);
+    assert_eq!(projection.bundle_files.len(), 1);
+    let file = projection.bundle_files.first().expect("one agent file");
+    let md = String::from_utf8(file.bytes.clone()).expect("utf8");
+    assert!(md.contains("From the bundle."), "{md}");
+}

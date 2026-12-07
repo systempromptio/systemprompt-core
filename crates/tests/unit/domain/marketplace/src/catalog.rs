@@ -1159,3 +1159,32 @@ fn configured_inventory_fingerprint_ignores_map_iteration_order() {
     };
     assert_eq!(fingerprint(&forward), fingerprint(&backward));
 }
+
+#[test]
+fn load_agents_names_the_plugin_whose_agents_list_the_agent() {
+    use crate::bundle::{explicit, plugin_config};
+    use systemprompt_models::plugin::PluginComponentRef;
+
+    let mut config = ServicesConfig::default();
+    for name in ["sales", "loose"] {
+        config
+            .agents
+            .insert(name.to_owned(), make_agent_config(name));
+    }
+    for plugin in [
+        plugin_config("aaa", PluginComponentRef::default(), explicit(&["sales"])),
+        plugin_config("sales", PluginComponentRef::default(), explicit(&["sales"])),
+    ] {
+        config.plugins.insert(plugin.id.as_str().to_owned(), plugin);
+    }
+    let agents = load_agents(&config, "https://api.example.com");
+    let plugin_of = |id: &str| {
+        agents
+            .iter()
+            .find(|a| a.id.as_str() == id)
+            .and_then(|a| a.plugin.as_ref())
+            .map(|p| p.as_str().to_owned())
+    };
+    assert_eq!(plugin_of("sales").as_deref(), Some("sales"));
+    assert_eq!(plugin_of("loose"), None);
+}

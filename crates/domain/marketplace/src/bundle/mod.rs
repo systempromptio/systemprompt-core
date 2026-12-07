@@ -101,7 +101,7 @@ pub fn build_plugin_bundle(
     let agent_ids = resolve_agents(config, content.agents);
     skills::append_skill_files(config, content, &agent_ids, &mut bundle)?;
     rules::append_rule_files(config, content, &mut bundle);
-    agents::append_agent_files(content.agents, &agent_ids, &mut bundle);
+    agents::append_agent_files(config, content, &agent_ids, &mut bundle);
     artifacts::append_artifact_files(config, content, &mut bundle)?;
     mcp::append_mcp_file(
         config,

@@ -101,7 +101,7 @@ pub(crate) fn project(
         .collect()
 }
 
-fn as_subagent(markdown: &str) -> String {
+pub(crate) fn as_subagent(markdown: &str) -> String {
     let body = markdown.strip_prefix('\u{feff}').unwrap_or(markdown);
     if let Some(rest) = body.strip_prefix("---\n")
         && let Some(end) = rest.find(FRONT_MATTER_END)
