@@ -21,8 +21,8 @@ use systemprompt_database::DbPool;
 use systemprompt_identifiers::CategoryId;
 use systemprompt_provider_contracts::{Dependencies, FrontmatterContext, FrontmatterProcessor};
 
-#[derive(Debug)]
-enum IngestFileResult {
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum IngestFileResult {
     Created,
     Updated,
     Unchanged,
@@ -110,7 +110,16 @@ impl IngestionService {
         options: IngestionOptions,
     ) -> Result<IngestFileResult, ContentError> {
         let markdown_text = tokio::fs::read_to_string(path).await?;
-        let parsed = parse_frontmatter(&markdown_text)?;
+        self.ingest_markdown(&markdown_text, source, options).await
+    }
+
+    pub async fn ingest_markdown(
+        &self,
+        markdown_text: &str,
+        source: &IngestionSource<'_>,
+        options: IngestionOptions,
+    ) -> Result<IngestFileResult, ContentError> {
+        let parsed = parse_frontmatter(markdown_text)?;
 
         let resolved_category_id = match parsed.metadata.category.clone() {
             Some(category) => CategoryId::try_new(category)?,

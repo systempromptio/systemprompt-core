@@ -1,0 +1,4 @@
+[[crate]]
+name = "systemprompt-content"
+section = "Added"
+text = "`IngestionService::ingest_markdown(markdown, source, options)` ingests one markdown document held in memory through the same path as a directory file, returning the now public `IngestFileResult`."

@@ -18,7 +18,7 @@ pub mod search;
 pub mod validation;
 
 pub use content_provider::DefaultContentProvider;
-pub use ingestion::IngestionService;
+pub use ingestion::{IngestFileResult, IngestionService};
 pub use link::{GenerateLinkParams, LinkAnalyticsService, LinkGenerationService};
 pub use popularity::ContentPopularityService;
 pub use search::SearchService;

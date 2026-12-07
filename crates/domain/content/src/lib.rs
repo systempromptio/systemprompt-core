@@ -81,8 +81,8 @@ pub use repository::{
 };
 
 pub use services::{
-    DefaultContentProvider, GenerateLinkParams, IngestionService, LinkAnalyticsService,
-    LinkGenerationService, SearchService,
+    DefaultContentProvider, GenerateLinkParams, IngestFileResult, IngestionService,
+    LinkAnalyticsService, LinkGenerationService, SearchService,
 };
 
 pub use models::{LinkType, TrackClickParams, UtmParams};
