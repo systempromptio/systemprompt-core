@@ -2,7 +2,9 @@
 //! citations and corrections observed on them, grouped by day, principal or
 //! agent over the receipts, or by kind or topic over the facts the receipts
 //! injected, the held-back counts by reason, and per fact how often it was
-//! given and cited. A fact counts as given when
+//! given and cited. A principal row is labelled with the principal's id;
+//! the brain reads no other domain's table, so the caller resolves names.
+//! A fact counts as given when
 //! its recall was not skipped and spent tokens, the rule the usage job uses,
 //! so a same-turn reuse is not a second gift.
 //!
@@ -48,7 +50,7 @@ impl RecallRepository {
                           ELSE ''
                       END AS "key!",
                       CASE $5::text
-                          WHEN 'principal' THEN COALESCE(u.display_name, u.full_name, u.name, r.principal_user_id)
+                          WHEN 'principal' THEN r.principal_user_id
                           WHEN 'day' THEN to_char(r.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD')
                           WHEN 'agent' THEN r.agent
                           ELSE ''
@@ -60,7 +62,6 @@ impl RecallRepository {
                       COALESCE(SUM(o.corrected), 0)::bigint AS "corrected!"
                FROM r
                LEFT JOIN o ON o.recall_id = r.id
-               LEFT JOIN users u ON u.id = r.principal_user_id
                GROUP BY 1, 2
                ORDER BY 1"#,
             principal as _,

@@ -1,6 +1,7 @@
 //! The usage stats: the share rule, the held-back reasons read back from a
 //! receipt's keys, the grouping on the wire, and (against the test
-//! database) the given and held totals of one principal's recalls.
+//! database) the given and held totals of one principal's recalls and a
+//! principal row labelled with the principal's id.
 
 use std::collections::BTreeMap;
 
@@ -94,6 +95,15 @@ async fn one_principals_recalls_total_their_given_and_held_facts() {
     assert_eq!(agents.len(), 1);
     assert_eq!(agents[0].key, "triage");
     assert_eq!(agents[0].given, 1);
+
+    let principals = repos
+        .recalls
+        .list_receipt_stats(StatsBy::Principal.as_str(), Some(&user), since)
+        .await
+        .expect("principals");
+    assert_eq!(principals.len(), 1);
+    assert_eq!(principals[0].key, user.as_str());
+    assert_eq!(principals[0].label, user.as_str());
 
     let withheld = withheld_counts(
         repos
