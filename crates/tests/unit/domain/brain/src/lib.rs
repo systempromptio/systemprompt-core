@@ -115,4 +115,6 @@ mod scope_rule_parity;
 #[cfg(test)]
 mod subscription_models;
 #[cfg(test)]
+mod subscription_view;
+#[cfg(test)]
 mod usage_rates;

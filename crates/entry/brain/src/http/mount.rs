@@ -12,7 +12,7 @@ use systemprompt_extension::router::{
 };
 use systemprompt_extension::{AuthzPolicy, ContextKind, RateBudget, RateLimit, RouteGroup};
 
-use super::{BrainHttpState, admin, facts, lifecycle, proposals, views};
+use super::{BrainHttpState, admin, facts, lifecycle, proposals, subscriptions, views};
 
 const LIMITS: RouteLimits = RouteLimits {
     rate: RateLimit::new("brain", RateBudget::Brain),
@@ -38,6 +38,9 @@ pub fn user_routes() -> RouteSet {
         .route(Method::GET, "/recalls/{id}", views::recall, USER)
         .route(Method::GET, "/graph", views::graph, USER)
         .route(Method::GET, "/disputes", views::disputes, USER)
+        .route(Method::GET, "/audiences", subscriptions::audiences, USER)
+        .route(Method::GET, "/subscriptions", subscriptions::subscriptions, USER)
+        .route(Method::PUT, "/subscriptions", subscriptions::set, USER)
         .route(
             Method::POST,
             "/facts/{id}/confirm",

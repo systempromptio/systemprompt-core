@@ -22,6 +22,8 @@ mod proposals;
 mod reads;
 mod recall_reads;
 mod rescope;
+pub mod subscription_view;
+mod subscriptions;
 mod text_search;
 mod visibility;
 

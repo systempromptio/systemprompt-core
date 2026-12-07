@@ -52,6 +52,13 @@ pub struct GraphParams {
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields)]
+pub struct SubscriptionParams {
+    #[serde(default)]
+    pub subject: Option<String>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct DisputeParams {
     #[serde(default)]
     pub status: Option<DisputeState>,
