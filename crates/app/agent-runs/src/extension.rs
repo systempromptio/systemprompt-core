@@ -22,7 +22,10 @@
 //! [`DynSessionRuntime`]). The `Remote` launcher is the composition's
 //! [`DynRoleLauncher`]; a node provided none refuses `Remote` starts. A
 //! provided [`DynAgentPromptSource`] names the agent prompt each role runs
-//! for its owner; with none, every role runs the agent's own prompt.
+//! for its owner; with none, every role runs the agent's own prompt. A
+//! provided [`DynAgentOverrideSource`] names each owner's override of the
+//! agent (prompt, model, skill and MCP server scope); with none, nothing is
+//! overridden.
 //! The `Remote` switch and the delegated cgroup parent are the profile's
 //! `remote:` block ([`RemoteProfile`]); a start-up warning names what the
 //! security review still owes whenever `Remote` is on. Whether the session
@@ -65,8 +68,8 @@ use crate::approvals::{ApprovalService, ApprovalTimeoutJob, HeldCallVisibility, 
 use crate::contract::{RunOriginSlot, RunOrigins};
 use crate::launcher::RepositoryRunLauncher;
 use crate::remote::{
-    DynAgentPromptSource, DynRoleLauncher, RemoteReleasedReaperJob, RemoteRunHandler,
-    RemoteRunParts, RemoteRuntimeConfig, RemoteSessions,
+    DynAgentOverrideSource, DynAgentPromptSource, DynRoleLauncher, RemoteReleasedReaperJob,
+    RemoteRunHandler, RemoteRunParts, RemoteRuntimeConfig, RemoteSessions,
 };
 use crate::repository::AgentRunRepository;
 use crate::retention::{AgentRunDirsCleanupJob, AgentRunRetention};
@@ -282,6 +285,7 @@ fn remote_handler(c: &mut Contributions<'_>) {
                 tasks: r.tasks().clone(),
                 schedule_notices: crate::provides::scheduled_session_notices(r)?,
                 agent_prompt: r.optional::<DynAgentPromptSource>(),
+                agent_override: r.optional::<DynAgentOverrideSource>(),
             }))
         },
     )

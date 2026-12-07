@@ -84,6 +84,7 @@ fn handler(pool: &DbPool, config: RemoteRuntimeConfig) -> RemoteRunHandler {
         tasks: BackgroundTasks::default(),
         schedule_notices: None,
         agent_prompt: None,
+        agent_override: None,
     })
 }
 

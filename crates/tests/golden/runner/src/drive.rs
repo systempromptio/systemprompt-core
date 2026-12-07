@@ -194,6 +194,7 @@ pub async fn drive(
         resume: None,
         release_on_idle: false,
         agent_prompt: None,
+        agent_override: None,
     };
     let (controls, feed) = mpsc::unbounded_channel();
     let (lines, received) = mpsc::unbounded_channel();

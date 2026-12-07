@@ -1,3 +1,4 @@
+mod agent_override_tests;
 mod args_tests;
 mod control_tests;
 mod dispatch_tests;

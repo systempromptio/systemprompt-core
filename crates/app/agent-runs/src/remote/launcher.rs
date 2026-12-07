@@ -21,7 +21,7 @@ use async_trait::async_trait;
 use systemprompt_identifiers::engine::SessionId as EngineSessionId;
 use systemprompt_identifiers::{AgentName, ContextId, ModelId, UserId};
 use systemprompt_models::ai::EffortLevel;
-use systemprompt_models::sessions::{ModeAvailability, RemoteIsolation};
+use systemprompt_models::sessions::{AgentOverrideSpec, ModeAvailability, RemoteIsolation};
 use tokio::io::{AsyncBufRead, AsyncWrite};
 
 use super::config::RoleLimits;
@@ -35,7 +35,9 @@ use super::error::{RemoteStartError, RoleNotRevoked};
 /// session's), the engine session a re-launched role re-opens
 /// (`resume`, absent for a first start), and the text that replaces the
 /// agent's own prompt for this owner (`agent_prompt`, absent when no
-/// [`AgentPromptSource`] is registered or it has none).
+/// [`AgentPromptSource`] is registered or it has none), and the owner's
+/// override of the agent (`agent_override`, absent when no
+/// [`AgentOverrideSource`] is registered or it has none).
 #[derive(Debug, Clone, Copy)]
 pub struct RoleLaunch<'a> {
     pub context_id: &'a ContextId,
@@ -52,6 +54,7 @@ pub struct RoleLaunch<'a> {
     pub wall_clock: Duration,
     pub resume: Option<&'a EngineSessionId>,
     pub agent_prompt: Option<&'a str>,
+    pub agent_override: Option<&'a AgentOverrideSpec>,
 }
 
 /// How the pump finishes a started role: `Exit` waits for a role that ended
@@ -110,3 +113,17 @@ pub trait AgentPromptSource: Send + Sync {
 }
 
 pub type DynAgentPromptSource = Arc<dyn AgentPromptSource>;
+
+/// What one owner changes about one agent for the roles it runs for them:
+/// its prompt, its model, and the skills and MCP servers it may use. A set
+/// prompt wins over the one an [`AgentPromptSource`] names.
+///
+/// Read at every launch of a role, so a change applies from the next turn.
+/// `None` leaves the agent as it is defined. Held as
+/// `Arc<dyn AgentOverrideSource>`, so it uses `#[async_trait]`.
+#[async_trait]
+pub trait AgentOverrideSource: Send + Sync {
+    async fn agent_override(&self, owner: &UserId, agent: &AgentName) -> Option<AgentOverrideSpec>;
+}
+
+pub type DynAgentOverrideSource = Arc<dyn AgentOverrideSource>;

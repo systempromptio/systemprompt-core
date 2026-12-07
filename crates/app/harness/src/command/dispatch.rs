@@ -5,8 +5,10 @@
 //! writes its event stream to the output and, under `--control`, reads its
 //! control stream from the input; `remote` is always controlled and writes
 //! the session projection, its agent running the prompt `--agent-prompt-file`
-//! names in place of its own when one is given; `serve` writes its `serving` and `stopped`
-//! lines; `login` reads the token from the input and
+//! names in place of its own when one is given and taking the owner's
+//! override `--agent-override-file` names, read only when that is the
+//! override file of the run's data root; `serve` writes its `serving` and
+//! `stopped` lines; `login` reads the token from the input and
 //! writes one JSON line. A usage error is written to the error
 //! stream with the usage text. `run --mode sandboxed` reads the instance token
 //! first and then its control stream, and launches `runtime`, which reads
@@ -20,6 +22,7 @@ use std::path::Path;
 
 use systemprompt_traits::CancellationToken;
 
+use crate::command::agent_override::read_agent_override;
 use crate::command::args::{Command, LoginArgs, RemoteArgs, SandboxedArgs, parse};
 use crate::command::control::{read_bound_controls, read_controls};
 use crate::command::event::EventWriter;
@@ -76,16 +79,26 @@ where
         instance,
         resume,
         agent_prompt,
+        agent_override,
     } = args;
     let data_root = run.data_root.clone();
     let agent_prompt = match agent_prompt.as_deref().map(agent_prompt_text).transpose() {
         Ok(text) => text,
         Err(error) => return usage(&mut errors, &error),
     };
+    let agent_override = match agent_override
+        .as_deref()
+        .map(|path| read_agent_override(path, data_root.as_deref()))
+        .transpose()
+    {
+        Ok(spec) => spec,
+        Err(error) => return usage(&mut errors, &error),
+    };
     let request = match run.load() {
         Ok(request) => RunRequest {
             resume,
             agent_prompt,
+            agent_override,
             ..request
         },
         Err(error) => return usage(&mut errors, &error),

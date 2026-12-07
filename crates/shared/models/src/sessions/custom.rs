@@ -14,7 +14,7 @@ use super::approval::{ApprovalDecidedPayload, ApprovalRequestedPayload};
 use super::control::DeviceControl;
 use super::mode::ExecutionMode;
 use super::record::SessionProvenance;
-use super::role::RemoteReply;
+use super::reply::RemoteReply;
 use super::widen::WidenPolicyRequest;
 
 /// The custom event names a session log carries, beside the AG-UI types.

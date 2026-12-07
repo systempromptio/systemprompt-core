@@ -12,7 +12,9 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+mod agent_override;
 mod approval;
+mod connection;
 mod control;
 mod custom;
 mod event;
@@ -21,14 +23,20 @@ mod path;
 mod publish;
 mod record;
 mod remote;
+mod reply;
 mod role;
 mod schedule;
 mod widen;
 
+pub use agent_override::{AGENT_OVERRIDE_FILE, AgentOverrideSpec, NameScope};
 pub use approval::{
     APPROVAL_POLICY_DENIED, ApprovalDecidedPayload, ApprovalDecision, ApprovalDecisionRequest,
     ApprovalDecisionResponse, ApprovalOutcome, ApprovalRequestedPayload, ApprovalSession,
     ApprovalView, DecisionRecording, PendingApprovals, SESSION_ALLOW_UNAVAILABLE, input_hash,
+};
+pub use connection::{
+    CONNECTIONS_EVENT, ConnectionState, ConnectionStatus, MAX_CONNECTION_ERROR_BYTES,
+    MAX_CONNECTIONS, SessionConnections,
 };
 pub use control::{
     ClientControl, ControlAccepted, ControlAck, ControlBatch, ControlEnvelope, ControlSendRequest,
@@ -59,9 +67,10 @@ pub use remote::{
     StartRemoteSessionRequest, StartRemoteSessionResponse, WorkspaceSource, is_role_purpose,
     role_context, role_purpose,
 };
+pub use reply::RemoteReply;
 pub use role::{
     DriveWrite, ENGINE_SERVER, HELD_CALL_HEADER, HELD_CALL_META_KEY, HELD_WRITE_FAILED, HeldTarget,
-    RemoteReply, RemoteRoleControl, RemoteRoleLine, RemoteRoleOutcome,
+    RemoteRoleControl, RemoteRoleLine, RemoteRoleOutcome,
 };
 pub use schedule::{
     CreateScheduleRequest, ScheduleCadence, ScheduleDetail, ScheduleListQuery, SchedulePage,

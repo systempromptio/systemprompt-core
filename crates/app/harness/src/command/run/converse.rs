@@ -58,6 +58,7 @@ pub(super) async fn converse<W: Write + Send>(
         interrupted: None,
         titled: !session.title.is_empty(),
         steers_taken: 0,
+        connections_due: false,
     };
     pump.emit(&RunEvent::Started {
         session_id: session.id.clone(),
@@ -67,6 +68,7 @@ pub(super) async fn converse<W: Write + Send>(
         version: parts.host.info.version.to_owned(),
     })
     .map_err(Stop::of_pump)?;
+    pump.report_connections().await.map_err(Stop::of_pump)?;
     pump.desk_pending().map_err(Stop::of_pump)?;
     for (index, text) in request.prompts.iter().enumerate() {
         turn(&mut pump, text.clone(), index == 0, &limits).await?;

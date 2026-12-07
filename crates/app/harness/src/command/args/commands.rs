@@ -13,10 +13,11 @@ use systemprompt_identifiers::engine::SessionId;
 use systemprompt_models::ai::EffortLevel;
 
 use super::{
-    AGENT, AGENT_PROMPT_FILE, ANSWERS, CEILING_WRITE, CONTROL, CONTROL_EXCLUDES, Command, DATA_ROOT,
-    EFFORT, FINGERPRINT, Given, INSTANCE, LOGIN, LoginArgs, MODE, MODEL, PERMISSION_MODE, PRESET,
-    PROMPT, PROMPT_FILE, PromptSource, REMOTE, RESUME, RUN, RemoteArgs, RunArgs, STDIN,
-    SYNC_TIMEOUT, SandboxedArgs, ServeArgs, TIMEOUT, WORKSPACE, has, required, seconds, single,
+    AGENT, AGENT_OVERRIDE_FILE, AGENT_PROMPT_FILE, ANSWERS, CEILING_WRITE, CONTROL,
+    CONTROL_EXCLUDES, Command, DATA_ROOT, EFFORT, FINGERPRINT, Given, INSTANCE, LOGIN, LoginArgs,
+    MODE, MODEL, PERMISSION_MODE, PRESET, PROMPT, PROMPT_FILE, PromptSource, REMOTE, RESUME, RUN,
+    RemoteArgs, RunArgs, STDIN, SYNC_TIMEOUT, SandboxedArgs, ServeArgs, TIMEOUT, WORKSPACE, has,
+    required, seconds, single,
 };
 use crate::command::permission::{Answers, PermissionMode};
 use crate::command::run::{DEFAULT_SYNC_TIMEOUT, RunRequest};
@@ -154,9 +155,12 @@ pub(super) fn parse_remote(given: Vec<Given>) -> Result<Command, UsageError> {
         ),
     };
     let agent_prompt = single(&given, AGENT_PROMPT_FILE)?.map(PathBuf::from);
+    let agent_override = single(&given, AGENT_OVERRIDE_FILE)?.map(PathBuf::from);
     let run = given
         .into_iter()
-        .filter(|entry| ![INSTANCE, RESUME, AGENT_PROMPT_FILE].contains(&entry.flag))
+        .filter(|entry| {
+            ![INSTANCE, RESUME, AGENT_PROMPT_FILE, AGENT_OVERRIDE_FILE].contains(&entry.flag)
+        })
         .collect();
     match parse_run(run)? {
         Command::Run(mut args) => {
@@ -166,6 +170,7 @@ pub(super) fn parse_remote(given: Vec<Given>) -> Result<Command, UsageError> {
                 instance,
                 resume,
                 agent_prompt,
+                agent_override,
             })))
         },
         other => Ok(other),
@@ -241,6 +246,7 @@ impl RunArgs {
             resume: None,
             release_on_idle: false,
             agent_prompt: None,
+            agent_override: None,
         })
     }
 }

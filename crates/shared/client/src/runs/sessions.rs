@@ -1,7 +1,7 @@
 //! Sessions: the filtered, paged list; one session read as a
-//! [`SessionDetail`]; renaming, archiving and deleting one; starting a `Remote`
-//! session; the modes a surface may start; and steering or cancelling a running
-//! session.
+//! [`SessionDetail`]; the state of one session's MCP connections; renaming,
+//! archiving and deleting one; starting a `Remote` session; the modes a surface
+//! may start; and steering or cancelling a running session.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -14,9 +14,10 @@ use systemprompt_models::ApiPaths;
 use systemprompt_models::agui::AgUiEvent;
 use systemprompt_models::sessions::{
     ArgumentRedaction, ClientControl, ClientEvent, ClientSessionEvent, ClientSurface,
-    ControlSendRequest, ModeAvailabilityReport, RenameSessionRequest, SessionCursor, SessionDetail,
-    SessionEvent, SessionListQuery, SessionPage, SessionSummary, SetSessionArchivedRequest,
-    StartRemoteSessionRequest, StartRemoteSessionResponse, TurnIndex,
+    ConnectionStatus, ControlSendRequest, ModeAvailabilityReport, RenameSessionRequest,
+    SessionConnections, SessionCursor, SessionDetail, SessionEvent, SessionListQuery, SessionPage,
+    SessionSummary, SetSessionArchivedRequest, StartRemoteSessionRequest,
+    StartRemoteSessionResponse, TurnIndex,
 };
 
 use crate::phone::{PhoneClient, PhoneError, PhoneResult, ProtocolFailure};
@@ -139,6 +140,18 @@ impl PhoneClient {
                 .json(&SetSessionArchivedRequest { archived }),
         )
         .await
+    }
+
+    pub async fn session_connections(
+        &self,
+        context_id: &ContextId,
+    ) -> PhoneResult<Vec<ConnectionStatus>> {
+        let url = self.url(
+            ApiPaths::SESSION_CONNECTIONS_ROUTE,
+            &[(CONTEXT_ID, context_id.as_str())],
+        )?;
+        let wire: SessionConnections = self.call(self.request(Method::GET, url)).await?;
+        Ok(wire.connections)
     }
 
     pub async fn delete_session(&self, context_id: &ContextId) -> PhoneResult<()> {

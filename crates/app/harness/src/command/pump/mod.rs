@@ -16,14 +16,17 @@
 //! status is read directly, so a dropped event cannot leave the run waiting.
 //! Under a control feed a permission request or a question is written and held
 //! until the feed answers it, and a request a chat tool puts on the desk is
-//! written as it arrives.
+//! written as it arrives. On the session projection a change to the MCP
+//! connections writes their whole state as a `status` line.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 mod asks;
+mod connections;
 
 pub use asks::TurnEnd;
+pub use connections::{PUBLIC_ERROR_CHARS, connection_status, public_error};
 
 use std::io::{self, Write};
 use std::time::Duration;
@@ -91,6 +94,7 @@ pub(crate) struct Pump<'a, W: Write + Send> {
     pub(crate) interrupted: Option<ExitStatus>,
     pub(crate) titled: bool,
     pub(crate) steers_taken: u32,
+    pub(crate) connections_due: bool,
 }
 
 pub(crate) async fn expired(deadline: Option<Instant>) {
@@ -114,6 +118,7 @@ impl<W: Write + Send> Pump<'_, W> {
                     if self.on_event(event)? {
                         break;
                     }
+                    self.report_due_connections().await?;
                 },
                 command = control::next(&mut self.feeds.controls) => self.carry_out(command?).await?,
                 desk = desk_next(&mut self.feeds.desk) => self.on_desk(desk)?,
@@ -240,12 +245,17 @@ impl<W: Write + Send> Pump<'_, W> {
             },
             Ok(EngineEvent::PermissionAsked(ask)) => self.permission(&ask).map(|()| false),
             Ok(EngineEvent::QuestionAsked(ask)) => self.question(&ask).map(|()| false),
+            Ok(EngineEvent::McpChanged { .. }) => {
+                self.connections_due = true;
+                Ok(false)
+            },
             Ok(event) => self.on_engine(event),
             Err(RecvError::Lagged(missed)) => {
                 self.emit(&RunEvent::Lagged {
                     feed: Feed::Engine,
                     missed,
                 })?;
+                self.connections_due = true;
                 for ask in self.engine.pending_permissions() {
                     self.permission(&ask)?;
                 }

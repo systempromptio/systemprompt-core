@@ -211,7 +211,8 @@ impl Forward {
             RemoteRoleLine::ApprovalAsked { .. }
             | RemoteRoleLine::TurnEnded { .. }
             | RemoteRoleLine::Finished { .. }
-            | RemoteRoleLine::Refused { .. } => Ok(()),
+            | RemoteRoleLine::Refused { .. }
+            | RemoteRoleLine::Status { .. } => Ok(()),
         }
     }
 }

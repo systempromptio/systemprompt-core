@@ -247,6 +247,10 @@ impl<W: Write> EventWriter<W> {
         Ok(())
     }
 
+    pub const fn is_session(&self) -> bool {
+        self.projection.is_some()
+    }
+
     pub fn recover(&mut self, messages: &[MessageWithParts]) -> io::Result<()> {
         let Some(projection) = self.projection.as_mut() else {
             return Ok(());

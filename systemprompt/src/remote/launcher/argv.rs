@@ -4,16 +4,12 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use std::ffi::OsString;
-use std::path::PathBuf;
 
 use systemprompt_agent_runs::remote::RoleLaunch;
 
-pub(super) fn role(
-    instance_url: &str,
-    launch: &RoleLaunch<'_>,
-    prompt: PathBuf,
-    agent_prompt: Option<PathBuf>,
-) -> Vec<OsString> {
+use super::files::RoleFiles;
+
+pub(super) fn role(instance_url: &str, launch: &RoleLaunch<'_>, files: RoleFiles) -> Vec<OsString> {
     let mut role: Vec<OsString> = vec![
         "remote".into(),
         "--instance".into(),
@@ -27,7 +23,7 @@ pub(super) fn role(
         "--timeout".into(),
         launch.wall_clock.as_secs().max(1).to_string().into(),
     ];
-    role.extend(["--prompt-file".into(), prompt.into_os_string()]);
+    role.extend(["--prompt-file".into(), files.prompt.into_os_string()]);
     if let Some(model) = launch.model {
         role.extend(["--model".into(), model.as_str().into()]);
     }
@@ -37,8 +33,11 @@ pub(super) fn role(
     if let Some(session) = launch.resume {
         role.extend(["--resume".into(), session.as_str().into()]);
     }
-    if let Some(path) = agent_prompt {
+    if let Some(path) = files.agent_prompt {
         role.extend(["--agent-prompt-file".into(), path.into_os_string()]);
+    }
+    if let Some(path) = files.agent_override {
+        role.extend(["--agent-override-file".into(), path.into_os_string()]);
     }
     role
 }

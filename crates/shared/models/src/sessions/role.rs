@@ -34,9 +34,10 @@ use systemprompt_identifiers::{
     CallId, DocumentFolderId, DocumentId, DocumentRevisionId, McpServerId, McpToolName,
 };
 
-use super::approval::ApprovalOutcome;
+use super::connection::ConnectionStatus;
 use super::control::DeskDecision;
 use super::mode::ModeUnavailable;
+use super::reply::RemoteReply;
 use crate::agui::AgUiEvent;
 use crate::documents::EditOp;
 use crate::documents::client::DriveAnchor;
@@ -50,8 +51,6 @@ pub const ENGINE_SERVER: &str = "engine";
 pub const HELD_WRITE_FAILED: &str = "approval_spent_write_failed";
 
 const TARGET_NAME_LIMIT: usize = 128;
-
-const TIMED_OUT_FEEDBACK: &str = "no one answered the approval in time";
 
 /// The managed MCP server and the tool on it that a held call would run.
 ///
@@ -206,7 +205,9 @@ pub enum RemoteRoleOutcome {
 /// to the next launch.
 /// `Refused` is written instead of anything else when the role finds itself
 /// unconfined: it never runs a session outside the sandbox it was meant to
-/// start in.
+/// start in. `Status` names the state of every MCP connection the role's
+/// agent reaches, whole: the role writes it at start and whenever one
+/// changes, and the instance keeps the latest.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "line", rename_all = "snake_case")]
 pub enum RemoteRoleLine {
@@ -235,34 +236,9 @@ pub enum RemoteRoleLine {
     Refused {
         reason: ModeUnavailable,
     },
-}
-
-/// A person's answer as the role's engine takes it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(tag = "type", rename_all = "snake_case")]
-pub enum RemoteReply {
-    Once,
-    Always,
-    Reject {
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        feedback: Option<String>,
+    Status {
+        connections: Vec<ConnectionStatus>,
     },
-}
-
-impl RemoteReply {
-    #[must_use]
-    pub fn of_outcome(outcome: &ApprovalOutcome) -> Self {
-        match outcome {
-            ApprovalOutcome::Allowed => Self::Once,
-            ApprovalOutcome::AllowedForSession => Self::Always,
-            ApprovalOutcome::Denied { feedback } => Self::Reject {
-                feedback: feedback.clone(),
-            },
-            ApprovalOutcome::TimedOut => Self::Reject {
-                feedback: Some(TIMED_OUT_FEEDBACK.to_owned()),
-            },
-        }
-    }
 }
 
 /// One command the instance writes to the role's standard input.

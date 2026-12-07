@@ -30,6 +30,7 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+mod agent_override;
 mod args;
 mod compose;
 mod control;
@@ -52,6 +53,7 @@ mod slot;
 mod stop;
 mod usage;
 
+pub use agent_override::read_agent_override;
 pub use args::{
     Command, LoginArgs, PromptSource, RemoteArgs, RunArgs, SandboxedArgs, ServeArgs, parse,
 };
@@ -65,7 +67,7 @@ pub use login::{LoginFailure, LoginOutcome, LoginReport, LoginRequest, login, re
 pub use permission::{
     AnswerSource, Answers, Decider, PermissionMode, QuestionAnswers, UnusedAnswers, WaitingAsks,
 };
-pub use pump::TurnEnd;
+pub use pump::{PUBLIC_ERROR_CHARS, TurnEnd, connection_status, public_error};
 pub use remote::{confinement, refuse, role_rules, run_remote};
 pub use run::{DEFAULT_SYNC_TIMEOUT, RunReport, RunRequest, run, run_controlled, run_replied};
 pub use runtime::{RuntimeLaunch, run_runtime};

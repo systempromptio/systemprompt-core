@@ -10,7 +10,7 @@ use systemprompt_identifiers::engine::{PermissionId, QuestionId};
 use systemprompt_identifiers::{CallId, ContextId, DeviceId, MessageId, UserId};
 
 use super::approval::{ApprovalDecisionResponse, ApprovalOutcome, DecisionRecording};
-use super::role::RemoteReply;
+use super::reply::RemoteReply;
 
 /// Something the person had open when they wrote a message.
 ///

@@ -1,0 +1,39 @@
+[root]
+section = "Added"
+area = "Remote sessions"
+text = "A `Remote` role reports the state of its MCP connections and the owner reads it back at `GET /api/v1/sessions/{context_id}/connections`; an install may register an `AgentOverrideSource` that names, per owner and agent, the prompt, model and skill and MCP server scope a role's agent runs with. With none registered nothing changes."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Added"
+text = "`ConnectionStatus`, `ConnectionState`, `SessionConnections` (kept in the session log under the reserved `session_connections` event), `RemoteRoleLine::Status`, `AgentOverrideSpec` and `NameScope`; `ApiPaths::SESSION_CONNECTIONS_ROUTE`."
+
+[[crate]]
+name = "systemprompt-agent-runs"
+section = "Added"
+text = "`AgentOverrideSource` (`DynAgentOverrideSource`), read optionally by the `Remote` handler; `RoleLaunch` gains `agent_override: Option<&AgentOverrideSpec>`. The pump keeps a role's latest `status` line in the session log."
+
+[[crate]]
+name = "systemprompt-agent-runs-entry"
+section = "Added"
+text = "`GET /api/v1/sessions/{context_id}/connections`: the owner's session's MCP connection state; another user reads 404 and a role credential is refused."
+
+[[crate]]
+name = "systemprompt-harness"
+section = "Added"
+text = "`remote --agent-override-file <path>`, read only from `agent-override.json` in the run's data root and applied with `Engine::override_agent`; the remote role writes a `status` line at start and on every MCP change."
+
+[[crate]]
+name = "systemprompt-client"
+section = "Added"
+text = "`PhoneClient::session_connections`."
+
+[[crate]]
+name = "systemprompt-mobile"
+section = "Added"
+text = "`Runs::session_connections`."
+
+[[crate]]
+name = "systemprompt"
+section = "Added"
+text = "The headless launcher writes a registered agent override to `agent-override.json` in the session's data root and passes `--agent-override-file`."

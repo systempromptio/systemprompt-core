@@ -4,6 +4,9 @@
 //! The sessions are served in every mode, with their resumable stream and
 //! control. A caller also names, archives and deletes a session of theirs.
 //!
+//! A session's connections (`connections`) are the MCP connection state its
+//! role last reported.
+//!
 //! Every route is the caller's own. A session another user owns is 404, as
 //! an unknown one is, and so is a held call of another user's session. A
 //! remote role's credential reaches none of these routes, and no agent
@@ -33,6 +36,7 @@
 
 mod approvals;
 mod caller;
+mod connections;
 mod device;
 mod error;
 mod handlers;
@@ -169,6 +173,12 @@ fn record_routes(set: SessionsBuilder) -> SessionsBuilder {
             Method::GET,
             "/{context_id}/stream",
             stream::session_stream,
+            USER,
+        )
+        .route(
+            Method::GET,
+            "/{context_id}/connections",
+            connections::get_connections,
             USER,
         )
         .route(

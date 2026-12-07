@@ -172,6 +172,7 @@ impl<W: Write + Send> Pump<'_, W> {
                 change = self.feeds.changes.recv() => self.on_change(change)?,
                 event = self.feeds.events.recv() => {
                     self.on_event(event)?;
+                    self.report_due_connections().await?;
                 },
                 command = next(&mut self.feeds.controls) => match command? {
                     ControlCommand::End {} => self.close()?,

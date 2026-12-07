@@ -15,8 +15,8 @@
 use systemprompt_identifiers::{AgentName, ContextId, ModelId, ScheduledJobId, UserId};
 use systemprompt_models::ai::EffortLevel;
 use systemprompt_models::sessions::{
-    ExecutionMode, SessionProvenance, SessionState, StartRemoteSessionRequest, TurnIndex,
-    WorkspaceSource,
+    AgentOverrideSpec, ExecutionMode, SessionProvenance, SessionState, StartRemoteSessionRequest,
+    TurnIndex, WorkspaceSource,
 };
 use tokio::sync::OwnedSemaphorePermit;
 
@@ -133,6 +133,17 @@ impl RemoteRunHandler {
     pub(super) async fn agent_prompt(&self, owner: &UserId, agent: &AgentName) -> Option<String> {
         match &self.parts.agent_prompt {
             Some(source) => source.agent_prompt(owner, agent).await,
+            None => None,
+        }
+    }
+
+    pub(super) async fn agent_override(
+        &self,
+        owner: &UserId,
+        agent: &AgentName,
+    ) -> Option<AgentOverrideSpec> {
+        match &self.parts.agent_override {
+            Some(source) => source.agent_override(owner, agent).await,
             None => None,
         }
     }

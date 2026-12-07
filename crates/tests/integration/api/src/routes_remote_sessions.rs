@@ -433,7 +433,7 @@ impl Remote {
             .layer(Extension(request_context(user.as_str())))
     }
 
-    fn sessions_with(&self, user: &UserId, purpose: &str) -> Router {
+    pub(super) fn sessions_with(&self, user: &UserId, purpose: &str) -> Router {
         self.sessions_router.clone().layer(Extension(
             request_context(user.as_str()).with_caller_purpose(purpose.to_owned()),
         ))
@@ -554,6 +554,7 @@ pub(super) fn mount_with(pool: &DbPool, mount: Mount) -> Result<Remote> {
         tasks: BackgroundTasks::default(),
         schedule_notices: None,
         agent_prompt: None,
+        agent_override: None,
     });
     let seed = Dependencies::default()
         .with(Arc::clone(pool))

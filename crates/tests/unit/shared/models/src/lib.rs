@@ -29,6 +29,9 @@ mod path_confine_logs;
 mod enforcement_mode;
 
 #[cfg(test)]
+mod sessions_connections;
+
+#[cfg(test)]
 mod sessions_contract;
 
 #[cfg(test)]

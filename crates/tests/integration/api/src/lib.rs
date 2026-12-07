@@ -132,6 +132,8 @@ mod role_held_calls;
 #[cfg(test)]
 mod routes_bridge_sessions_device;
 #[cfg(test)]
+mod routes_remote_connections;
+#[cfg(test)]
 mod routes_remote_opt_in;
 #[cfg(test)]
 mod routes_remote_relaunch_faults;

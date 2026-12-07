@@ -13,6 +13,11 @@
 //! recorded as a `RUN_ERROR` and the turn stays open: the role has returned, so
 //! the end of its output ends the session.
 //!
+//! A `status` line is kept in the session's log as the instance's own
+//! connections event (`SessionConnections`), the latest one being the
+//! session's connection state; nothing else records it. What is kept is
+//! capped (`SessionConnections::capped`) whatever the role sent.
+//!
 //! A held call naming a target the instance does not admit (`HeldTargets`:
 //! a malformed name, or a server that is not one of its enabled internal MCP
 //! servers) is rejected to the role at once and never held. A held call the
@@ -28,7 +33,7 @@ use systemprompt_identifiers::engine::{PermissionId, SessionId as EngineSessionI
 use systemprompt_identifiers::{CallId, McpServerId, McpToolName, MessageId};
 use systemprompt_models::sessions::{
     ApprovalDecision, ENGINE_SERVER, HeldTarget, RemoteReply, RemoteRoleControl, RemoteRoleLine,
-    RemoteRoleOutcome,
+    RemoteRoleOutcome, SessionConnections,
 };
 
 use super::Pump;
@@ -103,7 +108,26 @@ impl Pump {
                 tracing::debug!(context_id = %self.context_id, ?outcome, ?message, "remote role finished");
                 Ok(Some(Stop::End(Ending::Role(outcome))))
             },
+            RemoteRoleLine::Status { connections } => {
+                self.keep_connections(SessionConnections { connections }.capped())
+                    .await?;
+                Ok(None)
+            },
         }
+    }
+
+    async fn keep_connections(
+        &self,
+        connections: SessionConnections,
+    ) -> Result<(), RemoteRunError> {
+        let Some(event) = connections.event() else {
+            tracing::warn!(context_id = %self.context_id, "the remote role's connection status could not be encoded");
+            return Ok(());
+        };
+        self.sessions
+            .append_next(&self.context_id, self.turn, vec![event])
+            .await?;
+        Ok(())
     }
 
     async fn turn_ended(
