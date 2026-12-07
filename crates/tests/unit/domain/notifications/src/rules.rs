@@ -388,11 +388,36 @@ fn quiet_hours_honour_a_fixed_offset() {
 }
 
 #[test]
-fn an_unknown_time_zone_is_treated_as_inside_the_window() {
+fn quiet_hours_honour_a_named_zone() {
     let mut case = Case::new("x.y");
-    case.now = utc(2026, 10, 29, 12, 0);
-    let outcome = case.evaluate(&[rule(1, any(), quiet("Europe/London"))], Attention::Human);
-    assert!(outcome.quiet);
+    case.now = utc(2026, 7, 1, 21, 30);
+    assert!(
+        case.evaluate(
+            &[rule(1, any(), quiet("Europe/Amsterdam"))],
+            Attention::Human
+        )
+        .quiet,
+        "21:30 UTC is 23:30 CEST"
+    );
+    case.now = utc(2026, 7, 1, 12, 0);
+    assert!(
+        !case
+            .evaluate(
+                &[rule(1, any(), quiet("Europe/Amsterdam"))],
+                Attention::Human
+            )
+            .quiet,
+        "12:00 UTC is 14:00 CEST"
+    );
+}
+
+#[test]
+fn an_unknown_time_zone_does_not_mute_the_recipient() {
+    let mut case = Case::new("x.y");
+    case.now = utc(2026, 10, 29, 23, 30);
+    let outcome = case.evaluate(&[rule(1, any(), quiet("Mars/Olympus"))], Attention::Human);
+    assert!(!outcome.quiet);
+    assert_eq!(outcome.attention, Some(Attention::Human));
 }
 
 #[test]

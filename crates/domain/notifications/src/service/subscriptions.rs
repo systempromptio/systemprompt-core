@@ -11,11 +11,14 @@
 
 use systemprompt_extension::prelude::ChangeSource;
 use systemprompt_identifiers::{NotificationSubscriptionId, UserId};
-use systemprompt_models::notifications::{AudienceSubject, SubscriptionDecl, SubscriptionTarget};
+use systemprompt_models::notifications::{
+    AudienceSubject, DeclError, SubscriptionDecl, SubscriptionTarget,
+};
 
 use super::NotificationsService;
 use crate::error::{NotificationsError, NotificationsResult};
 use crate::models::SubscriptionView;
+use crate::pipeline::rules::is_known_time_zone;
 
 impl NotificationsService {
     pub async fn subscriptions(&self, user: &UserId) -> NotificationsResult<Vec<SubscriptionView>> {
@@ -31,6 +34,14 @@ impl NotificationsService {
             subject: AudienceSubject::User(user.clone()),
             ..decl
         };
+        if let Some(quiet) = &decl.quiet_hours
+            && !is_known_time_zone(&quiet.tz)
+        {
+            return Err(DeclError::UnknownSubscriptionQuietHoursZone {
+                tz: quiet.tz.clone(),
+            }
+            .into());
+        }
         if let SubscriptionTarget::Resource(resource) = &decl.target
             && !self.pipeline.handles_resource_kind(&resource.kind)
         {

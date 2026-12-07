@@ -1,0 +1,14 @@
+[root]
+section = "Fixed"
+area = "Notifications"
+text = "quiet hours read named IANA time zones (`Europe/Amsterdam`, with daylight saving) as well as `UTC` and fixed offsets; saving a rule or a subscription refuses an unknown zone (`DeclError::UnknownQuietHoursZone`, `DeclError::UnknownSubscriptionQuietHoursZone`), and a stored unknown zone leaves the window unapplied instead of muting the recipient."
+
+[[crate]]
+name = "systemprompt-notifications"
+section = "Fixed"
+text = "Quiet hours parse a named zone with `chrono_tz::Tz` before a fixed offset; `set_own_rules` and `subscribe` refuse an unknown zone and `in_quiet_hours` no longer treats one as always quiet. `is_known_time_zone` is public."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Added"
+text = "`DeclError::UnknownQuietHoursZone` names a rule, and `DeclError::UnknownSubscriptionQuietHoursZone` a subscription, whose quiet hours carry an unknown time zone."

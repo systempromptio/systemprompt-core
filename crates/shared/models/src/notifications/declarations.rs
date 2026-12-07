@@ -190,6 +190,13 @@ pub enum DeclError {
     StreamFloorAboveCeiling(NotificationStreamId),
     #[error("rule {0} has an attention floor above its cap")]
     RuleFloorAboveCap(NotificationRuleId),
+    #[error("rule {rule} has quiet hours in unknown time zone {tz:?}")]
+    UnknownQuietHoursZone {
+        rule: NotificationRuleId,
+        tz: String,
+    },
+    #[error("subscription has quiet hours in unknown time zone {tz:?}")]
+    UnknownSubscriptionQuietHoursZone { tz: String },
     #[error("stream {0} declares no audience")]
     EmptyAudience(NotificationStreamId),
     #[error("stream {0} declares no publishers")]

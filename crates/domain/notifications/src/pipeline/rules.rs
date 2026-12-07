@@ -14,13 +14,17 @@
 //! when applying it would not raise the recipient's attention, so an
 //! unresolvable audience can make delivery quieter but never louder.
 //!
-//! Quiet hours take `tz` as `UTC` or a fixed `+HH:MM`/`-HH:MM` offset; any
-//! other zone is treated as inside the window.
+//! Quiet hours take `tz` as a named IANA zone (`Europe/Amsterdam`, read with
+//! its daylight-saving rules), `UTC` or a fixed `+HH:MM`/`-HH:MM` offset. A
+//! zone that is none of these is refused when rules are saved; a stored one
+//! that still reaches evaluation leaves the window unapplied, as an unmatched
+//! glob matches nothing, rather than muting the recipient.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use chrono::{DateTime, Datelike, FixedOffset, Utc};
+use chrono::{DateTime, Datelike, FixedOffset, NaiveTime, Utc, Weekday};
+use chrono_tz::Tz;
 use globset::Glob;
 use systemprompt_identifiers::{NotificationRuleId, UserId};
 use systemprompt_models::notifications::{
@@ -228,21 +232,34 @@ fn subjects_match(
 
 #[must_use]
 pub fn in_quiet_hours(quiet: &QuietHours, now: DateTime<Utc>) -> bool {
-    let Some(offset) = fixed_offset(&quiet.tz) else {
-        return true;
+    let Some((weekday, time)) = local_clock(&quiet.tz, now) else {
+        tracing::debug!(tz = %quiet.tz, "quiet hours name an unknown time zone; window not applied");
+        return false;
     };
-    let local = now.with_timezone(&offset);
     if let Some(days) = &quiet.weekdays
-        && !days.contains(&local.weekday())
+        && !days.contains(&weekday)
     {
         return false;
     }
-    let time = local.time();
     if quiet.start <= quiet.end {
         quiet.start <= time && time < quiet.end
     } else {
         time >= quiet.start || time < quiet.end
     }
+}
+
+#[must_use]
+pub fn is_known_time_zone(tz: &str) -> bool {
+    tz.parse::<Tz>().is_ok() || fixed_offset(tz).is_some()
+}
+
+fn local_clock(tz: &str, now: DateTime<Utc>) -> Option<(Weekday, NaiveTime)> {
+    if let Ok(zone) = tz.parse::<Tz>() {
+        let local = now.with_timezone(&zone);
+        return Some((local.weekday(), local.time()));
+    }
+    let local = now.with_timezone(&fixed_offset(tz)?);
+    Some((local.weekday(), local.time()))
 }
 
 fn fixed_offset(tz: &str) -> Option<FixedOffset> {

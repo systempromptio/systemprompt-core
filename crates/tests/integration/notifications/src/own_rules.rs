@@ -1,5 +1,8 @@
+use chrono::NaiveTime;
 use systemprompt_identifiers::NotificationRuleId;
-use systemprompt_models::notifications::{Attention, DeclError, RuleAction, RuleDecl, RuleMatch};
+use systemprompt_models::notifications::{
+    Attention, DeclError, QuietHours, RuleAction, RuleDecl, RuleMatch,
+};
 use systemprompt_notifications::NotificationsError;
 use systemprompt_notifications::repository::NotificationRuleRepository;
 use systemprompt_traits::RepositoryError;
@@ -108,6 +111,50 @@ async fn invalid_own_rules_are_refused_and_nothing_is_written() {
         "{err:?}"
     );
     assert!(h.service.own_rules(&member).await.expect("list").is_empty());
+    h.finish().await;
+}
+
+#[tokio::test]
+async fn a_rule_with_an_unknown_quiet_hours_zone_is_refused_and_a_named_zone_is_kept() {
+    let h = Harness::new("notif_own_rules_zone").await;
+    let member = h.user("member", &["sales"]).await;
+    let window = |tz: &str| {
+        rule(
+            1,
+            RuleAction {
+                quiet_hours: Some(QuietHours {
+                    start: NaiveTime::from_hms_opt(22, 0, 0).expect("time"),
+                    end: NaiveTime::from_hms_opt(7, 0, 0).expect("time"),
+                    tz: tz.to_owned(),
+                    weekdays: None,
+                }),
+                ..RuleAction::default()
+            },
+        )
+    };
+    let err = h
+        .service
+        .set_own_rules(&member, vec![window("Mars/Olympus")])
+        .await
+        .unwrap_err();
+    assert!(
+        matches!(
+            err,
+            NotificationsError::InvalidDeclaration(DeclError::UnknownQuietHoursZone { .. })
+        ),
+        "{err:?}"
+    );
+    assert!(h.service.own_rules(&member).await.expect("list").is_empty());
+
+    let named = window("Europe/Amsterdam");
+    h.service
+        .set_own_rules(&member, vec![named.clone()])
+        .await
+        .expect("a named zone is accepted");
+    assert_eq!(
+        h.service.own_rules(&member).await.expect("list"),
+        vec![named]
+    );
     h.finish().await;
 }
 

@@ -13,6 +13,7 @@ use systemprompt_models::notifications::{DeclError, RuleDecl};
 
 use super::NotificationsService;
 use crate::error::{NotificationsError, NotificationsResult};
+use crate::pipeline::rules::is_known_time_zone;
 
 impl NotificationsService {
     pub async fn own_rules(&self, user: &UserId) -> NotificationsResult<Vec<RuleDecl>> {
@@ -33,6 +34,15 @@ impl NotificationsService {
                 && floor > cap
             {
                 return Err(DeclError::RuleFloorAboveCap(rule.id.clone()).into());
+            }
+            if let Some(quiet) = &rule.action.quiet_hours
+                && !is_known_time_zone(&quiet.tz)
+            {
+                return Err(DeclError::UnknownQuietHoursZone {
+                    rule: rule.id.clone(),
+                    tz: quiet.tz.clone(),
+                }
+                .into());
             }
         }
         let source = ChangeSource::Console(user.clone()).to_string();

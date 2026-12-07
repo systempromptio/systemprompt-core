@@ -1,6 +1,6 @@
 use chrono::{NaiveTime, Weekday};
 use systemprompt_models::notifications::QuietHours;
-use systemprompt_notifications::pipeline::rules::in_quiet_hours;
+use systemprompt_notifications::pipeline::rules::{in_quiet_hours, is_known_time_zone};
 
 use crate::fixtures::utc;
 
@@ -45,14 +45,54 @@ fn a_negative_offset_shifts_the_window() {
 }
 
 #[test]
-fn malformed_offsets_are_treated_as_inside_the_window() {
-    for tz in ["+25:00", "+01", "01:00", "+aa:bb", "", "America/New_York"] {
+fn an_unparseable_zone_leaves_the_window_unapplied() {
+    for tz in ["+25:00", "+01", "01:00", "+aa:bb", "", "Mars/Olympus"] {
         let lunch = window((12, 0), (13, 0), tz);
         assert!(
-            in_quiet_hours(&lunch, utc(2026, 10, 29, 18, 0)),
-            "{tz:?} must fail quiet"
+            !in_quiet_hours(&lunch, utc(2026, 10, 29, 12, 30)),
+            "{tz:?} must not mute"
         );
+        assert!(!is_known_time_zone(tz), "{tz:?} is not a zone");
     }
+}
+
+#[test]
+fn named_zones_and_offsets_are_known() {
+    for tz in [
+        "Europe/Amsterdam",
+        "America/New_York",
+        "UTC",
+        "Z",
+        "+05:30",
+        "-08:00",
+    ] {
+        assert!(is_known_time_zone(tz), "{tz:?}");
+    }
+}
+
+#[test]
+fn a_named_zone_follows_daylight_saving_time() {
+    let evening = window((22, 0), (23, 0), "Europe/Amsterdam");
+    assert!(
+        in_quiet_hours(&evening, utc(2026, 3, 28, 21, 30)),
+        "22:30 CET the evening before the change"
+    );
+    assert!(
+        !in_quiet_hours(&evening, utc(2026, 3, 29, 21, 30)),
+        "23:30 CEST once the clocks have moved"
+    );
+    assert!(
+        in_quiet_hours(&evening, utc(2026, 3, 29, 20, 30)),
+        "22:30 CEST"
+    );
+    assert!(
+        !in_quiet_hours(&evening, utc(2026, 10, 25, 20, 30)),
+        "21:30 CET after the autumn change, where CEST would read 22:30"
+    );
+    assert!(
+        in_quiet_hours(&evening, utc(2026, 10, 25, 21, 30)),
+        "22:30 CET"
+    );
 }
 
 #[test]

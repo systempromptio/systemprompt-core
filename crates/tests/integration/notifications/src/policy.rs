@@ -1,9 +1,10 @@
 use chrono::NaiveTime;
 use systemprompt_identifiers::UserId;
 use systemprompt_models::notifications::{
-    Attention, AttentionReason, AudienceSubject, QuietHours, RuleAction, RuleMatch,
+    Attention, AttentionReason, AudienceSubject, DeclError, QuietHours, RuleAction, RuleMatch,
     StreamAttention, SubscriptionDecl,
 };
+use systemprompt_notifications::NotificationsError;
 use systemprompt_notifications::service::PublishRequest;
 
 use crate::harness::{Harness, stream_subscription};
@@ -69,8 +70,8 @@ impl Fixture {
 fn always_quiet() -> QuietHours {
     QuietHours {
         start: NaiveTime::from_hms_opt(0, 0, 0).expect("time"),
-        end: NaiveTime::from_hms_opt(0, 0, 0).expect("time"),
-        tz: "Mars/Olympus_Mons".to_owned(),
+        end: NaiveTime::from_hms_nano_opt(23, 59, 59, 999_999_999).expect("time"),
+        tz: "UTC".to_owned(),
         weekdays: None,
     }
 }
@@ -131,6 +132,43 @@ async fn a_subscription_ceiling_applies_after_the_rules_and_is_the_stored_reason
     assert_eq!(
         f.publish().await,
         (Attention::Silent, AttentionReason::SubscriptionCeiling)
+    );
+    f.h.finish().await;
+}
+
+#[tokio::test]
+async fn a_subscription_with_an_unknown_quiet_hours_zone_is_refused() {
+    let f = fixture(
+        "notif_policy_quiet_zone",
+        StreamAttention {
+            default: Attention::Human,
+            floor: None,
+            ceiling: None,
+        },
+    )
+    .await;
+    let err =
+        f.h.service
+            .subscribe(
+                &f.member,
+                SubscriptionDecl {
+                    quiet_hours: Some(QuietHours {
+                        tz: "Mars/Olympus_Mons".to_owned(),
+                        ..always_quiet()
+                    }),
+                    ..stream_subscription(AudienceSubject::User(f.member.clone()), &f.stream)
+                },
+            )
+            .await
+            .unwrap_err();
+    assert!(
+        matches!(
+            err,
+            NotificationsError::InvalidDeclaration(
+                DeclError::UnknownSubscriptionQuietHoursZone { .. }
+            )
+        ),
+        "{err:?}"
     );
     f.h.finish().await;
 }

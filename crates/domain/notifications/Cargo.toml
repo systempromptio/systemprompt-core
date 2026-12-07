@@ -36,6 +36,7 @@ systemprompt-security = { workspace = true }
 systemprompt-traits = { workspace = true, features = ["sqlx"] }
 async-trait = { workspace = true }
 chrono = { workspace = true }
+chrono-tz = { workspace = true }
 globset = { workspace = true }
 jsonwebtoken = { workspace = true }
 metrics = { workspace = true }
