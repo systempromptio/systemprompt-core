@@ -12,11 +12,11 @@ use std::time::SystemTime;
 use chrono::{DateTime, Utc};
 use systemprompt_identifiers::engine::{PartId, PermissionId, QuestionId, SessionId};
 use systemprompt_identifiers::{
-    AgentName, AiToolCallId, ArtifactId, CallId, ClientId, ContextId, DeviceId, DocumentCommentId,
-    DocumentFolderId, DocumentId, DocumentInviteId, DocumentProposalId, DocumentRevisionId,
-    DocumentUploadId, HostId, McpServerId, McpToolName, MessageId, ModelId, NotificationId,
-    NotificationRuleId, NotificationStreamId, PhoneFeatureId, PublicLinkId, ScheduledJobId,
-    SkillId, UserId,
+    AgentName, AiToolCallId, ArtifactId, CallId, ClientId, ContextId, DeviceId,
+    DocumentAccessRequestId, DocumentCommentId, DocumentFolderId, DocumentId, DocumentInviteId,
+    DocumentProposalId, DocumentRevisionId, DocumentUploadId, HostId, McpServerId, McpToolName,
+    MessageId, ModelId, NotificationId, NotificationRuleId, NotificationStreamId, PhoneFeatureId,
+    PublicLinkId, ScheduledJobId, SkillId, UserId,
 };
 
 macro_rules! identifier {
@@ -39,6 +39,7 @@ identifier!(
     ClientId,
     ContextId,
     DeviceId,
+    DocumentAccessRequestId,
     DocumentCommentId,
     DocumentFolderId,
     DocumentId,

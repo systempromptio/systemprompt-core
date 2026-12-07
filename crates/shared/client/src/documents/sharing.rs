@@ -1,16 +1,17 @@
-//! Who reaches a document: its access answer and grants, sharing it and
-//! revoking a grant, its public links and invites (each token answered once,
-//! when made), and the people a caller can share with or mention.
+//! Who reaches a document: its access answer and grants, sharing it and revoking a grant, asking
+//! for access and granting or declining a request, its public links and invites (each token
+//! answered once, when made), and the people a caller can share with or mention.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 use reqwest::Method;
-use systemprompt_identifiers::{DocumentId, DocumentInviteId, PublicLinkId};
+use systemprompt_identifiers::{DocumentAccessRequestId, DocumentId, DocumentInviteId, PublicLinkId};
 use systemprompt_models::ApiPaths;
 use systemprompt_models::documents::client::{
-    DriveAccess, DriveGrantMade, DriveGrants, DriveInviteMade, DriveInvites, DrivePeople,
-    DrivePublicLinkMade, DrivePublicLinks, InviteRequest, PublicLinkRequest, ShareRequest,
+    DriveAccess, DriveAccessRequest, DriveGrantMade, DriveGrants, DriveInviteMade, DriveInvites,
+    DrivePeople, DrivePublicLinkMade, DrivePublicLinks, InviteRequest, PublicLinkRequest,
+    RequestAccessRequest, ShareRequest,
 };
 
 use super::{DOCUMENT_ID, LIMIT, QUERY};
@@ -19,6 +20,7 @@ use crate::phone::{PhoneClient, PhoneResult};
 const GRANT_ID: &str = "grant_id";
 const LINK_ID: &str = "link_id";
 const INVITE_ID: &str = "invite_id";
+const REQUEST_ID: &str = "request_id";
 
 impl PhoneClient {
     pub async fn read_document_access(&self, id: &DocumentId) -> PhoneResult<DriveAccess> {
@@ -60,6 +62,50 @@ impl PhoneClient {
                 .query(&[(GRANT_ID, grant_id)]),
         )
         .await
+    }
+
+    pub async fn request_document_access(
+        &self,
+        id: &DocumentId,
+        request: &RequestAccessRequest,
+    ) -> PhoneResult<DriveAccessRequest> {
+        let url = self.url(
+            ApiPaths::DOCUMENT_ACCESS_REQUESTS_ROUTE,
+            &[(DOCUMENT_ID, id.as_str())],
+        )?;
+        self.call(self.request(Method::POST, url).json(request)).await
+    }
+
+    pub async fn list_document_access_requests(
+        &self,
+        id: &DocumentId,
+    ) -> PhoneResult<Vec<DriveAccessRequest>> {
+        let access = self.read_document_access(id).await?;
+        Ok(access.requests)
+    }
+
+    pub async fn grant_document_access_request(
+        &self,
+        id: &DocumentId,
+        request: &DocumentAccessRequestId,
+    ) -> PhoneResult<DriveAccessRequest> {
+        let url = self.url(
+            ApiPaths::DOCUMENT_ACCESS_REQUEST_GRANT_ROUTE,
+            &[(DOCUMENT_ID, id.as_str()), (REQUEST_ID, request.as_str())],
+        )?;
+        self.call(self.request(Method::POST, url)).await
+    }
+
+    pub async fn decline_document_access_request(
+        &self,
+        id: &DocumentId,
+        request: &DocumentAccessRequestId,
+    ) -> PhoneResult<DriveAccessRequest> {
+        let url = self.url(
+            ApiPaths::DOCUMENT_ACCESS_REQUEST_DECLINE_ROUTE,
+            &[(DOCUMENT_ID, id.as_str()), (REQUEST_ID, request.as_str())],
+        )?;
+        self.call(self.request(Method::POST, url)).await
     }
 
     pub async fn list_document_public_links(

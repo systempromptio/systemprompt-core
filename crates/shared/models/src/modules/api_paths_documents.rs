@@ -1,6 +1,6 @@
 //! [`ApiPaths`] constants for one document's routes beyond its read and its
 //! comments: its bytes and pages, revisions, structured edits, life cycle,
-//! sharing, public links and invites, and one folder.
+//! sharing, access requests, public links and invites, and one folder.
 //!
 //! `DOCUMENT_HELD_WRITE_CHECK` is the check of a remote role's held write.
 //!
@@ -26,6 +26,12 @@ impl ApiPaths {
     pub const DOCUMENT_TRANSFER_ROUTE: &'static str = "/api/v1/documents/{document_id}/transfer";
     pub const DOCUMENT_ACCESS_ROUTE: &'static str = "/api/v1/documents/{document_id}/access";
     pub const DOCUMENT_GRANTS_ROUTE: &'static str = "/api/v1/documents/{document_id}/grants";
+    pub const DOCUMENT_ACCESS_REQUESTS_ROUTE: &'static str =
+        "/api/v1/documents/{document_id}/access-requests";
+    pub const DOCUMENT_ACCESS_REQUEST_GRANT_ROUTE: &'static str =
+        "/api/v1/documents/{document_id}/access-requests/{request_id}/grant";
+    pub const DOCUMENT_ACCESS_REQUEST_DECLINE_ROUTE: &'static str =
+        "/api/v1/documents/{document_id}/access-requests/{request_id}/decline";
     pub const DOCUMENT_PUBLIC_LINKS_ROUTE: &'static str =
         "/api/v1/documents/{document_id}/public-links";
     pub const DOCUMENT_PUBLIC_LINK_ROUTE: &'static str =

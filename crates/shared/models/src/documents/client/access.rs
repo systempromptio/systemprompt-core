@@ -1,12 +1,14 @@
-//! Sharing: grants, the access answer, and the agent caps of a document or
-//! folder.
+//! Sharing: grants, the access answer, access requests, and the agent caps of
+//! a document or folder.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 use serde::{Deserialize, Serialize};
 
-use systemprompt_identifiers::{DocumentFolderId, DocumentId};
+use systemprompt_identifiers::{DocumentAccessRequestId, DocumentFolderId, DocumentId, UserId};
+
+use crate::documents::{AccessLevel, AccessRequestStatus};
 
 /// The folder a grant is inherited from.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -53,6 +55,35 @@ pub struct DriveAccess {
     pub inherited: Vec<DriveGrant>,
     #[serde(default)]
     pub agent_cap: Option<AccessCap>,
+    /// The open access requests, answered only to a caller holding `share`;
+    /// empty from an instance that does not send them.
+    #[serde(default)]
+    pub requests: Vec<DriveAccessRequest>,
+}
+
+/// A request for access to a document, as the instance recorded it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DriveAccessRequest {
+    pub request_id: DocumentAccessRequestId,
+    pub document_id: DocumentId,
+    pub requester_user_id: UserId,
+    pub level: AccessLevel,
+    #[serde(default)]
+    pub message: Option<String>,
+    pub status: AccessRequestStatus,
+    #[serde(default)]
+    pub decided_by: Option<UserId>,
+    #[serde(default)]
+    pub decided_at: Option<String>,
+    pub requested_at: String,
+}
+
+/// Body of `POST /api/v1/documents/{id}/access-requests`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct RequestAccessRequest {
+    pub level: AccessLevel,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub message: Option<String>,
 }
 
 /// A grant the instance made or changed; its id is what revoking it takes.

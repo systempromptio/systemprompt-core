@@ -6,13 +6,13 @@
 
 use systemprompt_client::PageView;
 use systemprompt_identifiers::{
-    DocumentFolderId, DocumentId, DocumentInviteId, PublicLinkId, UserId,
+    DocumentAccessRequestId, DocumentFolderId, DocumentId, DocumentInviteId, PublicLinkId, UserId,
 };
-use systemprompt_models::documents::AccessLevel;
+use systemprompt_models::documents::{AccessLevel, AccessRequestStatus};
 use systemprompt_models::documents::client::{
-    AccessCap, ContentFormat, DocumentBytes, DriveAccess, DriveCreated, DriveDocument, DriveGrant,
-    DriveGrantMade, DriveInvite, DriveInviteMade, DrivePublicLink, DrivePublicLinkMade,
-    DriveRevision, InheritedFrom, RenderedPage,
+    AccessCap, ContentFormat, DocumentBytes, DriveAccess, DriveAccessRequest, DriveCreated,
+    DriveDocument, DriveGrant, DriveGrantMade, DriveInvite, DriveInviteMade, DrivePublicLink,
+    DrivePublicLinkMade, DriveRevision, InheritedFrom, RenderedPage,
 };
 
 #[uniffi::remote(Enum)]
@@ -22,6 +22,13 @@ pub enum AccessLevel {
     Edit,
     Share,
     Own,
+}
+
+#[uniffi::remote(Enum)]
+pub enum AccessRequestStatus {
+    Open,
+    Granted,
+    Declined,
 }
 
 #[uniffi::remote(Enum)]
@@ -78,6 +85,20 @@ pub struct DriveAccess {
     pub grants: Vec<DriveGrant>,
     pub inherited: Vec<DriveGrant>,
     pub agent_cap: Option<AccessCap>,
+    pub requests: Vec<DriveAccessRequest>,
+}
+
+#[uniffi::remote(Record)]
+pub struct DriveAccessRequest {
+    pub request_id: DocumentAccessRequestId,
+    pub document_id: DocumentId,
+    pub requester_user_id: UserId,
+    pub level: AccessLevel,
+    pub message: Option<String>,
+    pub status: AccessRequestStatus,
+    pub decided_by: Option<UserId>,
+    pub decided_at: Option<String>,
+    pub requested_at: String,
 }
 
 #[uniffi::remote(Record)]

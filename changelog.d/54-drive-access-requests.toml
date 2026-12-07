@@ -1,0 +1,24 @@
+[root]
+section = "Added"
+area = "Documents"
+text = "The Drive clients ask for access to a document, list its open requests, and grant or decline one, over the existing access request routes."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Added"
+text = "`DriveAccessRequest` and `RequestAccessRequest` in `documents::client`; `DriveAccess` gains `requests: Vec<DriveAccessRequest>`, empty when the instance sends none; `ApiPaths::DOCUMENT_ACCESS_REQUESTS_ROUTE`, `DOCUMENT_ACCESS_REQUEST_GRANT_ROUTE`, `DOCUMENT_ACCESS_REQUEST_DECLINE_ROUTE`."
+
+[[crate]]
+name = "systemprompt-drive"
+section = "Added"
+text = "`DriveClient::request_access`, `access_requests`, `grant_access_request` and `decline_access_request`."
+
+[[crate]]
+name = "systemprompt-client"
+section = "Added"
+text = "`PhoneClient::request_document_access`, `list_document_access_requests`, `grant_document_access_request` and `decline_document_access_request`."
+
+[[crate]]
+name = "systemprompt-mobile"
+section = "Added"
+text = "`Documents::request_access`, `access_requests`, `grant_access_request` and `decline_access_request`; `DriveAccessRequest`, `AccessRequestStatus` and `DocumentAccessRequestId` cross the binding; `DriveAccess` carries `requests`."

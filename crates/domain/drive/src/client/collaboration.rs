@@ -1,18 +1,20 @@
-//! Working on documents: structured edits, proposals, access and agent caps,
-//! sharing, comments, creating a document and naming the conversation a write
-//! belongs to.
+//! Working on documents: structured edits, proposals, access and agent caps, access requests (asked
+//! for, listed, granted, declined), sharing, comments, creating a document and naming the
+//! conversation a write belongs to.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 use reqwest::Method;
 use serde::Serialize;
-use systemprompt_identifiers::{ContextId, DocumentCommentId, DocumentFolderId, DocumentId};
+use systemprompt_identifiers::{
+    ContextId, DocumentAccessRequestId, DocumentCommentId, DocumentFolderId, DocumentId,
+};
 use systemprompt_models::ApiPaths;
 use systemprompt_models::documents::client::{
-    CommentRequest, CreateDocumentRequest, DriveAccess, DriveAgentCap, DriveComment, DriveComments,
-    DriveContext, DriveCreated, DriveGrantMade, DriveLanded, DriveProposal, DriveProposals,
-    DriveProposed, EditRequest, ShareRequest,
+    CommentRequest, CreateDocumentRequest, DriveAccess, DriveAccessRequest, DriveAgentCap,
+    DriveComment, DriveComments, DriveContext, DriveCreated, DriveGrantMade, DriveLanded,
+    DriveProposal, DriveProposals, DriveProposed, EditRequest, RequestAccessRequest, ShareRequest,
 };
 
 use super::types::EditOutcome;
@@ -23,6 +25,9 @@ use crate::http::Call;
 const EDITS: &str = "POST /api/v1/documents/{id}/edits";
 const PROPOSALS: &str = "GET /api/v1/documents/{id}/proposals";
 const ACCESS: &str = "GET /api/v1/documents/{id}/access";
+const REQUEST_ACCESS: &str = "POST /api/v1/documents/{id}/access-requests";
+const GRANT_REQUEST: &str = "POST /api/v1/documents/{id}/access-requests/{request}/grant";
+const DECLINE_REQUEST: &str = "POST /api/v1/documents/{id}/access-requests/{request}/decline";
 const DOCUMENT_CAP: &str = "GET /api/v1/documents/{id}/agent-cap";
 const FOLDER_CAP: &str = "GET /api/v1/document-folders/{id}/agent-cap";
 const GRANTS: &str = "POST /api/v1/documents/{id}/grants";
@@ -97,6 +102,52 @@ impl DriveClient {
 
     pub async fn access(&self, id: &DocumentId) -> Result<DriveAccess, DriveError> {
         let call = Call::new(Method::GET, self.document_url(id, &["access"])?, ACCESS);
+        self.json(call, &[200]).await
+    }
+
+    pub async fn request_access(
+        &self,
+        id: &DocumentId,
+        request: &RequestAccessRequest,
+    ) -> Result<DriveAccessRequest, DriveError> {
+        let url = self.document_url(id, &["access-requests"])?;
+        let call = Call::new(Method::POST, url, REQUEST_ACCESS).json(request)?;
+        self.json(call, &[201]).await
+    }
+
+    pub async fn access_requests(
+        &self,
+        id: &DocumentId,
+    ) -> Result<Vec<DriveAccessRequest>, DriveError> {
+        Ok(self.access(id).await?.requests)
+    }
+
+    pub async fn grant_access_request(
+        &self,
+        id: &DocumentId,
+        request: &DocumentAccessRequestId,
+    ) -> Result<DriveAccessRequest, DriveError> {
+        self.decide_access_request(id, request, "grant", GRANT_REQUEST).await
+    }
+
+    pub async fn decline_access_request(
+        &self,
+        id: &DocumentId,
+        request: &DocumentAccessRequestId,
+    ) -> Result<DriveAccessRequest, DriveError> {
+        self.decide_access_request(id, request, "decline", DECLINE_REQUEST).await
+    }
+
+    async fn decide_access_request(
+        &self,
+        id: &DocumentId,
+        request: &DocumentAccessRequestId,
+        decision: &str,
+        endpoint: &'static str,
+    ) -> Result<DriveAccessRequest, DriveError> {
+        let request = request.to_string();
+        let url = self.document_url(id, &["access-requests", request.as_str(), decision])?;
+        let call = Call::new(Method::POST, url, endpoint).json(&EmptyBody {})?;
         self.json(call, &[200]).await
     }
 
