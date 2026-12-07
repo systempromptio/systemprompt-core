@@ -8,6 +8,11 @@ use std::collections::{HashMap, HashSet};
 
 use serde_json::{Map, Value};
 use systemprompt_identifiers::McpServerId;
+use systemprompt_models::mcp::step_metadata::{
+    MAX_STEP_METADATA_ENTRIES, MAX_STEP_METADATA_KEY_LEN, MAX_STEP_METADATA_VALUE_LEN,
+    STEP_META_KEY,
+};
+use systemprompt_models::session::run::{denied, step};
 
 use crate::mcp::title::tool_title;
 use crate::mcp::types::{ToolInfo, empty_object_schema};
@@ -21,7 +26,9 @@ pub const MAX_QUALIFIED_NAME_LEN: usize = 64;
 /// numeric suffix when two tools would otherwise collide. Its `title` is the
 /// label a person sees: the server's declared title, else the name made
 /// readable (see [`tool_title`]). `server_id` is the instance's id of a
-/// managed server.
+/// managed server. `step_metadata` holds the scalar entries the server
+/// declared under [`STEP_META_KEY`] in the tool's `_meta`, bounded and
+/// without the engine's own step keys (see `session::run::step`).
 #[derive(Debug, Clone, PartialEq)]
 pub struct McpTool {
     pub server: String,
@@ -31,6 +38,7 @@ pub struct McpTool {
     pub title: String,
     pub description: String,
     pub input_schema: Value,
+    pub step_metadata: Map<String, Value>,
 }
 
 pub fn qualify(server: &str, tool: &str) -> String {
@@ -86,6 +94,50 @@ fn normalize_schema(schema: &Value) -> Value {
     }
 }
 
+const ENGINE_STEP_KEYS: [&str; 12] = [
+    step::SKILL,
+    denied::KEY,
+    denied::REASON,
+    denied::FEEDBACK,
+    "session_id",
+    "agent",
+    "todos",
+    "server",
+    "tool",
+    "title",
+    "truncated",
+    "structured",
+];
+
+// JSON: a tool's open `_meta` object; only the scalar entries of the object
+// under STEP_META_KEY are kept, the rest is ignored.
+fn declared_step_metadata(meta: Option<&Value>) -> Map<String, Value> {
+    let Some(Value::Object(declared)) = meta.and_then(|meta| meta.get(STEP_META_KEY)) else {
+        return Map::new();
+    };
+    declared
+        .iter()
+        .filter(|(key, value)| admissible_step_entry(key, value))
+        .take(MAX_STEP_METADATA_ENTRIES)
+        .map(|(key, value)| (key.clone(), value.clone()))
+        .collect()
+}
+
+fn admissible_step_entry(key: &str, value: &Value) -> bool {
+    let key_fits = !key.is_empty()
+        && key.len() <= MAX_STEP_METADATA_KEY_LEN
+        && !key.chars().any(char::is_control)
+        && !ENGINE_STEP_KEYS.contains(&key);
+    let scalar = match value {
+        Value::Bool(_) | Value::Number(_) => true,
+        Value::String(text) => {
+            text.len() <= MAX_STEP_METADATA_VALUE_LEN && !text.chars().any(char::is_control)
+        },
+        Value::Null | Value::Array(_) | Value::Object(_) => false,
+    };
+    key_fits && scalar
+}
+
 #[derive(Debug, Default)]
 pub(crate) struct Catalog {
     tools: Vec<McpTool>,
@@ -114,6 +166,7 @@ impl Catalog {
                         .or_else(|| tool.title.clone())
                         .unwrap_or_default(),
                     input_schema: normalize_schema(&tool.input_schema),
+                    step_metadata: declared_step_metadata(tool.meta.as_ref()),
                 });
             }
         }

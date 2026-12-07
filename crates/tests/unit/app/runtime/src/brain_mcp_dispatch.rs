@@ -5,7 +5,7 @@ use systemprompt_brain::mcp::{BrainMcpTools, BrainToolCall, TOOL_NAMES};
 use systemprompt_identifiers::McpServerId;
 use systemprompt_mcp::McpToolExecutor;
 use systemprompt_models::execution::context::RequestContext;
-use systemprompt_models::mcp::ClientProfile;
+use systemprompt_models::mcp::{ClientProfile, STEP_META_KEY};
 
 use crate::brain_consumer_start::{handle_for, tools};
 use crate::documents_mcp_rig::rig;
@@ -92,4 +92,25 @@ async fn every_brain_tool_dispatches_and_governing_tools_are_forbidden() {
         .expect_err("unknown tool");
     assert!(unknown.message.contains("Unknown tool: 'brain_nope'"));
     assert!(unknown.message.contains("brain_search"));
+}
+
+#[tokio::test]
+async fn recall_tools_list_with_their_step_metadata_on_the_wire() {
+    let r = rig(false).await;
+    let tools = tools(&handle_for(&r));
+    let server = McpServerId::new("brain");
+
+    for tool in tools.list_tools(&server) {
+        let wire = serde_json::to_value(&tool).expect("tool serialises");
+        let recall = wire
+            .get("_meta")
+            .and_then(|meta| meta.get(STEP_META_KEY))
+            .and_then(|step| step.get("recall"));
+        let declares = matches!(tool.name.as_ref(), "brain_search" | "brain_recall_preview");
+        if declares {
+            assert_eq!(recall, Some(&Value::Bool(true)), "{}", tool.name);
+        } else {
+            assert_eq!(recall, None, "{}", tool.name);
+        }
+    }
 }

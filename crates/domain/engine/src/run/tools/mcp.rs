@@ -1,6 +1,8 @@
 //! MCP server tools offered to the model under their qualified names. A tool
 //! of a managed server names that server and its own tool name when a call
-//! to it is held for the user.
+//! to it is held for the user. A completed step carries the step metadata the
+//! server declared for the tool beside the engine's own keys, which it never
+//! replaces.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -106,13 +108,20 @@ impl Tool for McpToolAdapter {
             return Err(ToolError::failed(truncated.text));
         }
         let title = self.tool.title.clone();
-        let metadata = json!({
+        let mut metadata = json!({
             "server": self.tool.server,
             "tool": self.tool.name,
             "title": self.tool.title,
             "truncated": truncated.truncated,
             "structured": result.structured,
         });
+        if let Value::Object(fields) = &mut metadata {
+            for (key, value) in &self.tool.step_metadata {
+                fields
+                    .entry(key.clone())
+                    .or_insert_with(|| value.clone());
+            }
+        }
         let mut output = ToolOutput::new(title, truncated.text).with_metadata(metadata);
         for attachment in result.attachments {
             let data = attachment.data;

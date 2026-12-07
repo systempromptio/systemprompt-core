@@ -1,0 +1,19 @@
+[root]
+section = "Added"
+area = "Sessions"
+text = "An MCP server may declare, under `io.systemprompt/step` in a tool's `_meta`, scalar keys every completed step of that tool carries in its stored metadata; the brain's `brain_search` and `brain_recall_preview` declare `recall: true`, so a client sees which steps read shared memory."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Added"
+text = "`mcp::step_metadata` (`STEP_META_KEY`, `RECALL`, `MAX_STEP_METADATA_ENTRIES`, `MAX_STEP_METADATA_KEY_LEN`, `MAX_STEP_METADATA_VALUE_LEN`); `session::run::step` re-exports `RECALL` and `STEP_META_KEY`."
+
+[[crate]]
+name = "systemprompt-engine"
+section = "Added"
+text = "`ToolInfo` gains `meta: Option<Value>` (`_meta`) and `McpTool` gains `step_metadata: Map<String, Value>`; a completed MCP step carries the declared entries without replacing the engine's own keys. Migrate `McpTool` struct literals by adding `step_metadata: Map::new()`."
+
+[[crate]]
+name = "systemprompt-brain"
+section = "Added"
+text = "`brain_search` and `brain_recall_preview` declare `recall: true` as step metadata in their `_meta`."

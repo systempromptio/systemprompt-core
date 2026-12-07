@@ -13,12 +13,13 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use chrono::{DateTime, Utc};
-use rmcp::model::Tool;
+use rmcp::model::{MetaObject, Tool};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use systemprompt_extension::mcp::{McpOutputSchema, declared_output_schema};
 use systemprompt_identifiers::{BrainDisputeId, BrainFactId, EventOutboxId, FactKindId, TopicId};
 use systemprompt_models::brain::{BrainFact, FactScope, FactSource, FactStatus, ScopeLevel};
+use systemprompt_models::mcp::step_metadata::{RECALL, STEP_META_KEY};
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -184,5 +185,15 @@ pub(super) fn compact(mut tool: Tool) -> Tool {
     tool.input_schema = Arc::new(schema);
     tool.output_schema = declared_output_schema(&tool);
     tool.meta = None;
+    tool
+}
+
+#[must_use]
+pub(super) fn declaring_recall(mut tool: Tool) -> Tool {
+    let mut step = serde_json::Map::new();
+    step.insert(RECALL.to_owned(), serde_json::Value::Bool(true));
+    let mut meta = serde_json::Map::new();
+    meta.insert(STEP_META_KEY.to_owned(), serde_json::Value::Object(step));
+    tool.meta = Some(MetaObject(meta));
     tool
 }

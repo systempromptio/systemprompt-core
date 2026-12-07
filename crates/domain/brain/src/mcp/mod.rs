@@ -141,11 +141,15 @@ impl BrainMcpTools {
     #[must_use]
     pub fn list_tools(&self, server: &McpServerId) -> Vec<Tool> {
         vec![
-            tools::compact(SearchHandler { tools: self }.tool_definition(server)),
+            tools::declaring_recall(tools::compact(
+                SearchHandler { tools: self }.tool_definition(server),
+            )),
             tools::compact(ProposeHandler { tools: self }.tool_definition(server)),
             tools::compact(DisputeHandler { tools: self }.tool_definition(server)),
             tools::compact(WhyHandler { tools: self }.tool_definition(server)),
-            tools::compact(RecallPreviewHandler { tools: self }.tool_definition(server)),
+            tools::declaring_recall(tools::compact(
+                RecallPreviewHandler { tools: self }.tool_definition(server),
+            )),
             tools::compact(GuideHandler.tool_definition(server)),
         ]
     }

@@ -102,6 +102,10 @@ pub struct ToolInfo {
     pub input_schema: Value,
     #[serde(default)]
     pub annotations: Option<ToolAnnotations>,
+    // JSON: the tool's open `_meta` object, kept as it came; only the step
+    // metadata a server declares under `STEP_META_KEY` is read from it.
+    #[serde(default, rename = "_meta")]
+    pub meta: Option<Value>,
 }
 
 /// The display hints a server attaches to a tool; only its title is read.

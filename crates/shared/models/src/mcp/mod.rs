@@ -24,6 +24,7 @@ pub mod registry;
 pub mod registry_trait;
 pub mod server;
 mod settings;
+pub mod step_metadata;
 #[cfg(feature = "mcp")]
 mod tool_result_metadata;
 pub mod toolset;
@@ -54,6 +55,7 @@ pub use execution_status::{McpToolExecutionStatus, UnknownMcpToolExecutionStatus
 pub use registry::RegistryConfig;
 pub use registry_trait::{McpRegistry, McpServerState};
 pub use server::{McpAuthState, McpServerConfig};
+pub use step_metadata::STEP_META_KEY;
 #[cfg(feature = "mcp")]
 pub use tool_result_metadata::McpToolResultMetadata;
 pub use toolset::{ResolvedAccess, ToolAccess, ToolsetRef};
