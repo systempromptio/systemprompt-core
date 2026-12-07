@@ -12,8 +12,8 @@
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use systemprompt_identifiers::{
-    AiRequestId, BrainDisputeId, BrainFactId, BrainRecallId, FactKindId, GatewayConversationId,
-    SessionId, TopicId, UserId, WorkflowId,
+    AgentName, AiRequestId, BrainDisputeId, BrainFactId, BrainRecallId, FactKindId,
+    GatewayConversationId, SessionId, TopicId, UserId, WorkflowId,
 };
 
 pub use super::graph_views::{BrainGraph, GraphEdge, GraphNode, GraphRef};
@@ -121,6 +121,8 @@ pub struct RecallSummary {
     pub skipped: Option<String>,
     pub injected_count: u32,
     pub withheld_count: u32,
+    #[serde(default)]
+    pub agent: Option<AgentName>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

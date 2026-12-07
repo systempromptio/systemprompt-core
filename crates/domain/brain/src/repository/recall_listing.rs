@@ -1,5 +1,6 @@
 //! The recall receipts as a person reads them back: a keyset page of
-//! summaries (one principal's, or every principal's), one receipt with its
+//! summaries (one principal's, or every principal's, each naming the agent
+//! that asked when an agent did), one receipt with its
 //! injected facts, withheld counts and reranker record, the outcome signals
 //! observed on it, and the recall totals since an instant.
 //!
@@ -11,7 +12,8 @@ use std::collections::BTreeMap;
 use chrono::{DateTime, Utc};
 use sqlx::types::Json;
 use systemprompt_identifiers::{
-    AiRequestId, BrainFactId, BrainRecallId, GatewayConversationId, SessionId, UserId, WorkflowId,
+    AgentName, AiRequestId, BrainFactId, BrainRecallId, GatewayConversationId, SessionId, UserId,
+    WorkflowId,
 };
 use systemprompt_models::brain::views::RecallSummary;
 use systemprompt_models::brain::{FactRef, RecallRerank, WithheldReason};
@@ -52,6 +54,7 @@ struct SummaryRow {
     skipped: Option<String>,
     injected_count: i32,
     withheld_count: i64,
+    agent: Option<AgentName>,
 }
 
 impl From<SummaryRow> for RecallSummary {
@@ -69,6 +72,7 @@ impl From<SummaryRow> for RecallSummary {
             skipped: row.skipped,
             injected_count: u32::try_from(row.injected_count).unwrap_or(0),
             withheld_count: u32::try_from(row.withheld_count).unwrap_or(0),
+            agent: row.agent,
         }
     }
 }
@@ -89,7 +93,8 @@ impl RecallRepository {
                       client, project, workflow AS "workflow: WorkflowId", tokens, skipped,
                       jsonb_array_length(injected) AS "injected_count!",
                       (SELECT COALESCE(SUM(w.value::bigint), 0)::bigint
-                       FROM jsonb_each_text(withheld) w) AS "withheld_count!"
+                       FROM jsonb_each_text(withheld) w) AS "withheld_count!",
+                      agent AS "agent: AgentName"
                FROM brain_recalls
                WHERE ($1::text IS NULL OR principal_user_id = $1)
                  AND ($2::timestamptz IS NULL OR (created_at, id) < ($2, $3::text))
@@ -117,6 +122,7 @@ impl RecallRepository {
                       jsonb_array_length(injected) AS "injected_count!",
                       (SELECT COALESCE(SUM(w.value::bigint), 0)::bigint
                        FROM jsonb_each_text(withheld) w) AS "withheld_count!",
+                      agent AS "agent: AgentName",
                       as_of,
                       injected AS "injected: Json<Vec<FactRef>>",
                       withheld AS "withheld: Json<BTreeMap<WithheldReason, u32>>",
@@ -141,6 +147,7 @@ impl RecallRepository {
                 skipped: row.skipped,
                 injected_count: row.injected_count,
                 withheld_count: row.withheld_count,
+                agent: row.agent,
             }),
             as_of: row.as_of,
             injected: row.injected.0,

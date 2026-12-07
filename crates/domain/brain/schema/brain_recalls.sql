@@ -15,6 +15,8 @@ CREATE TABLE IF NOT EXISTS brain_recalls (
     skipped TEXT,
     rendered_block TEXT,
     reranked JSONB,
+    actor_kind TEXT NOT NULL DEFAULT 'human',
+    agent TEXT,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 

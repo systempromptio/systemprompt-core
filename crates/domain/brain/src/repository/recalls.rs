@@ -40,8 +40,9 @@ impl RecallRepository {
             "INSERT INTO brain_recalls
                  (id, principal_user_id, ai_request_id, gateway_conversation_id, session_id,
                   context_id, client, project, workflow, injected, withheld, tokens, as_of,
-                  skipped, rendered_block, reranked)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)",
+                  skipped, rendered_block, reranked, actor_kind, agent)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16,
+                     $17, $18)",
             audit.recall_id as _,
             recall.principal as _,
             conversation.ai_request_id as _,
@@ -62,6 +63,8 @@ impl RecallRepository {
                 .as_ref()
                 .map(serde_json::to_value)
                 .transpose()?,
+            recall.actor_kind(),
+            recall.agent as _,
         )
         .execute(executor)
         .await?;

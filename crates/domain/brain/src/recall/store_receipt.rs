@@ -2,7 +2,7 @@
 //! refs, withheld counts, tokens, `as_of`), the rendered block a same-turn
 //! request reuses, the reranker record (`reranked`) and the skip reason.
 //! A receipt that carries a late block records `skipped=deadline`
-//! together with that block.
+//! together with that block. An agent's request records the agent's name.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -10,6 +10,7 @@
 use std::collections::BTreeMap;
 
 use systemprompt_extension::brain::{RecallBlock, RecallOutcome, RecallReceipt};
+use systemprompt_models::auth::RequestActor;
 use systemprompt_models::brain::{FactRef, RecallAudit};
 
 use crate::models::NewRecall;
@@ -76,6 +77,9 @@ pub fn new_recall(receipt: &RecallReceipt) -> NewRecall {
     }
     if let Some(workflow) = &receipt.workflow {
         builder = builder.workflow(workflow.clone());
+    }
+    if let RequestActor::Agent { name, .. } = &receipt.principal.actor {
+        builder = builder.agent(name.clone());
     }
     builder.build()
 }

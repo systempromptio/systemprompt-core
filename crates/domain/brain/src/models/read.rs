@@ -6,7 +6,7 @@
 
 use chrono::{DateTime, Utc};
 use systemprompt_extension::brain::RecallConversation;
-use systemprompt_identifiers::{FactKindId, UserId, WorkflowId};
+use systemprompt_identifiers::{AgentName, FactKindId, UserId, WorkflowId};
 use systemprompt_models::brain::{
     BrainOutcome, FactStatus, ProposalDraft, RecallAudit, RecallRerank, SubjectKey,
 };
@@ -15,9 +15,10 @@ use systemprompt_models::origin::ClientKind;
 pub type NewOutcome = BrainOutcome;
 pub type NewProposal = ProposalDraft;
 
-/// One recall to record: who asked, in which conversation, what was
-/// injected or why it was skipped, the exact block that was sent and the
-/// reranker that ordered it, if one ran.
+/// One recall to record: who asked (the principal, and the agent when an
+/// agent made the request), in which conversation, what was injected or why
+/// it was skipped, the exact block that was sent and the reranker that
+/// ordered it, if one ran.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NewRecall {
     pub principal: UserId,
@@ -29,9 +30,19 @@ pub struct NewRecall {
     pub skipped: Option<String>,
     pub rendered_block: Option<String>,
     pub reranked: Option<RecallRerank>,
+    pub agent: Option<AgentName>,
 }
 
 impl NewRecall {
+    #[must_use]
+    pub const fn actor_kind(&self) -> &'static str {
+        if self.agent.is_some() {
+            "agent"
+        } else {
+            "human"
+        }
+    }
+
     #[must_use]
     pub const fn builder(
         principal: UserId,
@@ -54,6 +65,7 @@ impl NewRecall {
                 skipped: None,
                 rendered_block: None,
                 reranked: None,
+                agent: None,
             },
         }
     }
@@ -99,6 +111,12 @@ impl NewRecallBuilder {
     #[must_use]
     pub fn reranked(mut self, reranked: RecallRerank) -> Self {
         self.recall.reranked = Some(reranked);
+        self
+    }
+
+    #[must_use]
+    pub fn agent(mut self, agent: AgentName) -> Self {
+        self.recall.agent = Some(agent);
         self
     }
 

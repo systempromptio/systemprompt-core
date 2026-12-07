@@ -61,6 +61,8 @@ mod plane_repository;
 #[cfg(test)]
 mod recall_admit;
 #[cfg(test)]
+mod recall_agent_db;
+#[cfg(test)]
 mod recall_budget;
 #[cfg(test)]
 mod recall_budget_fill;
