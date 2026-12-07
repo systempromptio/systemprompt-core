@@ -38,6 +38,7 @@ use crate::client::core::{
 };
 
 mod control;
+mod custom;
 mod events;
 mod model;
 mod send;

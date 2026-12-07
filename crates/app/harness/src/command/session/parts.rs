@@ -1,6 +1,6 @@
 //! How the session projection writes one stored part or streamed delta:
 //! assistant text as a start, deltas and an end, a finished tool call whole
-//! with its output, reasoning as it grows, and each artifact version once
+//! with its output, reasoning as it grows, a step's end, and each artifact version once
 //! from its part and once, with its body, from the store's write.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
@@ -14,7 +14,9 @@ use systemprompt_models::agui::{
     TextMessageStartPayload, ToolCallArgsPayload, ToolCallEndPayload, ToolCallResultPayload,
     ToolCallStartPayload,
 };
-use systemprompt_models::session::{Artifact, MessageWithParts, Part, PartBody, Role, ToolState};
+use systemprompt_models::session::{
+    Artifact, Message, MessageWithParts, Part, PartBody, Role, ToolState,
+};
 use systemprompt_models::sessions::{
     ArtifactUpdatedPayload, ReasoningPayload, RemoteRoleLine, SessionCustomEvent, ToolOutputPayload,
 };
@@ -45,7 +47,7 @@ impl SessionProjection {
                 tool,
                 state,
             } => self.tool(&part.id, call_id, tool, state),
-            PartBody::StepFinish { .. } => self.close(),
+            PartBody::StepFinish { reason, usage, .. } => self.finish(part, *reason, usage),
             PartBody::Reasoning { text, .. } => self.reasoning(&part.id, text),
             PartBody::Artifact {
                 artifact_id,
@@ -148,8 +150,7 @@ impl SessionProjection {
             let known = self.roles.contains_key(entry.message.id());
             let fresh = |part: &Part| known || part.created_at >= opened_at;
             if !known && entry.parts.iter().any(|part| part.created_at >= opened_at) {
-                self.roles
-                    .insert(entry.message.id().clone(), entry.message.role());
+                self.remember(&entry.message);
             }
             for part in &entry.parts {
                 if fresh(part) && self.unsettled_text(part) {
@@ -172,10 +173,27 @@ impl SessionProjection {
         }))
     }
 
+    pub(super) fn remember(&mut self, message: &Message) {
+        let id = message.id().clone();
+        if message.role() == Role::Assistant && !message.model().is_empty() {
+            self.models.insert(id.clone(), message.model().to_owned());
+        }
+        self.roles.insert(id, message.role());
+    }
+
     pub(super) fn close(&mut self) -> Vec<RemoteRoleLine> {
+        let parts = self.end_open();
+        Self::ended(&parts)
+    }
+
+    pub(super) fn end_open(&mut self) -> Vec<PartId> {
         let mut parts: Vec<PartId> = self.open.drain().map(|(part, _)| part).collect();
         parts.sort();
         self.ended.extend(parts.iter().cloned());
+        parts
+    }
+
+    pub(super) fn ended(parts: &[PartId]) -> Vec<RemoteRoleLine> {
         parts
             .iter()
             .map(|part| {

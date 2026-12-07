@@ -49,19 +49,19 @@ impl SessionRepository {
         &self,
         context_id: &ContextId,
         types: &[String],
-        custom_name: &str,
+        custom_names: &[String],
         through_seq: i64,
     ) -> SessionsResult<Vec<serde_json::Value>> {
         let events = sqlx::query_scalar!(
             r#"
             SELECT event FROM session_events
             WHERE context_id = $1 AND seq <= $4
-              AND (event_type = ANY($2::text[]) OR custom_name = $3)
+              AND (event_type = ANY($2::text[]) OR custom_name = ANY($3::text[]))
             ORDER BY seq
             "#,
             context_id as _,
             types,
-            custom_name,
+            custom_names,
             through_seq,
         )
         .fetch_all(self.pool())

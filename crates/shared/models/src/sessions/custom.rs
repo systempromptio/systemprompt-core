@@ -8,13 +8,15 @@ use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use systemprompt_identifiers::engine::{PartId, PermissionId, QuestionId};
-use systemprompt_identifiers::{AgentName, AiToolCallId, ArtifactId, CallId, DeviceId};
+use systemprompt_identifiers::{AgentName, AiToolCallId, CallId, DeviceId};
 
 use super::approval::{ApprovalDecidedPayload, ApprovalRequestedPayload};
+use super::artifact::ArtifactUpdatedPayload;
 use super::control::DeviceControl;
 use super::mode::ExecutionMode;
 use super::record::SessionProvenance;
 use super::reply::RemoteReply;
+use super::step::StepFinishedPayload;
 use super::widen::WidenPolicyRequest;
 
 /// The custom event names a session log carries, beside the AG-UI types.
@@ -44,6 +46,7 @@ pub enum SessionEventName {
     ArtifactUpdated,
     DeskRequested,
     DeskWithdrawn,
+    StepFinished,
 }
 
 const RESERVED_PREFIXES: [&str; 5] = ["session_", "approval_", "widening_", "control_", "device_"];
@@ -75,6 +78,7 @@ impl SessionEventName {
             Self::ArtifactUpdated => "artifact_updated",
             Self::DeskRequested => "desk_requested",
             Self::DeskWithdrawn => "desk_withdrawn",
+            Self::StepFinished => "step_finished",
         }
     }
 }
@@ -133,38 +137,6 @@ pub struct ToolOutputPayload {
     pub tool: String,
     pub output: String,
     pub failed: bool,
-}
-
-/// An artifact the agent built or changed in the session's working pane.
-///
-/// `body` is the artifact's body at `version` when its JSON encoding is at
-/// most [`ARTIFACT_BODY_CAP_BYTES`], and absent otherwise; a reader without
-/// it shows the reference. A field this build does not know is ignored, so a
-/// later field reaches an older reader as the reference it already shows.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct ArtifactUpdatedPayload {
-    pub artifact_id: ArtifactId,
-    pub kind: String,
-    pub title: String,
-    pub version: u32,
-    // JSON: the session's `ArtifactBody`; this wire builds without the models
-    // crate's `session` feature that defines it.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub body: Option<Value>,
-}
-
-pub const ARTIFACT_BODY_CAP_BYTES: usize = 64 * 1024;
-
-impl ArtifactUpdatedPayload {
-    // JSON: the body as the payload carries it, when within the cap.
-    #[must_use]
-    pub fn capped_body<T: Serialize>(body: &T) -> Option<Value> {
-        let encoded = serde_json::to_vec(body).ok()?;
-        if encoded.len() > ARTIFACT_BODY_CAP_BYTES {
-            return None;
-        }
-        serde_json::from_slice(&encoded).ok()
-    }
 }
 
 /// A chat tool put a request on the session's desk (a routine proposal, a
@@ -242,6 +214,7 @@ pub enum SessionCustomEvent {
     ArtifactUpdated(ArtifactUpdatedPayload),
     DeskRequested(DeskRequestedPayload),
     DeskWithdrawn(DeskWithdrawnPayload),
+    StepFinished(StepFinishedPayload),
 }
 
 impl SessionCustomEvent {
@@ -263,7 +236,8 @@ impl SessionCustomEvent {
             | Self::ToolOutput(_)
             | Self::ArtifactUpdated(_)
             | Self::DeskRequested(_)
-            | Self::DeskWithdrawn(_) => None,
+            | Self::DeskWithdrawn(_)
+            | Self::StepFinished(_) => None,
         }
     }
 
@@ -286,6 +260,7 @@ impl SessionCustomEvent {
             Self::ArtifactUpdated(_) => SessionEventName::ArtifactUpdated,
             Self::DeskRequested(_) => SessionEventName::DeskRequested,
             Self::DeskWithdrawn(_) => SessionEventName::DeskWithdrawn,
+            Self::StepFinished(_) => SessionEventName::StepFinished,
         }
     }
 }

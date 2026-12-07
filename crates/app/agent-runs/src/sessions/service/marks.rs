@@ -1,6 +1,7 @@
 //! Marking a snapshot's messages with what the log recorded of them
 //! ([`SnapshotMarks`]): when each text message started and ended, when each
-//! tool call started and was answered, and whether it failed. A message the
+//! tool call started and was answered, whether it failed, and how the step
+//! that ended each text message finished. A message the
 //! log holds nothing for, and a tool result, is left as stored.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
@@ -23,6 +24,9 @@ const MARKING_TYPES: &[&str] = &[
     "TOOL_CALL_RESULT",
 ];
 
+const MARKING_NAMES: &[SessionEventName] =
+    &[SessionEventName::ToolOutput, SessionEventName::StepFinished];
+
 impl SessionService {
     // JSON: the transcript's client parts are AG-UI messages.
     pub(super) async fn mark_parts(
@@ -32,12 +36,16 @@ impl SessionService {
         parts: &mut [Value],
     ) -> SessionsResult<()> {
         let marking: Vec<String> = MARKING_TYPES.iter().map(|t| (*t).to_owned()).collect();
+        let names: Vec<String> = MARKING_NAMES
+            .iter()
+            .map(|name| name.as_str().to_owned())
+            .collect();
         let marks = Marks::read(
             self.repo
                 .list_marking_events_through(
                     context_id,
                     &marking,
-                    SessionEventName::ToolOutput.as_str(),
+                    &names,
                     through,
                 )
                 .await?,
@@ -82,19 +90,30 @@ impl Marks {
                 entry(&mut self.calls, payload.tool_call_id.as_str()).completed_at =
                     Some(*timestamp);
             },
-            AgUiEvent::Custom { payload, .. } => self.output(payload),
+            AgUiEvent::Custom { payload, .. } => self.custom(payload),
             _ => {},
         }
     }
 
-    fn output(&mut self, payload: &CustomPayload) {
+    fn custom(&mut self, payload: &CustomPayload) {
         let CustomPayload::Generic(generic) = payload else {
             return;
         };
         let decoded = serde_json::to_value(generic)
             .and_then(serde_json::from_value::<SessionCustomEvent>);
-        if let Ok(SessionCustomEvent::ToolOutput(output)) = decoded {
-            entry(&mut self.calls, output.tool_call_id.as_str()).failed = Some(output.failed);
+        match decoded {
+            Ok(SessionCustomEvent::ToolOutput(output)) => {
+                entry(&mut self.calls, output.tool_call_id.as_str()).failed = Some(output.failed);
+            },
+            Ok(SessionCustomEvent::StepFinished(step)) => {
+                for id in &step.text_message_ids {
+                    let marks = entry(&mut self.texts, id.as_str());
+                    marks.usage = Some(step.usage);
+                    marks.model.clone_from(&step.model);
+                    marks.finish = Some(step.reason.clone());
+                }
+            },
+            _ => {},
         }
     }
 

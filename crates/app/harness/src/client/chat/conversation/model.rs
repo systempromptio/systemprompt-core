@@ -11,14 +11,17 @@ use systemprompt_identifiers::{AiToolCallId, ArtifactId, CallId, MessageId};
 use systemprompt_models::agui::MessageRole;
 use systemprompt_models::session::ArtifactBody;
 use systemprompt_models::session::run::Question;
-use systemprompt_models::sessions::HeldTarget;
+use systemprompt_models::sessions::{HeldTarget, StepUsage};
 
 use crate::client::chat::composer::AttachmentSpec;
 use crate::client::core::Fault;
 
 /// One text message of the conversation. `created_at` and `completed_at`
 /// are the times its start and end were recorded, from the live events or
-/// the snapshot's marks; absent when neither carried them.
+/// the snapshot's marks; absent when neither carried them. `usage`, `model`
+/// and `finish` are the usage, serving model and finish reason of the model
+/// step that ended it, from its `step_finished` event or the snapshot's
+/// marks.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ChatMessage {
     pub message_id: MessageId,
@@ -27,6 +30,9 @@ pub struct ChatMessage {
     pub complete: bool,
     pub created_at: Option<DateTime<Utc>>,
     pub completed_at: Option<DateTime<Utc>>,
+    pub usage: Option<StepUsage>,
+    pub model: Option<String>,
+    pub finish: Option<String>,
 }
 
 /// One tool call of the conversation. `created_at` is when it started,

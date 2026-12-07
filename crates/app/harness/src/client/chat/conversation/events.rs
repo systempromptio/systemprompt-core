@@ -15,16 +15,11 @@
 
 use chrono::{DateTime, Utc};
 use systemprompt_identifiers::{AiToolCallId, MessageId};
-use systemprompt_models::agui::{AgUiEvent, CustomPayload, MessageRole, TextMessageContentPayload};
-use systemprompt_models::sessions::{
-    DeskRequestedPayload, QuestionAskedPayload, ReasoningPayload, SessionCustomEvent,
-};
+use systemprompt_models::agui::{AgUiEvent, MessageRole, TextMessageContentPayload};
 
+use super::custom::hold;
 use super::snapshot::apply_snapshot;
-use super::{
-    ArtifactRef, ChatMessage, ConversationState, DeskRequest, HeldCall, PendingQuestion, Reasoning,
-    SendFault, ToolActivity, ToolOutput, TranscriptEntry,
-};
+use super::{ChatMessage, ConversationState, SendFault, ToolActivity, TranscriptEntry};
 use crate::client::core::{ObservedEvent, Phase};
 
 pub const MAX_KEPT_EVENTS: usize = 256;
@@ -46,6 +41,9 @@ pub(super) fn absorb(state: &mut ConversationState, event: &ObservedEvent) {
                 complete: false,
                 created_at: Some(*timestamp),
                 completed_at: None,
+                usage: None,
+                model: None,
+                finish: None,
             },
         ),
         AgUiEvent::TextMessageContent { timestamp, payload } => {
@@ -122,6 +120,9 @@ fn extend_message(
                 complete: false,
                 created_at: Some(at),
                 completed_at: None,
+                usage: None,
+                model: None,
+                finish: None,
             },
         ),
     }
@@ -139,161 +140,6 @@ pub(super) fn push_tool(state: &mut ConversationState, tool: ToolActivity) {
         index: state.tools.len(),
     });
     state.tools.push(tool);
-}
-
-fn hold(state: &mut ConversationState, payload: &CustomPayload) {
-    let named = serde_json::to_value(payload)
-        .ok()
-        .and_then(|raw| serde_json::from_value::<SessionCustomEvent>(raw).ok());
-    match named {
-        Some(SessionCustomEvent::ApprovalRequested(requested)) => {
-            let view = requested.approval;
-            if !state.held.iter().any(|held| held.call_id == view.call_id) {
-                state.held.push(HeldCall {
-                    call_id: view.call_id,
-                    tool: view.tool,
-                    target: view.target,
-                    summary: view.summary,
-                    requested_at: view.requested_at,
-                    expires_at: view.expires_at,
-                });
-            }
-        },
-        Some(SessionCustomEvent::ApprovalDecided(decided)) => {
-            state.held.retain(|held| held.call_id != decided.call_id);
-            state
-                .widening
-                .retain(|request| request.call_id != decided.call_id);
-        },
-        Some(SessionCustomEvent::WideningRequested(request)) => {
-            if !state
-                .widening
-                .iter()
-                .any(|held| held.call_id == request.call_id)
-            {
-                state.widening.push(request);
-            }
-        },
-        Some(event) => fold(state, event),
-        None => {},
-    }
-}
-
-fn fold(state: &mut ConversationState, event: SessionCustomEvent) {
-    match event {
-        SessionCustomEvent::QuestionAsked(asked) => ask(state, asked),
-        SessionCustomEvent::QuestionAnswered(answered) => {
-            state
-                .questions
-                .retain(|held| held.question_id != answered.question_id);
-        },
-        SessionCustomEvent::TodosUpdated(todos) => match serde_json::from_value(todos.todos) {
-            Ok(read) => state.todos = read,
-            Err(error) => tracing::warn!(%error, "a todo list could not be read"),
-        },
-        SessionCustomEvent::Reasoning(reasoning) => reason(state, reasoning),
-        SessionCustomEvent::ToolOutput(output) => {
-            if let Some(activity) = tool(state, &output.tool_call_id) {
-                activity.failed = Some(output.failed);
-            }
-            state
-                .outputs
-                .retain(|held| held.tool_call_id != output.tool_call_id);
-            state.outputs.push(ToolOutput {
-                tool_call_id: output.tool_call_id,
-                tool: output.tool,
-                output: output.output,
-                failed: output.failed,
-            });
-        },
-        SessionCustomEvent::ArtifactUpdated(artifact) => {
-            state
-                .artifacts
-                .retain(|held| held.artifact_id != artifact.artifact_id);
-            let body = artifact.body.and_then(|body| {
-                serde_json::from_value(body)
-                    .inspect_err(|error| {
-                        tracing::warn!(artifact = %artifact.artifact_id, %error, "an artifact body could not be read");
-                    })
-                    .ok()
-            });
-            state.artifacts.push(ArtifactRef {
-                artifact_id: artifact.artifact_id,
-                kind: artifact.kind,
-                title: artifact.title,
-                version: artifact.version,
-                body,
-            });
-        },
-        SessionCustomEvent::DeskRequested(requested) => request_desk(state, requested),
-        SessionCustomEvent::DeskWithdrawn(withdrawn) => {
-            state
-                .desk
-                .retain(|held| held.request_id != withdrawn.request_id);
-        },
-        SessionCustomEvent::SessionOpened(_)
-        | SessionCustomEvent::ApprovalRequested(_)
-        | SessionCustomEvent::ApprovalDecided(_)
-        | SessionCustomEvent::WideningRequested(_)
-        | SessionCustomEvent::ControlApplied(_)
-        | SessionCustomEvent::DeviceOffline(_)
-        | SessionCustomEvent::DeviceOnline(_)
-        | SessionCustomEvent::PermissionReplied(_) => {},
-    }
-}
-
-fn ask(state: &mut ConversationState, asked: QuestionAskedPayload) {
-    if state
-        .questions
-        .iter()
-        .any(|held| held.question_id == asked.question_id)
-    {
-        return;
-    }
-    match serde_json::from_value(asked.questions) {
-        Ok(questions) => state.questions.push(PendingQuestion {
-            question_id: asked.question_id,
-            questions,
-        }),
-        Err(error) => {
-            tracing::warn!(question = %asked.question_id, %error, "a question request could not be read");
-        },
-    }
-}
-
-fn reason(state: &mut ConversationState, reasoning: ReasoningPayload) {
-    match state
-        .reasoning
-        .iter_mut()
-        .find(|held| held.part_id == reasoning.part_id)
-    {
-        Some(held) => held.text = reasoning.text,
-        None => state.reasoning.push(Reasoning {
-            part_id: reasoning.part_id,
-            text: reasoning.text,
-        }),
-    }
-}
-
-fn request_desk(state: &mut ConversationState, requested: DeskRequestedPayload) {
-    if state
-        .desk
-        .iter()
-        .any(|held| held.request_id == requested.request_id)
-    {
-        return;
-    }
-    let summary = requested
-        .request
-        .get("kind")
-        .and_then(serde_json::Value::as_str)
-        .unwrap_or_default()
-        .to_owned();
-    state.desk.push(DeskRequest {
-        request_id: requested.request_id,
-        summary,
-        request: requested.request,
-    });
 }
 
 pub(super) fn message<'a>(

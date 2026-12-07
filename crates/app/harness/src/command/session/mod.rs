@@ -15,7 +15,8 @@
 //! arguments, end and result together. A permission request becomes a held
 //! call the instance asks the owner about; the run's end becomes the
 //! `finished` line. Questions and their answers, permission replies, the
-//! todo list, reasoning, each tool's output or error, artifacts and the
+//! todo list, reasoning, each tool's output or error, each step's end with
+//! its finish reason, usage and model, artifacts and the
 //! requests a chat tool puts on the desk are projected as typed
 //! [`SessionCustomEvent`]s, so a phone sees what the window sees. Each
 //! artifact version is projected once from its part and once from the
@@ -25,6 +26,7 @@
 //! See <https://systemprompt.io> for licensing details.
 
 mod parts;
+mod steps;
 
 use std::collections::{HashMap, HashSet};
 
@@ -52,7 +54,8 @@ use crate::command::exit::ExitStatus;
 /// the store after a lag yields exactly the text not yet sent), the text
 /// parts already ended (a later write or delta of one is not projected
 /// again, so text is never projected twice), and the tool parts already
-/// projected.
+/// projected, the model of each assistant message and the step-finish parts
+/// already projected.
 #[derive(Debug)]
 pub struct SessionProjection {
     opened_at: i64,
@@ -63,6 +66,8 @@ pub struct SessionProjection {
     reasoning: HashMap<PartId, usize>,
     artifacts: HashSet<(ArtifactId, u32)>,
     bodies: HashSet<(ArtifactId, u32)>,
+    models: HashMap<systemprompt_identifiers::engine::MessageId, String>,
+    finished: HashSet<PartId>,
 }
 
 const fn outcome_of(status: ExitStatus) -> RemoteRoleOutcome {
@@ -175,6 +180,8 @@ impl Default for SessionProjection {
             reasoning: HashMap::new(),
             artifacts: HashSet::new(),
             bodies: HashSet::new(),
+            models: HashMap::new(),
+            finished: HashSet::new(),
         }
     }
 }
@@ -187,7 +194,7 @@ impl SessionProjection {
     pub fn project(&mut self, run: &RunEvent) -> Vec<RemoteRoleLine> {
         match run {
             RunEvent::Message { message } => {
-                self.roles.insert(message.id().clone(), message.role());
+                self.remember(message);
                 Vec::new()
             },
             RunEvent::Part { part } => self.part(part),

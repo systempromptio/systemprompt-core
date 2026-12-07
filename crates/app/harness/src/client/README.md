@@ -141,7 +141,7 @@ with `next_cursor` still set. Each reopens with `Conversation::open` on its
 | `agent` | `AgentName` | |
 | `context_id` | `Option<ContextId>` | the session, once started |
 | `events`, `cursor` | `Vec<ObservedEvent>`, `Option<SessionCursor>` | every served event in order |
-| `messages` | `Vec<ChatMessage { message_id, role, text, complete }>` | text deltas assembled per message; a `MESSAGES_SNAPSHOT` replaces them with its own (complete) |
+| `messages` | `Vec<ChatMessage { message_id, role, text, complete, created_at, completed_at, usage, model, finish }>` | text deltas assembled per message; the times from the start and end events, and the usage, serving model and finish reason from the `step_finished` event that ended it; a `MESSAGES_SNAPSHOT` replaces them with its own (complete, carrying the same from its marks) |
 | `tools` | `Vec<ToolActivity { tool_call_id, name, arguments, finished, has_result }>` | arguments as served (redacted); a snapshot replaces them |
 | `transcript` | `Vec<TranscriptEntry>` | the conversation in the order it happened: `Sent { index }`, `Message { index }`, `Tool { index }` into `sent`, `messages`, `tools`. After a snapshot it is the snapshot's order (the snapshot holds the sent messages as user messages), then what followed |
 | `held` | `Vec<HeldCall { call_id, tool, summary, requested_at, expires_at }>` | the session's calls waiting for a decision, from its `approval_requested` events until the matching `approval_decided`; `call_id` opens the approval (`ApprovalsAction::Open`) |

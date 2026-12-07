@@ -14,6 +14,7 @@
 
 mod agent_override;
 mod approval;
+mod artifact;
 mod connection;
 mod control;
 mod custom;
@@ -27,6 +28,7 @@ mod reply;
 mod role;
 mod schedule;
 mod snapshot;
+mod step;
 mod widen;
 
 pub use agent_override::{AGENT_OVERRIDE_FILE, AgentOverrideSpec, NameScope};
@@ -35,6 +37,7 @@ pub use approval::{
     ApprovalDecisionResponse, ApprovalOutcome, ApprovalRequestedPayload, ApprovalSession,
     ApprovalView, DecisionRecording, PendingApprovals, SESSION_ALLOW_UNAVAILABLE, input_hash,
 };
+pub use artifact::{ARTIFACT_BODY_CAP_BYTES, ArtifactUpdatedPayload};
 pub use connection::{
     CONNECTIONS_EVENT, ConnectionState, ConnectionStatus, MAX_CONNECTION_ERROR_BYTES,
     MAX_CONNECTIONS, SessionConnections,
@@ -44,10 +47,10 @@ pub use control::{
     DeskDecision, DeviceControl, RecordedDecision, ResourceRef,
 };
 pub use custom::{
-    ARTIFACT_BODY_CAP_BYTES, ArtifactUpdatedPayload, ControlAppliedPayload, DeskRequestedPayload,
-    DeskWithdrawnPayload, DevicePresencePayload, PermissionRepliedPayload, QuestionAnsweredPayload,
-    QuestionAskedPayload, ReasoningPayload, SessionCustomEvent, SessionEventName,
-    SessionOpenedPayload, TodosUpdatedPayload, ToolOutputPayload,
+    ControlAppliedPayload, DeskRequestedPayload, DeskWithdrawnPayload, DevicePresencePayload,
+    PermissionRepliedPayload, QuestionAnsweredPayload, QuestionAskedPayload, ReasoningPayload,
+    SessionCustomEvent, SessionEventName, SessionOpenedPayload, TodosUpdatedPayload,
+    ToolOutputPayload,
 };
 pub use event::{
     ArgumentRedaction, ClientEvent, ClientSessionEvent, SessionCursor, SessionEvent, TurnIndex,
@@ -79,4 +82,5 @@ pub use schedule::{
     UpdateScheduleRequest,
 };
 pub use snapshot::SnapshotMarks;
+pub use step::{StepFinishedPayload, StepUsage};
 pub use widen::{NetworkDestination, PathAccess, PolicyWidening, WidenPolicyRequest};

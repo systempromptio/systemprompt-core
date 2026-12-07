@@ -1,0 +1,24 @@
+[root]
+section = "Added"
+area = "Sessions"
+text = "A session records each model step's end as a `step_finished` event naming the text messages it ended, the finish reason, the token usage and price as the engine records them and the model that served it; a session's `MESSAGES_SNAPSHOT` marks each text message with the same, so a client that reloads holds what one following the stream holds. Older clients skip the unknown event."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Added"
+text = "`SessionEventName::StepFinished`, `SessionCustomEvent::StepFinished(StepFinishedPayload)` and `StepUsage`; `SnapshotMarks` gains `usage`, `model` and `finish` and is no longer `Copy`. `ArtifactUpdatedPayload` moved to its own module (same public path)."
+
+[[crate]]
+name = "systemprompt-agent-runs"
+section = "Changed"
+text = "`SessionRepository::list_marking_events_through` takes the custom event names as a list; the snapshot marks text messages from `step_finished`."
+
+[[crate]]
+name = "systemprompt-harness"
+section = "Added"
+text = "The session projection emits `step_finished` with the model of the message it belongs to; `ChatMessage` gains `usage`, `model` and `finish`, folded from the live event and from a snapshot's marks."
+
+[[crate]]
+name = "systemprompt-mobile"
+section = "Added"
+text = "The `ChatMessage` record carries `usage` (a `StepUsage` record), `model` and `finish`."

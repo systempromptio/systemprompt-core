@@ -13,8 +13,8 @@
 //! this device sent stay in `sent` but leave the transcript, because the
 //! snapshot holds them as the session's own user messages. Live events after it
 //! extend the transcript as usual. A message whose shape is not one of the
-//! three is skipped. The times and failure an instance marks a message or
-//! tool call with ([`SnapshotMarks`]) are taken as the live events would set
+//! three is skipped. The times, failure and step end an instance marks a
+//! message or tool call with ([`SnapshotMarks`]) are taken as the live events would set
 //! them; an instance that sends none leaves them absent.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
@@ -131,6 +131,9 @@ fn recorded(
         complete: true,
         created_at: marks.created_at,
         completed_at: marks.completed_at,
+        usage: marks.usage,
+        model: marks.model,
+        finish: marks.finish,
     })
 }
 

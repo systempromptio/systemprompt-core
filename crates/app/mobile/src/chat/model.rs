@@ -9,7 +9,7 @@ use systemprompt_harness::client::chat::{
 };
 use systemprompt_identifiers::{AiToolCallId, CallId, MessageId};
 use systemprompt_models::agui::MessageRole;
-use systemprompt_models::sessions::HeldTarget;
+use systemprompt_models::sessions::{HeldTarget, StepUsage};
 
 #[uniffi::remote(Enum)]
 pub enum MessageRole {
@@ -27,6 +27,19 @@ pub struct ChatMessage {
     pub complete: bool,
     pub created_at: Option<DateTime<Utc>>,
     pub completed_at: Option<DateTime<Utc>>,
+    pub usage: Option<StepUsage>,
+    pub model: Option<String>,
+    pub finish: Option<String>,
+}
+
+#[uniffi::remote(Record)]
+pub struct StepUsage {
+    pub input: u64,
+    pub output: u64,
+    pub reasoning: u64,
+    pub cache_read: u64,
+    pub cache_write: u64,
+    pub cost_microdollars: Option<i64>,
 }
 
 #[uniffi::remote(Record)]
