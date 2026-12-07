@@ -10,7 +10,8 @@
 //! with `watch_coalesced`: the first state is delivered at once, and every
 //! later burst is delivered as its latest state at most once per interval
 //! ([`COALESCE`], about 30 a second), so a reply does not rebuild and cross
-//! the whole snapshot for every token. One flusher task per watch delivers
+//! the whole snapshot for every token. A pending state is the machine's
+//! shared state, held without copying it. One flusher task per watch delivers
 //! the bursts one at a time and reads the newest pending state when it
 //! sends, so an older state never reaches the callback after a newer one and
 //! the last state of a burst is always delivered while the watch is held.
@@ -143,18 +144,19 @@ where
     T: 'static,
 {
     runtime::run(async move {
-        let pending = Arc::new(Coalescer::<S>::default());
+        let pending = Arc::new(Coalescer::<Arc<S>>::default());
         let render: Arc<dyn Fn(&S) + Send + Sync> =
             Arc::new(move |state: &S| deliver(snapshot(state)));
         let render_latest = Arc::clone(&render);
-        let flusher = Arc::clone(&pending).flusher(interval, move |state: &S| render_latest(state));
+        let flusher = Arc::clone(&pending)
+            .flusher(interval, move |state: &Arc<S>| render_latest(state.as_ref()));
         let first = AtomicBool::new(true);
-        let subscription = cell.on_change(move |state| {
+        let subscription = cell.on_change_shared(move |state: &Arc<S>| {
             if first.swap(false, Ordering::AcqRel) {
-                render(state);
+                render(state.as_ref());
                 return;
             }
-            pending.offer(state.clone());
+            pending.offer(Arc::clone(state));
         });
         Ok(FeatureWatch::hold_flushed(subscription, flusher))
     })

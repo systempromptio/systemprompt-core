@@ -11,7 +11,7 @@ is built from.
 | Concern | Rule |
 |---|---|
 | State | An immutable value: `Clone + PartialEq`, no secret. Read with `state()`. |
-| Change callback | `cell().on_change(f)` calls `f` with the current state, then once per reported change, in order, on the task that made the change. Drop the returned `Subscription` to stop. `f` must hand the state to the UI thread and return; it must not act on the machine. `cell().watch()` gives a tokio watch receiver of the latest state. |
+| Change callback | `cell().on_change(f)` calls `f` with the current state, then once per reported change, in order, on the task that made the change. Drop the returned `Subscription` to stop. `f` must hand the state to the UI thread and return; it must not act on the machine. `cell().watch()` gives a tokio watch receiver of the latest state, shared as an `Arc`; `on_change_shared(f)` hands `f` that shared state, and `shared()` reads it, without copying. |
 | Actions | `act(Action).await`. Every action is cancel-safe: dropping the future leaves the state consistent. |
 | Phase | `Phase<E = Fault>`: `Loading`, `Empty`, `Content`, `Stale { since, fault }` (data shown is from the refresh at `since`; the last one failed with `fault`, so a screen tells an unreachable instance from a failing one), `Waiting` (an action of the user is in flight), `Error(E)` (nothing to show). |
 | Fault | `CredentialRefused`, `Forbidden { error_key }`, `PolicyDenied` (a `403` keyed `approval_policy_denied`: the instance's policy does not let a person allow the held call), `NotFound { error_key }`, `Limit(LimitRefusal)`, `BelowMinimumVersion`, `Network(TransportFailure)`, `Protocol(ProtocolFailure)`. A `CredentialRefused` seen by any machine signs the session out. |

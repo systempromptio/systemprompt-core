@@ -21,6 +21,12 @@ pub type Phase<E = Fault> = systemprompt_models::session::phase::Phase<E>;
 /// reported to change callbacks. A change that leaves the state equal is
 /// not reported.
 ///
+/// The state is held behind an `Arc`: a change copies it once to compare
+/// the result with what it replaces, and every listener of that change is
+/// handed the one shared result, so a change costs one copy however many
+/// listeners there are, and a listener that keeps a state keeps it by
+/// [`StateCell::on_change_shared`] without copying it again.
+///
 /// A change callback runs synchronously on the task that made the change,
 /// once per change and in order, so a listener sees every state the
 /// machine reported: registering delivers the current state and every
@@ -30,11 +36,11 @@ pub type Phase<E = Fault> = systemprompt_models::session::phase::Phase<E>;
 /// on the machine from inside the callback; a binding hands the state to its UI
 /// thread and returns.
 pub struct StateCell<S> {
-    sender: Arc<watch::Sender<S>>,
+    sender: Arc<watch::Sender<Arc<S>>>,
     listeners: Arc<Listeners<S>>,
 }
 
-type Listener<S> = Arc<dyn Fn(&S) + Send + Sync>;
+type Listener<S> = Arc<dyn Fn(&Arc<S>) + Send + Sync>;
 
 struct Listeners<S> {
     next: Mutex<u64>,
@@ -62,7 +68,7 @@ impl<S> Clone for StateCell<S> {
 impl<S: Clone + PartialEq + Send + Sync + 'static> StateCell<S> {
     #[must_use]
     pub fn new(initial: S) -> Self {
-        let (sender, _receiver) = watch::channel(initial);
+        let (sender, _receiver) = watch::channel(Arc::new(initial));
         Self {
             sender: Arc::new(sender),
             listeners: Arc::new(Listeners {
@@ -75,15 +81,27 @@ impl<S: Clone + PartialEq + Send + Sync + 'static> StateCell<S> {
 
     #[must_use]
     pub fn get(&self) -> S {
-        self.sender.borrow().clone()
+        S::clone(&self.sender.borrow())
     }
 
     #[must_use]
-    pub fn watch(&self) -> watch::Receiver<S> {
+    pub fn shared(&self) -> Arc<S> {
+        Arc::clone(&self.sender.borrow())
+    }
+
+    #[must_use]
+    pub fn watch(&self) -> watch::Receiver<Arc<S>> {
         self.sender.subscribe()
     }
 
     pub fn on_change(&self, listener: impl Fn(&S) + Send + Sync + 'static) -> Subscription {
+        self.on_change_shared(move |state: &Arc<S>| listener(state.as_ref()))
+    }
+
+    pub fn on_change_shared(
+        &self,
+        listener: impl Fn(&Arc<S>) + Send + Sync + 'static,
+    ) -> Subscription {
         let listener: Listener<S> = Arc::new(listener);
         let id = {
             let mut next = self.listeners.next.lock();
@@ -91,7 +109,7 @@ impl<S: Clone + PartialEq + Send + Sync + 'static> StateCell<S> {
             *next
         };
         let delivering = self.listeners.delivery.lock();
-        let current = self.get();
+        let current = self.shared();
         listener(&current);
         self.listeners.all.lock().push((id, Arc::clone(&listener)));
         drop(delivering);
@@ -107,13 +125,17 @@ impl<S: Clone + PartialEq + Send + Sync + 'static> StateCell<S> {
 
     pub fn update(&self, change: impl FnOnce(&mut S)) {
         let _delivering = self.listeners.delivery.lock();
-        let changed = self.sender.send_if_modified(|state| {
-            let before = state.clone();
-            change(state);
-            *state != before
+        let changed = self.sender.send_if_modified(|current| {
+            let mut next = S::clone(current);
+            change(&mut next);
+            if next == **current {
+                return false;
+            }
+            *current = Arc::new(next);
+            true
         });
         if changed {
-            let state = self.get();
+            let state = self.shared();
             let listeners: Vec<Listener<S>> = self
                 .listeners
                 .all

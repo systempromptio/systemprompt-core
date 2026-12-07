@@ -119,7 +119,7 @@ pub(crate) async fn until<S: Clone + PartialEq + Send + Sync + 'static>(
     let mut receiver = cell.watch();
     tokio::time::timeout(Duration::from_secs(10), async {
         loop {
-            let state = receiver.borrow_and_update().clone();
+            let state = S::clone(&receiver.borrow_and_update());
             if done(&state) {
                 return state;
             }
