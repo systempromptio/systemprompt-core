@@ -1,0 +1,9 @@
+[[crate]]
+name = "systemprompt-harness"
+section = "Added"
+text = "`HeldCall` gains `target: Option<HeldTarget>`, taken from the `approval_requested` event's `ApprovalView.target`."
+
+[[crate]]
+name = "systemprompt-mobile"
+section = "Added"
+text = "The `HeldCall` record carries `target`, so a call held inside a conversation names the server and tool it would run as the approvals list does."

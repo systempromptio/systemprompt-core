@@ -152,6 +152,7 @@ fn hold(state: &mut ConversationState, payload: &CustomPayload) {
                 state.held.push(HeldCall {
                     call_id: view.call_id,
                     tool: view.tool,
+                    target: view.target,
                     summary: view.summary,
                     requested_at: view.requested_at,
                     expires_at: view.expires_at,

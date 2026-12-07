@@ -11,6 +11,7 @@ use systemprompt_identifiers::{AiToolCallId, ArtifactId, CallId, MessageId};
 use systemprompt_models::agui::MessageRole;
 use systemprompt_models::session::ArtifactBody;
 use systemprompt_models::session::run::Question;
+use systemprompt_models::sessions::HeldTarget;
 
 use crate::client::chat::composer::AttachmentSpec;
 use crate::client::core::Fault;
@@ -58,11 +59,14 @@ pub struct SentMessage {
 ///
 /// As the session's `approval_requested` event names it: the tool and the
 /// instance's redacted summary of its input. It leaves the list on the
-/// matching `approval_decided`. `call_id` is the approval's key.
+/// matching `approval_decided`. `call_id` is the approval's key. `target`
+/// is the managed MCP server and tool the call would run, as the approval
+/// names it, when it names one.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HeldCall {
     pub call_id: CallId,
     pub tool: String,
+    pub target: Option<HeldTarget>,
     pub summary: String,
     pub requested_at: DateTime<Utc>,
     pub expires_at: DateTime<Utc>,

@@ -9,6 +9,7 @@ use systemprompt_harness::client::chat::{
 };
 use systemprompt_identifiers::{AiToolCallId, CallId, MessageId};
 use systemprompt_models::agui::MessageRole;
+use systemprompt_models::sessions::HeldTarget;
 
 #[uniffi::remote(Enum)]
 pub enum MessageRole {
@@ -52,6 +53,7 @@ pub struct AttachmentSpec {
 pub struct HeldCall {
     pub call_id: CallId,
     pub tool: String,
+    pub target: Option<HeldTarget>,
     pub summary: String,
     pub requested_at: DateTime<Utc>,
     pub expires_at: DateTime<Utc>,
