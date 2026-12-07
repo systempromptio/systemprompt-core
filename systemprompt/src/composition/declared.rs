@@ -145,11 +145,13 @@ impl Declared {
     }
 }
 
+type Partitioned = (Vec<DeclaredMember>, Vec<MemberWithheld>, Vec<ExtensionId>);
+
 fn partition_members(
     members: Vec<DeclaredMember>,
     mut withheld: Vec<MemberWithheld>,
     extensions: &ExtensionsConfig,
-) -> Result<(Vec<DeclaredMember>, Vec<MemberWithheld>, Vec<ExtensionId>), CompositionError> {
+) -> Result<Partitioned, CompositionError> {
     let disabled = disabled_members(&members, &extensions.disabled)?;
     granted_members(&members, extensions)?;
     let (mut enabled, dropped): (Vec<DeclaredMember>, Vec<DeclaredMember>) = members
