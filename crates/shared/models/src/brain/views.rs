@@ -18,7 +18,8 @@ use systemprompt_identifiers::{
 
 pub use super::graph_views::{BrainGraph, GraphEdge, GraphNode, GraphRef};
 pub use super::usage_views::{
-    BrainSources, BrainStats, SourceLanding, SourceView, SourceWeek, StatsBy, StatsRow,
+    BrainSources, BrainStats, SourceLanding, SourceView, SourceWeek, StatsBy, StatsCell,
+    StatsRow,
 };
 use super::{BrainFact, FactStatus, FieldType, WithheldReason};
 

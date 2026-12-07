@@ -35,6 +35,7 @@ mod pipeline_versions;
 mod plane;
 mod plane_docs;
 mod proposals;
+mod recall_cells;
 mod recall_listing;
 mod recall_stats;
 mod recalls;

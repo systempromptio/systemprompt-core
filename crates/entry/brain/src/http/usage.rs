@@ -37,7 +37,12 @@ pub(super) async fn stats(
         return Err(invalid("days must be between 1 and 365"));
     }
     let by = params.by.unwrap_or_default();
-    Ok(Json(service.stats(&caller, by, days).await?))
+    if let Some(then) = params.then {
+        if !by.pairs_with(then) {
+            return Err(invalid("then must be kind or topic, under by principal or agent"));
+        }
+    }
+    Ok(Json(service.stats(&caller, by, params.then, days).await?))
 }
 
 pub(super) async fn sources(

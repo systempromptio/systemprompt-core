@@ -43,6 +43,25 @@ impl StatsBy {
     pub const fn groups_facts(self) -> bool {
         matches!(self, Self::Topic | Self::Kind)
     }
+
+    #[must_use]
+    pub const fn pairs_with(self, then: Self) -> bool {
+        matches!(self, Self::Principal | Self::Agent) && then.groups_facts()
+    }
+}
+
+/// One cell of a two-dimension stats read: a principal or agent (`key`)
+/// against a kind or topic (`then_key`), and the facts given, cited and
+/// corrected there.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct StatsCell {
+    pub key: String,
+    pub label: String,
+    pub then_key: String,
+    pub then_label: String,
+    pub given: i64,
+    pub cited: i64,
+    pub corrected: i64,
 }
 
 /// One group's counts: facts given, held back, cited and corrected.
@@ -56,8 +75,9 @@ pub struct StatsRow {
     pub corrected: i64,
 }
 
-/// The stats over a window: totals, rates over the given facts, the rows
-/// and the held-back totals by reason.
+/// The stats over a window: totals, rates over the given facts, the rows,
+/// the held-back totals by reason and, when a second dimension was asked
+/// for, one cell per pair of groups.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct BrainStats {
     pub given: i64,
@@ -66,6 +86,8 @@ pub struct BrainStats {
     pub corrected_rate: f64,
     pub rows: Vec<StatsRow>,
     pub withheld: Vec<WithheldCount>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub cells: Vec<StatsCell>,
 }
 
 /// Whether a source's new facts wait for a person or arrive confirmed.

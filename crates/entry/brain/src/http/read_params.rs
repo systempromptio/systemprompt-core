@@ -63,6 +63,8 @@ pub struct StatsParams {
     #[serde(default)]
     pub by: Option<StatsBy>,
     #[serde(default)]
+    pub then: Option<StatsBy>,
+    #[serde(default)]
     pub days: Option<u32>,
 }
 

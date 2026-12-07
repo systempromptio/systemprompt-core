@@ -11,7 +11,7 @@ use systemprompt_brain::service::withheld_counts;
 use systemprompt_brain::{BrainRepositories, NewRecall};
 use systemprompt_identifiers::{AgentName, BrainFactId, BrainRecallId};
 use systemprompt_models::brain::usage_views::share;
-use systemprompt_models::brain::views::StatsBy;
+use systemprompt_models::brain::views::{BrainStats, StatsBy};
 use systemprompt_models::brain::{FactRef, RecallAudit, WithheldReason};
 use systemprompt_models::origin::ClientKind;
 use systemprompt_test_fixtures::credential::seed_user_row;
@@ -45,6 +45,23 @@ fn the_grouping_is_snake_case_and_day_by_default() {
     assert_eq!(by, StatsBy::Principal);
     assert!(StatsBy::Topic.groups_facts());
     assert!(!StatsBy::Agent.groups_facts());
+}
+
+#[test]
+fn a_second_dimension_pairs_a_person_or_agent_with_a_kind_or_topic() {
+    assert!(StatsBy::Agent.pairs_with(StatsBy::Topic));
+    assert!(StatsBy::Principal.pairs_with(StatsBy::Kind));
+    assert!(!StatsBy::Topic.pairs_with(StatsBy::Agent));
+    assert!(!StatsBy::Agent.pairs_with(StatsBy::Principal));
+    assert!(!StatsBy::Day.pairs_with(StatsBy::Topic));
+}
+
+#[test]
+fn the_one_dimension_stats_carry_no_cells_on_the_wire() {
+    let wire = serde_json::to_value(BrainStats::default()).expect("wire");
+    assert!(wire.get("cells").is_none());
+    let read: BrainStats = serde_json::from_value(wire).expect("read");
+    assert!(read.cells.is_empty());
 }
 
 fn audit(facts: usize, held: u32) -> RecallAudit {
@@ -104,6 +121,13 @@ async fn one_principals_recalls_total_their_given_and_held_facts() {
     assert_eq!(principals.len(), 1);
     assert_eq!(principals[0].key, user.as_str());
     assert_eq!(principals[0].label, user.as_str());
+
+    let cells = repos
+        .recalls
+        .list_cell_stats(StatsBy::Agent, StatsBy::Kind, Some(&user), since)
+        .await
+        .expect("cells");
+    assert!(cells.iter().all(|cell| cell.key == "triage"));
 
     let withheld = withheld_counts(
         repos

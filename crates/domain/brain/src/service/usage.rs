@@ -4,7 +4,8 @@
 //! and topic rows count the facts the recalls injected (a fact under two
 //! topics counts in both) and carry no held-back count, which a receipt
 //! records only per reason; a topic row is labelled with the declared topic
-//! name.
+//! name. A second dimension (`then`, a kind or topic under a principal or
+//! agent grouping) adds one cell per pair, with the topic's declared name.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -37,6 +38,7 @@ impl BrainService {
         &self,
         caller: &BrainCaller,
         by: StatsBy,
+        then: Option<StatsBy>,
         days: u32,
     ) -> BrainResult<BrainStats> {
         let since = Utc::now() - Duration::days(i64::from(days));
@@ -55,6 +57,22 @@ impl BrainService {
                 .list_receipt_stats(by.as_str(), principal, since)
                 .await?
         };
+        let mut cells = match then {
+            Some(then) => recalls.list_cell_stats(by, then, principal, since).await?,
+            None => Vec::new(),
+        };
+        if then == Some(StatsBy::Topic) {
+            let declared = self.declared.load().await?;
+            for cell in &mut cells {
+                if let Some(topic) = declared
+                    .topics
+                    .iter()
+                    .find(|topic| topic.id.as_str() == cell.then_key)
+                {
+                    cell.then_label.clone_from(&topic.name);
+                }
+            }
+        }
         if by == StatsBy::Topic {
             let declared = self.declared.load().await?;
             for row in &mut rows {
@@ -75,6 +93,7 @@ impl BrainService {
             corrected_rate: share(totals.corrected, totals.given),
             rows,
             withheld,
+            cells,
         })
     }
 }
