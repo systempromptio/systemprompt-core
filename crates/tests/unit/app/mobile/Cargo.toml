@@ -26,6 +26,7 @@ systemprompt-models = { workspace = true, features = ["session"] }
 systemprompt-device = { workspace = true }
 systemprompt-harness = { workspace = true, features = ["client"] }
 tokio = { workspace = true }
+chrono = { workspace = true }
 wiremock = { workspace = true }
 serde_json = { workspace = true }
 systemprompt-scripted-instance = { path = "../../../scripted-instance" }

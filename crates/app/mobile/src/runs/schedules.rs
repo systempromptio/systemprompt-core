@@ -1,7 +1,8 @@
 //! [`RunSchedules`]: the caller's schedules, and creating, editing, deleting,
 //! pausing, resuming and firing one now. Opening one puts it, with its
 //! prompt, in the snapshot for an edit form. A change to one schedule is sent
-//! once while it is in flight.
+//! once while it is in flight. [`RunSchedules::week_runs`] reads the runs
+//! each schedule started in the last seven days.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -21,6 +22,7 @@ use systemprompt_models::sessions::{
 use crate::error::MobileError;
 use crate::features::{self, FeatureFault, FeaturePhase, FeatureWatch};
 use crate::runs::model::without_credentials;
+use crate::runs::week::{self, WeekRunsSnapshot};
 
 /// The outcome of the last change to a schedule. A refusal names the
 /// schedule it was for; `None` is a create.
@@ -66,12 +68,16 @@ pub trait RunSchedulesListener: Send + Sync {
 #[derive(Debug, uniffi::Object)]
 pub struct RunSchedules {
     machine: Schedules,
+    context: ClientContext,
 }
 
 impl RunSchedules {
     pub(crate) fn build(context: &ClientContext) -> Result<Arc<Self>, MobileError> {
         let machine = Schedules::new(context).map_err(features::not_admitted)?;
-        Ok(Arc::new(Self { machine }))
+        Ok(Arc::new(Self {
+            machine,
+            context: context.clone(),
+        }))
     }
 
     fn act(&self, action: SchedulesAction) -> impl Future<Output = Result<(), MobileError>> {
@@ -132,6 +138,10 @@ impl RunSchedules {
 
     pub async fn resume(&self, schedule: ScheduledJobId) -> Result<(), MobileError> {
         self.act(SchedulesAction::Resume(schedule)).await
+    }
+
+    pub async fn week_runs(&self) -> Result<WeekRunsSnapshot, MobileError> {
+        week::read(self.context.clone()).await
     }
 
     pub async fn run_now(&self, schedule: ScheduledJobId) -> Result<(), MobileError> {

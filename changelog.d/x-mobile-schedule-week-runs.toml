@@ -1,0 +1,9 @@
+[root]
+section = "Added"
+area = "Mobile"
+text = "`RunSchedules::week_runs` reads the runs each schedule started in the last seven days (start time and session state per run) from `GET /sessions?origin=schedule` (archived runs included), so a phone week grid marks a day by what ran rather than by the clock."
+
+[[crate]]
+name = "systemprompt-mobile"
+section = "Added"
+text = "`RunSchedules::week_runs` returns a `WeekRunsSnapshot` (`since`, `until`, `schedules: Vec<ScheduleWeekRuns>`, `complete: false` when the page budget ran out before the window start), each `ScheduleWeekRuns` a schedule's `WeekRun`s (`context_id`, `started_at`, `state: SessionState`) oldest first; `week_runs_of` is the pure grouping."

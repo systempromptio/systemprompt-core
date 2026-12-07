@@ -44,3 +44,5 @@ mod remote_relay;
 mod sign_in;
 #[cfg(test)]
 mod sign_in_view;
+#[cfg(all(test, feature = "all-slices"))]
+mod week_runs;

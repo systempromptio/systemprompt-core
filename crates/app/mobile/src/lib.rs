@@ -178,6 +178,7 @@ pub use remote::{
 pub use runs::{
     RunDetail, RunDetailListener, RunDetailSnapshot, RunList, RunListListener, RunListSnapshot,
     RunSchedules, RunSchedulesListener, RunSchedulesSnapshot, RunStart, Runs, ScheduleOutcome,
+    ScheduleWeekRuns, WeekRun, WeekRunsSnapshot, week_runs_of,
 };
 pub use session::{
     Home, HomeListener, HomeSnapshot, KeyTrust, PersonEnded, PersonSessionState, Session,

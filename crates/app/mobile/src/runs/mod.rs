@@ -14,6 +14,7 @@ mod detail;
 mod list;
 mod model;
 mod schedules;
+mod week;
 
 use std::sync::Arc;
 
@@ -23,6 +24,7 @@ use systemprompt_identifiers::ContextId;
 pub use detail::{RunDetail, RunDetailListener, RunDetailSnapshot};
 pub use list::{RunList, RunListListener, RunListSnapshot, RunStart};
 pub use schedules::{RunSchedules, RunSchedulesListener, RunSchedulesSnapshot, ScheduleOutcome};
+pub use week::{ScheduleWeekRuns, WeekRun, WeekRunsSnapshot, week_runs_of};
 use systemprompt_harness::client::core::features::RUNS;
 
 use crate::app::App;
