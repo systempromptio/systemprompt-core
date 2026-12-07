@@ -1,0 +1,14 @@
+[root]
+section = "Added"
+area = "Mobile"
+text = "A signed-in phone or desktop client lists the models the instance serves: `PhoneClient::list_models` reads `GET /v1/models` as a `ModelCatalog`, and `App::model_choices` returns each model's id and label."
+
+[[crate]]
+name = "systemprompt-client"
+section = "Added"
+text = "`PhoneClient::list_models` reads `GET /v1/models` with the session bearer and decodes the `ModelCatalog`."
+
+[[crate]]
+name = "systemprompt-mobile"
+section = "Added"
+text = "`App::model_choices` returns a `ModelChoice` record (`id`, `label`) per model the instance lists at `/v1/models`, labelled by display name or id. A phone app regenerates its bindings."

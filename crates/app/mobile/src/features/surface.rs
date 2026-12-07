@@ -6,7 +6,6 @@
 
 use std::future::Future;
 
-#[cfg(any(feature = "chat", feature = "documents"))]
 use systemprompt_client::PhoneResult;
 use systemprompt_harness::client::core::ClientContext;
 
@@ -24,7 +23,6 @@ where
     .await
 }
 
-#[cfg(any(feature = "chat", feature = "documents"))]
 pub(crate) async fn call<T, F, Fut>(context: ClientContext, work: F) -> Result<T, MobileError>
 where
     T: Send + 'static,

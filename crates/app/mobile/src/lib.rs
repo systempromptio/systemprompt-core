@@ -14,7 +14,8 @@
 //! appearance; [`App::signed_in_instances`], [`App::switch_instance`] and
 //! [`App::remove_instance`] manage the instances signed in to. [`App::agents`]
 //! gives the instance's agent registry to anyone signed in, with or without
-//! chat. [`App::instance_access`] gives a Rust host the address and bearer a
+//! chat. [`App::model_choices`] lists the models the instance serves the
+//! caller. [`App::instance_access`] gives a Rust host the address and bearer a
 //! member's declared client calls are made with. [`App::check_version`]
 //! compares the app's version with an instance's minimum. [`fn@diagnostics`]
 //! and [`compiled_features`] are free functions. Every exported `async fn`
@@ -70,6 +71,7 @@ mod instances;
 pub mod lifecycle;
 #[cfg(feature = "remote")]
 mod model;
+mod model_choices;
 pub mod platform;
 #[cfg(feature = "preferences")]
 mod preferences;
@@ -156,6 +158,7 @@ pub use model::{
     PairedTool, PairedToolStatus, PairedTurn, PairedTurnStatus, PairedUsage, paired_label,
     paired_route,
 };
+pub use model_choices::ModelChoice;
 pub use platform::{PairingScan, apns_device_token, read_pairing_scan};
 #[cfg(feature = "preferences")]
 pub use preferences::{

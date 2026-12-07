@@ -39,6 +39,7 @@ mod documents;
 mod error;
 mod governance;
 pub mod guarded;
+mod models;
 mod notifications;
 mod phone;
 mod remote_cli;

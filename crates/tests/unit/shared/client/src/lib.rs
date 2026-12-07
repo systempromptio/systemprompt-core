@@ -5,6 +5,7 @@
 //! - SystempromptClient construction, token management, and API methods
 //! - HTTP request handling (GET, POST, PUT, DELETE)
 //! - Error response parsing and network error handling
+//! - PhoneClient::list_models over GET /v1/models
 //! - Remote CLI execution over SSE (RemoteCliExecutor + OutputSink)
 
 #[cfg(test)]
@@ -21,5 +22,7 @@ mod guarded;
 mod guarded_policy;
 #[cfg(test)]
 mod http;
+#[cfg(test)]
+mod models;
 #[cfg(test)]
 mod remote_cli;

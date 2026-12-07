@@ -53,9 +53,7 @@ pub(crate) use state::{fault, phase};
 pub use stream::{SessionEvent, StreamPhase};
 #[cfg(any(feature = "chat", feature = "runs"))]
 pub(crate) use stream::{events, stream_phase};
-#[cfg(any(feature = "chat", feature = "documents"))]
-pub(crate) use surface::call;
-pub(crate) use surface::{live, perform};
+pub(crate) use surface::{call, live, perform};
 pub(crate) use watch::watch;
 #[cfg(feature = "chat")]
 pub(crate) use watch::watch_coalesced;
