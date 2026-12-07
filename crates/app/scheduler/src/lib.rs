@@ -73,7 +73,7 @@ pub use models::{
     JobConfig, JobRunRecord, JobStatus, ScheduledJob, SchedulerConfig, SkippedJob, WaitingJob,
 };
 pub use repository::{
-    JobRepository, JobRunRepository, LicenceCheckinRepository, LicenceCheckinState,
+    JobRepository, JobRunEntry, JobRunRepository, LicenceCheckinRepository, LicenceCheckinState,
     LockKeyCollision, RunClaim, RunKey, SchedulerRepository, find_lock_key_collision,
 };
 pub use services::{

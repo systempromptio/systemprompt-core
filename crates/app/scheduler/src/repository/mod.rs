@@ -30,7 +30,7 @@ pub use config_reconcile::{
 pub(crate) use job_lock::JobLockGuard;
 use job_lock::JobLockRepository;
 pub use job_lock_keys::{LockKeyCollision, find_lock_key_collision};
-pub use job_runs::{JobRunRepository, RunClaim, RunKey};
+pub use job_runs::{JobRunEntry, JobRunRepository, RunClaim, RunKey};
 pub use jobs::JobRepository;
 pub use licence::{LicenceCheckinRepository, LicenceCheckinState};
 

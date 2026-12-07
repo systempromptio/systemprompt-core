@@ -12,6 +12,10 @@
 //! `scheduled_job_run_fencing_seq`; [`JobRunRepository::finish`] records the
 //! outcome only on the row carrying that token, once.
 //!
+//! [`JobRunRepository::list_recent`] and
+//! [`JobRunRepository::count_failed_since`] are reads for hosts that show a
+//! job's run history; they change nothing.
+//!
 //! [`JobRunRepository::purge_settled_before`] is the bounded retention the
 //! `database_cleanup` job's `scheduled_job_runs` sweep runs: rows older than
 //! the cutoff, except each key's latest instant, which the missed-run policy
@@ -76,6 +80,25 @@ impl RunClaim {
     #[must_use]
     pub const fn token(&self) -> FencingToken {
         self.token
+    }
+}
+
+/// One row of a job's run history, newest first from
+/// [`JobRunRepository::list_recent`]. `status` is `None` while the run is
+/// unfinished or when the stored text names no [`JobStatus`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct JobRunEntry {
+    pub scheduled_at: DateTime<Utc>,
+    pub claimed_at: DateTime<Utc>,
+    pub finished_at: Option<DateTime<Utc>>,
+    pub status: Option<JobStatus>,
+}
+
+fn parse_status(status: Option<&str>) -> Option<JobStatus> {
+    match status {
+        Some("success") => Some(JobStatus::Success),
+        Some("failed") => Some(JobStatus::Failed),
+        _ => None,
     }
 }
 
@@ -162,6 +185,52 @@ impl JobRunRepository {
         Ok(sqlx::query_scalar!(
             r#"SELECT count(*) AS "count!" FROM scheduled_job_runs WHERE job_name = $1"#,
             job_name as _
+        )
+        .fetch_one(&*self.write_pool)
+        .await?)
+    }
+
+    pub async fn list_recent(
+        &self,
+        job_name: &JobName,
+        limit: i64,
+    ) -> SchedulerResult<Vec<JobRunEntry>> {
+        let rows = sqlx::query!(
+            r#"
+            SELECT scheduled_at, claimed_at, finished_at, status
+            FROM scheduled_job_runs
+            WHERE job_name = $1
+            ORDER BY scheduled_at DESC
+            LIMIT $2
+            "#,
+            job_name as _,
+            limit
+        )
+        .fetch_all(&*self.write_pool)
+        .await?;
+        Ok(rows
+            .into_iter()
+            .map(|row| JobRunEntry {
+                scheduled_at: row.scheduled_at,
+                claimed_at: row.claimed_at,
+                finished_at: row.finished_at,
+                status: parse_status(row.status.as_deref()),
+            })
+            .collect())
+    }
+
+    pub async fn count_failed_since(
+        &self,
+        job_name: &JobName,
+        since: DateTime<Utc>,
+    ) -> SchedulerResult<i64> {
+        Ok(sqlx::query_scalar!(
+            r#"
+            SELECT count(*) AS "count!" FROM scheduled_job_runs
+            WHERE job_name = $1 AND status = 'failed' AND scheduled_at >= $2
+            "#,
+            job_name as _,
+            since
         )
         .fetch_one(&*self.write_pool)
         .await?)
