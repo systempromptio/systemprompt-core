@@ -7,7 +7,7 @@ use systemprompt_models::session::run::Delivery;
 
 use crate::run::support::{
     Scripted, TestGovernor, harness_with, prompt, text_reply, titled_session,
-    tool_names as offered, wait_idle,
+    tool_names as offered, tool_reply, wait_idle,
 };
 
 #[test]
@@ -120,4 +120,67 @@ async fn the_skill_tool_is_withheld_when_every_skill_is_denied_by_name() {
         "{tools:?}"
     );
     assert!(!request.to_string().contains("Reviews a change"));
+}
+
+#[tokio::test]
+async fn an_agent_skill_scope_lists_only_the_named_skills() {
+    let settings = r#"{"agent": {"build": {"skills": ["review"]}}}"#;
+    let request = first_request(settings).await;
+    let sent = request.to_string();
+    assert!(!sent.contains("Ships a release"), "{sent}");
+    assert!(sent.contains("Reviews a change"), "{sent}");
+}
+
+#[tokio::test]
+async fn an_unset_agent_skill_scope_lists_every_skill() {
+    let request = first_request("{}").await;
+    let sent = request.to_string();
+    assert!(sent.contains("Ships a release"), "{sent}");
+    assert!(sent.contains("Reviews a change"), "{sent}");
+}
+
+async fn child_request(settings: &str) -> serde_json::Value {
+    let task = serde_json::json!({"description": "look", "prompt": "Look around", "agent": "general"});
+    let transport = Arc::new(Scripted::with(vec![
+        (200, tool_reply("call_task", tool_names::TASK, &task)),
+        (200, text_reply("child done")),
+        (200, text_reply("parent done")),
+    ]));
+    let harness = harness_with(
+        Arc::new(TestGovernor::default()),
+        Arc::clone(&transport),
+        Some(settings),
+    );
+    add_skill(&harness.project, "deploy", "Ships a release");
+    add_skill(&harness.project, "review", "Reviews a change");
+    let id = titled_session(&harness).await;
+    let mut events = harness.engine.subscribe();
+    harness
+        .engine
+        .prompt(prompt(&harness, &id, "Delegate", Delivery::Steer))
+        .await
+        .unwrap();
+    wait_idle(&mut events, &id).await;
+    harness.engine.shutdown().await;
+    transport.requests()[1].clone()
+}
+
+#[tokio::test]
+async fn an_unscoped_subagent_takes_the_scope_of_its_parent() {
+    let settings = r#"{"agent": {"build": {"skills": ["review"]}}}"#;
+    let sent = child_request(settings).await.to_string();
+    assert!(sent.contains("Look around"), "{sent}");
+    assert!(!sent.contains("Ships a release"), "{sent}");
+    assert!(sent.contains("Reviews a change"), "{sent}");
+}
+
+#[tokio::test]
+async fn a_subagent_scope_never_reaches_past_its_parent() {
+    let settings = r#"{"agent": {
+        "build": {"skills": ["review"]},
+        "general": {"skills": ["deploy", "review"]}
+    }}"#;
+    let sent = child_request(settings).await.to_string();
+    assert!(!sent.contains("Ships a release"), "{sent}");
+    assert!(sent.contains("Reviews a change"), "{sent}");
 }

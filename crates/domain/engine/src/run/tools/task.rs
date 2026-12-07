@@ -15,6 +15,7 @@ use serde_json::{Value, json};
 use systemprompt_models::session::permission::PermissionRequest;
 
 use crate::run::inner::Inner;
+use crate::run::session::scope::ParentScope;
 use crate::run::session::subtask::{self, SubtaskRequest};
 
 pub(crate) struct TaskTool {
@@ -22,6 +23,7 @@ pub(crate) struct TaskTool {
     subagents: Vec<String>,
     model: String,
     caller_writes: bool,
+    scope: ParentScope,
 }
 
 impl TaskTool {
@@ -30,12 +32,14 @@ impl TaskTool {
         subagents: Vec<String>,
         model: String,
         caller_writes: bool,
+        scope: ParentScope,
     ) -> Self {
         Self {
             inner,
             subagents,
             model,
             caller_writes,
+            scope,
         }
     }
 }
@@ -83,6 +87,7 @@ impl Tool for TaskTool {
             prompt: input.prompt,
             model: self.model.clone(),
             caller_writes: self.caller_writes,
+            scope: self.scope.clone(),
         };
         let description = input.description.clone();
         let result = subtask::run(&self.inner, request, &ctx.cancel, |child| {

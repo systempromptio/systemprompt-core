@@ -21,6 +21,7 @@ mod prepare;
 pub(crate) mod revert;
 pub(crate) mod run;
 pub(crate) mod runs;
+pub(crate) mod scope;
 pub(crate) mod step;
 pub(crate) mod stream;
 pub(crate) mod subtask;

@@ -50,6 +50,7 @@ pub(crate) fn builtin_agents(paths: &Paths) -> Vec<AgentDef> {
                     .iter()
                     .map(|tool| (*tool).to_owned())
                     .collect(),
+                within: Vec::new(),
             };
             agent
         })

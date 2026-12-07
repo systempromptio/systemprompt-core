@@ -21,7 +21,7 @@ use systemprompt_models::session::{MessagePage, MessageWithParts, PartBody, Sess
 use systemprompt_traits::CancellationToken;
 
 use super::prepare::{Prepared, prepare};
-use super::{admit, compaction, step};
+use super::{admit, compaction, scope, step};
 use crate::run::directory::DirState;
 use crate::run::error::EngineError;
 use crate::run::events::{EngineEvent, RunStatus, SessionFailure};
@@ -234,7 +234,7 @@ pub(crate) async fn context(
         .rev()
         .find_map(|message| message.message.as_user())
         .ok_or(EngineError::EmptyPrompt)?;
-    let agent = config
+    let mut agent = config
         .agent(&last_user.agent)
         .filter(|agent| !agent.hidden)
         .or_else(|| config.default_agent())
@@ -242,6 +242,7 @@ pub(crate) async fn context(
         .ok_or_else(|| EngineError::UnknownAgent {
             name: last_user.agent.clone(),
         })?;
+    scope::narrow(&mut agent, &session);
     let model = inner.resolve_model(Some(&last_user.model))?;
     let rules = inner.session_rules(&session.id).await?;
     let inner = Arc::clone(inner);

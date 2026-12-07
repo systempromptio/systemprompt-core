@@ -1,7 +1,7 @@
 use serde_json::json;
 use systemprompt_engine::config::permission::{EDIT, SHELL};
 use systemprompt_engine::config::{
-    AgentDef, AgentMode, ConfigError, Layout, Loaded, Origin, Ruleset, ToolFilter,
+    AgentDef, AgentMode, AgentOverride, ConfigError, Layout, Loaded, Origin, Ruleset, ToolFilter,
 };
 use systemprompt_models::session::rules::Action;
 
@@ -167,4 +167,84 @@ fn files_override_builtins_and_settings_override_files() {
     assert_eq!(reviewer.steps, Some(3));
     assert_eq!(reviewer.origin, Origin::Settings);
     assert!(!reviewer.defaults.is_empty());
+}
+
+#[test]
+fn an_unset_scope_keeps_every_skill_and_server() {
+    let agent = AgentDef::new("any", AgentMode::All);
+    assert!(agent.skills.is_empty());
+    assert!(agent.mcp_servers.is_empty());
+    assert!(agent.skills.permits("deploy"));
+    assert!(agent.mcp_servers.permits("github"));
+}
+
+#[test]
+fn an_allow_list_keeps_only_the_named_and_a_deny_wins() {
+    let allowed = ToolFilter::from_value(&json!(["deploy", "review"])).unwrap();
+    assert!(allowed.permits("deploy"));
+    assert!(!allowed.permits("publish"));
+    let both = ToolFilter {
+        allow: vec!["deploy".to_owned()],
+        deny: vec!["deploy".to_owned()],
+        within: Vec::new(),
+    };
+    assert!(!both.permits("deploy"));
+}
+
+#[test]
+fn an_override_replaces_the_scopes_and_unset_leaves_them() {
+    let mut agent = AgentDef::new("any", AgentMode::All);
+    agent.skills = ToolFilter::from_value(&json!("deploy")).unwrap();
+    agent.apply(&AgentOverride::default());
+    assert!(agent.skills.permits("deploy"));
+    assert!(!agent.skills.permits("review"));
+    agent.apply(&AgentOverride {
+        skills: Some(ToolFilter::from_value(&json!("review")).unwrap()),
+        mcp_servers: Some(ToolFilter::from_value(&json!({"github": false})).unwrap()),
+        ..AgentOverride::default()
+    });
+    assert!(agent.skills.permits("review"));
+    assert!(!agent.skills.permits("deploy"));
+    assert!(!agent.mcp_servers.permits("github"));
+    assert!(agent.mcp_servers.permits("systemprompt"));
+}
+
+#[test]
+fn scopes_from_front_matter_in_every_form() {
+    let tmp = tempfile::tempdir().unwrap();
+    let paths = paths(tmp.path());
+    let repo = repo(tmp.path());
+    let dir = paths.config.join("agents");
+    write(
+        &dir.join("text.md"),
+        "---\nskills: deploy, review\nmcpServers: systemprompt\n---\nText.",
+    );
+    write(
+        &dir.join("list.md"),
+        "---\nskills:\n  - deploy\nmcp_servers:\n  - systemprompt\n  - github\n---\nList.",
+    );
+    write(
+        &dir.join("object.md"),
+        "---\nskills:\n  deploy: false\nmcpServers:\n  github: false\n---\nObject.",
+    );
+    write(&dir.join("plain.md"), "---\nsteps: 2\n---\nPlain.");
+    let loaded = load(&paths, &repo);
+    assert!(loaded.problems.is_empty(), "{:?}", loaded.problems);
+
+    let text = &loaded.agents["text"];
+    assert_eq!(text.skills.allow, ["deploy", "review"]);
+    assert!(text.mcp_servers.permits("systemprompt"));
+    assert!(!text.mcp_servers.permits("github"));
+    let list = &loaded.agents["list"];
+    assert!(list.skills.permits("deploy"));
+    assert!(!list.skills.permits("review"));
+    assert!(list.mcp_servers.permits("github"));
+    let object = &loaded.agents["object"];
+    assert!(!object.skills.permits("deploy"));
+    assert!(object.skills.permits("review"));
+    assert!(!object.mcp_servers.permits("github"));
+    let plain = &loaded.agents["plain"];
+    assert!(plain.skills.is_empty());
+    assert!(plain.mcp_servers.is_empty());
+    assert!(!plain.extra.contains_key("skills"));
 }

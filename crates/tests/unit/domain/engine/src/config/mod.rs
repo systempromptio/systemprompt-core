@@ -10,4 +10,5 @@ mod settings_tests;
 mod skill_tests;
 mod snapshot_tests;
 mod support;
+mod tool_filter_tests;
 mod worktree_tests;

@@ -108,6 +108,14 @@ impl AgentOverride {
                     let filter = ToolFilter::from_value(value).map_err(|e| (key.clone(), e))?;
                     patch.tools = Some(filter);
                 },
+                "skills" => {
+                    let filter = ToolFilter::from_value(value).map_err(|e| (key.clone(), e))?;
+                    patch.skills = Some(filter);
+                },
+                "mcpServers" | "mcp_servers" => {
+                    let filter = ToolFilter::from_value(value).map_err(|e| (key.clone(), e))?;
+                    patch.mcp_servers = Some(filter);
+                },
                 "disallowedTools" | "disallowed_tools" => {
                     denied.extend(names(value).map_err(|e| (key.clone(), e))?);
                 },

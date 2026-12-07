@@ -1,7 +1,9 @@
 //! The tools one step offers: built-ins, the admitted extensions' tools, the
 //! engine's own tools and MCP tools, filtered by the agent's tool filter and by
-//! rules that deny a tool outright. The `question` tool is never offered to a
-//! subagent's session. The file writers share the `edit`
+//! rules that deny a tool outright. The agent's skill scope narrows the skills
+//! offered (and so the system prompt's skill list); its MCP server scope
+//! narrows MCP tools by the server that serves them. The `question` tool is
+//! never offered to a subagent's session. The file writers share the `edit`
 //! permission; every other tool is governed by its own name. The built-in file
 //! tools and the engine's own tools ask the gate themselves; any other tool is
 //! asked about by the engine before it runs.
@@ -22,6 +24,7 @@ use super::skill::SkillTool;
 use super::task::TaskTool;
 use crate::run::extension::ExtensionTool;
 use crate::run::session::run::StepContext;
+use crate::run::session::scope::ParentScope;
 use crate::run::session::subtask::can_write;
 
 pub(crate) struct ToolBox {
@@ -142,13 +145,15 @@ pub(crate) fn assemble(ctx: &StepContext) -> ToolBox {
     if !subagents.is_empty() && visible(tool_names::TASK) {
         let caller_writes = can_write(&ctx.config, &ctx.agent);
         let model = ctx.model.id.clone();
-        let task = TaskTool::new(Arc::clone(&ctx.inner), subagents, model, caller_writes);
+        let scope = ParentScope::of(&ctx.agent);
+        let task = TaskTool::new(Arc::clone(&ctx.inner), subagents, model, caller_writes, scope);
         tools.push(Arc::new(task));
     }
     let skills: Vec<_> = if visible(tool_names::SKILL) {
         ctx.config
             .skills
             .keys()
+            .filter(|name| ctx.agent.skills.permits(name))
             .filter(|name| rules.evaluate(permission::SKILL, name.as_str()) != Action::Deny)
             .cloned()
             .collect()
@@ -160,7 +165,7 @@ pub(crate) fn assemble(ctx: &StepContext) -> ToolBox {
         tools.push(Arc::new(tool));
     }
     for tool in ctx.dir.mcp.tools() {
-        if visible(&tool.qualified_name) {
+        if ctx.agent.mcp_servers.permits(&tool.server) && visible(&tool.qualified_name) {
             tools.push(Arc::new(McpToolAdapter::new(ctx.dir.mcp.clone(), tool)));
         }
     }

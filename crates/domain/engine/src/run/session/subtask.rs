@@ -1,6 +1,12 @@
 //! Subagent runs for the task tool: a child session with the chosen agent,
 //! driven by the same loop and awaited by the tool call that started it.
 //!
+//! The child is held inside the scope of the agent that started it: its skill
+//! and MCP server filters are narrowed by the parent's (see
+//! [`ToolFilter::narrowed_by`](crate::config::ToolFilter::narrowed_by)), kept
+//! in the child session's metadata by [`ParentScope`] and applied at each of
+//! its steps, so a subagent never reaches a skill or server its parent cannot.
+//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
@@ -16,7 +22,8 @@ use systemprompt_traits::CancellationToken;
 
 use super::history::text_of;
 use super::run::{self, TurnMode};
-use super::{Admission, Admit, admit, create};
+use super::scope::ParentScope;
+use super::{Admission, Admit, admit, insert};
 use crate::run::inner::Inner;
 use systemprompt_models::session::run::Delivery;
 
@@ -29,6 +36,7 @@ pub(crate) struct SubtaskRequest {
     pub(crate) prompt: String,
     pub(crate) model: String,
     pub(crate) caller_writes: bool,
+    pub(crate) scope: ParentScope,
 }
 
 #[derive(Debug, Clone)]
@@ -54,12 +62,12 @@ pub(crate) async fn run(
     let agent = subagent(inner, &request).await?;
     let offered = agent.model.clone().filter(|model| inner.is_offered(model));
     let model = offered.unwrap_or(request.model);
-    let child = create(
+    let child = insert(
         inner,
         &request.directory,
         Some(request.parent.clone()),
-        Some(request.description.clone()),
-        Some(agent.name.clone()),
+        (Some(request.description.clone()), Some(agent.name.clone())),
+        request.scope.metadata(),
     )
     .await
     .map_err(|error| ToolError::caused("could not create the subagent session", error))?;

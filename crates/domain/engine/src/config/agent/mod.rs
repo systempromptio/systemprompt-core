@@ -69,6 +69,16 @@ pub enum Origin {
 /// an agent starts from, such as [`Ruleset::build_defaults`]) and `permission`
 /// above them (rules from the agent's own file or its `agent.<name>` settings
 /// entry).
+///
+/// `skills` scopes the skills the agent may list and load, by skill name: the
+/// `name` of a skill's `SKILL.md`, which is also its directory name (a
+/// marketplace bundle writes a skill id with `_` turned into `-`).
+/// `mcp_servers` scopes the MCP tools it is offered, by server name: the key
+/// the server is configured under (`McpTool::server`, a `.mcp.json` key), not
+/// the sanitised prefix of its tool names. Both compare without regard to case
+/// but exactly otherwise, so `-` and `_` differ. Both are empty by default,
+/// which keeps every skill and every server. A subagent's scopes are further
+/// narrowed by the agent that started it ([`ToolFilter::narrowed_by`]).
 #[derive(Debug, Clone, PartialEq)]
 pub struct AgentDef {
     pub name: String,
@@ -77,6 +87,8 @@ pub struct AgentDef {
     pub model: Option<String>,
     pub prompt: Option<String>,
     pub tools: ToolFilter,
+    pub skills: ToolFilter,
+    pub mcp_servers: ToolFilter,
     pub permission: Ruleset,
     pub defaults: Ruleset,
     pub temperature: Option<f32>,
@@ -97,6 +109,8 @@ impl AgentDef {
             model: None,
             prompt: None,
             tools: ToolFilter::default(),
+            skills: ToolFilter::default(),
+            mcp_servers: ToolFilter::default(),
             permission: Ruleset::new(),
             defaults: Ruleset::new(),
             temperature: None,
@@ -124,6 +138,12 @@ impl AgentDef {
         if let Some(tools) = &patch.tools {
             self.tools = tools.clone();
         }
+        if let Some(skills) = &patch.skills {
+            self.skills = skills.clone();
+        }
+        if let Some(mcp_servers) = &patch.mcp_servers {
+            self.mcp_servers = mcp_servers.clone();
+        }
         if let Some(temperature) = patch.temperature {
             self.temperature = Some(temperature);
         }
@@ -144,7 +164,8 @@ impl AgentDef {
 }
 
 /// A partial agent: the front matter of an agent file or an `agent.<name>`
-/// object in settings. Unset fields leave the agent as it was; rules are
+/// object in settings. Unset fields leave the agent as it was; a set `tools`,
+/// `skills` or `mcp_servers` filter replaces the agent's own; rules are
 /// appended to the agent's own.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct AgentOverride {
@@ -154,6 +175,8 @@ pub struct AgentOverride {
     pub model: Option<String>,
     pub prompt: Option<String>,
     pub tools: Option<ToolFilter>,
+    pub skills: Option<ToolFilter>,
+    pub mcp_servers: Option<ToolFilter>,
     pub temperature: Option<f32>,
     pub steps: Option<u32>,
     pub max_output: Option<u32>,
