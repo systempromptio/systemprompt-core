@@ -1,0 +1,9 @@
+[root]
+section = "Added"
+area = "Schedules"
+text = "A scheduled run that finishes notifies its schedule's owner with `session.schedule_finished`, about the schedule and inbox-only (attention `agent`, so the push channel does not deliver it)."
+
+[[crate]]
+name = "systemprompt-agent-runs"
+section = "Added"
+text = "`schedules` exports `SCHEDULE_FINISHED_KIND` and `finished_event`; `ScheduleNotices::finished` and `ScheduledSessionNotices::session_finished` tell the owner when a run a fire started completes."

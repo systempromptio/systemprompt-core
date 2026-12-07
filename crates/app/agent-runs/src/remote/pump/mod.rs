@@ -170,6 +170,14 @@ impl Pump {
         }
     }
 
+    async fn tell_schedule_finished(&self) {
+        if let (Some(schedule), Some(notices)) =
+            (&self.schedule, &self.relauncher.parts.schedule_notices)
+        {
+            notices.session_finished(schedule, &self.owner).await;
+        }
+    }
+
     fn leave(self) {
         let Self { held, slot, .. } = self;
         drop(held);
@@ -205,6 +213,8 @@ impl Pump {
         retain_for_sweep(&self.dirs, revoked, recorded.is_ok()).await;
         if outcome.state() == SessionState::Failed {
             self.tell_schedule(&reason).await;
+        } else if outcome.state() == SessionState::Completed && recorded.is_ok() {
+            self.tell_schedule_finished().await;
         }
         drop(self.held);
         tracing::info!(context_id = %self.context_id, ?outcome, "remote session ended");

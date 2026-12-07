@@ -39,8 +39,8 @@ pub use error::{MAX_SCHEDULE_NAME_LEN, ScheduleError, ScheduleResult};
 pub use fire::{FirePass, MAX_CONSECUTIVE_FAILURES};
 pub use job::SessionScheduleJob;
 pub use notify::{
-    FailedFire, FailureNotice, SCHEDULE_FAILED_KIND, SCHEDULE_PAUSED_KIND, ScheduleNotices,
-    ScheduleVisibility, ScheduledSessionNotices, failure_event,
+    FailedFire, FailureNotice, SCHEDULE_FAILED_KIND, SCHEDULE_FINISHED_KIND, SCHEDULE_PAUSED_KIND,
+    ScheduleNotices, ScheduleVisibility, ScheduledSessionNotices, failure_event, finished_event,
 };
 pub use repository::ScheduleRepository;
 pub use rows::{FireRecord, ScheduleDefinition, ScheduleRow};

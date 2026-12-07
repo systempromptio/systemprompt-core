@@ -5,7 +5,8 @@
 
 use chrono::Utc;
 use systemprompt_agent_runs::schedules::{
-    FailedFire, SCHEDULE_FAILED_KIND, SCHEDULE_PAUSED_KIND, ScheduleRow, failure_event,
+    FailedFire, SCHEDULE_FAILED_KIND, SCHEDULE_FINISHED_KIND, SCHEDULE_PAUSED_KIND, ScheduleRow,
+    failure_event, finished_event,
 };
 use systemprompt_identifiers::{AgentName, ScheduledJobId, UserId};
 use systemprompt_models::notifications::{Attention, SCHEDULE_SUBJECT};
@@ -117,5 +118,28 @@ fn a_fire_refused_for_the_agent_says_the_schedule_is_paused_and_why() {
             .is_some_and(|body| body.contains("may no longer run agent triage")),
         "{:?}",
         event.body
+    );
+}
+
+#[test]
+fn a_finished_run_is_an_inbox_only_notice_to_the_owner_about_the_schedule() {
+    let row = row();
+    let event = finished_event(&row, Utc::now()).expect("the kind is valid");
+    assert_eq!(event.kind.as_str(), SCHEDULE_FINISHED_KIND);
+    assert!(event.actor_is_system);
+    assert_eq!(event.subjects.len(), 1);
+    assert_eq!(event.subjects[0].kind, SCHEDULE_SUBJECT);
+    assert_eq!(event.subjects[0].id, row.id.as_str());
+    assert_eq!(event.direct_recipients.len(), 1);
+    assert_eq!(event.direct_recipients[0].user, row.user_id);
+    assert_eq!(event.direct_recipients[0].attention, Some(Attention::Agent));
+    assert_eq!(event.sender_attention, Some(Attention::Agent));
+    assert!(
+        event
+            .title
+            .as_deref()
+            .is_some_and(|title| title.contains("Nightly triage")),
+        "{:?}",
+        event.title
     );
 }

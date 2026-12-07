@@ -10,7 +10,10 @@
 //! provider names. A sink that is absent or unavailable skips the notice; a
 //! notice that cannot be written is logged and never fails the fire pass.
 //! [`ScheduledSessionNotices`] tells the owner through the same path when a
-//! session a fire started fails.
+//! session a fire started fails, and `session.schedule_finished` when it
+//! finishes. The finished notice is inbox-only: the push channel delivers
+//! `Attention::Human` alone, no kind declares a default of its own, so the
+//! notice is emitted at `Attention::Agent`.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -28,6 +31,7 @@ use super::rows::ScheduleRow;
 
 pub const SCHEDULE_FAILED_KIND: &str = "session.schedule_failed";
 pub const SCHEDULE_PAUSED_KIND: &str = "session.schedule_paused";
+pub const SCHEDULE_FINISHED_KIND: &str = "session.schedule_finished";
 
 /// What one failed fire tells the owner.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -99,6 +103,27 @@ pub fn failure_event(
     )
 }
 
+#[must_use]
+pub fn finished_event(row: &ScheduleRow, at: DateTime<Utc>) -> Option<NotificationEvent> {
+    let kind = match NotificationKind::new(SCHEDULE_FINISHED_KIND) {
+        Ok(kind) => kind,
+        Err(error) => {
+            tracing::warn!(schedule = %row.id, %error, "a schedule notice kind is invalid");
+            return None;
+        },
+    };
+    Some(
+        NotificationEvent::new(kind, row.user_id.clone(), at)
+            .with_actor_is_system(true)
+            .with_via_agent(row.agent_name.clone())
+            .with_subject(SubjectRef::new(SCHEDULE_SUBJECT, row.id.as_str()))
+            .with_direct_recipient(row.user_id.clone(), Some(Attention::Agent))
+            .with_sender_attention(Attention::Agent)
+            .with_title(format!("Schedule \"{}\" finished", row.name))
+            .with_body("The session its fire started finished."),
+    )
+}
+
 #[derive(Clone)]
 pub struct ScheduleNotices {
     sink: DynNotificationSink,
@@ -142,6 +167,26 @@ impl ScheduleNotices {
             tracing::warn!(schedule = %row.id, %error, "a failed fire's notice was not written");
         }
     }
+
+    pub async fn finished(&self, repo: &ScheduleRepository, row: &ScheduleRow, at: DateTime<Utc>) {
+        if !self.sink.is_available() {
+            tracing::debug!(schedule = %row.id, "notifications unavailable; finished run not notified");
+            return;
+        }
+        let Some(event) = finished_event(row, at) else {
+            return;
+        };
+        let mut conn = match repo.connection().await {
+            Ok(conn) => conn,
+            Err(error) => {
+                tracing::warn!(schedule = %row.id, %error, "a finished run's notice found no connection");
+                return;
+            },
+        };
+        if let Err(error) = self.sink.emit(&mut conn, &event).await {
+            tracing::warn!(schedule = %row.id, %error, "a finished run's notice was not written");
+        }
+    }
 }
 
 /// Tells a schedule's owner that a session one of its fires started failed.
@@ -180,6 +225,21 @@ impl ScheduledSessionNotices {
                 },
             )
             .await;
+    }
+
+    pub async fn session_finished(&self, schedule: &ScheduledJobId, owner: &UserId) {
+        let row = match self.repo.find_owned_schedule(schedule, owner).await {
+            Ok(Some(row)) => row,
+            Ok(None) => {
+                tracing::debug!(%schedule, "a finished scheduled session's schedule is gone; no notice");
+                return;
+            },
+            Err(error) => {
+                tracing::warn!(%schedule, %error, "a finished scheduled session's schedule could not be read");
+                return;
+            },
+        };
+        self.notices.finished(&self.repo, &row, Utc::now()).await;
     }
 }
 
