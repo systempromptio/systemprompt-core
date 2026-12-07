@@ -22,7 +22,9 @@
 
 use chrono::{DateTime, Utc};
 use sqlx::PgConnection;
-use systemprompt_identifiers::{CallId, McpServerId, McpToolName, SessionId, TraceId, UserId};
+use systemprompt_identifiers::{
+    CallId, ContextId, McpServerId, McpToolName, SessionId, TraceId, UserId,
+};
 use systemprompt_models::errors::RepositoryError;
 
 use super::{
@@ -50,14 +52,15 @@ impl ApprovalRepository {
         );
 
         let row = sqlx::query!(
-            "UPDATE approval_requests
+            r#"UPDATE approval_requests
              SET status = $2, approver_id = $3, approver_username = $4,
                  decision_note = $5, decided_at = $6, allow_admits_until = $7,
                  decision_seal = $8, decision_marker = 'approval_decider'
              WHERE call_id = $1 AND status = 'pending' AND expires_at > NOW()
              RETURNING call_id, tool_name, server_name, arguments, args_digest, requested_by,
                        session_id, trace_id, rule, status, approver_id, approver_username,
-                       decided_at, decision_note, expires_at, created_at",
+                       decided_at, decision_note, expires_at, created_at,
+                       context_id AS "context_id: ContextId""#,
             call_id as _,
             status as _,
             approver_id as _,
@@ -87,6 +90,7 @@ impl ApprovalRepository {
             decision_note: r.decision_note,
             expires_at: r.expires_at,
             created_at: r.created_at,
+            context_id: r.context_id,
         }))
     }
 

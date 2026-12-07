@@ -3,7 +3,9 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use systemprompt_identifiers::{CallId, McpServerId, McpToolName, SessionId, TraceId, UserId};
+use systemprompt_identifiers::{
+    CallId, ContextId, McpServerId, McpToolName, SessionId, TraceId, UserId,
+};
 use systemprompt_models::errors::RepositoryError;
 
 use super::{ApprovalListFilter, ApprovalRepository, ApprovalRequest, ApprovalStats, parse_status};
@@ -11,13 +13,14 @@ use super::{ApprovalListFilter, ApprovalRepository, ApprovalRequest, ApprovalSta
 impl ApprovalRepository {
     pub async fn list_pending(&self, limit: i64) -> Result<Vec<ApprovalRequest>, RepositoryError> {
         let rows = sqlx::query!(
-            "SELECT call_id, tool_name, server_name, arguments, args_digest, requested_by,
+            r#"SELECT call_id, tool_name, server_name, arguments, args_digest, requested_by,
                     session_id, trace_id, rule, status, approver_id, approver_username,
-                    decided_at, decision_note, expires_at, created_at
+                    decided_at, decision_note, expires_at, created_at,
+                    context_id AS "context_id: ContextId"
              FROM approval_requests
              WHERE status = 'pending' AND expires_at > NOW()
              ORDER BY created_at DESC
-             LIMIT $1",
+             LIMIT $1"#,
             limit
         )
         .fetch_all(&self.pool)
@@ -42,19 +45,21 @@ impl ApprovalRepository {
                 decision_note: r.decision_note,
                 expires_at: r.expires_at,
                 created_at: r.created_at,
+                context_id: r.context_id,
             })
             .collect())
     }
 
     pub async fn list_decided(&self, limit: i64) -> Result<Vec<ApprovalRequest>, RepositoryError> {
         let rows = sqlx::query!(
-            "SELECT call_id, tool_name, server_name, arguments, args_digest, requested_by,
+            r#"SELECT call_id, tool_name, server_name, arguments, args_digest, requested_by,
                     session_id, trace_id, rule, status, approver_id, approver_username,
-                    decided_at, decision_note, expires_at, created_at
+                    decided_at, decision_note, expires_at, created_at,
+                    context_id AS "context_id: ContextId"
              FROM approval_requests
              WHERE status <> 'pending'
              ORDER BY decided_at DESC
-             LIMIT $1",
+             LIMIT $1"#,
             limit
         )
         .fetch_all(&self.pool)
@@ -79,6 +84,7 @@ impl ApprovalRepository {
                 decision_note: r.decision_note,
                 expires_at: r.expires_at,
                 created_at: r.created_at,
+                context_id: r.context_id,
             })
             .collect())
     }
@@ -91,9 +97,10 @@ impl ApprovalRepository {
     ) -> Result<(Vec<ApprovalRequest>, i64), RepositoryError> {
         let status = filter.as_param();
         let rows = sqlx::query!(
-            "SELECT call_id, tool_name, server_name, arguments, args_digest, requested_by,
+            r#"SELECT call_id, tool_name, server_name, arguments, args_digest, requested_by,
                     session_id, trace_id, rule, status, approver_id, approver_username,
-                    decided_at, decision_note, expires_at, created_at
+                    decided_at, decision_note, expires_at, created_at,
+                    context_id AS "context_id: ContextId"
              FROM approval_requests
              WHERE ($1::text IS NULL
                     OR ($1 = 'pending' AND status = 'pending' AND expires_at > NOW())
@@ -101,7 +108,7 @@ impl ApprovalRepository {
                         OR (status = 'pending' AND expires_at <= NOW())))
                     OR ($1 NOT IN ('pending', 'expired') AND status = $1))
              ORDER BY (status = 'pending' AND expires_at > NOW()) DESC, created_at DESC
-             LIMIT $2 OFFSET $3",
+             LIMIT $2 OFFSET $3"#,
             status,
             limit,
             offset
@@ -138,6 +145,7 @@ impl ApprovalRepository {
                 decision_note: r.decision_note,
                 expires_at: r.expires_at,
                 created_at: r.created_at,
+                context_id: r.context_id,
             })
             .collect();
         Ok((requests, total))

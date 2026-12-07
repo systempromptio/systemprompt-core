@@ -163,10 +163,11 @@ impl ApprovalRepository {
         call_id: &CallId,
     ) -> Result<Option<ApprovalRequest>, RepositoryError> {
         let row = sqlx::query!(
-            "SELECT call_id, tool_name, server_name, arguments, args_digest, requested_by,
+            r#"SELECT call_id, tool_name, server_name, arguments, args_digest, requested_by,
                     session_id, trace_id, rule, status, approver_id, approver_username,
-                    decided_at, decision_note, expires_at, created_at
-             FROM approval_requests WHERE call_id = $1",
+                    decided_at, decision_note, expires_at, created_at,
+                    context_id AS "context_id: ContextId"
+             FROM approval_requests WHERE call_id = $1"#,
             call_id as _
         )
         .fetch_optional(&mut *conn)
@@ -189,6 +190,7 @@ impl ApprovalRepository {
             decision_note: r.decision_note,
             expires_at: r.expires_at,
             created_at: r.created_at,
+            context_id: r.context_id,
         }))
     }
 }

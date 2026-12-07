@@ -100,6 +100,8 @@ pub struct ApprovalRequest {
     pub decision_note: Option<String>,
     pub expires_at: DateTime<Utc>,
     pub created_at: DateTime<Utc>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub context_id: Option<ContextId>,
 }
 
 /// Which held calls a queue read covers. A `pending` row past its
