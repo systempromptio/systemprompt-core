@@ -9,9 +9,9 @@ use systemprompt_identifiers::ExtensionId;
 
 use crate::lifecycle::schema_member::SchemaMember;
 
-/// The members of a composition, in composition order, and those of them an
-/// install holds back: a held-back member's SQL is read for ownership, never
-/// judged. With the ids of every member the binary compiles, admitted or not,
+/// The members of a composition, in composition order, and the held-back ones.
+///
+/// A held-back member's SQL is read for ownership, never judged. With the ids of every member the binary compiles, admitted or not,
 /// an install may take over a table whose recorded owner is none of them.
 #[derive(Clone, Copy)]
 pub struct MigrationMembers<'a> {
