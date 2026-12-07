@@ -4,9 +4,9 @@
 //! waiting for an answer, the todo list, reasoning, tool output and artifacts,
 //! and a messages snapshot, in log order, each event once. A message and a
 //! tool call take their times from the events' timestamps, and a tool call
-//! its failure from its `tool_output`, as a snapshot's marks carry them. A `RUN_ERROR`
-//! after a message this conversation sent records `SendFault::RunFailed`, so
-//! `Retry` re-sends that message. The raw events
+//! its failure from its `tool_output`, as a snapshot's marks carry them. A
+//! `RUN_ERROR` after a message this conversation sent records
+//! `SendFault::RunFailed`, so `Retry` re-sends that message. The raw events
 //! kept beside the folded state are the last `MAX_KEPT_EVENTS`: a long reply
 //! is one event per token, and everything a view draws is already folded.
 //!

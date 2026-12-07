@@ -47,12 +47,7 @@ impl SessionService {
             .collect();
         let marks = Marks::read(
             self.repo
-                .list_marking_events_through(
-                    context_id,
-                    &marking,
-                    &names,
-                    through,
-                )
+                .list_marking_events_through(context_id, &marking, &names, through)
                 .await?,
         );
         for part in parts.iter_mut() {
@@ -104,8 +99,8 @@ impl Marks {
         let CustomPayload::Generic(generic) = payload else {
             return;
         };
-        let decoded = serde_json::to_value(generic)
-            .and_then(serde_json::from_value::<SessionCustomEvent>);
+        let decoded =
+            serde_json::to_value(generic).and_then(serde_json::from_value::<SessionCustomEvent>);
         match decoded {
             Ok(SessionCustomEvent::ToolOutput(output)) => {
                 entry(&mut self.calls, output.tool_call_id.as_str()).failed = Some(output.failed);
