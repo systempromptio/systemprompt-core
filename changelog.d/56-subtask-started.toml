@@ -1,12 +1,12 @@
 [root]
 section = "Added"
 area = "Sessions"
-text = "A session records the child session a sub-task started as a `subtask_started` event naming the part, the tool call when one started it, the agent and the description; a session's `MESSAGES_SNAPSHOT` marks the tool call with its child session and agent. Older clients skip the unknown event."
+text = "A session records the child session a sub-task started as a `subtask_started` event naming the part, the tool call when one started it, the agent and the description; a session's `MESSAGES_SNAPSHOT` marks the tool call with its child session, agent and description. Older clients skip the unknown event."
 
 [[crate]]
 name = "systemprompt-models"
 section = "Added"
-text = "`SessionEventName::SubtaskStarted`, `SessionCustomEvent::SubtaskStarted(SubtaskStartedPayload)`; `SnapshotMarks` gains `child_session` and `child_agent`."
+text = "`SessionEventName::SubtaskStarted`, `SessionCustomEvent::SubtaskStarted(SubtaskStartedPayload)`; `SnapshotMarks` gains `child_session`, `child_agent` and `child_description`."
 
 [[crate]]
 name = "systemprompt-agent-runs"
@@ -16,7 +16,7 @@ text = "The snapshot marks a tool call with the child session its `subtask_start
 [[crate]]
 name = "systemprompt-harness"
 section = "Added"
-text = "The session projection emits `subtask_started` from a sub-task part and from a tool call whose metadata names a `session_id`; `ToolActivity` gains `child_session` and `ConversationState` gains `subtasks: Vec<Subtask>`."
+text = "The session projection emits `subtask_started` from a sub-task part and from a call of the engine's task tool whose metadata names a `session_id` (no other tool's metadata can name a child session); `ToolActivity` gains `child_session` and `ConversationState` gains `subtasks: Vec<Subtask>`."
 
 [[crate]]
 name = "systemprompt-mobile"

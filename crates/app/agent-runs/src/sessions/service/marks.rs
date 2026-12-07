@@ -96,13 +96,6 @@ impl Marks {
                     Some(*timestamp);
             },
             AgUiEvent::Custom { payload, .. } => self.custom(payload),
-            Ok(SessionCustomEvent::SubtaskStarted(started)) => {
-                if let Some(call) = &started.tool_call_id {
-                    let marks = entry(&mut self.calls, call.as_str());
-                    marks.child_session = Some(started.child_session.clone());
-                    marks.child_agent.clone_from(&started.agent);
-                }
-            },
             Ok(SessionCustomEvent::ToolDenied(refused)) => {
                 entry(&mut self.calls, refused.tool_call_id.as_str()).denied = Some(true);
             },
@@ -126,6 +119,14 @@ impl Marks {
                     marks.usage = Some(step.usage);
                     marks.model.clone_from(&step.model);
                     marks.finish = Some(step.reason.clone());
+                }
+            },
+            Ok(SessionCustomEvent::SubtaskStarted(started)) => {
+                if let Some(call) = &started.tool_call_id {
+                    let marks = entry(&mut self.calls, call.as_str());
+                    marks.child_session = Some(started.child_session.clone());
+                    marks.child_agent.clone_from(&started.agent);
+                    marks.child_description.clone_from(&started.description);
                 }
             },
             _ => {},

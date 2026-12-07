@@ -1,11 +1,13 @@
 //! How the session projection writes what a part says of a call beyond its
 //! output: the child session a sub-task started, from a sub-task part or
-//! from the `session_id` a tool call's metadata names, once per part, and
+//! from the `session_id` the engine's task tool names in its metadata (no
+//! other tool's metadata can name a child session), once per part, and
 //! who refused a failed call, from the `denied` key of its metadata.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+use systemprompt_engine::prompt::tool_names::TASK;
 use systemprompt_identifiers::AiToolCallId;
 use systemprompt_models::session::run::denied;
 use systemprompt_models::session::transcript::{child_session, metadata_text};
@@ -61,7 +63,14 @@ impl SessionProjection {
                 agent: named(agent),
                 description: named(description),
             },
-            PartBody::Tool { call_id, state, .. } => {
+            PartBody::Tool {
+                call_id,
+                tool,
+                state,
+            } => {
+                if tool != TASK {
+                    return Vec::new();
+                }
                 let Some(child) = child_session(state) else {
                     return Vec::new();
                 };

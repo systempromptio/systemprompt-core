@@ -181,6 +181,6 @@ fn remember_subtask(state: &mut ConversationState, call_id: &str, marks: &Snapsh
         child_session: child.clone(),
         tool_call_id: Some(AiToolCallId::new(call_id)),
         agent: marks.child_agent.clone(),
-        description: None,
+        description: marks.child_description.clone(),
     });
 }
