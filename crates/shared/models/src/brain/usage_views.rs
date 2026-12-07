@@ -1,13 +1,16 @@
-//! The usage reads of `/api/v1/brain/stats`.
+//! The usage reads of `/api/v1/brain/stats` and `/api/v1/brain/sources`.
 //!
 //! How many facts recall gave and held back over a window of days, the share
 //! of given facts a response cited or a person corrected, one row per group
-//! (day, topic, kind, principal or agent) and the held-back totals by reason.
+//! (day, topic, kind, principal or agent) and the held-back totals by reason;
+//! and where facts come from: facts added per week by origin, what waits for
+//! review, failed reads, and each source's switch, landing and counts.
 //! Re-exported from [`super::views`], where the other read views are.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+use chrono::{DateTime, NaiveDate, Utc};
 use serde::{Deserialize, Serialize};
 
 use super::views::WithheldCount;
@@ -63,6 +66,49 @@ pub struct BrainStats {
     pub corrected_rate: f64,
     pub rows: Vec<StatsRow>,
     pub withheld: Vec<WithheldCount>,
+}
+
+/// Whether a source's new facts wait for a person or arrive confirmed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SourceLanding {
+    Proposal,
+    Confirmed,
+}
+
+/// Facts added in one week (starting Monday, UTC), by origin.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SourceWeek {
+    pub start: NaiveDate,
+    pub entered: i64,
+    pub document: i64,
+    pub feed: i64,
+    pub agent: i64,
+}
+
+/// One source: its capture switch, how its facts land, facts added and
+/// failed reads this week, the confirmed share over the window and the
+/// last time it produced a result.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SourceView {
+    pub id: String,
+    pub enabled: bool,
+    pub lands_as: SourceLanding,
+    pub added: i64,
+    pub confirmed_rate: f64,
+    #[serde(default)]
+    pub last_run: Option<DateTime<Utc>>,
+    pub failed: i64,
+}
+
+/// Where facts come from over a window of weeks.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct BrainSources {
+    pub added_week: i64,
+    pub waiting: i64,
+    pub failed: i64,
+    pub weeks: Vec<SourceWeek>,
+    pub sources: Vec<SourceView>,
 }
 
 #[must_use]

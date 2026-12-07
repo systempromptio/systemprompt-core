@@ -68,6 +68,13 @@ pub struct StatsParams {
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields)]
+pub struct SourcesParams {
+    #[serde(default)]
+    pub weeks: Option<u32>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct DisputeParams {
     #[serde(default)]
     pub status: Option<DisputeState>,

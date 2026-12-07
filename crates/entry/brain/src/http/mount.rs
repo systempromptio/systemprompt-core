@@ -38,6 +38,7 @@ pub fn user_routes() -> RouteSet {
         .route(Method::GET, "/recalls/{id}", views::recall, USER)
         .route(Method::GET, "/graph", views::graph, USER)
         .route(Method::GET, "/stats", usage::stats, USER)
+        .route(Method::GET, "/sources", usage::sources, USER)
         .route(Method::GET, "/disputes", views::disputes, USER)
         .route(Method::GET, "/audiences", subscriptions::audiences, USER)
         .route(Method::GET, "/subscriptions", subscriptions::subscriptions, USER)

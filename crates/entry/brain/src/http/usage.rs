@@ -1,6 +1,7 @@
 //! The usage reads: the recall stats over a window of days, grouped as the
-//! caller asks. Each calls one read of the brain service, which scopes the
-//! counts to the caller unless the caller is an admin.
+//! caller asks and scoped to the caller unless the caller is an admin, and
+//! where facts come from over a window of weeks. Each calls one read of the
+//! brain service.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -9,13 +10,15 @@ use axum::extract::Query;
 use axum::{Extension, Json};
 use systemprompt_models::RequestContext;
 use systemprompt_models::api::ApiError;
-use systemprompt_models::brain::views::BrainStats;
+use systemprompt_models::brain::views::{BrainSources, BrainStats};
 
-use super::read_params::StatsParams;
+use super::read_params::{SourcesParams, StatsParams};
 use super::{BrainHttpError, OpenBrain};
 
 const DAYS_DEFAULT: u32 = 30;
 const DAYS_MAX: u32 = 365;
+const WEEKS_DEFAULT: u32 = 8;
+const WEEKS_MAX: u32 = 52;
 
 fn invalid(message: &str) -> BrainHttpError {
     ApiError::validation_error(message, Vec::new())
@@ -35,4 +38,17 @@ pub(super) async fn stats(
     }
     let by = params.by.unwrap_or_default();
     Ok(Json(service.stats(&caller, by, days).await?))
+}
+
+pub(super) async fn sources(
+    state: OpenBrain,
+    Extension(req_ctx): Extension<RequestContext>,
+    Query(params): Query<SourcesParams>,
+) -> Result<Json<BrainSources>, BrainHttpError> {
+    let (service, _caller) = state.open(&req_ctx)?;
+    let weeks = params.weeks.unwrap_or(WEEKS_DEFAULT);
+    if !(1..=WEEKS_MAX).contains(&weeks) {
+        return Err(invalid("weeks must be between 1 and 52"));
+    }
+    Ok(Json(service.sources(weeks).await?))
 }

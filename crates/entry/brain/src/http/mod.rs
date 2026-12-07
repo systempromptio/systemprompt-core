@@ -53,7 +53,8 @@ pub use dto::{
 pub use error::BrainHttpError;
 pub use mount::{admin_routes, user_routes};
 pub use read_params::{
-    DisputeParams, GraphParams, RecallParams, StatsParams, SubscriptionParams, TextSearchParams,
+    DisputeParams, GraphParams, RecallParams, SourcesParams, StatsParams, SubscriptionParams,
+    TextSearchParams,
 };
 
 /// Router-scoped state of the brain routes.
