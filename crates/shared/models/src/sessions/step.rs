@@ -1,12 +1,13 @@
 //! What a session's log records of one model step beyond its text: why it
-//! ended, what it used and the model that served it.
+//! ended, what it used and the model that served it, and the child session a
+//! sub-task started.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 use serde::{Deserialize, Serialize};
-use systemprompt_identifiers::MessageId;
-use systemprompt_identifiers::engine::{MessageId as EngineMessageId, PartId};
+use systemprompt_identifiers::engine::{MessageId as EngineMessageId, PartId, SessionId};
+use systemprompt_identifiers::{AiToolCallId, MessageId};
 
 /// The token counts of one model step and its price when the gateway priced
 /// it, as the engine records them. A count this build does not receive
@@ -48,4 +49,25 @@ pub struct StepFinishedPayload {
     pub usage: StepUsage,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub model: Option<String>,
+}
+
+/// A sub-task started a child session.
+///
+/// `part_id` is the part that started it: a tool call (`tool_call_id` is
+/// then its id, the one its `TOOL_CALL_START` carries) or a sub-task part
+/// (no `tool_call_id`). `child_session` is the engine session the sub-task
+/// runs in, `agent` the agent it runs and `description` what it was asked
+/// to do, each absent when the part did not name it. Sent once per part,
+/// possibly before the tool call's own events, since a child session starts
+/// while the call still runs. A field this build does not know is ignored.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SubtaskStartedPayload {
+    pub part_id: PartId,
+    pub child_session: SessionId,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tool_call_id: Option<AiToolCallId>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
 }

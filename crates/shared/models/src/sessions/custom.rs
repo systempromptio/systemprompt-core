@@ -16,7 +16,7 @@ use super::control::DeviceControl;
 use super::mode::ExecutionMode;
 use super::record::SessionProvenance;
 use super::reply::RemoteReply;
-use super::step::StepFinishedPayload;
+use super::step::{StepFinishedPayload, SubtaskStartedPayload};
 use super::widen::WidenPolicyRequest;
 
 /// The custom event names a session log carries, beside the AG-UI types.
@@ -47,6 +47,7 @@ pub enum SessionEventName {
     DeskRequested,
     DeskWithdrawn,
     StepFinished,
+    SubtaskStarted,
 }
 
 const RESERVED_PREFIXES: [&str; 5] = ["session_", "approval_", "widening_", "control_", "device_"];
@@ -79,6 +80,7 @@ impl SessionEventName {
             Self::DeskRequested => "desk_requested",
             Self::DeskWithdrawn => "desk_withdrawn",
             Self::StepFinished => "step_finished",
+            Self::SubtaskStarted => "subtask_started",
         }
     }
 }
@@ -215,6 +217,7 @@ pub enum SessionCustomEvent {
     DeskRequested(DeskRequestedPayload),
     DeskWithdrawn(DeskWithdrawnPayload),
     StepFinished(StepFinishedPayload),
+    SubtaskStarted(SubtaskStartedPayload),
 }
 
 impl SessionCustomEvent {
@@ -237,7 +240,8 @@ impl SessionCustomEvent {
             | Self::ArtifactUpdated(_)
             | Self::DeskRequested(_)
             | Self::DeskWithdrawn(_)
-            | Self::StepFinished(_) => None,
+            | Self::StepFinished(_)
+            | Self::SubtaskStarted(_) => None,
         }
     }
 
@@ -261,6 +265,7 @@ impl SessionCustomEvent {
             Self::DeskRequested(_) => SessionEventName::DeskRequested,
             Self::DeskWithdrawn(_) => SessionEventName::DeskWithdrawn,
             Self::StepFinished(_) => SessionEventName::StepFinished,
+            Self::SubtaskStarted(_) => SessionEventName::SubtaskStarted,
         }
     }
 }

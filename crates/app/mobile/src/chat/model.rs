@@ -5,8 +5,9 @@
 
 use chrono::{DateTime, Utc};
 use systemprompt_harness::client::chat::{
-    AttachmentSpec, ChatMessage, HeldCall, SentMessage, ToolActivity,
+    AttachmentSpec, ChatMessage, HeldCall, SentMessage, Subtask, ToolActivity,
 };
+use systemprompt_identifiers::engine::SessionId;
 use systemprompt_identifiers::{AiToolCallId, CallId, MessageId};
 use systemprompt_models::agui::MessageRole;
 use systemprompt_models::sessions::{HeldTarget, StepUsage};
@@ -52,6 +53,15 @@ pub struct ToolActivity {
     pub created_at: Option<DateTime<Utc>>,
     pub completed_at: Option<DateTime<Utc>>,
     pub failed: Option<bool>,
+    pub child_session: Option<SessionId>,
+}
+
+#[uniffi::remote(Record)]
+pub struct Subtask {
+    pub child_session: SessionId,
+    pub tool_call_id: Option<AiToolCallId>,
+    pub agent: Option<String>,
+    pub description: Option<String>,
 }
 
 #[uniffi::remote(Record)]

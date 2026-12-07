@@ -15,7 +15,8 @@
 //! extend the transcript as usual. A message whose shape is not one of the
 //! three is skipped. The times, failure and step end an instance marks a
 //! message or tool call with ([`SnapshotMarks`]) are taken as the live events would set
-//! them; an instance that sends none leaves them absent.
+//! them, and a tool call's child session joins the sub-tasks once; an
+//! instance that sends none leaves them absent.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -27,7 +28,7 @@ use systemprompt_models::agui::MessageRole;
 use systemprompt_models::sessions::SnapshotMarks;
 
 use super::events::{push_message, push_tool, tool};
-use super::{ChatMessage, ConversationState, ToolActivity};
+use super::{ChatMessage, ConversationState, Subtask, ToolActivity};
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -84,6 +85,7 @@ pub(super) fn apply_snapshot(state: &mut ConversationState, messages: &[Value]) 
             continue;
         }
         for call in message.tool_calls {
+            remember_subtask(state, &call.id, &call.marks);
             push_tool(
                 state,
                 ToolActivity {
@@ -95,6 +97,7 @@ pub(super) fn apply_snapshot(state: &mut ConversationState, messages: &[Value]) 
                     created_at: call.marks.created_at,
                     completed_at: call.marks.completed_at,
                     failed: call.marks.failed,
+                    child_session: call.marks.child_session,
                 },
             );
         }
@@ -160,4 +163,23 @@ fn reopen(
             push_tool(state, open);
         }
     }
+}
+
+fn remember_subtask(state: &mut ConversationState, call_id: &str, marks: &SnapshotMarks) {
+    let Some(child) = &marks.child_session else {
+        return;
+    };
+    if state
+        .subtasks
+        .iter()
+        .any(|held| held.child_session == *child)
+    {
+        return;
+    }
+    state.subtasks.push(Subtask {
+        child_session: child.clone(),
+        tool_call_id: Some(AiToolCallId::new(call_id)),
+        agent: marks.child_agent.clone(),
+        description: None,
+    });
 }

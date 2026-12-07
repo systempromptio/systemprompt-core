@@ -198,7 +198,7 @@ pub use sign_in::{
 pub use systemprompt_harness::client::brain::{BrainAction, BrainState, WriteOutcome};
 #[cfg(feature = "chat")]
 pub use systemprompt_harness::client::chat::{
-    AttachmentSpec, ChatMessage, HeldCall, SentMessage, ToolActivity,
+    AttachmentSpec, ChatMessage, HeldCall, SentMessage, Subtask, ToolActivity,
 };
 #[cfg(feature = "inbox")]
 pub use systemprompt_harness::client::inbox::Destination;

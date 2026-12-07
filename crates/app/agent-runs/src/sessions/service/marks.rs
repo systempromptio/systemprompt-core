@@ -1,6 +1,7 @@
 //! Marking a snapshot's messages with what the log recorded of them
 //! ([`SnapshotMarks`]): when each text message started and ended, when each
-//! tool call started and was answered, whether it failed, and how the step
+//! tool call started and was answered, whether it failed and the child
+//! session it started, and how the step
 //! that ended each text message finished. A message the
 //! log holds nothing for, and a tool result, is left as stored.
 //!
@@ -24,8 +25,11 @@ const MARKING_TYPES: &[&str] = &[
     "TOOL_CALL_RESULT",
 ];
 
-const MARKING_NAMES: &[SessionEventName] =
-    &[SessionEventName::ToolOutput, SessionEventName::StepFinished];
+const MARKING_NAMES: &[SessionEventName] = &[
+    SessionEventName::ToolOutput,
+    SessionEventName::StepFinished,
+    SessionEventName::SubtaskStarted,
+];
 
 impl SessionService {
     // JSON: the transcript's client parts are AG-UI messages.
@@ -91,6 +95,13 @@ impl Marks {
                     Some(*timestamp);
             },
             AgUiEvent::Custom { payload, .. } => self.custom(payload),
+            Ok(SessionCustomEvent::SubtaskStarted(started)) => {
+                if let Some(call) = &started.tool_call_id {
+                    let marks = entry(&mut self.calls, call.as_str());
+                    marks.child_session = Some(started.child_session.clone());
+                    marks.child_agent.clone_from(&started.agent);
+                }
+            },
             _ => {},
         }
     }

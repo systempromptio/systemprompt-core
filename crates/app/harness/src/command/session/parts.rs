@@ -46,7 +46,12 @@ impl SessionProjection {
                 call_id,
                 tool,
                 state,
-            } => self.tool(&part.id, call_id, tool, state),
+            } => {
+                let mut lines = self.subtask(part);
+                lines.extend(self.tool(&part.id, call_id, tool, state));
+                lines
+            },
+            PartBody::Subtask { .. } => self.subtask(part),
             PartBody::StepFinish { reason, usage, .. } => self.finish(part, *reason, usage),
             PartBody::Reasoning { text, .. } => self.reasoning(&part.id, text),
             PartBody::Artifact {

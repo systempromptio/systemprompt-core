@@ -82,5 +82,5 @@ pub use schedule::{
     UpdateScheduleRequest,
 };
 pub use snapshot::SnapshotMarks;
-pub use step::{StepFinishedPayload, StepUsage};
+pub use step::{StepFinishedPayload, StepUsage, SubtaskStartedPayload};
 pub use widen::{NetworkDestination, PathAccess, PolicyWidening, WidenPolicyRequest};

@@ -16,7 +16,8 @@
 //! call the instance asks the owner about; the run's end becomes the
 //! `finished` line. Questions and their answers, permission replies, the
 //! todo list, reasoning, each tool's output or error, each step's end with
-//! its finish reason, usage and model, artifacts and the
+//! its finish reason, usage and model, the child session a sub-task
+//! started, artifacts and the
 //! requests a chat tool puts on the desk are projected as typed
 //! [`SessionCustomEvent`]s, so a phone sees what the window sees. Each
 //! artifact version is projected once from its part and once from the
@@ -25,6 +26,7 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+mod calls;
 mod parts;
 mod steps;
 
@@ -54,8 +56,8 @@ use crate::command::exit::ExitStatus;
 /// the store after a lag yields exactly the text not yet sent), the text
 /// parts already ended (a later write or delta of one is not projected
 /// again, so text is never projected twice), and the tool parts already
-/// projected, the model of each assistant message and the step-finish parts
-/// already projected.
+/// projected, the model of each assistant message, the step-finish parts
+/// already projected and the parts whose sub-task start was projected.
 #[derive(Debug)]
 pub struct SessionProjection {
     opened_at: i64,
@@ -68,6 +70,7 @@ pub struct SessionProjection {
     bodies: HashSet<(ArtifactId, u32)>,
     models: HashMap<systemprompt_identifiers::engine::MessageId, String>,
     finished: HashSet<PartId>,
+    subtasks: HashSet<PartId>,
 }
 
 const fn outcome_of(status: ExitStatus) -> RemoteRoleOutcome {
@@ -182,6 +185,7 @@ impl Default for SessionProjection {
             bodies: HashSet::new(),
             models: HashMap::new(),
             finished: HashSet::new(),
+            subtasks: HashSet::new(),
         }
     }
 }

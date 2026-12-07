@@ -10,7 +10,8 @@ mod send_fault;
 
 use systemprompt_harness::client::chat::{
     ArtifactRef, AttachmentSpec, AttachmentState, ChatMessage, Composer, ConversationState,
-    DeskRequest, HeldCall, PendingQuestion, SentMessage, ToolActivity, ToolOutput, TranscriptEntry,
+    DeskRequest, HeldCall, PendingQuestion, SentMessage, Subtask, ToolActivity, ToolOutput,
+    TranscriptEntry,
 };
 use systemprompt_identifiers::{AgentName, ContextId, DocumentUploadId, ModelId};
 use systemprompt_models::ai::EffortLevel;
@@ -85,6 +86,7 @@ pub struct ConversationSnapshot {
     pub events: Vec<SessionEvent>,
     pub messages: Vec<ChatMessage>,
     pub tools: Vec<ToolActivity>,
+    pub subtasks: Vec<Subtask>,
     pub transcript: Vec<TranscriptItem>,
     pub held: Vec<HeldCall>,
     pub questions: Vec<ChatQuestion>,
@@ -115,6 +117,7 @@ pub(super) fn snapshot(state: &ConversationState) -> ConversationSnapshot {
         events: features::events(&state.events),
         messages: state.messages.clone(),
         tools: state.tools.clone(),
+        subtasks: state.subtasks.clone(),
         transcript: state.transcript.iter().map(item).collect(),
         held: state.held.clone(),
         questions: state.questions.iter().map(question).collect(),

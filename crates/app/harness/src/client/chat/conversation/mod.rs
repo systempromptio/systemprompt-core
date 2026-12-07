@@ -48,7 +48,7 @@ mod upload;
 pub use events::MAX_KEPT_EVENTS;
 pub use model::{
     ArtifactRef, ChatMessage, DeskRequest, HeldCall, PendingQuestion, Reasoning, SendFault,
-    SentMessage, ToolActivity, ToolOutput, TranscriptEntry,
+    SentMessage, Subtask, ToolActivity, ToolOutput, TranscriptEntry,
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -60,6 +60,7 @@ pub struct ConversationState {
     pub cursor: Option<SessionCursor>,
     pub messages: Vec<ChatMessage>,
     pub tools: Vec<ToolActivity>,
+    pub subtasks: Vec<Subtask>,
     pub transcript: Vec<TranscriptEntry>,
     pub held: Vec<HeldCall>,
     pub questions: Vec<PendingQuestion>,
@@ -122,6 +123,7 @@ impl ConversationState {
             cursor: None,
             messages: Vec::new(),
             tools: Vec::new(),
+            subtasks: Vec::new(),
             transcript: Vec::new(),
             held: Vec::new(),
             questions: Vec::new(),

@@ -6,7 +6,7 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use chrono::{DateTime, Utc};
-use systemprompt_identifiers::engine::{PartId, QuestionId};
+use systemprompt_identifiers::engine::{PartId, QuestionId, SessionId};
 use systemprompt_identifiers::{AiToolCallId, ArtifactId, CallId, MessageId};
 use systemprompt_models::agui::MessageRole;
 use systemprompt_models::session::ArtifactBody;
@@ -36,8 +36,9 @@ pub struct ChatMessage {
 }
 
 /// One tool call of the conversation. `created_at` is when it started,
-/// `completed_at` when its result was recorded and `failed` the `failed` of
-/// its `tool_output`, each absent until known.
+/// `completed_at` when its result was recorded, `failed` the `failed` of
+/// its `tool_output` and `child_session` the session a sub-task it started
+/// runs in, each absent until known.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ToolActivity {
     pub tool_call_id: AiToolCallId,
@@ -48,6 +49,7 @@ pub struct ToolActivity {
     pub created_at: Option<DateTime<Utc>>,
     pub completed_at: Option<DateTime<Utc>>,
     pub failed: Option<bool>,
+    pub child_session: Option<SessionId>,
 }
 
 /// A message this device sent, as it was sent: `attachments` holds only the
@@ -122,6 +124,18 @@ pub struct ArtifactRef {
     pub title: String,
     pub version: u32,
     pub body: Option<ArtifactBody>,
+}
+
+/// A sub-task the session started, in the order its `subtask_started`
+/// arrived: the child session it runs in, the tool call that started it
+/// when one did, and the agent and description when the part named them.
+/// From a snapshot only a tool call's child session and agent are known.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Subtask {
+    pub child_session: SessionId,
+    pub tool_call_id: Option<AiToolCallId>,
+    pub agent: Option<String>,
+    pub description: Option<String>,
 }
 
 /// One item of the conversation in the order it happened: an index into
