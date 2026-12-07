@@ -14,8 +14,8 @@
 //! snapshot holds them as the session's own user messages. Live events after it
 //! extend the transcript as usual. A message whose shape is not one of the
 //! three is skipped. The times, failure and step end an instance marks a
-//! message or tool call with ([`SnapshotMarks`]) are taken as the live events would set
-//! them, and a tool call's child session joins the sub-tasks once; an
+//! message or tool call with ([`SnapshotMarks`]) are taken as the live events
+//! would set them, and a tool call's child session joins the sub-tasks once; an
 //! instance that sends none leaves them absent.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.

@@ -1,7 +1,7 @@
 //! How the session projection writes one stored part or streamed delta:
 //! assistant text as a start, deltas and an end, a finished tool call whole
-//! with its output, reasoning as it grows, a step's end, and each artifact version once
-//! from its part and once, with its body, from the store's write.
+//! with its output, reasoning as it grows, a step's end, and each artifact
+//! version once from its part and once, with its body, from the store's write.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.

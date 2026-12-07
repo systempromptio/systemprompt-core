@@ -16,12 +16,13 @@ use systemprompt_models::sessions::{HeldTarget, StepUsage};
 use crate::client::chat::composer::AttachmentSpec;
 use crate::client::core::Fault;
 
-/// One text message of the conversation. `created_at` and `completed_at`
-/// are the times its start and end were recorded, from the live events or
-/// the snapshot's marks; absent when neither carried them. `usage`, `model`
-/// and `finish` are the usage, serving model and finish reason of the model
-/// step that ended it, from its `step_finished` event or the snapshot's
-/// marks.
+/// One text message of the conversation.
+///
+/// `created_at` and `completed_at` are the times its start and end were
+/// recorded, from the live events or the snapshot's marks; absent when neither
+/// carried them. `usage`, `model` and `finish` are the usage, serving model and
+/// finish reason of the model step that ended it, from its `step_finished`
+/// event or the snapshot's marks.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ChatMessage {
     pub message_id: MessageId,
@@ -35,11 +36,13 @@ pub struct ChatMessage {
     pub finish: Option<String>,
 }
 
-/// One tool call of the conversation. `created_at` is when it started,
-/// `completed_at` when its result was recorded, `failed` the `failed` of
-/// its `tool_output`, `denied` true when a `tool_denied` says it was
-/// refused rather than failing as it ran, and `child_session` the session
-/// a sub-task it started runs in, each absent until known.
+/// One tool call of the conversation.
+///
+/// `created_at` is when it started, `completed_at` when its result was
+/// recorded, `failed` the `failed` of its `tool_output`, `denied` true when
+/// a `tool_denied` says it was refused rather than failing as it ran, and
+/// `child_session` the session a sub-task it started runs in, each absent
+/// until known.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ToolActivity {
     pub tool_call_id: AiToolCallId,
@@ -128,10 +131,12 @@ pub struct ArtifactRef {
     pub body: Option<ArtifactBody>,
 }
 
-/// A sub-task the session started, in the order its `subtask_started`
-/// arrived: the child session it runs in, the tool call that started it
-/// when one did, and the agent and description when the part named them.
-/// From a snapshot only a tool call's child session and agent are known.
+/// A sub-task the session started.
+///
+/// Kept in the order its `subtask_started` arrived: the child session it runs
+/// in, the tool call that started it when one did, and the agent and
+/// description when the part named them. From a snapshot only a tool call's
+/// child session and agent are known.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Subtask {
     pub child_session: SessionId,

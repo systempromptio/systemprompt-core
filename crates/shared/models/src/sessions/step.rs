@@ -34,7 +34,7 @@ pub struct StepUsage {
 /// step-finish part. `text_message_ids` are the AG-UI text messages this step
 /// ended (their `TEXT_MESSAGE_END` comes just before this event); a step that
 /// wrote no text ends none. `reason` is the engine's finish reason in its
-/// snake_case spelling (`stop`, `length`, `tool_calls`, `content_filter`,
+/// `snake_case` spelling (`stop`, `length`, `tool_calls`, `content_filter`,
 /// `error`, `aborted`, `unknown`), kept as text so a later reason reaches an
 /// older reader. `model` is the model that served the step, absent when the
 /// writer did not know it. A field this build does not know is ignored.
