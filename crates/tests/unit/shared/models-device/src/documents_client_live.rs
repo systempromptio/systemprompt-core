@@ -92,6 +92,67 @@ fn each_proposal_transition_decodes_to_its_own_variant() {
     }
 }
 
+const COMMENT: &str = "44444444-5555-4666-8777-888888888888";
+const REQUEST: &str = "55555555-6666-4777-8888-999999999999";
+const GRANTEE: &str = "2ecce4e3-bc87-441d-b374-ea29bab88da9";
+
+#[test]
+fn comment_share_and_access_request_frames_decode_with_their_actor() {
+    let created = DocumentLiveEvent::decode(
+        "document.comment.created",
+        &json!({"document_id": DOC, "comment_id": COMMENT, "node_id": "n1", "author_id": USER})
+            .to_string(),
+    );
+    let DocumentLiveEvent::CommentCreated {
+        comment_id,
+        parent_id,
+        ..
+    } = &created
+    else {
+        panic!("expected a created comment, got {created:?}");
+    };
+    assert_eq!(comment_id.to_string(), COMMENT);
+    assert!(parent_id.is_none());
+    let resolved = DocumentLiveEvent::decode(
+        "document.comment.resolved",
+        &json!({"document_id": DOC, "comment_id": COMMENT, "resolved_by": USER}).to_string(),
+    );
+    assert!(matches!(resolved, DocumentLiveEvent::CommentResolved { .. }));
+    let shared = DocumentLiveEvent::decode(
+        "document.shared",
+        &json!({
+            "document_id": DOC, "document_name": "Plan", "recipient_user_id": GRANTEE,
+            "subject_kind": "user", "subject_value": GRANTEE, "level": "edit", "by": USER,
+            "shared_by": "Ada", "v": 1
+        })
+        .to_string(),
+    );
+    let DocumentLiveEvent::Shared { grantee, .. } = &shared else {
+        panic!("expected a share, got {shared:?}");
+    };
+    assert_eq!(grantee.to_string(), GRANTEE);
+    let requested = DocumentLiveEvent::decode(
+        "document.access_requested",
+        &json!({
+            "document_id": DOC, "document_name": "Plan", "request_id": REQUEST,
+            "requester_user_id": USER, "requester_display": "Ada", "level": "view"
+        })
+        .to_string(),
+    );
+    let DocumentLiveEvent::AccessRequested { request_id, .. } = &requested else {
+        panic!("expected an access request, got {requested:?}");
+    };
+    assert_eq!(request_id.to_string(), REQUEST);
+    for event in [&created, &resolved, &shared, &requested] {
+        assert_eq!(event.actor().map(ToString::to_string), Some(USER.to_owned()));
+        assert_eq!(
+            event.document_id().map(ToString::to_string),
+            Some(DOC.to_owned())
+        );
+        assert!(!event.touches_proposals());
+    }
+}
+
 #[test]
 fn other_events_and_undecodable_payloads_are_other() {
     for name in DocumentEventName::ALL {

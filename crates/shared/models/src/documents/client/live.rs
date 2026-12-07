@@ -2,18 +2,25 @@
 //! channel (`GET /api/v1/documents/{id}/live`).
 //!
 //! The channel is server-sent events named by [`DocumentEventName`]; each
-//! frame's data is the event's JSON payload. Revisions and the proposal
-//! transitions decode into their own variant; every other event, and a known
-//! one whose payload does not decode, is `Other`.
+//! frame's data is the event's JSON payload. Revisions, the proposal
+//! transitions, comments created and resolved, shares and access requests
+//! decode into their own variant, each naming the user who acted; every
+//! other event, and a known one whose payload does not decode, is `Other`.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 use serde::{Deserialize, Serialize};
-use systemprompt_identifiers::{DocumentId, DocumentProposalId, DocumentRevisionId};
+use serde::de::DeserializeOwned;
+use systemprompt_identifiers::{
+    DocumentAccessRequestId, DocumentCommentId, DocumentId, DocumentProposalId,
+    DocumentRevisionId, UserId,
+};
 
+use crate::documents::access::AccessLevel;
 use crate::documents::events::{
-    DocumentEventName, DocumentProposalEvent, DocumentRevisionCreatedEvent,
+    DocumentAccessRequestedEvent, DocumentCommentCreatedEvent, DocumentCommentResolvedEvent,
+    DocumentEventName, DocumentProposalEvent, DocumentRevisionCreatedEvent, DocumentSharedEvent,
 };
 
 /// One event of a document's live channel, as a working pane reads it.
@@ -42,6 +49,32 @@ pub enum DocumentLiveEvent {
         document_id: DocumentId,
         proposal_id: DocumentProposalId,
     },
+    CommentCreated {
+        document_id: DocumentId,
+        comment_id: DocumentCommentId,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        parent_id: Option<DocumentCommentId>,
+        actor: UserId,
+    },
+    CommentResolved {
+        document_id: DocumentId,
+        comment_id: DocumentCommentId,
+        actor: UserId,
+    },
+    Shared {
+        document_id: DocumentId,
+        grantee: UserId,
+        level: AccessLevel,
+        actor: UserId,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        comment_id: Option<DocumentCommentId>,
+    },
+    AccessRequested {
+        document_id: DocumentId,
+        request_id: DocumentAccessRequestId,
+        level: AccessLevel,
+        actor: UserId,
+    },
     Other,
 }
 
@@ -63,8 +96,50 @@ impl DocumentLiveEvent {
                 | DocumentEventName::ProposalSuperseded),
             ) => serde_json::from_str::<DocumentProposalEvent>(data)
                 .map_or(Self::Other, |proposal| Self::proposal(name, proposal)),
+            Some(DocumentEventName::CommentCreated) => {
+                Self::parsed(data, |created: DocumentCommentCreatedEvent| {
+                    Self::CommentCreated {
+                        document_id: created.document_id,
+                        comment_id: created.comment_id,
+                        parent_id: created.parent_id,
+                        actor: created.author_id,
+                    }
+                })
+            },
+            Some(DocumentEventName::CommentResolved) => {
+                Self::parsed(data, |resolved: DocumentCommentResolvedEvent| {
+                    Self::CommentResolved {
+                        document_id: resolved.document_id,
+                        comment_id: resolved.comment_id,
+                        actor: resolved.resolved_by,
+                    }
+                })
+            },
+            Some(DocumentEventName::Shared) => {
+                Self::parsed(data, |shared: DocumentSharedEvent| Self::Shared {
+                    document_id: shared.document_id,
+                    grantee: shared.recipient_user_id,
+                    level: shared.level,
+                    actor: shared.by,
+                    comment_id: shared.comment_id,
+                })
+            },
+            Some(DocumentEventName::AccessRequested) => {
+                Self::parsed(data, |requested: DocumentAccessRequestedEvent| {
+                    Self::AccessRequested {
+                        document_id: requested.document_id,
+                        request_id: requested.request_id,
+                        level: requested.level,
+                        actor: requested.requester_user_id,
+                    }
+                })
+            },
             _ => Self::Other,
         }
+    }
+
+    fn parsed<T: DeserializeOwned>(data: &str, into: impl FnOnce(T) -> Self) -> Self {
+        serde_json::from_str::<T>(data).map_or(Self::Other, into)
     }
 
     fn proposal(name: DocumentEventName, event: DocumentProposalEvent) -> Self {
@@ -103,8 +178,28 @@ impl DocumentLiveEvent {
             | Self::ProposalOpened { document_id, .. }
             | Self::ProposalAccepted { document_id, .. }
             | Self::ProposalRejected { document_id, .. }
-            | Self::ProposalSuperseded { document_id, .. } => Some(document_id),
+            | Self::ProposalSuperseded { document_id, .. }
+            | Self::CommentCreated { document_id, .. }
+            | Self::CommentResolved { document_id, .. }
+            | Self::Shared { document_id, .. }
+            | Self::AccessRequested { document_id, .. } => Some(document_id),
             Self::Other => None,
+        }
+    }
+
+    #[must_use]
+    pub const fn actor(&self) -> Option<&UserId> {
+        match self {
+            Self::CommentCreated { actor, .. }
+            | Self::CommentResolved { actor, .. }
+            | Self::Shared { actor, .. }
+            | Self::AccessRequested { actor, .. } => Some(actor),
+            Self::RevisionCreated { .. }
+            | Self::ProposalOpened { .. }
+            | Self::ProposalAccepted { .. }
+            | Self::ProposalRejected { .. }
+            | Self::ProposalSuperseded { .. }
+            | Self::Other => None,
         }
     }
 

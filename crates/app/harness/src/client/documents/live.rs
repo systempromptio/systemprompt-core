@@ -54,7 +54,12 @@ fn reviewed(
         | DocumentLiveEvent::ProposalAccepted { proposal_id, .. }
         | DocumentLiveEvent::ProposalRejected { proposal_id, .. }
         | DocumentLiveEvent::ProposalSuperseded { proposal_id, .. } => proposal_id,
-        DocumentLiveEvent::RevisionCreated { .. } | DocumentLiveEvent::Other => return None,
+        DocumentLiveEvent::RevisionCreated { .. }
+        | DocumentLiveEvent::CommentCreated { .. }
+        | DocumentLiveEvent::CommentResolved { .. }
+        | DocumentLiveEvent::Shared { .. }
+        | DocumentLiveEvent::AccessRequested { .. }
+        | DocumentLiveEvent::Other => return None,
     };
     (*touched == open).then_some(open)
 }

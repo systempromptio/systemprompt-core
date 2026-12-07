@@ -1,0 +1,14 @@
+[root]
+section = "Added"
+area = "Documents"
+text = "A document live client reads comments created and resolved, shares and access requests as typed events naming the user who acted, instead of dropping them."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Added"
+text = "`DocumentLiveEvent` gains `CommentCreated`, `CommentResolved`, `Shared` and `AccessRequested`, each with `document_id` and `actor`, and `DocumentLiveEvent::actor()`; unknown events still decode to `Other`."
+
+[[crate]]
+name = "systemprompt-harness"
+section = "Changed"
+text = "The proposal review follow ignores the new live event variants."
