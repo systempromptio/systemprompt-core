@@ -9,7 +9,7 @@ use std::path::Path;
 use std::sync::{Arc, Weak};
 use std::time::Duration;
 
-use crate::config::{AgentDef, Command, Ruleset, Skill};
+use crate::config::{AgentDef, AgentOverride, Command, Ruleset, Skill};
 use crate::environment::ExecutionMode;
 use crate::mcp::StatusMap;
 use crate::store::{MessageId, SessionId, Store};
@@ -65,6 +65,16 @@ impl Engine {
 
     pub fn subscribe(&self) -> broadcast::Receiver<EngineEvent> {
         self.inner.events.subscribe()
+    }
+
+    // Why: The host's own patch over one agent, applied above every settings
+    // layer each time a directory's configuration is loaded, so it holds for
+    // directories opened after this call; a later patch for the same agent
+    // replaces it.
+    pub fn override_agent(&self, agent: &str, patch: AgentOverride) {
+        let mut overrides = self.inner.agent_overrides.write();
+        overrides.retain(|(name, _)| name != agent);
+        overrides.push((agent.to_owned(), patch));
     }
 
     pub async fn create(&self, directory: &Path) -> Result<Session, EngineError> {

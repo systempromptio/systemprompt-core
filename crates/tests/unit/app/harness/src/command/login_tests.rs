@@ -59,6 +59,7 @@ fn run_request(workspace: &Path) -> RunRequest {
         timeout: None,
         resume: None,
         release_on_idle: false,
+        agent_prompt: None,
     }
 }
 

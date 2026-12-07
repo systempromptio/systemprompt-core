@@ -553,6 +553,7 @@ pub(super) fn mount_with(pool: &DbPool, mount: Mount) -> Result<Remote> {
         targets: HeldTargets::new(fixture_services_view()),
         tasks: BackgroundTasks::default(),
         schedule_notices: None,
+        agent_prompt: None,
     });
     let seed = Dependencies::default()
         .with(Arc::clone(pool))

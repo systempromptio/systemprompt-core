@@ -193,6 +193,7 @@ pub async fn drive(
         timeout: Some(RUN_TIMEOUT),
         resume: None,
         release_on_idle: false,
+        agent_prompt: None,
     };
     let (controls, feed) = mpsc::unbounded_channel();
     let (lines, received) = mpsc::unbounded_channel();

@@ -151,6 +151,7 @@ impl RemoteRunHandler {
             .map(|message| message.text.as_str())
             .collect();
         let prompt = ResourceRef::fold_into(&texts.join("\n\n"), resumed.context);
+        let agent_prompt = self.agent_prompt(resumed.owner, resumed.agent).await;
         let process = launcher
             .start(RoleLaunch {
                 context_id,
@@ -166,6 +167,7 @@ impl RemoteRunHandler {
                 process: parts.config.process,
                 wall_clock: parts.config.wall_clock,
                 resume: Some(resumed.engine_session),
+                agent_prompt: agent_prompt.as_deref(),
             })
             .await
             .map_err(|error| Unlaunched {

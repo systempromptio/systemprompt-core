@@ -18,6 +18,7 @@ use std::io::Write;
 use std::path::PathBuf;
 use std::time::Duration;
 
+use systemprompt_engine::config::AgentOverride;
 use systemprompt_engine::store::SessionId;
 use systemprompt_models::session::run::EffortLevel;
 use systemprompt_routines::proposals::ProposalDesk;
@@ -43,7 +44,9 @@ pub const DEFAULT_SYNC_TIMEOUT: Duration = Duration::from_secs(30);
 /// re-opens instead of creating one, and `release_on_idle`, set only on the
 /// remote role's path, ends the run with its first turn once nothing waits
 /// on the person or the control feed. `effort` is the reasoning effort level
-/// every prompt of the run takes; none keeps the session's.
+/// every prompt of the run takes; none keeps the session's. `agent_prompt`,
+/// with `agent` named, is the prompt that agent runs in place of its own; the
+/// rest of its system prompt is unchanged.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RunRequest {
     pub prompts: Vec<String>,
@@ -58,6 +61,7 @@ pub struct RunRequest {
     pub timeout: Option<Duration>,
     pub resume: Option<SessionId>,
     pub release_on_idle: bool,
+    pub agent_prompt: Option<String>,
 }
 
 /// How a run ended: the same status, session and message as its `finished`
@@ -128,6 +132,15 @@ pub(crate) async fn conduct<W: Write + Send>(
     let mut decider = Decider::new(request.permission_mode, request.answers.clone());
     let report = match Composition::start(host, &root) {
         Ok(composition) => {
+            if let (Some(agent), Some(prompt)) = (&request.agent, &request.agent_prompt) {
+                composition.engine.override_agent(
+                    agent,
+                    AgentOverride {
+                        prompt: Some(prompt.clone()),
+                        ..AgentOverride::default()
+                    },
+                );
+            }
             let parts = Parts {
                 composition: &composition,
                 host,

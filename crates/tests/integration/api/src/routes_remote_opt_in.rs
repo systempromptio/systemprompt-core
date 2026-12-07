@@ -83,6 +83,7 @@ fn handler(pool: &DbPool, config: RemoteRuntimeConfig) -> RemoteRunHandler {
         targets: HeldTargets::new(fixture_services_view()),
         tasks: BackgroundTasks::default(),
         schedule_notices: None,
+        agent_prompt: None,
     })
 }
 

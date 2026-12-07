@@ -4,7 +4,8 @@
 //! standard streams and a cancellation token it fires on interrupt. `run`
 //! writes its event stream to the output and, under `--control`, reads its
 //! control stream from the input; `remote` is always controlled and writes
-//! the session projection; `serve` writes its `serving` and `stopped`
+//! the session projection, its agent running the prompt `--agent-prompt-file`
+//! names in place of its own when one is given; `serve` writes its `serving` and `stopped`
 //! lines; `login` reads the token from the input and
 //! writes one JSON line. A usage error is written to the error
 //! stream with the usage text. `run --mode sandboxed` reads the instance token
@@ -15,6 +16,7 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use std::io::{BufRead, Write};
+use std::path::Path;
 
 use systemprompt_traits::CancellationToken;
 
@@ -46,6 +48,13 @@ fn usage(errors: &mut impl Write, error: &UsageError) -> ExitStatus {
     ExitStatus::Usage
 }
 
+fn agent_prompt_text(path: &Path) -> Result<String, UsageError> {
+    std::fs::read_to_string(path).map_err(|source| UsageError::Unreadable {
+        path: path.to_path_buf(),
+        source,
+    })
+}
+
 async fn remote_role<R, W, E>(
     host: &HeadlessHost,
     args: RemoteArgs,
@@ -66,10 +75,19 @@ where
         run,
         instance,
         resume,
+        agent_prompt,
     } = args;
     let data_root = run.data_root.clone();
+    let agent_prompt = match agent_prompt.as_deref().map(agent_prompt_text).transpose() {
+        Ok(text) => text,
+        Err(error) => return usage(&mut errors, &error),
+    };
     let request = match run.load() {
-        Ok(request) => RunRequest { resume, ..request },
+        Ok(request) => RunRequest {
+            resume,
+            agent_prompt,
+            ..request
+        },
         Err(error) => return usage(&mut errors, &error),
     };
     let mut out = EventWriter::session(output);

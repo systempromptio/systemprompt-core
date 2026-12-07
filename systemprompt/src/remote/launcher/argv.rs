@@ -8,7 +8,12 @@ use std::path::PathBuf;
 
 use systemprompt_agent_runs::remote::RoleLaunch;
 
-pub(super) fn role(instance_url: &str, launch: &RoleLaunch<'_>, prompt: PathBuf) -> Vec<OsString> {
+pub(super) fn role(
+    instance_url: &str,
+    launch: &RoleLaunch<'_>,
+    prompt: PathBuf,
+    agent_prompt: Option<PathBuf>,
+) -> Vec<OsString> {
     let mut role: Vec<OsString> = vec![
         "remote".into(),
         "--instance".into(),
@@ -31,6 +36,9 @@ pub(super) fn role(instance_url: &str, launch: &RoleLaunch<'_>, prompt: PathBuf)
     }
     if let Some(session) = launch.resume {
         role.extend(["--resume".into(), session.as_str().into()]);
+    }
+    if let Some(path) = agent_prompt {
+        role.extend(["--agent-prompt-file".into(), path.into_os_string()]);
     }
     role
 }

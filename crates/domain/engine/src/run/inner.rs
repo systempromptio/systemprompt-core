@@ -12,7 +12,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
-use crate::config::{Layout, Loaded, Paths, Ruleset, Settings};
+use crate::config::{AgentOverride, Layout, Loaded, Paths, Ruleset, Settings};
 use crate::llm::{ProtocolCodecs, Transport};
 use crate::mcp::ClientInfo;
 use crate::store::{SessionId, Store, StoreError};
@@ -66,6 +66,7 @@ pub(crate) struct Inner {
     pub(crate) confined: Confined,
     pub(crate) starting: tokio::sync::Mutex<()>,
     pub(crate) reconciled: tokio::sync::OnceCell<()>,
+    pub(crate) agent_overrides: RwLock<Vec<(String, AgentOverride)>>,
     holder: std::sync::OnceLock<Option<Holder>>,
     dirs: tokio::sync::Mutex<HashMap<PathBuf, Arc<DirState>>>,
     workspaces: Mutex<HashMap<PathBuf, Workspace>>,
@@ -111,6 +112,7 @@ impl Inner {
             confined: Confined::default(),
             starting: tokio::sync::Mutex::new(()),
             reconciled: tokio::sync::OnceCell::new(),
+            agent_overrides: RwLock::new(Vec::new()),
             holder: std::sync::OnceLock::new(),
             dirs: tokio::sync::Mutex::new(HashMap::new()),
             workspaces: Mutex::new(HashMap::new()),

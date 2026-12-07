@@ -32,8 +32,10 @@ use super::error::{RemoteStartError, RoleNotRevoked};
 /// Whose session it is, what it is asked, the session's
 /// own directories and bounds, the model the start chose (`model`, absent
 /// for the agent's own), the effort level it chose (`effort`, absent for the
-/// session's), and the engine session a re-launched role re-opens
-/// (`resume`, absent for a first start).
+/// session's), the engine session a re-launched role re-opens
+/// (`resume`, absent for a first start), and the text that replaces the
+/// agent's own prompt for this owner (`agent_prompt`, absent when no
+/// [`AgentPromptSource`] is registered or it has none).
 #[derive(Debug, Clone, Copy)]
 pub struct RoleLaunch<'a> {
     pub context_id: &'a ContextId,
@@ -49,6 +51,7 @@ pub struct RoleLaunch<'a> {
     pub process: RoleLimits,
     pub wall_clock: Duration,
     pub resume: Option<&'a EngineSessionId>,
+    pub agent_prompt: Option<&'a str>,
 }
 
 /// How the pump finishes a started role: `Exit` waits for a role that ended
@@ -93,3 +96,17 @@ pub trait RoleLauncher: Send + Sync {
 }
 
 pub type DynRoleLauncher = Arc<dyn RoleLauncher>;
+
+/// The text a role runs as an agent's own prompt for one owner, in place of
+/// the prompt the agent is defined with. The governance, rules, skills and
+/// environment blocks of the role's system prompt are unchanged.
+///
+/// Read at every launch of a role, so a change applies from the next turn.
+/// `None` keeps the agent's own prompt. Held as `Arc<dyn AgentPromptSource>`,
+/// so it uses `#[async_trait]`.
+#[async_trait]
+pub trait AgentPromptSource: Send + Sync {
+    async fn agent_prompt(&self, owner: &UserId, agent: &AgentName) -> Option<String>;
+}
+
+pub type DynAgentPromptSource = Arc<dyn AgentPromptSource>;

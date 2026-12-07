@@ -26,7 +26,7 @@ use super::choice::{vet_effort, vet_model};
 use super::config::RemoteRuntimeConfig;
 use super::error::RemoteStartError;
 use super::grants::SessionGrants;
-use super::launcher::{DynRoleLauncher, RoleLaunch};
+use super::launcher::{DynAgentPromptSource, DynRoleLauncher, RoleLaunch};
 use super::pump::FIRST_TURN;
 use super::runtime::RemoteSessions;
 use super::targets::HeldTargets;
@@ -62,6 +62,7 @@ pub struct RemoteRunParts {
     pub targets: HeldTargets,
     pub tasks: BackgroundTasks,
     pub schedule_notices: Option<ScheduledSessionNotices>,
+    pub agent_prompt: Option<DynAgentPromptSource>,
 }
 
 impl std::fmt::Debug for RemoteRunParts {
@@ -69,6 +70,7 @@ impl std::fmt::Debug for RemoteRunParts {
         f.debug_struct("RemoteRunParts")
             .field("config", &self.config)
             .field("launcher", &self.launcher.is_some())
+            .field("agent_prompt", &self.agent_prompt.is_some())
             .finish_non_exhaustive()
     }
 }
@@ -170,6 +172,7 @@ impl RemoteRunHandler {
             },
         };
         let prompt = ResourceRef::fold_into(&request.prompt, &request.context);
+        let agent_prompt = self.agent_prompt(owner, &request.agent).await;
         let process = self
             .launch(
                 launcher,
@@ -187,6 +190,7 @@ impl RemoteRunHandler {
                     process: parts.config.process,
                     wall_clock: parts.config.wall_clock,
                     resume: None,
+                    agent_prompt: agent_prompt.as_deref(),
                 },
             )
             .await?;

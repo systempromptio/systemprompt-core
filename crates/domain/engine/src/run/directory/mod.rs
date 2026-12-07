@@ -167,6 +167,11 @@ async fn load(
     })
     .await
     .map_err(EngineError::Task)??;
+    for (name, patch) in inner.agent_overrides.read().iter() {
+        if let Some(agent) = loaded.agents.get_mut(name) {
+            agent.apply(patch);
+        }
+    }
     for contributed in &contributions.commands {
         let name = &contributed.item.name;
         if is_builtin_command(name) || loaded.commands.contains_key(name) {

@@ -19,7 +19,7 @@ usage:
       [--model <id>] [--agent <name>] [--data-root <dir>]
       [--sync-timeout <seconds>] [--timeout <seconds>]
   remote --workspace <dir> (--prompt <text> | --prompt-file <path>)...
-      [--model <id>] [--agent <name>] [--data-root <dir>]
+      [--model <id>] [--agent <name>] [--agent-prompt-file <path>] [--data-root <dir>]
       [--sync-timeout <seconds>] [--timeout <seconds>]
   serve [--data-root <dir>] [--sync-timeout <seconds>]
   login --stdin --instance <url> [--fingerprint sha256:<hex>] [--data-root <dir>]";

@@ -18,7 +18,9 @@
 //! other session's workspace is readable), and the instance is the only
 //! network destination. The role's process tree runs in a cgroup leaf of its
 //! own under the operator's delegated parent. The prompt is written to a
-//! file in the data root, never put on the command line. The role is issued
+//! file in the data root, never put on the command line, and so is the agent
+//! prompt a registered source names for the owner, which the role runs in
+//! place of the agent's own. The role is issued
 //! a personal access token for the session's owner alone, bound to the
 //! session's own purpose (`remote-session:<context id>`), which the session
 //! and approval routes refuse; it is written as the first line of the role's
@@ -61,6 +63,7 @@ use started::{HeadlessGuard, RoleStreams};
 const PASS_THROUGH: [&str; 3] = ["PATH", "LANG", "LC_ALL"];
 const CREDENTIAL_GRACE: Duration = Duration::from_secs(300);
 const PROMPT_FILE: &str = "prompt.txt";
+const AGENT_PROMPT_FILE: &str = "agent-prompt.txt";
 
 /// The program and arguments that start this node's headless binary, the
 /// instance it signs in to, and the credential issuer for its token.
@@ -202,7 +205,15 @@ impl HeadlessRoleLauncher {
         let policy = self.policy(&launch)?;
         let prompt = launch.data_root.join(PROMPT_FILE);
         tokio::fs::write(&prompt, launch.prompt.as_bytes()).await?;
-        let role = argv::role(&self.instance_url, &launch, prompt);
+        let agent_prompt = match launch.agent_prompt {
+            Some(text) => {
+                let path = launch.data_root.join(AGENT_PROMPT_FILE);
+                tokio::fs::write(&path, text.as_bytes()).await?;
+                Some(path)
+            },
+            None => None,
+        };
+        let role = argv::role(&self.instance_url, &launch, prompt, agent_prompt);
         let mut process =
             sandbox::launch_in(&policy, &self.spec(&launch, &role), leaf).map_err(launch_error)?;
         let stdout = process.child().stdout.take();

@@ -427,6 +427,43 @@ fn remote_takes_the_effort_level_its_prompts_run_at() {
 }
 
 #[test]
+fn remote_names_the_file_its_agent_prompt_is_read_from() {
+    let base = [
+        "remote",
+        "--instance",
+        "https://demo.example",
+        "--workspace",
+        "/w",
+        "--prompt",
+        "p",
+    ];
+    assert_eq!(remote(&base).agent_prompt, None);
+    let mut given = base.to_vec();
+    given.extend(["--agent-prompt-file", "/d/agent-prompt.txt"]);
+    assert_eq!(
+        remote(&given).agent_prompt,
+        Some(std::path::PathBuf::from("/d/agent-prompt.txt"))
+    );
+}
+
+#[test]
+fn run_does_not_take_an_agent_prompt_file() {
+    let error = refusal(&[
+        "run",
+        "--workspace",
+        "/w",
+        "--prompt",
+        "p",
+        "--agent-prompt-file",
+        "/d/agent-prompt.txt",
+    ]);
+    assert!(
+        matches!(error, UsageError::UnknownArgument { .. }),
+        "{error:?}"
+    );
+}
+
+#[test]
 fn remote_refuses_a_resume_that_is_not_a_session_id() {
     let error = refusal(&[
         "remote",

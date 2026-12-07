@@ -140,6 +140,7 @@ where
         timeout: launch.timeout_secs.map(Duration::from_secs),
         resume: None,
         release_on_idle: false,
+        agent_prompt: None,
     };
     let opening = Opening::Confined(Box::new(ConfinedLaunch {
         confinement: launch.confinement,

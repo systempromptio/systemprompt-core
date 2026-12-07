@@ -56,7 +56,10 @@ pub use config::{CheckoutLimits, OWED_BEFORE_DEFAULT, RemoteRuntimeConfig, RoleL
 pub use error::{RemoteRunError, RemoteStartError, RoleNotRevoked};
 pub use grants::SessionGrants;
 pub use handler::{Relaunch, RemoteRunHandler, RemoteRunParts, StartOrigin};
-pub use launcher::{DynRoleLauncher, RoleEnd, RoleGuard, RoleLaunch, RoleLauncher, RoleProcess};
+pub use launcher::{
+    AgentPromptSource, DynAgentPromptSource, DynRoleLauncher, RoleEnd, RoleGuard, RoleLaunch,
+    RoleLauncher, RoleProcess,
+};
 pub use owner::{SessionLiveness, SessionOwner};
 pub use reaper::RemoteReleasedReaperJob;
 pub use runtime::RemoteSessions;

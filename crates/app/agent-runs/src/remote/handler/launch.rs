@@ -124,6 +124,13 @@ impl RemoteRunHandler {
         Ok(Recorded::Started(context_id, dirs, held))
     }
 
+    pub(super) async fn agent_prompt(&self, owner: &UserId, agent: &AgentName) -> Option<String> {
+        match &self.parts.agent_prompt {
+            Some(source) => source.agent_prompt(owner, agent).await,
+            None => None,
+        }
+    }
+
     pub(super) async fn release_place(&self, context_id: &ContextId) {
         if let Err(error) = self
             .parts

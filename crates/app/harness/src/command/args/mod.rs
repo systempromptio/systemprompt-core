@@ -8,7 +8,8 @@
 //! input, as `remote` does. `runtime` is that launcher's confined runtime
 //! and is started by it, never by a person.
 //! `remote` takes `run`'s arguments but the permission ones, and is always
-//! controlled; its `--resume` names the engine session a relaunch re-opens.
+//! controlled; its `--resume` names the engine session a relaunch re-opens and
+//! its `--agent-prompt-file` the text the run's agent takes as its own prompt.
 //! `--effort` names the reasoning effort level every prompt of the run takes.
 //! `--control` leaves every permission request to the control stream, so it is
 //! refused beside `--permission-mode` and `--answers`. [`parse`] is pure;
@@ -55,6 +56,7 @@ const STDIN: &str = "--stdin";
 const INSTANCE: &str = "--instance";
 const FINGERPRINT: &str = "--fingerprint";
 const RESUME: &str = "--resume";
+const AGENT_PROMPT_FILE: &str = "--agent-prompt-file";
 
 const RUN_VALUED: [&str; 15] = [
     MODE,
@@ -74,9 +76,10 @@ const RUN_VALUED: [&str; 15] = [
     TIMEOUT,
 ];
 const RUN_SWITCHES: [&str; 1] = [CONTROL];
-const REMOTE_VALUED: [&str; 11] = [
+const REMOTE_VALUED: [&str; 12] = [
     INSTANCE,
     RESUME,
+    AGENT_PROMPT_FILE,
     PROMPT,
     PROMPT_FILE,
     WORKSPACE,
@@ -118,13 +121,15 @@ pub struct RunArgs {
 /// The arguments of `remote`.
 ///
 /// A controlled `run` and the instance it signs in to with the token the first
-/// line of standard input carries, and the engine session it re-opens when the
-/// instance relaunches it.
+/// line of standard input carries, the engine session it re-opens when the
+/// instance relaunches it, and the file holding the prompt its agent runs in
+/// place of its own.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RemoteArgs {
     pub run: RunArgs,
     pub instance: String,
     pub resume: Option<SessionId>,
+    pub agent_prompt: Option<PathBuf>,
 }
 
 /// The arguments of `login`. The token is never an argument: it is read from
