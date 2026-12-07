@@ -170,10 +170,8 @@ impl Inner {
                 model: id.to_owned(),
             });
         }
-        models
-            .into_iter()
-            .nth(found.unwrap_or(0))
-            .ok_or(EngineError::NoModels)
+        let at = found.unwrap_or(0);
+        models.into_iter().nth(at).ok_or(EngineError::NoModels)
     }
 
     pub(crate) fn is_offered(&self, id: &str) -> bool {
