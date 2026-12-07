@@ -130,3 +130,5 @@ mod usage_rates;
 mod usage_sources;
 #[cfg(test)]
 mod usage_stats;
+#[cfg(test)]
+mod visible_sources;

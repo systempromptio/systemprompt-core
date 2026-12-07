@@ -7,8 +7,8 @@
 //! external and run sources are not capture pathways and are always on.
 //! A source lands as confirmed when its auto-confirm rule is `always`
 //! (`document` for documents and comments, `others` for the rest), and
-//! as a proposal otherwise. Counts are store-wide and carry no fact content,
-//! so every caller reads the same answer.
+//! as a proposal otherwise. An admin reads store-wide counts; anyone else
+//! reads counts over the facts they may see and no capture results.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -19,7 +19,7 @@ use systemprompt_models::brain::BrainEventKind;
 use systemprompt_models::brain::usage_views::share;
 use systemprompt_models::brain::views::{BrainSources, SourceLanding, SourceView, SourceWeek};
 
-use super::BrainService;
+use super::{BrainCaller, BrainService};
 use crate::error::BrainResult;
 use crate::repository::{EventKindRuns, SourceKindCounts};
 
@@ -166,14 +166,21 @@ pub fn source_views(
 }
 
 impl BrainService {
-    pub async fn sources(&self, weeks: u32) -> BrainResult<BrainSources> {
+    pub async fn sources(&self, caller: &BrainCaller, weeks: u32) -> BrainResult<BrainSources> {
         let week = week_start(Utc::now());
         let since = week - Duration::weeks(i64::from(weeks.saturating_sub(1)));
         let facts = &self.repos.facts;
-        let by_week = facts.list_added_by_week(since).await?;
-        let kinds = facts.list_source_kind_counts(since, week).await?;
-        let runs = facts.list_event_kind_runs(since, week).await?;
-        let waiting = facts.count_waiting().await?;
+        let (by_week, kinds, runs, waiting) = if caller.is_admin() {
+            (
+                facts.list_added_by_week(since).await?,
+                facts.list_source_kind_counts(since, week).await?,
+                facts.list_event_kind_runs(since, week).await?,
+                facts.count_waiting().await?,
+            )
+        } else {
+            let seen = self.visible_source_counts(caller, since, week).await?;
+            (seen.by_week, seen.kinds, Vec::new(), seen.waiting)
+        };
         Ok(BrainSources {
             added_week: kinds.iter().map(|row| row.added_week).sum(),
             waiting,

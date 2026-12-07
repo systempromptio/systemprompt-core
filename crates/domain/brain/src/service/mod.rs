@@ -29,6 +29,7 @@ mod subscriptions;
 mod text_search;
 pub mod topic_subscribers;
 mod usage;
+mod visible_sources;
 mod visibility;
 
 use std::sync::Arc;
@@ -50,6 +51,7 @@ pub use reads::FactWhy;
 pub use sources::{fill_weeks, lands_as, source_views, week_start};
 pub use text_search::TextQuery;
 pub use usage::withheld_counts;
+pub use visible_sources::{VisibleSourceCounts, count_visible_sources};
 pub(crate) use visibility::NoSourceAccess;
 
 use crate::error::{BrainError, BrainResult};

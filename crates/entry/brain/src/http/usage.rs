@@ -45,10 +45,10 @@ pub(super) async fn sources(
     Extension(req_ctx): Extension<RequestContext>,
     Query(params): Query<SourcesParams>,
 ) -> Result<Json<BrainSources>, BrainHttpError> {
-    let (service, _caller) = state.open(&req_ctx)?;
+    let (service, caller) = state.open(&req_ctx)?;
     let weeks = params.weeks.unwrap_or(WEEKS_DEFAULT);
     if !(1..=WEEKS_MAX).contains(&weeks) {
         return Err(invalid("weeks must be between 1 and 52"));
     }
-    Ok(Json(service.sources(weeks).await?))
+    Ok(Json(service.sources(&caller, weeks).await?))
 }
