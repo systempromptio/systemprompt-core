@@ -97,6 +97,7 @@ pub(super) fn apply_snapshot(state: &mut ConversationState, messages: &[Value]) 
                     created_at: call.marks.created_at,
                     completed_at: call.marks.completed_at,
                     failed: call.marks.failed,
+                    denied: call.marks.denied,
                     child_session: call.marks.child_session,
                 },
             );

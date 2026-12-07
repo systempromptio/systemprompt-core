@@ -1,7 +1,7 @@
 //! Folding a session's typed custom events into the conversation: the calls
 //! held for approval and widening, the questions and desk requests waiting
 //! for an answer, the todo list, reasoning, tool output, artifacts and how
-//! each model step ended and the sub-tasks it started. A custom event this build does not know does not
+//! each model step ended, the sub-tasks it started and the calls refused. A custom event this build does not know does not
 //! decode and is skipped.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
@@ -106,6 +106,11 @@ fn fold(state: &mut ConversationState, event: SessionCustomEvent) {
         SessionCustomEvent::DeskRequested(requested) => request_desk(state, requested),
         SessionCustomEvent::StepFinished(step) => finish(state, &step),
         SessionCustomEvent::SubtaskStarted(started) => subtask(state, started),
+        SessionCustomEvent::ToolDenied(refused) => {
+            if let Some(activity) = tool(state, &refused.tool_call_id) {
+                activity.denied = Some(true);
+            }
+        },
         SessionCustomEvent::DeskWithdrawn(withdrawn) => {
             state
                 .desk

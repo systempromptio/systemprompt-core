@@ -53,6 +53,7 @@ pub struct ToolActivity {
     pub created_at: Option<DateTime<Utc>>,
     pub completed_at: Option<DateTime<Utc>>,
     pub failed: Option<bool>,
+    pub denied: Option<bool>,
     pub child_session: Option<SessionId>,
 }
 

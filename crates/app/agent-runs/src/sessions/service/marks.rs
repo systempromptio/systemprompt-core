@@ -1,9 +1,9 @@
 //! Marking a snapshot's messages with what the log recorded of them
 //! ([`SnapshotMarks`]): when each text message started and ended, when each
-//! tool call started and was answered, whether it failed and the child
-//! session it started, and how the step
-//! that ended each text message finished. A message the
-//! log holds nothing for, and a tool result, is left as stored.
+//! tool call started and was answered, whether it failed or was refused,
+//! the child session it started, and how the step that ended each text
+//! message finished. A message the log holds nothing for, and a tool
+//! result, is left as stored.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -29,6 +29,7 @@ const MARKING_NAMES: &[SessionEventName] = &[
     SessionEventName::ToolOutput,
     SessionEventName::StepFinished,
     SessionEventName::SubtaskStarted,
+    SessionEventName::ToolDenied,
 ];
 
 impl SessionService {
@@ -101,6 +102,9 @@ impl Marks {
                     marks.child_session = Some(started.child_session.clone());
                     marks.child_agent.clone_from(&started.agent);
                 }
+            },
+            Ok(SessionCustomEvent::ToolDenied(refused)) => {
+                entry(&mut self.calls, refused.tool_call_id.as_str()).denied = Some(true);
             },
             _ => {},
         }

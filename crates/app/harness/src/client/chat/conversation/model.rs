@@ -37,8 +37,9 @@ pub struct ChatMessage {
 
 /// One tool call of the conversation. `created_at` is when it started,
 /// `completed_at` when its result was recorded, `failed` the `failed` of
-/// its `tool_output` and `child_session` the session a sub-task it started
-/// runs in, each absent until known.
+/// its `tool_output`, `denied` true when a `tool_denied` says it was
+/// refused rather than failing as it ran, and `child_session` the session
+/// a sub-task it started runs in, each absent until known.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ToolActivity {
     pub tool_call_id: AiToolCallId,
@@ -49,6 +50,7 @@ pub struct ToolActivity {
     pub created_at: Option<DateTime<Utc>>,
     pub completed_at: Option<DateTime<Utc>>,
     pub failed: Option<bool>,
+    pub denied: Option<bool>,
     pub child_session: Option<SessionId>,
 }
 

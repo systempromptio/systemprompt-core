@@ -1,0 +1,24 @@
+[root]
+section = "Added"
+area = "Sessions"
+text = "A session records a tool call refused by policy, a permission rule, the person or the run's abort as a `tool_denied` event after its `tool_output`, naming who refused it and the recorded reason, so a client tells a refused call from one that failed as it ran; a session's `MESSAGES_SNAPSHOT` marks the call `denied`. Older clients skip the unknown event."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Added"
+text = "`SessionEventName::ToolDenied`, `SessionCustomEvent::ToolDenied(ToolDeniedPayload)`; `SnapshotMarks` gains `denied`."
+
+[[crate]]
+name = "systemprompt-agent-runs"
+section = "Added"
+text = "The snapshot marks a tool call `denied` from its `tool_denied` event."
+
+[[crate]]
+name = "systemprompt-harness"
+section = "Added"
+text = "The session projection emits `tool_denied` for a failed call whose metadata holds the `denied` key; `ToolActivity` gains `denied`."
+
+[[crate]]
+name = "systemprompt-mobile"
+section = "Added"
+text = "The `ToolActivity` record carries `denied`."

@@ -66,6 +66,7 @@ pub(super) fn absorb(state: &mut ConversationState, event: &ObservedEvent) {
                 created_at: Some(*timestamp),
                 completed_at: None,
                 failed: None,
+                denied: None,
                 child_session: None,
             },
         ),

@@ -1,6 +1,6 @@
 //! What a session's log records of one model step beyond its text: why it
-//! ended, what it used and the model that served it, and the child session a
-//! sub-task started.
+//! ended, what it used and the model that served it, the child session a
+//! sub-task started, and who refused a tool call that failed.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -70,4 +70,20 @@ pub struct SubtaskStartedPayload {
     pub agent: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
+}
+
+/// A tool call that failed was refused rather than failing as it ran.
+///
+/// Sent after the call's `tool_output` (whose `failed` is true).
+/// `by` names who stopped it in the engine's spelling (`policy`, `rule`,
+/// `rejected` by the person, `aborted` with the run), kept as text so a
+/// later kind reaches an older reader; `reason` is the policy's or rule's
+/// text or the person's words, when recorded. A field this build does not
+/// know is ignored.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ToolDeniedPayload {
+    pub tool_call_id: AiToolCallId,
+    pub by: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
 }

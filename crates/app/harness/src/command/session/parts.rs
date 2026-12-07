@@ -21,6 +21,7 @@ use systemprompt_models::sessions::{
     ArtifactUpdatedPayload, ReasoningPayload, RemoteRoleLine, SessionCustomEvent, ToolOutputPayload,
 };
 
+use super::calls::denial;
 use super::{SessionProjection, custom, event, message_id};
 
 fn content(part: &PartId, delta: &str) -> RemoteRoleLine {
@@ -48,7 +49,11 @@ impl SessionProjection {
                 state,
             } => {
                 let mut lines = self.subtask(part);
-                lines.extend(self.tool(&part.id, call_id, tool, state));
+                let settled = self.tool(&part.id, call_id, tool, state);
+                if !settled.is_empty() {
+                    lines.extend(settled);
+                    lines.extend(denial(call_id.as_str(), state));
+                }
                 lines
             },
             PartBody::Subtask { .. } => self.subtask(part),
