@@ -1,0 +1,24 @@
+[root]
+section = "Added"
+area = "Remote sessions"
+text = "An install may register an `AgentPromptSource` that names, per owner and agent, the prompt a `Remote` role's agent runs in place of its own; with none registered nothing changes."
+
+[[crate]]
+name = "systemprompt-agent-runs"
+section = "Added"
+text = "`AgentPromptSource` (`DynAgentPromptSource`), read optionally by the `Remote` handler; `RoleLaunch` gains `agent_prompt: Option<&str>`."
+
+[[crate]]
+name = "systemprompt-harness"
+section = "Added"
+text = "`remote --agent-prompt-file <path>`: the role's agent runs the file's text as its prompt."
+
+[[crate]]
+name = "systemprompt-engine"
+section = "Added"
+text = "`Engine::override_agent(agent, AgentOverride)` patches one agent above every settings layer."
+
+[[crate]]
+name = "systemprompt"
+section = "Added"
+text = "The headless launcher writes a registered agent prompt to `agent-prompt.txt` in the session's data root and passes `--agent-prompt-file`."

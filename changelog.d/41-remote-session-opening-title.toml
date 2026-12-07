@@ -1,0 +1,9 @@
+[root]
+section = "Added"
+area = "Remote sessions"
+text = "A `Remote` session is titled from its first prompt (its first line with words, cut near 60 characters at a word), so the session list reads what was asked; a rename always wins."
+
+[[crate]]
+name = "systemprompt-agent-runs"
+section = "Added"
+text = "`opening_title(prompt) -> Option<String>` and `OPENING_TITLE_LEN`; `Opening` gains `title: Option<String>`, written in the start's transaction only over a NULL title."

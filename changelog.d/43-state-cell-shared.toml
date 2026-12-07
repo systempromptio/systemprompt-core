@@ -1,0 +1,14 @@
+[root]
+section = "Breaking"
+area = "Mobile"
+text = "`StateCell::watch` returns `watch::Receiver<Arc<S>>`: a state change copies the state once and a coalesced watch never copies it. Migrate by dereferencing the `Arc` where a watcher read `S`."
+
+[[crate]]
+name = "systemprompt-harness"
+section = "Breaking"
+text = "`StateCell::watch` returns `watch::Receiver<Arc<S>>` instead of `watch::Receiver<S>`; new `StateCell::shared() -> Arc<S>` and `StateCell::on_change_shared`. Migrate by dereferencing the `Arc`."
+
+[[crate]]
+name = "systemprompt-mobile"
+section = "Changed"
+text = "The coalesced watch holds the shared state, so a streamed token costs one copy of the machine's state instead of three."

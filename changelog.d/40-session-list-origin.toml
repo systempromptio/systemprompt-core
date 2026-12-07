@@ -1,0 +1,24 @@
+[root]
+section = "Added"
+area = "Sessions"
+text = "The session list filters by origin: `?origin=conversation` lists the sessions a person or a device started, `?origin=schedule` the runs a schedule started."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Added"
+text = "`SessionListQuery` gains `origin: Option<SessionOrigin>` (`Conversation`, `Schedule`), skipped on the wire when absent."
+
+[[crate]]
+name = "systemprompt-agent-runs"
+section = "Added"
+text = "`list_owned_sessions` honours the origin filter in its keyset query, so a filtered page is never short."
+
+[[crate]]
+name = "systemprompt-client"
+section = "Added"
+text = "`PhoneClient::list_sessions` sends the query's origin."
+
+[[crate]]
+name = "systemprompt-harness"
+section = "Changed"
+text = "History lists conversations only; `RunFilter` gains `origin`, `None` by default, so the run list still shows every run."
