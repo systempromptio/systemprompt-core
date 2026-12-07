@@ -28,6 +28,7 @@ mod migration_shared_tables;
 mod migration_statement_kinds;
 mod migration_triggers;
 mod migrations;
+mod orphan_takeover;
 mod purge_records;
 mod reassignment_targets;
 mod release_order;

@@ -97,6 +97,8 @@ impl Declared {
             .iter()
             .map(|member| (member.type_id, member.id.clone()))
             .collect();
+        let mut unadmitted: Vec<ExtensionId> =
+            dropped.iter().map(|member| member.id.clone()).collect();
         let mut withheld = self.withheld;
         let (cascaded, held_back) =
             withhold_dependants(&mut enabled, absent, AbsentDependency::Disabled)?;
@@ -112,6 +114,7 @@ impl Declared {
         drop(dropped);
         drop(held_back);
         withheld.extend(cascaded);
+        unadmitted.extend(withheld.iter().map(|record| record.owner.clone()));
         let mut members = Vec::with_capacity(enabled.len());
         #[cfg(feature = "api")]
         let mut routes = Vec::new();
@@ -153,6 +156,7 @@ impl Declared {
         check_admitted_routes(&routes, &gateway_routes, oauth_composed)?;
         Ok(Admitted::__from_facade(AdmittedParts {
             members,
+            unadmitted,
             withheld,
             reservations: reservations(),
             #[cfg(feature = "api")]

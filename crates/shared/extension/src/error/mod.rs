@@ -9,9 +9,11 @@ use systemprompt_traits::BoxedSource;
 use thiserror::Error;
 
 mod faults;
+mod refusals;
 mod state;
 
 pub use faults::{MigrationFault, SchemaFault};
+pub use refusals::{OrphanTakeoverRefusal, ReassignmentRefusal};
 pub use state::{ExtensionConfigError, ExtensionStateError};
 
 impl LoaderError {
@@ -22,19 +24,6 @@ impl LoaderError {
             source: MissingDependency::of::<T>(),
         }
     }
-}
-
-/// Why the catalog refuses a member's owner reassignment or purge target.
-#[derive(Debug, Clone, PartialEq, Eq, Error)]
-pub enum ReassignmentRefusal {
-    #[error("it is a security table, whose rows die with the source user")]
-    SecurityTable,
-    #[error("no such table is in the catalog")]
-    AbsentTable,
-    #[error("the catalog records the table to member '{0}'")]
-    RecordedToPeer(ExtensionId),
-    #[error("column '{column}' is not a column of the live table")]
-    AbsentColumn { column: String },
 }
 
 #[derive(Debug, Error)]
@@ -234,6 +223,17 @@ pub enum LoaderError {
         member: ExtensionId,
         table: String,
         refusal: ReassignmentRefusal,
+    },
+
+    #[error(
+        "Member '{member}' declares an orphan takeover of '{table}', recorded to \
+         '{recorded_owner}', which the install refuses: {reason}"
+    )]
+    OrphanTakeoverRefused {
+        member: ExtensionId,
+        table: String,
+        recorded_owner: ExtensionId,
+        reason: OrphanTakeoverRefusal,
     },
 
     #[error(

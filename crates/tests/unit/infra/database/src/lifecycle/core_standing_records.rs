@@ -33,6 +33,7 @@ fn unit(
         cross_tables: vec![],
         purges,
         reassignments: vec![],
+        orphan_takeovers: vec![],
     })
 }
 

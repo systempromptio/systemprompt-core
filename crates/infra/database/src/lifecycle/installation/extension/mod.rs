@@ -35,9 +35,11 @@ mod apply;
 pub(crate) mod catalog_digest;
 mod cost_warning;
 pub(super) mod current;
+mod entry;
 mod foreign_keys;
 pub(crate) mod lock;
 mod object_owners;
+mod orphan_takeover;
 pub(crate) mod ownership;
 mod phase;
 mod purge_records;
@@ -49,15 +51,20 @@ mod settled;
 mod trigger_reuse;
 mod validation;
 
-use crate::lifecycle::schema_member::{SchemaMember, schema_members};
+use crate::lifecycle::schema_member::SchemaMember;
 use crate::lifecycle::schema_name::SchemaName;
-use systemprompt_extension::{BuiltState, LoaderError};
+use systemprompt_extension::LoaderError;
 use systemprompt_identifiers::ExtensionId;
 use tracing::{debug, info};
+
+pub use self::entry::{
+    install_admitted_schemas, install_schema_members, install_schema_members_compiled,
+};
 
 use self::apply::{apply_dependent, apply_structural};
 use self::cost_warning::warn_unmeasured_migrations;
 use self::lock::BootstrapLockGuard;
+use self::orphan_takeover::take_over_orphan_tables;
 use self::ownership::{
     check_pending_migration_owners, check_recorded_owners, record_owners, recorded_table_owners,
 };
@@ -85,17 +92,9 @@ use crate::services::DatabaseProvider;
 type ExtensionSet = [std::sync::Arc<dyn SchemaMember>];
 type FreshSet = std::collections::HashSet<ExtensionId>;
 
-pub async fn install_admitted_schemas(
-    built: &BuiltState,
-    db: &dyn DatabaseProvider,
-    target: &SchemaName,
-    migration_config: MigrationConfig,
-) -> Result<SchemaInstallReport, LoaderError> {
-    install_schema_members(&schema_members(built), db, target, migration_config).await
-}
-
-pub async fn install_schema_members(
+async fn install_members(
     schema_extensions: &ExtensionSet,
+    compiled: Option<&[ExtensionId]>,
     db: &dyn DatabaseProvider,
     target: &SchemaName,
     migration_config: MigrationConfig,
@@ -113,7 +112,8 @@ pub async fn install_schema_members(
     );
 
     let guard = BootstrapLockGuard::acquire(db).await?;
-    let result = install_in_release_order(db, schema_extensions, target, migration_config).await;
+    let result =
+        install_in_release_order(db, schema_extensions, compiled, target, migration_config).await;
     guard.release().await;
 
     let report = result?;
@@ -125,6 +125,7 @@ pub async fn install_schema_members(
 async fn install_in_release_order(
     db: &dyn DatabaseProvider,
     schema_extensions: &ExtensionSet,
+    compiled: Option<&[ExtensionId]>,
     target: &SchemaName,
     migration_config: MigrationConfig,
 ) -> Result<SchemaInstallReport, LoaderError> {
@@ -147,7 +148,7 @@ async fn install_in_release_order(
         });
     let report = settled::install_unless_settled(
         db,
-        settled::InstallSets::new(schema_extensions, &active, &held_back),
+        settled::InstallSets::new(schema_extensions, &active, &held_back, compiled),
         &currency,
         target,
         migration_config,
@@ -265,6 +266,7 @@ async fn prepare_and_check(
         prepared.push(prepare_extension_schema(ext.as_ref())?);
     }
     validate_table_ownership(&prepared, members.held_back(), schema_extensions)?;
+    take_over_orphan_tables(db, members, schema_extensions).await?;
     let owners = recorded_table_owners(db).await?;
     check_recorded_owners(&owners, &prepared)?;
     check_pending_migration_owners(

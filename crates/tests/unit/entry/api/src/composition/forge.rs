@@ -92,6 +92,7 @@ pub(super) fn forged(
     Admitted::__from_facade(AdmittedParts {
         reservations: systemprompt_test_fixtures::reservations(),
         withheld: Vec::new(),
+        unadmitted: Vec::new(),
         members: Vec::new(),
         routes,
         gateway_routes,
@@ -107,6 +108,7 @@ pub(super) fn forged_standing(
     Admitted::__from_facade(AdmittedParts {
         reservations: systemprompt_test_fixtures::reservations(),
         withheld: Vec::new(),
+        unadmitted: Vec::new(),
         members: vec![AdmittedMember {
             owner: ExtensionId::new(owner),
             metadata: ExtensionMetadata {

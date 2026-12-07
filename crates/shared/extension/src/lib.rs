@@ -44,7 +44,8 @@
 //!   declarations and the [`cli::CommandHost`] surface.
 //! - [`protection`], [`authz`] — the protection a mounted group carries.
 //! - [`metadata`], [`migration`], [`seed`], [`purge`], [`reassignment`],
-//!   [`retention`], [`projection`] — the data a member declares.
+//!   [`orphan_takeover`], [`retention`], [`projection`] — the data a member
+//!   declares.
 //! - [`build`] — build-script helper that generates the migration list from
 //!   `schema/migrations/*.sql`, read with [`extension_migrations!`].
 //! - [`brain`], [`notifications`] — the seam traits those capabilities' slots
@@ -99,6 +100,7 @@ pub mod mcp;
 pub mod metadata;
 pub mod migration;
 pub mod notifications;
+pub mod orphan_takeover;
 pub mod profile_usage;
 pub mod projection;
 pub mod protection;
@@ -154,8 +156,8 @@ pub use contribute::{
 };
 pub use cost::{CostDirective, CostDirectiveError, TriggerPolicy};
 pub use error::{
-    ExtensionConfigError, ExtensionStateError, LoaderError, MigrationFault, ReassignmentRefusal,
-    SchemaFault,
+    ExtensionConfigError, ExtensionStateError, LoaderError, MigrationFault, OrphanTakeoverRefusal,
+    ReassignmentRefusal, SchemaFault,
 };
 pub use frame_options::FrameOptionsOverride;
 #[cfg(feature = "router")]
@@ -178,6 +180,7 @@ pub use notifications::{
 };
 #[cfg(feature = "sqlx")]
 pub use notifications::{DynNotificationSink, NotificationSink};
+pub use orphan_takeover::OrphanTableTakeover;
 pub use projection::{AdmittedProjections, DrainTarget, ProjectionDrain};
 pub use protection::{
     ContextKind, ProtectionLayer, RateBudget, RateLimit, RouteGroup, RouteProtection,

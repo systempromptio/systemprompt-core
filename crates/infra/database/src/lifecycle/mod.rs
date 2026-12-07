@@ -25,9 +25,9 @@ pub use installation::{
     SchemaResidue, SplitCreateTable, SupersededInstall, TableMutation, UndeclaredTable,
     audit_migration_cost, audit_one, audit_schema_residue, backfill_statements,
     check_migration_ownership, check_migration_references, check_trigger_routines,
-    install_admitted_schemas, install_schema_members, is_retryable_lock_conflict,
-    is_retryable_sqlstate, migration_ownership_findings, projection_tables, schema_catalog_digest,
-    schema_currency, split_create_table_foreign_keys,
+    install_admitted_schemas, install_schema_members, install_schema_members_compiled,
+    is_retryable_lock_conflict, is_retryable_sqlstate, migration_ownership_findings,
+    projection_tables, schema_catalog_digest, schema_currency, split_create_table_foreign_keys,
 };
 pub use migrations::{
     AppliedMigration, BaselineStamp, ChecksumDrift, ExtensionMigrationStatus, FreshnessCheck,

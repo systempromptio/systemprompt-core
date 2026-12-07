@@ -22,6 +22,7 @@ use super::slot::SlotRecord;
 use crate::health::MetricDescriptor;
 use crate::metadata::{ExtensionRole, SchemaDefinition};
 use crate::migration::Migration;
+use crate::orphan_takeover::OrphanTableTakeover;
 use crate::projection::ProjectionEntry;
 use crate::protection::SiteAuthConfig;
 use crate::purge::{OrphanSweep, UserPurgeTable};
@@ -51,6 +52,7 @@ pub struct ContributionSink {
     pub(crate) orphan_sweeps: Vec<OrphanSweep>,
     pub(crate) reseal_columns: Vec<crate::reseal::ResealColumn>,
     pub(crate) owner_reassignments: Vec<OwnerReassignment>,
+    pub(crate) orphan_table_takeovers: Vec<OrphanTableTakeover>,
     pub(crate) doctor_checks: Vec<DoctorCheckRef>,
     #[cfg(feature = "sqlx")]
     pub(crate) doctor_probe_sources: Vec<DoctorProbeSourceRef>,
@@ -137,6 +139,11 @@ impl ContributionSink {
     #[must_use]
     pub fn owner_reassignments(&self) -> &[OwnerReassignment] {
         &self.owner_reassignments
+    }
+
+    #[must_use]
+    pub fn orphan_table_takeovers(&self) -> &[OrphanTableTakeover] {
+        &self.orphan_table_takeovers
     }
 
     #[must_use]

@@ -83,6 +83,7 @@ impl ContributionSink {
             orphan_sweeps: _,
             reseal_columns: _,
             owner_reassignments: _,
+            orphan_table_takeovers: _,
             doctor_checks: _,
             #[cfg(feature = "sqlx")]
                 doctor_probe_sources: _,

@@ -98,7 +98,7 @@ impl TableOwners {
         self.0.values().any(|owner| owner.id == *extension)
     }
 
-    fn record_of(&self, table: &str) -> Option<&RecordedOwner> {
+    pub(super) fn record_of(&self, table: &str) -> Option<&RecordedOwner> {
         self.0.get(&qualify(table))
     }
 

@@ -24,7 +24,9 @@ pub use extension::catalog_digest::catalog_digest as schema_catalog_digest;
 pub use extension::current::{SchemaCurrency, schema_currency};
 pub(crate) use extension::release_order::refuse_superseded;
 pub use extension::release_order::{SCHEMA_INSTALL_RELEASE, SCHEMA_INSTALL_STAMP};
-pub use extension::{install_admitted_schemas, install_schema_members};
+pub use extension::{
+    install_admitted_schemas, install_schema_members, install_schema_members_compiled,
+};
 pub use fk_deferral::{
     DeferredForeignKey, FkDeferralError, SplitCreateTable, split_create_table_foreign_keys,
 };

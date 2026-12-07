@@ -195,6 +195,12 @@ fn test_loader_error_variant_matching() {
             name: "users".to_string(),
             owner: ExtensionId::new("acme"),
         },
+        LoaderError::OrphanTakeoverRefused {
+            member: ExtensionId::new("web"),
+            table: "legacy_payments".to_string(),
+            recorded_owner: ExtensionId::new("payments"),
+            reason: systemprompt_extension::OrphanTakeoverRefusal::OwnerCompiled,
+        },
         LoaderError::SchemaInstallSuperseded {
             release: "0.86.0".to_string(),
             recorded: "0.87.0".to_string(),
@@ -280,6 +286,16 @@ fn test_loader_error_variant_matching() {
             LoaderError::ReassignmentTargetRefused { member, table, .. } => {
                 assert!(!member.as_str().is_empty());
                 assert!(!table.is_empty());
+            },
+            LoaderError::OrphanTakeoverRefused {
+                member,
+                table,
+                recorded_owner,
+                ..
+            } => {
+                assert!(!member.as_str().is_empty());
+                assert!(!table.is_empty());
+                assert!(!recorded_owner.as_str().is_empty());
             },
             LoaderError::SchemaInstallSuperseded {
                 release, recorded, ..

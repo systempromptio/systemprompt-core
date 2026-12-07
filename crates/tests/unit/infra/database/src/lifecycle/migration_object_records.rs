@@ -368,6 +368,7 @@ fn fingerprinted_ledger() -> Arc<dyn SchemaMember> {
         cross_tables: vec![],
         purges: vec![],
         reassignments: vec![],
+        orphan_takeovers: vec![],
     })
 }
 

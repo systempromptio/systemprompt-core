@@ -7,8 +7,8 @@
 //! table and their triggers lock others, so a no-op migrate can deadlock with
 //! ordinary traffic. A complete install therefore records a fingerprint of
 //! everything it applied — each extension's declarative schema, migrations,
-//! retirements and cross-extension tables and this crate's
-//! version — together with a read-only digest of the live catalog
+//! retirements, cross-extension tables and orphan table takeovers and this
+//! crate's version — together with a read-only digest of the live catalog
 //! ([`super::catalog_digest`]). The next install under the bootstrap lock
 //! skips every DDL phase only when both are unchanged, the ledger is current
 //! and every owned table exists, so an object an older binary, an operator or
@@ -44,6 +44,7 @@ pub(super) struct InstallSets<'a> {
     pub(super) composition: &'a ExtensionSet,
     pub(super) active: &'a ExtensionSet,
     pub(super) held_back: &'a ExtensionSet,
+    pub(super) compiled: Option<&'a [ExtensionId]>,
 }
 
 impl<'a> InstallSets<'a> {
@@ -51,11 +52,13 @@ impl<'a> InstallSets<'a> {
         composition: &'a ExtensionSet,
         active: &'a ExtensionSet,
         held_back: &'a ExtensionSet,
+        compiled: Option<&'a [ExtensionId]>,
     ) -> Self {
         Self {
             composition,
             active,
             held_back,
+            compiled,
         }
     }
 }
@@ -66,12 +69,14 @@ pub(super) async fn install_unless_settled(
         composition,
         active,
         held_back,
+        compiled,
     }: InstallSets<'_>,
     currency: &super::current::SchemaCurrency,
     target: &SchemaName,
     migration_config: MigrationConfig,
 ) -> Result<SchemaInstallReport, LoaderError> {
-    let members = MigrationMembers::new(composition, held_back);
+    let judged = MigrationMembers::new(composition, held_back);
+    let members = compiled.map_or(judged, |compiled| judged.with_compiled(compiled));
     let fingerprint = fingerprint(active);
     let candidate = held_back.is_empty()
         && currency.is_current()
@@ -159,6 +164,10 @@ pub(super) fn fingerprint(extensions: &[std::sync::Arc<dyn SchemaMember>]) -> St
         }
         for table in ext.cross_extension_tables() {
             field(table.as_bytes());
+        }
+        for takeover in ext.orphan_takeovers() {
+            field(takeover.table.as_bytes());
+            field(takeover.former_owner.as_bytes());
         }
     }
     format!("{:016x}", hasher.finish())

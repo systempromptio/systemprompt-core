@@ -72,6 +72,7 @@ impl AbsentDependency {
 #[derive(Debug, Default)]
 pub struct BuiltState {
     members: Vec<AdmittedMember>,
+    unadmitted: Vec<ExtensionId>,
 }
 
 impl AdmittedMember {
@@ -84,6 +85,11 @@ impl AdmittedMember {
 impl BuiltState {
     pub fn members(&self) -> impl Iterator<Item = &AdmittedMember> {
         self.members.iter()
+    }
+
+    #[must_use]
+    pub fn unadmitted(&self) -> &[ExtensionId] {
+        &self.unadmitted
     }
 
     pub fn jobs(&self) -> impl Iterator<Item = (&ExtensionId, &ContributedJob)> {
@@ -115,6 +121,7 @@ impl BuiltState {
 #[derive(Debug, Default)]
 pub struct AdmittedParts {
     pub members: Vec<AdmittedMember>,
+    pub unadmitted: Vec<ExtensionId>,
     pub withheld: Vec<MemberWithheld>,
     pub reservations: Reservations,
     #[cfg(feature = "router")]
@@ -145,6 +152,7 @@ impl Admitted {
         Self {
             built: BuiltState {
                 members: parts.members,
+                unadmitted: parts.unadmitted,
             },
             withheld: parts.withheld,
             reservations: parts.reservations,

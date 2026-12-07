@@ -2,10 +2,10 @@
 //!
 //! The installer works over [`SchemaMember`]s: each admitted member's
 //! metadata, standing, schemas, migrations, seeds, retirements, cross-member
-//! tables, user-purge declarations and owner reassignments, snapshotted from
-//! the admitted composition by [`schema_members`] in composition order. A
-//! disabled member is absent from the admitted composition, so its schema is
-//! never installed.
+//! tables, user-purge declarations, owner reassignments and orphan table
+//! takeovers, snapshotted from the admitted composition by [`schema_members`]
+//! in composition order. A disabled member is absent from the admitted
+//! composition, so its schema is never installed.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -13,8 +13,8 @@
 use std::sync::Arc;
 
 use systemprompt_extension::{
-    BuiltState, ExtensionMetadata, Migration, OwnerReassignment, PurgeDeclaration,
-    SchemaDefinition, Seed, StandingTag, purge_declarations,
+    BuiltState, ExtensionMetadata, Migration, OrphanTableTakeover, OwnerReassignment,
+    PurgeDeclaration, SchemaDefinition, Seed, StandingTag, purge_declarations,
 };
 
 /// The schema-bearing view of one admitted member.
@@ -37,6 +37,7 @@ pub trait SchemaMember: Send + Sync {
     fn cross_extension_tables(&self) -> Vec<&'static str>;
     fn purges(&self) -> Vec<PurgeDeclaration>;
     fn reassignments(&self) -> Vec<OwnerReassignment>;
+    fn orphan_takeovers(&self) -> Vec<OrphanTableTakeover>;
 
     fn has_schemas(&self) -> bool {
         !self.schemas().is_empty()
@@ -59,6 +60,7 @@ pub struct SchemaUnit {
     pub cross_tables: Vec<&'static str>,
     pub purges: Vec<PurgeDeclaration>,
     pub reassignments: Vec<OwnerReassignment>,
+    pub orphan_takeovers: Vec<OrphanTableTakeover>,
 }
 
 impl SchemaMember for SchemaUnit {
@@ -97,6 +99,10 @@ impl SchemaMember for SchemaUnit {
     fn reassignments(&self) -> Vec<OwnerReassignment> {
         self.reassignments.clone()
     }
+
+    fn orphan_takeovers(&self) -> Vec<OrphanTableTakeover> {
+        self.orphan_takeovers.clone()
+    }
 }
 
 pub fn schema_members(built: &BuiltState) -> Vec<Arc<dyn SchemaMember>> {
@@ -107,6 +113,7 @@ pub fn schema_members(built: &BuiltState) -> Vec<Arc<dyn SchemaMember>> {
                 || !member.sink.migrations().is_empty()
                 || !member.sink.seeds().is_empty()
                 || !member.sink.retirements().is_empty()
+                || !member.sink.orphan_table_takeovers().is_empty()
         })
         .map(|member| {
             let unit: Arc<dyn SchemaMember> = Arc::new(SchemaUnit {
@@ -119,6 +126,7 @@ pub fn schema_members(built: &BuiltState) -> Vec<Arc<dyn SchemaMember>> {
                 cross_tables: member.sink.cross_tables().to_vec(),
                 purges: purge_declarations(&member.sink),
                 reassignments: member.sink.owner_reassignments().to_vec(),
+                orphan_takeovers: member.sink.orphan_table_takeovers().to_vec(),
             });
             unit
         })

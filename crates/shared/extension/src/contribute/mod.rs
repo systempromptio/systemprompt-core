@@ -77,6 +77,7 @@ use crate::gateway_guard::GatewayRequestGuard;
 use crate::health::{DiagnosticProbe, MetricDescriptor, ReadinessCheck};
 use crate::metadata::{ExtensionRole, SchemaDefinition};
 use crate::migration::Migration;
+use crate::orphan_takeover::OrphanTableTakeover;
 use crate::projection::{DrainTarget, ProjectionDrain, ProjectionEntry};
 use crate::protection::SiteAuthConfig;
 use crate::purge::{OrphanSweep, UserPurgeTable};
@@ -149,6 +150,11 @@ impl<'a> Contributions<'a> {
 
     pub fn owner_reassignment(&mut self, r: OwnerReassignment) -> &mut Self {
         self.sink.owner_reassignments.push(r);
+        self
+    }
+
+    pub fn orphan_table_takeover(&mut self, t: OrphanTableTakeover) -> &mut Self {
+        self.sink.orphan_table_takeovers.push(t);
         self
     }
 
