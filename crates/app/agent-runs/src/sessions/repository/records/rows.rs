@@ -67,4 +67,5 @@ pub struct ListFilter<'a> {
     pub after: Option<(DateTime<Utc>, &'a str)>,
     pub limit: i64,
     pub schedule: Option<&'a ScheduledJobId>,
+    pub origin: Option<&'a str>,
 }

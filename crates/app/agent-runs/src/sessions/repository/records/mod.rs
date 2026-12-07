@@ -158,6 +158,7 @@ impl SessionRepository {
               AND ($4::timestamptz IS NULL OR (r.updated_at, r.context_id) < ($4::timestamptz, $5::text))
               AND (r.archived_at IS NOT NULL) = $6
               AND ($8::text IS NULL OR r.schedule_id = $8::text)
+              AND ($9::text IS NULL OR (r.provenance = 'schedule') = ($9::text = 'schedule'))
             ORDER BY r.updated_at DESC, r.context_id DESC
             LIMIT $7
             "#,
@@ -169,6 +170,7 @@ impl SessionRepository {
             filter.archived,
             filter.limit,
             filter.schedule as _,
+            filter.origin,
         )
         .fetch_all(self.pool())
         .await?;

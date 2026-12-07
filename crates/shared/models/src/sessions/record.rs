@@ -33,6 +33,26 @@ impl SessionProvenance {
     }
 }
 
+/// Which sessions a list keeps by who started them: `Conversation` keeps
+/// the ones a person started on the instance or a device (`Instance` and
+/// `Device` provenance), `Schedule` the ones a schedule started.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SessionOrigin {
+    Conversation,
+    Schedule,
+}
+
+impl SessionOrigin {
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Conversation => "conversation",
+            Self::Schedule => "schedule",
+        }
+    }
+}
+
 /// Where a session works: the directory it was opened on, or its own linked
 /// working copy of the repository on its own branch.
 ///
@@ -112,7 +132,8 @@ pub struct SetSessionArchivedRequest {
 /// Results are the caller's sessions in every mode, newest first, paged by an
 /// opaque cursor. An empty `states` or `modes` means no filter on it.
 /// `archived` lists the sessions the caller archived instead of the ones they
-/// did not. `schedule` lists only the sessions that schedule started.
+/// did not. `schedule` lists only the sessions that schedule started, and
+/// `origin` only the conversations or only the scheduled runs.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SessionListQuery {
@@ -128,6 +149,8 @@ pub struct SessionListQuery {
     pub limit: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub schedule: Option<ScheduledJobId>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub origin: Option<SessionOrigin>,
 }
 
 /// One page of the session list; `next_cursor` is absent on the last page.

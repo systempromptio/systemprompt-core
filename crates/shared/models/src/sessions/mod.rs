@@ -50,8 +50,8 @@ pub use mode::{
 pub use path::{AbsolutePath, NotAbsolute};
 pub use publish::{PublishAck, PublishBatch};
 pub use record::{
-    RenameSessionRequest, SessionDetail, SessionIsolation, SessionListQuery, SessionPage,
-    SessionProvenance, SessionState, SessionSummary, SetSessionArchivedRequest,
+    RenameSessionRequest, SessionDetail, SessionIsolation, SessionListQuery, SessionOrigin,
+    SessionPage, SessionProvenance, SessionState, SessionSummary, SetSessionArchivedRequest,
 };
 pub use remote::{
     REMOTE_NODE_AT_LIMIT, REMOTE_NOT_RUNNING, REMOTE_OTHER_NODE, REMOTE_STATE_LOST,

@@ -13,8 +13,8 @@ use systemprompt_models::notifications::{
 use systemprompt_models::sessions::{
     ApprovalDecision, ApprovalOutcome, ClientControl, ClientSurface, CreateScheduleRequest,
     DecisionRecording, ExecutionMode, InstanceModePolicy, ModeAvailability, ModeUnavailable,
-    ScheduleCadence, ScheduleState, SessionListQuery, SessionProvenance, SessionState,
-    StartRemoteSessionRequest, TurnIndex, WorkspaceSource,
+    ScheduleCadence, ScheduleState, SessionListQuery, SessionOrigin, SessionProvenance,
+    SessionState, StartRemoteSessionRequest, TurnIndex, WorkspaceSource,
 };
 use systemprompt_scripted_instance::{
     ApprovalScript, Route, ScriptedInstance, SessionScript, TestUser,
@@ -72,6 +72,7 @@ async fn sessions_are_filtered_by_state_and_mode_and_paged_newest_first() {
         cursor: None,
         limit: Some(1),
         schedule: None,
+        origin: None,
     };
 
     let first = client.list_sessions(&query).await.unwrap();
@@ -114,6 +115,42 @@ async fn the_sessions_one_schedule_started_are_listed_alone() {
         .unwrap();
 
     assert_eq!(listed.sessions, vec![fired]);
+}
+
+#[tokio::test]
+async fn conversations_and_scheduled_runs_are_listed_apart() {
+    let fired = systemprompt_models::sessions::SessionSummary {
+        provenance: SessionProvenance::Schedule {
+            schedule_id: ScheduledJobId::generate(),
+        },
+        ..summary(ExecutionMode::Remote, SessionState::Completed, 1)
+    };
+    let asked = summary(ExecutionMode::Remote, SessionState::Completed, 2);
+    let instance = ScriptedInstance::builder()
+        .session(SessionScript::new(fired.clone()))
+        .session(SessionScript::new(asked.clone()))
+        .start()
+        .await
+        .unwrap();
+    let (client, _token) = sign_in(&instance).await;
+
+    let conversations = client
+        .list_sessions(&SessionListQuery {
+            origin: Some(SessionOrigin::Conversation),
+            ..SessionListQuery::default()
+        })
+        .await
+        .unwrap();
+    let scheduled = client
+        .list_sessions(&SessionListQuery {
+            origin: Some(SessionOrigin::Schedule),
+            ..SessionListQuery::default()
+        })
+        .await
+        .unwrap();
+
+    assert_eq!(conversations.sessions, vec![asked]);
+    assert_eq!(scheduled.sessions, vec![fired]);
 }
 
 #[tokio::test]

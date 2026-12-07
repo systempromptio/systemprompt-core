@@ -15,7 +15,8 @@ use chrono::{DateTime, Utc};
 use systemprompt_identifiers::{PhoneFeatureId, ScheduledJobId};
 use systemprompt_models::sessions::{
     ClientSurface, ExecutionMode, ModeAvailability, ModeUnavailable, SessionListQuery,
-    SessionState, SessionSummary, StartRemoteSessionRequest, StartRemoteSessionResponse,
+    SessionOrigin, SessionState, SessionSummary, StartRemoteSessionRequest,
+    StartRemoteSessionResponse,
 };
 
 use crate::client::core::{ClientContext, Fault, NotAdmitted, Phase, StateCell, features};
@@ -27,6 +28,7 @@ pub struct RunFilter {
     pub states: Vec<SessionState>,
     pub modes: Vec<ExecutionMode>,
     pub schedule: Option<ScheduledJobId>,
+    pub origin: Option<SessionOrigin>,
 }
 
 /// The outcome of the last start.
@@ -130,6 +132,7 @@ impl RunList {
             cursor,
             limit: Some(PAGE),
             schedule: filter.schedule.clone(),
+            origin: filter.origin,
         };
         match self.context.phone().list_sessions(&query).await {
             Ok(page) => {

@@ -3,7 +3,8 @@
 //! The filters are lists: `states` and `modes` may repeat
 //! (`?states=running&states=idle`) or carry comma-separated values;
 //! `archived=true` lists the archived sessions and `schedule=<id>` the
-//! sessions one schedule started. A key
+//! sessions one schedule started, `origin=conversation|schedule` only the
+//! conversations or only the scheduled runs. A key
 //! the query does not name is refused, as the type's `deny_unknown_fields`
 //! refuses it in a body. The mode report takes one `surface`, the web console
 //! when none is named.
@@ -67,6 +68,7 @@ pub(super) fn list_query(pairs: &[(String, String)]) -> Result<SessionListQuery,
             },
             "archived" => query.archived = flag(key, raw)?,
             "schedule" => query.schedule = Some(value(key, raw)?),
+            "origin" => query.origin = Some(value(key, raw)?),
             "cursor" => query.cursor = Some(raw.clone()),
             "limit" => {
                 query.limit = Some(

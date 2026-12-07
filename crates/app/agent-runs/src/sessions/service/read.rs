@@ -10,7 +10,7 @@ use systemprompt_models::agui::{AgUiEvent, MessagesSnapshotPayload};
 use systemprompt_models::api::KeysetCursor;
 use systemprompt_models::sessions::{
     ClientEvent, ClientSessionEvent, SessionCursor, SessionDetail, SessionEvent, SessionListQuery,
-    SessionPage, TurnIndex,
+    SessionOrigin, SessionPage, TurnIndex,
 };
 
 use super::super::error::{SessionsError, SessionsResult};
@@ -58,6 +58,7 @@ impl SessionService {
                     after: after.as_ref().map(|cursor| (cursor.at, cursor.id.as_str())),
                     limit: i64::from(limit) + 1,
                     schedule: query.schedule.as_ref(),
+                    origin: query.origin.map(SessionOrigin::as_str),
                 },
             )
             .await?;

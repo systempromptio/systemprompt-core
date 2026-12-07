@@ -5,6 +5,8 @@
 //! The session record is the one list every client renders: it names each
 //! session's agent, title, state and pending approvals, and holds sessions
 //! of every mode, so a conversation started on the desktop is listed too.
+//! It asks for conversations only: the runs a schedule started are not
+//! conversations the caller had, and are listed by `RunList`.
 //!
 //! [`HistoryAction::FilterByAgent`] narrows the list to one chat. The
 //! session list takes no agent filter, so each page read is narrowed here:
@@ -23,7 +25,7 @@
 use chrono::{DateTime, Utc};
 use systemprompt_client::PhoneError;
 use systemprompt_identifiers::{AgentName, ContextId, PhoneFeatureId};
-use systemprompt_models::sessions::{SessionListQuery, SessionSummary};
+use systemprompt_models::sessions::{SessionListQuery, SessionOrigin, SessionSummary};
 
 use crate::client::core::{ClientContext, Fault, NotAdmitted, Phase, StateCell, features};
 
@@ -238,6 +240,7 @@ impl History {
             archived,
             cursor,
             limit: Some(PAGE),
+            origin: Some(SessionOrigin::Conversation),
             ..SessionListQuery::default()
         };
         match self.context.phone().list_sessions(&query).await {

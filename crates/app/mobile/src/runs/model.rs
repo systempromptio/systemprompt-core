@@ -13,8 +13,8 @@ use systemprompt_models::ai::EffortLevel;
 use systemprompt_models::sessions::{
     CreateScheduleRequest, ExecutionMode, ModeAvailability, ModeUnavailable, RemoteIsolation,
     RepositoryCheckout, ResourceRef, ScheduleCadence, ScheduleDetail, SchedulePauseReason,
-    ScheduleState, ScheduleSummary, SessionProvenance, SessionState, SessionSummary,
-    StartRemoteSessionRequest, StartRemoteSessionResponse, WorkspaceSource,
+    ScheduleState, ScheduleSummary, SessionOrigin, SessionProvenance, SessionState,
+    SessionSummary, StartRemoteSessionRequest, StartRemoteSessionResponse, WorkspaceSource,
 };
 
 uniffi::custom_type!(EffortLevel, String, {
@@ -61,6 +61,13 @@ pub struct RunFilter {
     pub states: Vec<SessionState>,
     pub modes: Vec<ExecutionMode>,
     pub schedule: Option<ScheduledJobId>,
+    pub origin: Option<SessionOrigin>,
+}
+
+#[uniffi::remote(Enum)]
+pub enum SessionOrigin {
+    Conversation,
+    Schedule,
 }
 
 #[uniffi::remote(Record)]

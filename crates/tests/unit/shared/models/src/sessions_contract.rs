@@ -174,6 +174,8 @@ fn a_session_is_named_and_archived() {
     assert_round_trip::<RenameSessionRequest>(json!({"title": "Quarterly notes"}));
     assert_round_trip::<SetSessionArchivedRequest>(json!({"archived": true}));
     assert_round_trip::<SessionListQuery>(json!({"archived": true}));
+    assert_round_trip::<SessionListQuery>(json!({"origin": "conversation"}));
+    assert_round_trip::<SessionListQuery>(json!({"origin": "schedule"}));
     assert_round_trip::<SessionListQuery>(json!({}));
 }
 

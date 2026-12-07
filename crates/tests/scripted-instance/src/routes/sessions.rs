@@ -28,9 +28,9 @@ use systemprompt_models::agui::{AgUiEvent, MessagesSnapshotPayload};
 use systemprompt_models::sessions::{
     ClientControl, ClientSessionEvent, ClientSurface, ControlSendRequest, ExecutionMode,
     ModeAvailability, ModeAvailabilityReport, ModeOffer, ModeUnavailable, RemoteIsolation,
-    SessionCursor, SessionDetail, SessionEvent, SessionListQuery, SessionPage, SessionProvenance,
-    SessionState, SessionSummary, StartRemoteSessionRequest, StartRemoteSessionResponse, TurnIndex,
-    WorkspaceSource,
+    SessionCursor, SessionDetail, SessionEvent, SessionListQuery, SessionOrigin, SessionPage,
+    SessionProvenance, SessionState, SessionSummary, StartRemoteSessionRequest,
+    StartRemoteSessionResponse, TurnIndex, WorkspaceSource,
 };
 
 use super::{refuse, session, unscripted};
@@ -55,7 +55,8 @@ fn parsed<T: for<'de> Deserialize<'de>>(value: &str) -> Option<T> {
 }
 
 /// The list query read from repeated `states` and `modes` keys, a
-/// `cursor`, a `limit` and a `schedule`; an unknown key or value is refused.
+/// `cursor`, a `limit`, a `schedule` and an `origin`; an unknown key or value
+/// is refused.
 fn list_query(pairs: &[(String, String)]) -> Result<SessionListQuery, String> {
     let mut query = SessionListQuery::default();
     for (key, value) in pairs {
@@ -73,6 +74,10 @@ fn list_query(pairs: &[(String, String)]) -> Result<SessionListQuery, String> {
             },
             "cursor" => query.cursor = Some(value.clone()),
             "schedule" => query.schedule = Some(ScheduledJobId::new(value.clone())),
+            "origin" => {
+                query.origin =
+                    Some(parsed(value).ok_or_else(|| format!("unknown session origin {value:?}"))?);
+            },
             "limit" => {
                 query.limit = Some(
                     value
@@ -115,6 +120,13 @@ pub(crate) async fn list(
             (None, _) => true,
             (Some(wanted), SessionProvenance::Schedule { schedule_id }) => schedule_id == wanted,
             (Some(_), _) => false,
+        })
+        .filter(|summary| match query.origin {
+            None => true,
+            Some(origin) => {
+                matches!(summary.provenance, SessionProvenance::Schedule { .. })
+                    == (origin == SessionOrigin::Schedule)
+            },
         })
         .collect();
     matching.sort_by_key(|summary| std::cmp::Reverse(summary.created_at));

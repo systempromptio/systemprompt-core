@@ -82,6 +82,9 @@ fn list_pairs(query: &SessionListQuery) -> PhoneResult<Vec<(&'static str, String
     if let Some(schedule) = &query.schedule {
         pairs.push(("schedule", schedule.as_str().to_owned()));
     }
+    if let Some(origin) = query.origin {
+        pairs.push(("origin", origin.as_str().to_owned()));
+    }
     Ok(pairs)
 }
 

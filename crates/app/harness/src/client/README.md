@@ -122,7 +122,7 @@ and inbox and follows them. `HomeAction::Refresh`.
 Screen `chat.agents.list`.
 
 `History::new(&context)`: the caller's past conversations from the session
-list, newest first: `phase`, `agent: Option<AgentName>` (the chat filter),
+list (origin `Conversation`: never the runs a schedule started), newest first: `phase`, `agent: Option<AgentName>` (the chat filter),
 `conversations: Vec<SessionSummary>`, `next_cursor`, `refreshed_at`; actions
 `Refresh`, `NextPage` (nothing without a `next_cursor`), `FilterByAgent(agent)`
 (`None` lists every chat; reloads from the first page). The instance's session
@@ -167,7 +167,7 @@ non-empty), `chat.composer.dictating` (`composer.dictated`).
 
 ## Runs (`runs`, feature `client-runs`)
 
-`RunList`: `phase`, `filter: RunFilter { states, modes }`, `runs`, `next_cursor`,
+`RunList`: `phase`, `filter: RunFilter { states, modes, schedule, origin }` (`origin`: `None` lists every run, `Conversation` or `Schedule` only those), `runs`, `next_cursor`,
 `start_availability: Option<ModeAvailability>` (`Available`, or `Unavailable { reason: ModeUnavailable }`; `NotEnabledOnThisInstance` when no `Remote` mode is offered; `None` before the modes are read), `starting`, `started: Option<Started(StartRemoteSessionResponse) | Refused(fault)>`,
 `refreshed_at`. Actions `Refresh`, `SetFilter(filter)`, `NextPage`, `Start(request)`
 (sent once while one is in flight). Screens `runs.list.filtered` and
