@@ -1,12 +1,15 @@
-//! Who reaches a document: its access answer and grants, sharing it and revoking a grant, asking
-//! for access and granting or declining a request, its public links and invites (each token
-//! answered once, when made), and the people a caller can share with or mention.
+//! Who reaches a document: its access answer and grants, sharing it and
+//! revoking a grant, asking for access and granting or declining a request, its
+//! public links and invites (each token answered once, when made), and the
+//! people a caller can share with or mention.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 use reqwest::Method;
-use systemprompt_identifiers::{DocumentAccessRequestId, DocumentId, DocumentInviteId, PublicLinkId};
+use systemprompt_identifiers::{
+    DocumentAccessRequestId, DocumentId, DocumentInviteId, PublicLinkId,
+};
 use systemprompt_models::ApiPaths;
 use systemprompt_models::documents::client::{
     DriveAccess, DriveAccessRequest, DriveGrantMade, DriveGrants, DriveInviteMade, DriveInvites,
@@ -73,7 +76,8 @@ impl PhoneClient {
             ApiPaths::DOCUMENT_ACCESS_REQUESTS_ROUTE,
             &[(DOCUMENT_ID, id.as_str())],
         )?;
-        self.call(self.request(Method::POST, url).json(request)).await
+        self.call(self.request(Method::POST, url).json(request))
+            .await
     }
 
     pub async fn list_document_access_requests(

@@ -1,6 +1,6 @@
-//! Working on documents: structured edits, proposals, access and agent caps, access requests (asked
-//! for, listed, granted, declined), sharing, comments, creating a document and naming the
-//! conversation a write belongs to.
+//! Working on documents: structured edits, proposals, access and agent caps,
+//! access requests (asked for, listed, granted, declined), sharing, comments,
+//! creating a document and naming the conversation a write belongs to.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -127,7 +127,8 @@ impl DriveClient {
         id: &DocumentId,
         request: &DocumentAccessRequestId,
     ) -> Result<DriveAccessRequest, DriveError> {
-        self.decide_access_request(id, request, "grant", GRANT_REQUEST).await
+        self.decide_access_request(id, request, "grant", GRANT_REQUEST)
+            .await
     }
 
     pub async fn decline_access_request(
@@ -135,7 +136,8 @@ impl DriveClient {
         id: &DocumentId,
         request: &DocumentAccessRequestId,
     ) -> Result<DriveAccessRequest, DriveError> {
-        self.decide_access_request(id, request, "decline", DECLINE_REQUEST).await
+        self.decide_access_request(id, request, "decline", DECLINE_REQUEST)
+            .await
     }
 
     async fn decide_access_request(

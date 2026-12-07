@@ -8,12 +8,12 @@ use systemprompt_client::PageView;
 use systemprompt_identifiers::{
     DocumentAccessRequestId, DocumentFolderId, DocumentId, DocumentInviteId, PublicLinkId, UserId,
 };
-use systemprompt_models::documents::{AccessLevel, AccessRequestStatus};
 use systemprompt_models::documents::client::{
     AccessCap, ContentFormat, DocumentBytes, DriveAccess, DriveAccessRequest, DriveCreated,
     DriveDocument, DriveGrant, DriveGrantMade, DriveInvite, DriveInviteMade, DrivePublicLink,
     DrivePublicLinkMade, DriveRevision, InheritedFrom, RenderedPage,
 };
+use systemprompt_models::documents::{AccessLevel, AccessRequestStatus};
 
 #[uniffi::remote(Enum)]
 pub enum AccessLevel {

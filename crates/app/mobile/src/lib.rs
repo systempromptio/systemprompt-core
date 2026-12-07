@@ -125,13 +125,13 @@ pub use features::{
 pub use systemprompt_client::PageView;
 pub use systemprompt_device::protocol::origin::DebugCleartextHosts;
 #[cfg(feature = "documents")]
-pub use systemprompt_models::documents::{AccessLevel, AccessRequestStatus};
-#[cfg(feature = "documents")]
 pub use systemprompt_models::documents::client::{
     ContentFormat, DocumentBytes, DriveAccess, DriveAccessRequest, DriveCreated, DriveGrant,
     DriveGrantMade, DriveInvite, DriveInviteMade, DrivePublicLink, DrivePublicLinkMade,
     EditOutcome, EditRequest, RenderedPage,
 };
+#[cfg(feature = "documents")]
+pub use systemprompt_models::documents::{AccessLevel, AccessRequestStatus};
 // Why: a host matches a network fault's failure, and a test builds one.
 #[cfg(any(feature = "chat", feature = "runs"))]
 pub use features::{SessionEvent, StreamPhase};

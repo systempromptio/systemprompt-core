@@ -1,13 +1,16 @@
-//! Who reaches a document: its access and grants, sharing it with a subject and revoking a grant,
-//! asking for access and granting or declining a request, its public links and invites, and the
-//! people the caller can share with or mention.
+//! Who reaches a document: its access and grants, sharing it with a subject and
+//! revoking a grant, asking for access and granting or declining a request, its
+//! public links and invites, and the people the caller can share with or
+//! mention.
 //!
 //! A link's or an invite's token is answered once, by the call that made it.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use systemprompt_identifiers::{DocumentAccessRequestId, DocumentId, DocumentInviteId, PublicLinkId};
+use systemprompt_identifiers::{
+    DocumentAccessRequestId, DocumentId, DocumentInviteId, PublicLinkId,
+};
 use systemprompt_models::documents::AccessLevel;
 use systemprompt_models::documents::client::{
     DriveAccess, DriveAccessRequest, DriveGrant, DriveGrantMade, DriveInvite, DriveInviteMade,
