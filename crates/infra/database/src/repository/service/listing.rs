@@ -6,6 +6,7 @@
 use systemprompt_identifiers::{InstanceId, ServiceName, SpawnNonce};
 use systemprompt_manifest::services::{ServiceModule, ServiceStatus};
 
+use super::liveness::INSTANCE_DEAD_AFTER_SECS;
 use super::model::{ServiceConfig, ServiceRow, into_configs};
 use super::repo::ServiceRepository;
 use crate::error::DatabaseResult;
@@ -79,6 +80,25 @@ impl ServiceRepository {
             self.instance_id as _,
             module_name.as_str(),
             ServiceStatus::Running.as_str()
+        )
+        .fetch_one(&*self.pool)
+        .await?;
+        Ok(usize::try_from(row.count).unwrap_or(0))
+    }
+
+    pub async fn count_running_services_fleet(
+        &self,
+        module_name: ServiceModule,
+    ) -> DatabaseResult<usize> {
+        let row = sqlx::query!(
+            r#"SELECT COUNT(DISTINCT s.name) as "count!" FROM services s
+               JOIN instance_presence p ON p.instance_id = s.instance_id
+               WHERE s.module_name = $1 AND s.status = $2
+                 AND p.heartbeat_at
+                     >= CURRENT_TIMESTAMP - make_interval(secs => $3::double precision)"#,
+            module_name.as_str(),
+            ServiceStatus::Running.as_str(),
+            INSTANCE_DEAD_AFTER_SECS as f64
         )
         .fetch_one(&*self.pool)
         .await?;

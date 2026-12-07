@@ -6,6 +6,7 @@
 
 use systemprompt_database::{CreateServiceInput, ServiceModule, ServiceRepository, ServiceStatus};
 use systemprompt_identifiers::{InstanceId, ServiceName, SpawnNonce};
+use systemprompt_manifest::profile::NodeRole;
 use systemprompt_test_fixtures::LivePids;
 
 use crate::services::db_helper::test_pool;
@@ -159,5 +160,38 @@ async fn reaper_skips_an_instance_that_holds_its_claim() {
     assert!(
         claimed.find_service_by_name(&name).await.unwrap().is_none(),
         "an unclaimed replica with a stale heartbeat is reaped"
+    );
+}
+
+#[tokio::test]
+async fn fleet_count_spans_live_instances_and_counts_each_name_once() {
+    let (a, b, pg) = two_repos().await;
+    let shared = ServiceName::new(unique_name("svc"));
+    let only_b = ServiceName::new(unique_name("svc"));
+    a.touch_presence(NodeRole::All).await.expect("presence a");
+    b.touch_presence(NodeRole::All).await.expect("presence b");
+    register(&a, &shared, 111).await;
+    register(&b, &shared, 222).await;
+    register(&b, &only_b, 333).await;
+
+    assert_eq!(a.count_running_services(ServiceModule::Mcp).await.unwrap(), 1);
+    let with_both = a.count_running_services_fleet(ServiceModule::Mcp).await.unwrap();
+    assert!(
+        with_both >= 2,
+        "both names run on live instances; the shared name counts once"
+    );
+
+    sqlx::query(
+        "UPDATE instance_presence SET heartbeat_at = CURRENT_TIMESTAMP - make_interval(days => 1) \
+         WHERE instance_id = $1",
+    )
+    .bind(b.instance_id().as_str())
+    .execute(&pg)
+    .await
+    .expect("age presence");
+    let without_b = a.count_running_services_fleet(ServiceModule::Mcp).await.unwrap();
+    assert!(
+        without_b < with_both,
+        "a name running only on a dead instance leaves the fleet count"
     );
 }
