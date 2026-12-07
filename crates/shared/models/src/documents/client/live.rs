@@ -10,11 +10,11 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use serde::{Deserialize, Serialize};
 use serde::de::DeserializeOwned;
+use serde::{Deserialize, Serialize};
 use systemprompt_identifiers::{
-    DocumentAccessRequestId, DocumentCommentId, DocumentId, DocumentProposalId,
-    DocumentRevisionId, UserId,
+    DocumentAccessRequestId, DocumentCommentId, DocumentId, DocumentProposalId, DocumentRevisionId,
+    UserId,
 };
 
 use crate::documents::access::AccessLevel;

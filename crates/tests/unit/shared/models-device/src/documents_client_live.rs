@@ -117,7 +117,10 @@ fn comment_share_and_access_request_frames_decode_with_their_actor() {
         "document.comment.resolved",
         &json!({"document_id": DOC, "comment_id": COMMENT, "resolved_by": USER}).to_string(),
     );
-    assert!(matches!(resolved, DocumentLiveEvent::CommentResolved { .. }));
+    assert!(matches!(
+        resolved,
+        DocumentLiveEvent::CommentResolved { .. }
+    ));
     let shared = DocumentLiveEvent::decode(
         "document.shared",
         &json!({
@@ -144,7 +147,10 @@ fn comment_share_and_access_request_frames_decode_with_their_actor() {
     };
     assert_eq!(request_id.to_string(), REQUEST);
     for event in [&created, &resolved, &shared, &requested] {
-        assert_eq!(event.actor().map(ToString::to_string), Some(USER.to_owned()));
+        assert_eq!(
+            event.actor().map(ToString::to_string),
+            Some(USER.to_owned())
+        );
         assert_eq!(
             event.document_id().map(ToString::to_string),
             Some(DOC.to_owned())
