@@ -1,0 +1,14 @@
+[root]
+section = "Added"
+area = "Sessions"
+text = "A tool step that loads a skill states it: its stored metadata carries `skill` with the skill's name, so a client no longer infers it from the tool's name."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Added"
+text = "`session::run::step::SKILL` (`\"skill\"`), the metadata key naming the skill a step loaded."
+
+[[crate]]
+name = "systemprompt-engine"
+section = "Added"
+text = "The skill tool's completed step carries `skill: <name>` in its metadata beside `name` and `directory`."

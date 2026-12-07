@@ -14,6 +14,7 @@ use async_trait::async_trait;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use systemprompt_models::session::permission::PermissionRequest;
+use systemprompt_models::session::run::step;
 
 use crate::run::session::attachments::slash;
 
@@ -72,7 +73,11 @@ impl Tool for SkillTool {
         .await?;
         let title = format!("Loaded skill {}", skill.name);
         let content = skill_content(&skill.name, &directory, &skill.body);
-        let metadata = json!({ "name": skill.name, "directory": directory });
+        let metadata = json!({
+            "name": skill.name,
+            "directory": directory,
+            (step::SKILL): skill.name,
+        });
         Ok(ToolOutput::new(title, content).with_metadata(metadata))
     }
 }
