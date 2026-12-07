@@ -1,7 +1,8 @@
 //! The subject graph view of `/api/v1/brain/graph`.
 //!
-//! Subjects as nodes with their fact counts, kinds and topics, and the facts
-//! that link one subject to another as edges. Re-exported from
+//! Subjects as nodes with their fact counts, kinds, topics and how often
+//! recall gave and a response cited their facts in the last 30 days, and the
+//! facts that link one subject to another as edges. Re-exported from
 //! [`super::views`], where the other read views are.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
@@ -25,6 +26,10 @@ pub struct GraphNode {
     pub fact_count: u32,
     pub kinds: Vec<FactKindId>,
     pub topics: Vec<TopicId>,
+    #[serde(default)]
+    pub given_30d: u32,
+    #[serde(default)]
+    pub cited_30d: u32,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

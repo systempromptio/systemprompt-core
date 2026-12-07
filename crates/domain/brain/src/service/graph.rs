@@ -5,11 +5,16 @@
 //! subject one of its entity fields names. With no subject the graph is
 //! the most-linked subjects over the caller's visible facts and the edges
 //! among them; with one it is that subject's neighbourhood to the depth.
+//! Each node carries how often recall gave its facts in the last 30 days and
+//! how often a response cited them, counted over every principal's recalls
+//! of the facts the caller may see.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+
+use chrono::{Duration, Utc};
 
 use systemprompt_identifiers::{FactKindId, TopicId};
 use systemprompt_models::brain::views::{BrainGraph, GraphEdge, GraphNode, GraphRef};
@@ -30,6 +35,7 @@ const LIVE: [FactStatus; 5] = [
 ];
 const SCAN: usize = 2000;
 const PAGE: i64 = 500;
+const USE_DAYS: i64 = 30;
 
 /// Which part of the graph to read.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -103,15 +109,39 @@ impl BrainService {
         edges.retain(|edge| kept.contains(&edge.from) && kept.contains(&edge.to));
         let keys: Vec<SubjectKey> = ranked.iter().map(|(key, _)| key.clone()).collect();
         let names = self.repos.subjects.list_display_names(&keys).await?;
+        let kept_facts: Vec<String> = ranked
+            .iter()
+            .flat_map(|(_, acc)| acc.facts.iter().cloned())
+            .collect::<BTreeSet<_>>()
+            .into_iter()
+            .collect();
+        let since = Utc::now() - Duration::days(USE_DAYS);
+        let used: HashMap<String, (i64, i64)> = self
+            .repos
+            .recalls
+            .list_fact_use_since(&kept_facts, since)
+            .await?
+            .into_iter()
+            .map(|(id, given, cited)| (id, (given, cited)))
+            .collect();
         let nodes = ranked
             .into_iter()
-            .map(|(key, acc)| GraphNode {
-                display_name: names.get(&key).cloned(),
-                subject_kind: key.kind,
-                subject_id: key.id,
-                fact_count: u32::try_from(acc.facts.len()).unwrap_or(u32::MAX),
-                kinds: acc.kinds.into_iter().collect(),
-                topics: acc.topics.into_iter().collect(),
+            .map(|(key, acc)| {
+                let (given, cited) = acc
+                    .facts
+                    .iter()
+                    .filter_map(|id| used.get(id))
+                    .fold((0_i64, 0_i64), |(g, c), (given, cited)| (g + given, c + cited));
+                GraphNode {
+                    display_name: names.get(&key).cloned(),
+                    subject_kind: key.kind,
+                    subject_id: key.id,
+                    fact_count: u32::try_from(acc.facts.len()).unwrap_or(u32::MAX),
+                    kinds: acc.kinds.into_iter().collect(),
+                    topics: acc.topics.into_iter().collect(),
+                    given_30d: u32::try_from(given).unwrap_or(u32::MAX),
+                    cited_30d: u32::try_from(cited).unwrap_or(u32::MAX),
+                }
             })
             .collect();
         Ok(BrainGraph {

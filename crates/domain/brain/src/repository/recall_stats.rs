@@ -1,7 +1,8 @@
 //! Recall usage over a window: facts given and held back, and the
 //! citations and corrections observed on them, grouped by day, principal or
 //! agent over the receipts, or by kind or topic over the facts the receipts
-//! injected, and the held-back counts by reason. A fact counts as given when
+//! injected, the held-back counts by reason, and per fact how often it was
+//! given and cited. A fact counts as given when
 //! its recall was not skipped and spent tokens, the rule the usage job uses,
 //! so a same-turn reuse is not a second gift.
 //!
@@ -158,5 +159,39 @@ impl RecallRepository {
         .fetch_all(&*self.pools.read)
         .await?;
         Ok(rows.into_iter().map(|row| (row.reason, row.count)).collect())
+    }
+
+    pub async fn list_fact_use_since(
+        &self,
+        fact_ids: &[String],
+        since: DateTime<Utc>,
+    ) -> Result<Vec<(String, i64, i64)>, RepositoryError> {
+        if fact_ids.is_empty() {
+            return Ok(Vec::new());
+        }
+        let rows = sqlx::query!(
+            r#"WITH g AS (
+                   SELECT r.id AS recall_id, e.value->>'id' AS fact_id
+                   FROM brain_recalls r, jsonb_array_elements(r.injected) e
+                   WHERE r.created_at >= $2 AND r.skipped IS NULL AND r.tokens > 0
+                     AND e.value->>'id' = ANY($1)
+               )
+               SELECT g.fact_id AS "fact_id!",
+                      count(*)::bigint AS "given!",
+                      count(o.id)::bigint AS "cited!"
+               FROM g
+               LEFT JOIN brain_outcomes o
+                   ON o.recall_id = g.recall_id AND o.fact_id = g.fact_id AND o.signal = $3
+               GROUP BY g.fact_id"#,
+            fact_ids,
+            since,
+            CITED_IN_RESPONSE,
+        )
+        .fetch_all(&*self.pools.read)
+        .await?;
+        Ok(rows
+            .into_iter()
+            .map(|row| (row.fact_id, row.given, row.cited))
+            .collect())
     }
 }

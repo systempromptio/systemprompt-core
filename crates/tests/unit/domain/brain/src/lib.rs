@@ -29,6 +29,8 @@ mod field_edit;
 #[cfg(test)]
 mod fixtures;
 #[cfg(test)]
+mod graph_use_db;
+#[cfg(test)]
 mod index_aliases;
 #[cfg(test)]
 mod index_batch;
