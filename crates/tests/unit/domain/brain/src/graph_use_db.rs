@@ -1,6 +1,6 @@
 //! The graph's use counts: a node from an older instance reads with no use,
 //! and (against the test database) a fact's gifts and citations over the
-//! window are counted once per recall.
+//! window are counted once per recall, every principal's or one principal's.
 
 use std::collections::BTreeMap;
 
@@ -54,13 +54,26 @@ async fn a_facts_gifts_are_counted_over_the_window() {
     let since = Utc::now() - Duration::days(30);
     let used = repos
         .recalls
-        .list_fact_use_since(&[fact.as_str().to_owned()], since)
+        .list_fact_use_since(&[fact.as_str().to_owned()], None, since)
         .await
         .expect("use");
     assert_eq!(used, vec![(fact.as_str().to_owned(), 2, 0)]);
+    let own = repos
+        .recalls
+        .list_fact_use_since(&[fact.as_str().to_owned()], Some(&user), since)
+        .await
+        .expect("own use");
+    assert_eq!(own, vec![(fact.as_str().to_owned(), 2, 0)]);
+    let other = unique_user_id("brain-graph-other");
+    let theirs = repos
+        .recalls
+        .list_fact_use_since(&[fact.as_str().to_owned()], Some(&other), since)
+        .await
+        .expect("other use");
+    assert!(theirs.is_empty());
     let none = repos
         .recalls
-        .list_fact_use_since(&[], since)
+        .list_fact_use_since(&[], None, since)
         .await
         .expect("empty");
     assert!(none.is_empty());

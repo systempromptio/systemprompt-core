@@ -164,6 +164,7 @@ impl RecallRepository {
     pub async fn list_fact_use_since(
         &self,
         fact_ids: &[String],
+        principal: Option<&UserId>,
         since: DateTime<Utc>,
     ) -> Result<Vec<(String, i64, i64)>, RepositoryError> {
         if fact_ids.is_empty() {
@@ -175,6 +176,7 @@ impl RecallRepository {
                    FROM brain_recalls r, jsonb_array_elements(r.injected) e
                    WHERE r.created_at >= $2 AND r.skipped IS NULL AND r.tokens > 0
                      AND e.value->>'id' = ANY($1)
+                     AND ($4::text IS NULL OR r.principal_user_id = $4)
                )
                SELECT g.fact_id AS "fact_id!",
                       count(*)::bigint AS "given!",
@@ -186,6 +188,7 @@ impl RecallRepository {
             fact_ids,
             since,
             CITED_IN_RESPONSE,
+            principal as _,
         )
         .fetch_all(&*self.pools.read)
         .await?;

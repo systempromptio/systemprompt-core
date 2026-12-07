@@ -6,8 +6,8 @@
 //! the most-linked subjects over the caller's visible facts and the edges
 //! among them; with one it is that subject's neighbourhood to the depth.
 //! Each node carries how often recall gave its facts in the last 30 days and
-//! how often a response cited them, counted over every principal's recalls
-//! of the facts the caller may see.
+//! how often a response cited them: over every principal's recalls for an
+//! admin, over the caller's own recalls for anyone else.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -119,7 +119,11 @@ impl BrainService {
         let used: HashMap<String, (i64, i64)> = self
             .repos
             .recalls
-            .list_fact_use_since(&kept_facts, since)
+            .list_fact_use_since(
+                &kept_facts,
+                (!caller.is_admin()).then_some(&caller.user_id),
+                since,
+            )
             .await?
             .into_iter()
             .map(|(id, given, cited)| (id, (given, cited)))
