@@ -1,0 +1,9 @@
+[root]
+section = "Fixed"
+area = "Sessions"
+text = "A `Remote` session whose workspace is not provisioned or whose role does not start records a `RUN_ERROR` event (code `role_refused`, a reason its owner may read) before it is ended `failed`, so a client opening it sees why it stopped."
+
+[[crate]]
+name = "systemprompt-agent-runs"
+section = "Fixed"
+text = "A `Remote` start that fails to provision its workspace or launch its role appends a `RUN_ERROR` (`role_refused`) to the session log before ending the session `Failed`."

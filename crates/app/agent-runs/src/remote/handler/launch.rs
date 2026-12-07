@@ -4,7 +4,10 @@
 //! the owner's start sent again under that key answers the session it already
 //! started), the workspace provisioned, the role launched,
 //! and the one pump-construction path a start and a re-launch share: the
-//! pump reads the control channel its caller registered.
+//! pump reads the control channel its caller registered. A start whose
+//! workspace is not provisioned or whose role does not start records a
+//! `RUN_ERROR` naming `role_refused`, with a reason its owner may read,
+//! before the session is ended `Failed`.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -21,13 +24,15 @@ use super::super::error::RemoteStartError;
 use super::super::grants::SessionGrants;
 use super::super::launcher::{DynRoleLauncher, RoleLaunch, RoleProcess};
 use super::super::owner::SessionOwner;
-use super::super::pump::{FIRST_TURN, Pump, prompt_events};
+use super::super::pump::{FIRST_TURN, Pump, prompt_events, record_unrun, run_error};
 use super::super::runtime::ControlReceiver;
 use super::super::workspace::{SessionDirs, discard, provision};
 use super::{RemoteRunHandler, StartOrigin};
 use crate::sessions::{CappedStart, NewSession, Opening, opening_title};
 
 const TASK_NAME: &str = "remote_session";
+const ROLE_REFUSED: &str = "role_refused";
+const NOT_PREPARED: &str = "the session's workspace could not be prepared";
 
 pub(super) struct PumpSeed {
     pub(super) context_id: ContextId,
@@ -113,6 +118,7 @@ impl RemoteRunHandler {
             CappedStart::Created | CappedStart::Exists => {},
         }
         if let Err(error) = provision(&dirs, &request.workspace, &parts.config, &context_id).await {
+            self.record_refusal(&context_id, &error).await;
             self.release_place(&context_id).await;
             discard(&dirs).await;
             return Err(error);
@@ -150,6 +156,7 @@ impl RemoteRunHandler {
         match launcher.start(launch).await {
             Ok(process) => Ok(process),
             Err(error) => {
+                self.record_refusal(launch.context_id, &error).await;
                 if let Err(failed) = self
                     .parts
                     .sessions
@@ -161,6 +168,11 @@ impl RemoteRunHandler {
                 Err(error)
             },
         }
+    }
+
+    async fn record_refusal(&self, context_id: &ContextId, error: &RemoteStartError) {
+        let why = run_error(&refusal_reason(error), ROLE_REFUSED);
+        record_unrun(&self.parts.sessions, context_id, &[], Some(why)).await;
     }
 
     pub(super) fn spawn_pump(
@@ -201,5 +213,13 @@ impl RemoteRunHandler {
         parts
             .tasks
             .spawn_cancellable(TASK_NAME, move |cancel| pump.run(process, cancel));
+    }
+}
+
+fn refusal_reason(error: &RemoteStartError) -> String {
+    match error {
+        RemoteStartError::Launch(source) => format!("{error}: {source}"),
+        RemoteStartError::Io(_) | RemoteStartError::Sessions(_) => NOT_PREPARED.to_owned(),
+        other => other.to_string(),
     }
 }
