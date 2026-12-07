@@ -117,6 +117,8 @@ mod replay_overlay;
 #[cfg(test)]
 mod scope_rule_parity;
 #[cfg(test)]
+mod service_kind_view;
+#[cfg(test)]
 mod subscription_models;
 #[cfg(test)]
 mod subscription_view;

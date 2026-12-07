@@ -14,10 +14,11 @@
 use chrono::{DateTime, Duration, Utc};
 use systemprompt_identifiers::BrainFactId;
 use systemprompt_models::brain::views::{
-    BrainOverview, KindFieldView, KindHealth, KindView, OverviewScope, StatusCounts, TopicView,
+    BrainOverview, KindHealth, KindView, OverviewScope, StatusCounts, TopicView,
 };
 use systemprompt_models::brain::{BrainFact, FactStatus};
 
+use super::kind_view::kind_view;
 use super::{BrainCaller, BrainService};
 use crate::error::BrainResult;
 use crate::models::FactFilter;
@@ -114,22 +115,7 @@ impl BrainService {
         Ok(declared
             .kinds
             .iter()
-            .map(|kind| KindView {
-                kind: kind.kind.clone(),
-                subject: kind.subject.clone(),
-                description: kind.description.clone(),
-                fields: kind
-                    .fields
-                    .iter()
-                    .map(|(name, field)| KindFieldView {
-                        name: name.clone(),
-                        field_type: field.field_type,
-                        required: field.required,
-                    })
-                    .collect(),
-                topics: kind.topics.clone(),
-                review_after_days: kind.review_after_days,
-            })
+            .map(|kind| kind_view(kind, &declared.importance, &declared.retrieval))
             .collect())
     }
 

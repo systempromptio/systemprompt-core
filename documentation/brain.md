@@ -447,7 +447,7 @@ All `/api/v1/brain` routes require a signed-in, active user; an inactive account
 | `GET /api/v1/brain/facts/{id}/why` | Query: `project`, `client` | `200` with `{fact, terms, withheld}` |
 | `GET /api/v1/brain/subjects/{kind}/{id}` | None | `200` with the subject's facts |
 | `GET /api/v1/brain/overview` | None | `200` with `{scope, totals, kinds, personal_facts, open_proposals, open_disputes, recalls_30d, injected_30d}`. An admin reads the store-wide kind health (`scope: global`); anyone else the health of the kinds they can see a fact of, their own recall totals and no proposal count (`scope: caller`) |
-| `GET /api/v1/brain/kinds` | None | `200` with the declared kinds |
+| `GET /api/v1/brain/kinds` | None | `200` with the declared kinds, each `{kind, subject, description, fields, topics, review_after_days, weight, quota}`: `weight` is the kind's `base.kind_weight` from `importance.yaml` and `quota` its per-reply cap from `retrieval.yaml`'s `quotas`, each `null` when the kind is not named there (a workflow profile's `quotas` are not included) |
 | `GET /api/v1/brain/topics` | None | `200` with the declared topics |
 | `GET /api/v1/brain/search` | Query: `q` (required), `kind`, `status` (comma-separated), `limit` (1 to 100, default 20), `project` | `200` with `{facts}`, each fact with its fused `score`, ranked by recall's full-text and subject tiers over the facts recall admits; an empty `q` answers `400` `empty_query` |
 | `GET /api/v1/brain/recalls` | Query: `mine` (default `true`), `limit`, `after` | `200` with `{recalls, next}`; `mine=false` lists every principal's and is admin only (`403` otherwise). Each summary carries `agent`, the name of the agent that made the request, absent when a person did |

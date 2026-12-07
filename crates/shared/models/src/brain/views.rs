@@ -262,7 +262,7 @@ pub struct KindFieldView {
     pub required: bool,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct KindView {
     pub kind: FactKindId,
     pub subject: String,
@@ -272,6 +272,10 @@ pub struct KindView {
     pub topics: Vec<TopicId>,
     #[serde(default)]
     pub review_after_days: Option<u32>,
+    #[serde(default)]
+    pub weight: Option<f64>,
+    #[serde(default)]
+    pub quota: Option<u32>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
