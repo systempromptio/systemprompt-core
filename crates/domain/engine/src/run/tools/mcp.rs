@@ -117,9 +117,7 @@ impl Tool for McpToolAdapter {
         });
         if let Value::Object(fields) = &mut metadata {
             for (key, value) in &self.tool.step_metadata {
-                fields
-                    .entry(key.clone())
-                    .or_insert_with(|| value.clone());
+                fields.entry(key.clone()).or_insert_with(|| value.clone());
             }
         }
         let mut output = ToolOutput::new(title, truncated.text).with_metadata(metadata);
