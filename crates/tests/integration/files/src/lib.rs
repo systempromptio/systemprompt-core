@@ -120,6 +120,8 @@ mod documents_listing_context;
 #[cfg(test)]
 mod documents_listing_scale;
 #[cfg(test)]
+mod documents_listing_subtree;
+#[cfg(test)]
 mod documents_markdown_block_ids;
 #[cfg(test)]
 mod documents_markdown_parity;

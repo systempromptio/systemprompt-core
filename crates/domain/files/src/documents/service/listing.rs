@@ -11,18 +11,21 @@
 //! service. The repository decides grant visibility, and
 //! every row then passes the authz hook for its folder, so a listing never
 //! shows what a read would refuse, and a document whose agent cap is `none` is
-//! dropped for an agent caller.
+//! dropped for an agent caller. A `subtree` listing authorizes its root
+//! folder, pages every live document at any depth beneath it in id order, and
+//! filters each page the same way; its cursor is the last fetched id, so a page
+//! the filter thins may come back short while more remain.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 use std::collections::HashMap;
 
-use systemprompt_identifiers::{DocumentFolderId, TraceId};
+use systemprompt_identifiers::{DocumentFolderId, DocumentId, TraceId};
 use systemprompt_models::auth::AuthenticatedUser;
 use systemprompt_models::documents::DocumentAction;
 
-use super::{DocumentService, ListFolderRequest, Listing};
+use super::{DocumentService, ListFolderRequest, Listing, SubtreePage};
 use crate::documents::access::{AccessCheck, AccessTarget, FolderProbe};
 use crate::documents::error::DocumentsError;
 use crate::documents::models::{Document, DocumentFolder, ListScope, ScopedListing, SubjectPairs};
@@ -84,6 +87,38 @@ impl DocumentService {
             folders,
             documents,
             next_cursor,
+        })
+    }
+
+    pub async fn list_subtree_documents(
+        &self,
+        who: &AuthenticatedUser,
+        root_folder: &DocumentFolderId,
+        after: Option<&DocumentId>,
+        limit: i64,
+        trace: &TraceId,
+    ) -> Result<SubtreePage, DocumentsError> {
+        self.access
+            .authorize(
+                who,
+                AccessTarget::Folder(Some(root_folder.clone())),
+                DocumentAction::View,
+                trace,
+            )
+            .await?;
+        let limit = limit.max(1);
+        let page = self
+            .repos
+            .folders
+            .subtree_documents(root_folder, after, limit)
+            .await?;
+        let next_after = (page.len() as i64 == limit)
+            .then(|| page.last().map(|d| d.id.clone()))
+            .flatten();
+        let documents = self.hook_visible(who, page, trace).await;
+        Ok(SubtreePage {
+            documents,
+            next_after,
         })
     }
 

@@ -1,0 +1,9 @@
+[root]
+section = "Added"
+area = "Documents"
+text = "A document listing of every live document at any depth beneath a folder, checked the way a folder listing is: the root needs View, each row passes the authz hook for its folder and the agent cap."
+
+[[crate]]
+name = "systemprompt-files"
+section = "Added"
+text = "`DocumentService::list_subtree_documents(who, root_folder, after, limit, trace)` returns a `SubtreePage { documents, next_after }` in id order; `next_after` is the last fetched id while a full page was fetched."

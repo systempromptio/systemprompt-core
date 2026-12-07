@@ -70,6 +70,12 @@ pub struct Listing {
     pub next_cursor: Option<ListingCursor>,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SubtreePage {
+    pub documents: Vec<Document>,
+    pub next_after: Option<DocumentId>,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct CreateRequest {
     pub template_id: DocumentTemplateId,
