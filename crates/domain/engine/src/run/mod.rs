@@ -42,6 +42,7 @@ mod events;
 /// The extension contract: what an extension adds to sessions and how a set
 /// of them resolves under an instance's enablement.
 pub mod extension;
+mod generation;
 mod governed;
 mod governor;
 mod inner;

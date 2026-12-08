@@ -6,7 +6,7 @@
 
 use std::fmt;
 use std::path::Path;
-use std::sync::{Arc, Weak};
+use std::sync::Arc;
 use std::time::Duration;
 
 use crate::config::{AgentDef, AgentOverride, Command, Ruleset, Skill};
@@ -16,20 +16,18 @@ use crate::store::{MessageId, SessionId, Store};
 use crate::workspace::FileDiff;
 use crate::workspace::isolation::Cleanup;
 use systemprompt_identifiers::engine::{PermissionId, QuestionId};
-use systemprompt_models::session::run::ModelSpec;
+use systemprompt_models::session::run::{CommandInfo, ModelSpec, QuestionAsk};
 use systemprompt_models::session::{MessagePage, MessageWithParts, Session};
-use systemprompt_traits::CancellationToken;
 use tokio::sync::broadcast;
 
 use crate::run::error::EngineError;
 use crate::run::events::{EngineEvent, PermissionAsk, Reply, RunStatus};
+use crate::run::generation::poll_generation;
 use crate::run::inner::{Inner, project_name};
 use crate::run::options::EngineOptions;
 use crate::run::session::{self, Admitted, CommandInput, CommandOutcome, PromptInput};
 use crate::run::start::{self, ProcessConfinement, SessionStart};
-use systemprompt_models::session::run::{CommandInfo, QuestionAsk};
 
-const GENERATION_POLL: Duration = Duration::from_secs(2);
 const SHUTDOWN_GRACE: Duration = Duration::from_secs(5);
 
 /// The agent engine. Cheap to clone; every clone drives the same sessions.
@@ -287,16 +285,5 @@ impl Engine {
         let report = inner.tasks.shutdown_or_abort(SHUTDOWN_GRACE).await;
         let drained = report.is_drained();
         tracing::info!(background_jobs = stopped, drained, "engine shut down");
-    }
-}
-
-async fn poll_generation(engine: Weak<Inner>, cancel: CancellationToken) {
-    loop {
-        tokio::select! {
-            () = cancel.cancelled() => break,
-            () = tokio::time::sleep(GENERATION_POLL) => {}
-        }
-        let Some(inner) = engine.upgrade() else { break };
-        inner.check_generation().await;
     }
 }
