@@ -31,10 +31,10 @@ use crate::phone::{PhoneClient, PhoneResult, send};
 const DOCUMENT_ID: &str = "document_id";
 const EVENT_STREAM: &str = "text/event-stream";
 const LAST_EVENT_ID: &str = "last-event-id";
-const FIRST_BACKOFF: Duration = Duration::from_secs(1);
-const MAX_BACKOFF: Duration = Duration::from_secs(30);
+pub(super) const FIRST_BACKOFF: Duration = Duration::from_secs(1);
+pub(super) const MAX_BACKOFF: Duration = Duration::from_secs(30);
 
-type SseEvents = BoxStream<'static, Result<Sse, sse_stream::Error>>;
+pub(super) type SseEvents = BoxStream<'static, Result<Sse, sse_stream::Error>>;
 
 /// The live events of one document; `next` answers `None` once the stream
 /// has ended.
@@ -137,7 +137,7 @@ impl DocumentLiveStream {
     }
 }
 
-async fn connect(
+pub(super) async fn connect(
     client: &PhoneClient,
     url: &Url,
     last_event_id: Option<&str>,

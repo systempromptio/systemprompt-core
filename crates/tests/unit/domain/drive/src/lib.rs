@@ -25,6 +25,8 @@ mod held_check_tests;
 #[cfg(test)]
 mod index_tests;
 #[cfg(test)]
+mod live_mine_tests;
+#[cfg(test)]
 mod manage_tests;
 #[cfg(test)]
 mod names_tests;

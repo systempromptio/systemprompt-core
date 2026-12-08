@@ -1,0 +1,24 @@
+[root]
+section = "Added"
+area = "Documents"
+text = "A client follows a person's own document events (`document.shared`, `document.access_requested`; `document.ownership_transferred` is read once a typed variant exists) on their existing AG-UI stream (`GET /api/v1/stream/agui`), decoded to the same `DocumentLiveEvent` a document's live channel yields. No route is added."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Added"
+text = "`DocumentLiveEvent::from_personal_frame` decodes one AG-UI stream frame into a document event (`None` for any other event), `documents::client::PERSONAL_DOCUMENT_PREFIX` names the `document.` prefix, and `ApiPaths::STREAM_AGUI` names the person's AG-UI stream."
+
+[[crate]]
+name = "systemprompt-client"
+section = "Added"
+text = "`PhoneClient::follow_my_documents` opens the caller's AG-UI stream as a `PersonDocumentStream` of document events, reopening after a doubling backoff and ending on a refusal."
+
+[[crate]]
+name = "systemprompt-drive"
+section = "Added"
+text = "`DriveClient::live_mine` reads the caller's document events from their AG-UI stream as a `DocumentLive`."
+
+[[crate]]
+name = "systemprompt-mobile"
+section = "Added"
+text = "`Documents::follow_my_documents` tells a `PersonDocumentListener` each `PersonDocumentEvent` (kind, document id, JSON body) that reaches the caller, held by a `PersonDocumentFollow`."

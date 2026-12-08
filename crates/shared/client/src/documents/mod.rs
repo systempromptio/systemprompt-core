@@ -34,12 +34,14 @@ mod content;
 mod import;
 mod lifecycle;
 mod live;
+mod mine;
 mod proposals;
 mod sharing;
 
 pub use content::PageView;
 pub use import::DocumentImport;
 pub use live::DocumentLiveStream;
+pub use mine::PersonDocumentStream;
 
 const DOCUMENT_ID: &str = "document_id";
 const SCOPE: &str = "scope";

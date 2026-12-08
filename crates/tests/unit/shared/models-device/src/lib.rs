@@ -25,4 +25,6 @@ mod documents_client_live;
 #[cfg(test)]
 mod documents_client_live_attribution;
 #[cfg(test)]
+mod documents_client_personal;
+#[cfg(test)]
 mod notifications_feed;

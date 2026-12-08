@@ -49,7 +49,8 @@ mod tls;
 
 pub use client::SystempromptClient;
 pub use documents::{
-    DocumentImport, DocumentListing, DocumentLiveStream, PageView, admit as admit_attachment,
+    DocumentImport, DocumentListing, DocumentLiveStream, PageView, PersonDocumentStream,
+    admit as admit_attachment,
 };
 pub use error::{ClientError, ClientResult};
 pub use guarded::{

@@ -39,6 +39,7 @@ impl ApiPaths {
     pub const MCP_SERVER_ENDPOINT_ROUTE: &'static str = "/api/v1/mcp/{server}/mcp";
 
     pub const STREAM_CONTEXTS: &'static str = "/api/v1/stream/contexts";
+    pub const STREAM_AGUI: &'static str = "/api/v1/stream/agui";
 
     pub const AUTH_ME: &'static str = "/api/v1/auth/me";
 

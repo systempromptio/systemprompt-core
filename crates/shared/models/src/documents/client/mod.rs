@@ -22,6 +22,7 @@ mod external;
 mod feed;
 mod lifecycle;
 mod live;
+mod personal;
 mod proposals;
 mod thumbnails;
 mod uploads;
@@ -55,6 +56,7 @@ pub use lifecycle::{
     CopyDocumentRequest, MoveTarget, TransferRequest, UpdateDocumentRequest, UpdateFolderRequest,
 };
 pub use live::DocumentLiveEvent;
+pub use personal::PERSONAL_DOCUMENT_PREFIX;
 pub use proposals::{
     DriveProposalChange, DriveProposalDetail, DriveReviewed, ProposalChangeKind, ReviewNote,
 };

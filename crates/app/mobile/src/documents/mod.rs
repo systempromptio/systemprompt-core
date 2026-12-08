@@ -15,6 +15,7 @@
 
 mod content;
 mod manage;
+mod mine;
 mod model;
 mod model_sharing;
 mod person;
