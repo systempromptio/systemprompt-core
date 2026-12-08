@@ -145,7 +145,7 @@ pub use suggested_write::ExternalWrite;
 pub use types::{
     AcquireLockRequest, Author, CommentPolicy, CommitOutcome, CommitRequest, CommitWarning,
     CreateRequest, DocumentView, HistoryPage, ImportRequest, LandedCommit, ListFolderRequest,
-    Listing, NewFolderRequest, SearchResult, StreamRequest, SubtreePage,
+    Listing, NewFolderRequest, SearchResult, StreamRequest, SubtreePage, SubtreeRequest,
 };
 pub use visibility::MAX_VISIBILITY_BATCH;
 

@@ -32,7 +32,7 @@ fn urls(servers: &[ManagedMcpServer]) -> Vec<&str> {
 }
 
 fn role() -> String {
-    role_purpose(&ContextId::new("ab7171b0-4ee6-451d-b153-99b84a26c4d4"))
+    role_purpose(&ContextId::try_new("ab7171b0-4ee6-451d-b153-99b84a26c4d4").expect("context id"))
 }
 
 #[test]

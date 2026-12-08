@@ -163,8 +163,10 @@ impl AgentDef {
     }
 }
 
-/// A partial agent: the front matter of an agent file or an `agent.<name>`
-/// object in settings. Unset fields leave the agent as it was; a set `tools`,
+/// A partial agent, read from front matter or settings.
+///
+/// The front matter of an agent file or an `agent.<name>` object in
+/// settings. Unset fields leave the agent as it was; a set `tools`,
 /// `skills` or `mcp_servers` filter replaces the agent's own; rules are
 /// appended to the agent's own.
 #[derive(Debug, Clone, Default, PartialEq)]

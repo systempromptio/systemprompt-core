@@ -22,7 +22,7 @@ pub struct ToolFilter {
     pub allow: Vec<String>,
     pub deny: Vec<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub within: Vec<ToolFilter>,
+    pub within: Vec<Self>,
 }
 
 impl ToolFilter {

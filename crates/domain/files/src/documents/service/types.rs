@@ -76,6 +76,13 @@ pub struct SubtreePage {
     pub next_after: Option<DocumentId>,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SubtreeRequest {
+    pub root_folder: DocumentFolderId,
+    pub after: Option<DocumentId>,
+    pub limit: i64,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct CreateRequest {
     pub template_id: DocumentTemplateId,

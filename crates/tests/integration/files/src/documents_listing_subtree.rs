@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use systemprompt_files::DocumentsConfig;
 use systemprompt_files::documents::agents::AgentCap;
-use systemprompt_files::documents::service::NewFolderRequest;
+use systemprompt_files::documents::service::{NewFolderRequest, SubtreeRequest};
 use systemprompt_governance::authz::{
     AuthzDecision, AuthzDecisionHook, AuthzRequest, DenyReason, EntityRef, SharedAuthzHook,
 };
@@ -13,6 +13,14 @@ use crate::documents_agent_fixture::{agent_harness, as_agent};
 use crate::documents_service_fixture::{
     GroupSource, Harness, RoleDirectory, allow, create, harness, person, trace, unique,
 };
+
+fn subtree(root: &DocumentFolderId, after: Option<DocumentId>, limit: i64) -> SubtreeRequest {
+    SubtreeRequest {
+        root_folder: root.clone(),
+        after,
+        limit,
+    }
+}
 
 #[derive(Debug)]
 struct FolderDenyHook {
@@ -94,7 +102,7 @@ async fn subtree_listing_pages_every_depth_and_refuses_a_stranger() {
     for _ in 0..10 {
         let page = h
             .service
-            .list_subtree_documents(&owner, &root, after.as_ref(), 2, &trace())
+            .list_subtree_documents(&owner, &subtree(&root, after.clone(), 2), &trace())
             .await
             .expect("subtree page");
         seen.extend(page.documents.iter().map(|d| d.id.clone()));
@@ -113,7 +121,7 @@ async fn subtree_listing_pages_every_depth_and_refuses_a_stranger() {
 
     let refused = h
         .service
-        .list_subtree_documents(&stranger, &root, None, 50, &trace())
+        .list_subtree_documents(&stranger, &subtree(&root, None, 50), &trace())
         .await;
     assert!(refused.is_err(), "a stranger may not list the subtree");
 }
@@ -141,7 +149,7 @@ async fn subtree_listing_drops_a_document_the_hook_denies_and_still_advances() {
     for _ in 0..10 {
         let page = h
             .service
-            .list_subtree_documents(&owner, &root, after.as_ref(), 1, &trace())
+            .list_subtree_documents(&owner, &subtree(&root, after.clone(), 1), &trace())
             .await
             .expect("subtree page");
         pages += 1;
@@ -177,15 +185,16 @@ async fn subtree_listing_drops_a_document_an_agent_is_capped_out_of() {
 
     let owners = h
         .service
-        .list_subtree_documents(&owner, &root, None, 50, &trace())
+        .list_subtree_documents(&owner, &subtree(&root, None, 50), &trace())
         .await
         .expect("owner lists");
     assert!(owners.documents.iter().any(|d| d.id == id));
 
-    let agents = as_agent(
-        h.service
-            .list_subtree_documents(&owner, &root, None, 50, &trace()),
-    )
+    let agents = as_agent(h.service.list_subtree_documents(
+        &owner,
+        &subtree(&root, None, 50),
+        &trace(),
+    ))
     .await;
     if let Ok(page) = agents {
         assert!(

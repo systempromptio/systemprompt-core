@@ -21,11 +21,11 @@
 
 use std::collections::HashMap;
 
-use systemprompt_identifiers::{DocumentFolderId, DocumentId, TraceId};
+use systemprompt_identifiers::{DocumentFolderId, TraceId};
 use systemprompt_models::auth::AuthenticatedUser;
 use systemprompt_models::documents::DocumentAction;
 
-use super::{DocumentService, ListFolderRequest, Listing, SubtreePage};
+use super::{DocumentService, ListFolderRequest, Listing, SubtreePage, SubtreeRequest};
 use crate::documents::access::{AccessCheck, AccessTarget, FolderProbe};
 use crate::documents::error::DocumentsError;
 use crate::documents::models::{Document, DocumentFolder, ListScope, ScopedListing, SubjectPairs};
@@ -93,24 +93,22 @@ impl DocumentService {
     pub async fn list_subtree_documents(
         &self,
         who: &AuthenticatedUser,
-        root_folder: &DocumentFolderId,
-        after: Option<&DocumentId>,
-        limit: i64,
+        request: &SubtreeRequest,
         trace: &TraceId,
     ) -> Result<SubtreePage, DocumentsError> {
         self.access
             .authorize(
                 who,
-                AccessTarget::Folder(Some(root_folder.clone())),
+                AccessTarget::Folder(Some(request.root_folder.clone())),
                 DocumentAction::View,
                 trace,
             )
             .await?;
-        let limit = limit.max(1);
+        let limit = request.limit.max(1);
         let page = self
             .repos
             .folders
-            .subtree_documents(root_folder, after, limit)
+            .subtree_documents(&request.root_folder, request.after.as_ref(), limit)
             .await?;
         let next_after = (page.len() as i64 == limit)
             .then(|| page.last().map(|d| d.id.clone()))

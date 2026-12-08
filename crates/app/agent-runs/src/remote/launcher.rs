@@ -100,9 +100,10 @@ pub trait RoleLauncher: Send + Sync {
 
 pub type DynRoleLauncher = Arc<dyn RoleLauncher>;
 
-/// The text a role runs as an agent's own prompt for one owner, in place of
-/// the prompt the agent is defined with. The governance, rules, skills and
-/// environment blocks of the role's system prompt are unchanged.
+/// An owner's own prompt text for an agent a role runs.
+///
+/// It replaces the prompt the agent is defined with. The governance, rules,
+/// skills and environment blocks of the role's system prompt are unchanged.
 ///
 /// Read at every launch of a role, so a change applies from the next turn.
 /// `None` keeps the agent's own prompt. Held as `Arc<dyn AgentPromptSource>`,
