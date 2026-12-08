@@ -69,8 +69,10 @@ cd "$template"
 step patch bash scripts/core-patch.sh on "$core"
 step duplicates bash "$core/scripts/check-core-duplicates.sh" "$template" "$core"
 step build cargo build --no-default-features --features flavour-full
-step ui cargo check --manifest-path extensions/ui/Cargo.toml -p systemprompt-ui-desktop
-step mobile cargo check --manifest-path extensions/mobile/core/Cargo.toml
+# Each apart workspace is checked from inside it, so rustup reads its own
+# rust-toolchain.toml rather than the template root's.
+step ui bash -c 'cd extensions/ui && cargo check -p systemprompt-ui-desktop'
+step mobile bash -c 'cd extensions/mobile/core && cargo check'
 step image bash scripts/flavour-build.sh full
 step smoke bash scripts/flavour-smoke.sh full --no-build
 echo "template-joint: OK — template $ref at $sha builds and boots against core $core"

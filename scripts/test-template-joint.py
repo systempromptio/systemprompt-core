@@ -21,6 +21,7 @@ STUBS = {
     "scripts/flavour-build.sh": ("flavour-build", "[ -z \"${FAIL_IMAGE:-}\" ] || exit 1\n"),
     "scripts/flavour-smoke.sh": ("flavour-smoke", "[ -z \"${FAIL_SMOKE:-}\" ] || exit 3\n"),
 }
+APART = ("extensions/ui/rust-toolchain.toml", "extensions/mobile/core/rust-toolchain.toml")
 CARGO = "#!/usr/bin/env bash\necho \"cargo $*\" >> \"$JOINT_LOG\"\n[ -z \"${FAIL_CARGO:-}\" ] || exit 101\nexit 0\n"
 IDENTITY = {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"}
 
@@ -39,6 +40,10 @@ class TemplateJoint(unittest.TestCase):
             path = self.repo / rel
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(STUB.replace("{name}", name).replace("{body}", body))
+        for rel in APART:
+            path = self.repo / rel
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text("[toolchain]\nchannel = \"stable\"\n")
         git(self.repo, "init", "--quiet", "-b", "future")
         git(self.repo, "add", ".")
         git(self.repo, "commit", "--quiet", "-m", "fixture")
