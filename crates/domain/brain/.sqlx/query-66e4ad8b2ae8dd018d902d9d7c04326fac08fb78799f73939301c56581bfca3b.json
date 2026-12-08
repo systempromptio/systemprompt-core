@@ -1,0 +1,51 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT date_trunc('week', created_at AT TIME ZONE 'UTC')::date AS \"start!: NaiveDate\",\n                      count(*) FILTER (WHERE source_kind = 'entered_by') AS \"entered!\",\n                      count(*) FILTER (WHERE source_kind IN ('document', 'comment')) AS \"document!\",\n                      count(*) FILTER (WHERE source_kind IN ('external', 'aggregate')) AS \"feed!\",\n                      count(*) FILTER (WHERE source_kind IN ('session', 'run')) AS \"agent!\"\n               FROM brain_facts WHERE created_at >= $1\n               GROUP BY 1 ORDER BY 1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "start!: NaiveDate",
+        "type_info": "Date",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "entered!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "document!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "feed!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "agent!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "66e4ad8b2ae8dd018d902d9d7c04326fac08fb78799f73939301c56581bfca3b"
+}

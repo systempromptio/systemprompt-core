@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO brain_subscriptions (subject_kind, subject_id, topic_id, state, set_by)\n             VALUES ($1, $2, $3, $4, $5)\n             ON CONFLICT (subject_kind, subject_id, topic_id) DO UPDATE\n             SET state = EXCLUDED.state, set_by = EXCLUDED.set_by, set_at = now()",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "c068722bea76a83c632e86328ec77802820c345fc5725cfad065b19b15f8ed0a"
+}

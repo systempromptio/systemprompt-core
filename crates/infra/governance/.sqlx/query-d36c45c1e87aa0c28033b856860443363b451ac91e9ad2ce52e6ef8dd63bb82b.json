@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "UPDATE approval_requests\n             SET status = $2, approver_id = $3, approver_username = $4,\n                 decision_note = $5, decided_at = $6, allow_admits_until = $7,\n                 decision_seal = $8, decision_marker = 'approval_decider'\n             WHERE call_id = $1 AND status = 'pending' AND expires_at > NOW()\n             RETURNING call_id, tool_name, server_name, arguments, args_digest, requested_by,\n                       session_id, trace_id, rule, status, approver_id, approver_username,\n                       decided_at, decision_note, expires_at, created_at",
+  "query": "SELECT call_id, tool_name, server_name, arguments, args_digest, requested_by,\n                    session_id, trace_id, rule, status, approver_id, approver_username,\n                    decided_at, decision_note, expires_at, created_at,\n                    context_id AS \"context_id: ContextId\"\n             FROM approval_requests\n             WHERE status = 'pending' AND expires_at > NOW()\n             ORDER BY created_at DESC\n             LIMIT $1",
   "describe": {
     "columns": [
       {
@@ -178,18 +178,22 @@
             "name": "created_at"
           }
         }
+      },
+      {
+        "ordinal": 16,
+        "name": "context_id: ContextId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "approval_requests",
+            "name": "context_id"
+          }
+        }
       }
     ],
     "parameters": {
       "Left": [
-        "Text",
-        "Text",
-        "Text",
-        "Text",
-        "Text",
-        "Timestamptz",
-        "Timestamptz",
-        "Text"
+        "Int8"
       ]
     },
     "nullable": [
@@ -208,8 +212,9 @@
       true,
       true,
       false,
-      false
+      false,
+      true
     ]
   },
-  "hash": "9309799303c228efb47abe3fa5402b93480b72667cc16ee98915d3747b646636"
+  "hash": "d36c45c1e87aa0c28033b856860443363b451ac91e9ad2ce52e6ef8dd63bb82b"
 }

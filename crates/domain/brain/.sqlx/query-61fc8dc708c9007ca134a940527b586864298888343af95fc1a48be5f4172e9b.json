@@ -1,0 +1,35 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT principal_user_id AS \"principal!: UserId\",\n                      COALESCE(sum(jsonb_array_length(injected)), 0)::BIGINT AS \"given!\"\n               FROM brain_recalls\n               WHERE created_at >= $1 AND skipped IS NULL AND tokens > 0\n               GROUP BY principal_user_id\n               ORDER BY principal_user_id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "principal!: UserId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "brain_recalls",
+            "name": "principal_user_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "given!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false,
+      null
+    ]
+  },
+  "hash": "61fc8dc708c9007ca134a940527b586864298888343af95fc1a48be5f4172e9b"
+}

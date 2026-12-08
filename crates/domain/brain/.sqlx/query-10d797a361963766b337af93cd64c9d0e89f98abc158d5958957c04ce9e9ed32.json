@@ -1,0 +1,62 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH r AS (\n                   SELECT id, created_at, principal_user_id, agent, injected, withheld\n                   FROM brain_recalls\n                   WHERE created_at >= $2 AND ($1::text IS NULL OR principal_user_id = $1)\n                     AND skipped IS NULL AND tokens > 0\n                     AND ($5::text <> 'agent' OR agent IS NOT NULL)\n               ),\n               o AS (\n                   SELECT recall_id,\n                          count(*) FILTER (WHERE signal = $3) AS cited,\n                          count(*) FILTER (WHERE signal = $4) AS corrected\n                   FROM brain_outcomes WHERE recall_id IN (SELECT id FROM r)\n                   GROUP BY recall_id\n               )\n               SELECT CASE $5::text\n                          WHEN 'day' THEN to_char(r.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD')\n                          WHEN 'principal' THEN r.principal_user_id\n                          WHEN 'agent' THEN r.agent\n                          ELSE ''\n                      END AS \"key!\",\n                      CASE $5::text\n                          WHEN 'principal' THEN r.principal_user_id\n                          WHEN 'day' THEN to_char(r.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD')\n                          WHEN 'agent' THEN r.agent\n                          ELSE ''\n                      END AS \"label!\",\n                      COALESCE(SUM(jsonb_array_length(r.injected)), 0)::bigint AS \"given!\",\n                      COALESCE(SUM((SELECT COALESCE(SUM(w.value::bigint), 0)\n                                    FROM jsonb_each_text(r.withheld) w)), 0)::bigint AS \"held!\",\n                      COALESCE(SUM(o.cited), 0)::bigint AS \"cited!\",\n                      COALESCE(SUM(o.corrected), 0)::bigint AS \"corrected!\"\n               FROM r\n               LEFT JOIN o ON o.recall_id = r.id\n               GROUP BY 1, 2\n               ORDER BY 1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "key!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "label!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "given!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "held!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "cited!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 5,
+        "name": "corrected!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Timestamptz",
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "10d797a361963766b337af93cd64c9d0e89f98abc158d5958957c04ce9e9ed32"
+}

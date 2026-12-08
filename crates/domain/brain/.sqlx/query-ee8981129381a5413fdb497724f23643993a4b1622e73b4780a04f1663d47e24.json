@@ -1,0 +1,35 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT agent AS \"agent!\",\n                      COALESCE(sum(jsonb_array_length(injected)), 0)::BIGINT AS \"given!\"\n               FROM brain_recalls\n               WHERE created_at >= $1 AND skipped IS NULL AND tokens > 0\n                 AND agent IS NOT NULL\n               GROUP BY agent\n               ORDER BY agent",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "agent!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "brain_recalls",
+            "name": "agent"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "given!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      true,
+      null
+    ]
+  },
+  "hash": "ee8981129381a5413fdb497724f23643993a4b1622e73b4780a04f1663d47e24"
+}

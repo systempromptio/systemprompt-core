@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id AS \"id: BrainRecallId\", created_at AS at,\n                      principal_user_id AS \"principal_user_id: UserId\",\n                      session_id AS \"session_id: SessionId\",\n                      gateway_conversation_id AS \"gateway_conversation_id: GatewayConversationId\",\n                      client, project, workflow AS \"workflow: WorkflowId\", tokens, skipped,\n                      jsonb_array_length(injected) AS \"injected_count!\",\n                      (SELECT COALESCE(SUM(w.value::bigint), 0)::bigint\n                       FROM jsonb_each_text(withheld) w) AS \"withheld_count!\",\n                      as_of,\n                      injected AS \"injected: Json<Vec<FactRef>>\",\n                      withheld AS \"withheld: Json<BTreeMap<WithheldReason, u32>>\",\n                      reranked AS \"reranked: Json<RecallRerank>\",\n                      rendered_block, ai_request_id AS \"ai_request_id: AiRequestId\"\n               FROM brain_recalls WHERE id = $1",
+  "query": "SELECT id AS \"id: BrainRecallId\", created_at AS at,\n                      principal_user_id AS \"principal_user_id: UserId\",\n                      session_id AS \"session_id: SessionId\",\n                      gateway_conversation_id AS \"gateway_conversation_id: GatewayConversationId\",\n                      client, project, workflow AS \"workflow: WorkflowId\", tokens, skipped,\n                      jsonb_array_length(injected) AS \"injected_count!\",\n                      (SELECT COALESCE(SUM(w.value::bigint), 0)::bigint\n                       FROM jsonb_each_text(withheld) w) AS \"withheld_count!\",\n                      agent AS \"agent: AgentName\",\n                      as_of,\n                      injected AS \"injected: Json<Vec<FactRef>>\",\n                      withheld AS \"withheld: Json<BTreeMap<WithheldReason, u32>>\",\n                      reranked AS \"reranked: Json<RecallRerank>\",\n                      rendered_block, ai_request_id AS \"ai_request_id: AiRequestId\"\n               FROM brain_recalls WHERE id = $1",
   "describe": {
     "columns": [
       {
@@ -127,6 +127,17 @@
       },
       {
         "ordinal": 12,
+        "name": "agent: AgentName",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "brain_recalls",
+            "name": "agent"
+          }
+        }
+      },
+      {
+        "ordinal": 13,
         "name": "as_of",
         "type_info": "Timestamptz",
         "origin": {
@@ -137,7 +148,7 @@
         }
       },
       {
-        "ordinal": 13,
+        "ordinal": 14,
         "name": "injected: Json<Vec<FactRef>>",
         "type_info": "Jsonb",
         "origin": {
@@ -148,7 +159,7 @@
         }
       },
       {
-        "ordinal": 14,
+        "ordinal": 15,
         "name": "withheld: Json<BTreeMap<WithheldReason, u32>>",
         "type_info": "Jsonb",
         "origin": {
@@ -159,7 +170,7 @@
         }
       },
       {
-        "ordinal": 15,
+        "ordinal": 16,
         "name": "reranked: Json<RecallRerank>",
         "type_info": "Jsonb",
         "origin": {
@@ -170,7 +181,7 @@
         }
       },
       {
-        "ordinal": 16,
+        "ordinal": 17,
         "name": "rendered_block",
         "type_info": "Text",
         "origin": {
@@ -181,7 +192,7 @@
         }
       },
       {
-        "ordinal": 17,
+        "ordinal": 18,
         "name": "ai_request_id: AiRequestId",
         "type_info": "Text",
         "origin": {
@@ -210,6 +221,7 @@
       true,
       null,
       null,
+      true,
       false,
       false,
       false,
@@ -218,5 +230,5 @@
       true
     ]
   },
-  "hash": "3c94a78e6c6725a24cc46e87cd45ff1c20cb2579076718fad2fff32c51039b57"
+  "hash": "e9cd24b26b980c79f6d1739daa9b7bfdc22ecd0a709e62a735adce2377b03d59"
 }

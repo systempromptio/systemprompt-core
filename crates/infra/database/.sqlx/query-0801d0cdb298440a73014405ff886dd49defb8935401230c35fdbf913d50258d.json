@@ -1,0 +1,25 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT COUNT(DISTINCT s.name) as \"count!\" FROM services s\n               JOIN instance_presence p ON p.instance_id = s.instance_id\n               WHERE s.module_name = $1 AND s.status = $2\n                 AND p.heartbeat_at\n                     >= CURRENT_TIMESTAMP - make_interval(secs => $3::double precision)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "count!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Float8"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "0801d0cdb298440a73014405ff886dd49defb8935401230c35fdbf913d50258d"
+}

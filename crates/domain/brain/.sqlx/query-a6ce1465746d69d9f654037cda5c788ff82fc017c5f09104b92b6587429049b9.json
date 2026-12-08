@@ -1,0 +1,48 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH r AS (\n                   SELECT id, injected FROM brain_recalls\n                   WHERE created_at >= $2 AND ($1::text IS NULL OR principal_user_id = $1)\n                     AND skipped IS NULL AND tokens > 0\n               ),\n               g AS (\n                   SELECT r.id AS recall_id, e.value->>'id' AS fact_id\n                   FROM r, jsonb_array_elements(r.injected) e\n               ),\n               o AS (\n                   SELECT recall_id, fact_id,\n                          bool_or(signal = $3) AS cited,\n                          bool_or(signal = $4) AS corrected\n                   FROM brain_outcomes WHERE recall_id IN (SELECT id FROM r)\n                   GROUP BY recall_id, fact_id\n               )\n               SELECT CASE WHEN $5::text = 'topic' THEN t.topic ELSE f.kind END AS \"key!\",\n                      count(*)::bigint AS \"given!\",\n                      count(*) FILTER (WHERE o.cited)::bigint AS \"cited!\",\n                      count(*) FILTER (WHERE o.corrected)::bigint AS \"corrected!\"\n               FROM g\n               JOIN brain_facts f ON f.id = g.fact_id\n               LEFT JOIN o ON o.recall_id = g.recall_id AND o.fact_id = g.fact_id\n               LEFT JOIN LATERAL unnest(\n                   CASE WHEN $5::text = 'topic' THEN f.topics ELSE ARRAY[NULL::text] END\n               ) t(topic) ON true\n               WHERE $5::text <> 'topic' OR t.topic IS NOT NULL\n               GROUP BY 1\n               ORDER BY 2 DESC, 1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "key!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "given!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "cited!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "corrected!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Timestamptz",
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "a6ce1465746d69d9f654037cda5c788ff82fc017c5f09104b92b6587429049b9"
+}

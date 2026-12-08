@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT call_id, tool_name, server_name, arguments, args_digest, requested_by,\n                    session_id, trace_id, rule, status, approver_id, approver_username,\n                    decided_at, decision_note, expires_at, created_at\n             FROM approval_requests\n             WHERE status = 'pending' AND expires_at > NOW()\n             ORDER BY created_at DESC\n             LIMIT $1",
+  "query": "SELECT call_id, tool_name, server_name, arguments, args_digest, requested_by,\n                    session_id, trace_id, rule, status, approver_id, approver_username,\n                    decided_at, decision_note, expires_at, created_at,\n                    context_id AS \"context_id: ContextId\"\n             FROM approval_requests WHERE call_id = $1",
   "describe": {
     "columns": [
       {
@@ -178,11 +178,22 @@
             "name": "created_at"
           }
         }
+      },
+      {
+        "ordinal": 16,
+        "name": "context_id: ContextId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "approval_requests",
+            "name": "context_id"
+          }
+        }
       }
     ],
     "parameters": {
       "Left": [
-        "Int8"
+        "Text"
       ]
     },
     "nullable": [
@@ -201,8 +212,9 @@
       true,
       true,
       false,
-      false
+      false,
+      true
     ]
   },
-  "hash": "ba99b00cfc3b557739a6948179553f3ff4033daf7715055f4a6b5614754cbc56"
+  "hash": "8b2b6bb7b3b21d36eb8f1945bfdf5dc9329aafd6331a027aadc0f6642844eac7"
 }

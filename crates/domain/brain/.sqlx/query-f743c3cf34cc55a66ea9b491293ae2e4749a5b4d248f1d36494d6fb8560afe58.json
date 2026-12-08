@@ -1,0 +1,43 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT event_kind,\n                      max(finished_at) AS last_finished,\n                      count(*) FILTER (WHERE outcome IN ('failed', 'abandoned')\n                                         AND claimed_at >= $2) AS \"failed_week!\"\n               FROM brain_event_results WHERE claimed_at >= $1\n               GROUP BY event_kind",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "event_kind",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "brain_event_results",
+            "name": "event_kind"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "last_finished",
+        "type_info": "Timestamptz",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "failed_week!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Timestamptz",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false,
+      null,
+      null
+    ]
+  },
+  "hash": "f743c3cf34cc55a66ea9b491293ae2e4749a5b4d248f1d36494d6fb8560afe58"
+}
