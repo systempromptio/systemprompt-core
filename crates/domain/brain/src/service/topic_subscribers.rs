@@ -1,4 +1,6 @@
-//! Who a declared topic reaches: every subject its audience names (a user or
+//! Who a declared topic reaches.
+//!
+//! Every subject its audience names (a user or
 //! role with origin `role`, a `project` dimension with origin `project`;
 //! `everyone` and other dimensions name no subscriber) and every subject
 //! holding a stored row for it (origin `chosen` unless the audience already
@@ -58,14 +60,13 @@ pub fn topic_subscribers(decl: &TopicDecl, rows: &[Subscription]) -> Vec<TopicSu
     }
     for row in rows.iter().filter(|row| row.topic == decl.id) {
         let muted = row.state == SubscriptionState::Muted;
-        match entries.iter_mut().find(|e| e.subject == row.subscriber) {
-            Some(found) => found.muted = muted,
-            None => {
-                let mut added = entry(row.subscriber.clone(), SubscriptionOrigin::Chosen);
-                added.muted = muted;
-                entries.push(added);
-            },
+        if let Some(found) = entries.iter_mut().find(|e| e.subject == row.subscriber) {
+            found.muted = muted;
+            continue;
         }
+        let mut added = entry(row.subscriber.clone(), SubscriptionOrigin::Chosen);
+        added.muted = muted;
+        entries.push(added);
     }
     entries.sort_by(|a, b| a.subject.cmp(&b.subject));
     entries

@@ -109,6 +109,23 @@ impl BrainService {
         edges.retain(|edge| kept.contains(&edge.from) && kept.contains(&edge.to));
         let keys: Vec<SubjectKey> = ranked.iter().map(|(key, _)| key.clone()).collect();
         let names = self.repos.subjects.list_display_names(&keys).await?;
+        let used = self.fact_use(caller, &ranked).await?;
+        let nodes = ranked
+            .into_iter()
+            .map(|(key, acc)| graph_node(names.get(&key).cloned(), key, acc, &used))
+            .collect();
+        Ok(BrainGraph {
+            nodes,
+            edges,
+            truncated,
+        })
+    }
+
+    async fn fact_use(
+        &self,
+        caller: &BrainCaller,
+        ranked: &[(SubjectKey, NodeAcc)],
+    ) -> BrainResult<HashMap<String, (i64, i64)>> {
         let kept_facts: Vec<String> = ranked
             .iter()
             .flat_map(|(_, acc)| acc.facts.iter().cloned())
@@ -116,7 +133,7 @@ impl BrainService {
             .into_iter()
             .collect();
         let since = Utc::now() - Duration::days(USE_DAYS);
-        let used: HashMap<String, (i64, i64)> = self
+        Ok(self
             .repos
             .recalls
             .list_fact_use_since(
@@ -127,34 +144,7 @@ impl BrainService {
             .await?
             .into_iter()
             .map(|(id, given, cited)| (id, (given, cited)))
-            .collect();
-        let nodes = ranked
-            .into_iter()
-            .map(|(key, acc)| {
-                let (given, cited) = acc
-                    .facts
-                    .iter()
-                    .filter_map(|id| used.get(id))
-                    .fold((0_i64, 0_i64), |(g, c), (given, cited)| {
-                        (g + given, c + cited)
-                    });
-                GraphNode {
-                    display_name: names.get(&key).cloned(),
-                    subject_kind: key.kind,
-                    subject_id: key.id,
-                    fact_count: u32::try_from(acc.facts.len()).unwrap_or(u32::MAX),
-                    kinds: acc.kinds.into_iter().collect(),
-                    topics: acc.topics.into_iter().collect(),
-                    given_30d: u32::try_from(given).unwrap_or(u32::MAX),
-                    cited_30d: u32::try_from(cited).unwrap_or(u32::MAX),
-                }
-            })
-            .collect();
-        Ok(BrainGraph {
-            nodes,
-            edges,
-            truncated,
-        })
+            .collect())
     }
 
     fn hops(nodes: &mut BTreeMap<SubjectKey, NodeAcc>, center: &SubjectKey, edges: &[GraphEdge]) {
@@ -256,5 +246,30 @@ impl BrainService {
             }
         }
         Ok((facts.into_values().collect(), truncated))
+    }
+}
+
+fn graph_node(
+    display_name: Option<String>,
+    key: SubjectKey,
+    acc: NodeAcc,
+    used: &HashMap<String, (i64, i64)>,
+) -> GraphNode {
+    let (given, cited) = acc
+        .facts
+        .iter()
+        .filter_map(|id| used.get(id))
+        .fold((0i64, 0i64), |(g, c), (given, cited)| {
+            (g + given, c + cited)
+        });
+    GraphNode {
+        display_name,
+        subject_kind: key.kind,
+        subject_id: key.id,
+        fact_count: u32::try_from(acc.facts.len()).unwrap_or(u32::MAX),
+        kinds: acc.kinds.into_iter().collect(),
+        topics: acc.topics.into_iter().collect(),
+        given_30d: u32::try_from(given).unwrap_or(u32::MAX),
+        cited_30d: u32::try_from(cited).unwrap_or(u32::MAX),
     }
 }

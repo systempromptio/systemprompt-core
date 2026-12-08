@@ -1,11 +1,12 @@
-//! The topics a subscriber reaches and why, read for the subscriptions
-//! view: a topic's declared audience gives it a `role` origin (everyone,
-//! the user, or a role the subscriber holds) or a `project` origin (a
-//! project or other dimension the subscriber holds); a stored row with no
-//! such origin is `chosen`. A muted row turns any of them `muted`. With
-//! several subscribers, most specific first, the first holding a row for a
-//! topic decides it, as recall does, and a row inherited from a role or
-//! project gives that origin.
+//! The topics a subscriber reaches and why.
+//!
+//! Read for the subscriptions view: a topic's declared audience gives it a
+//! `role` origin (everyone, the user, or a role the subscriber holds) or a
+//! `project` origin (a project or other dimension the subscriber holds); a
+//! stored row with no such origin is `chosen`. A muted row turns any of them
+//! `muted`. With several subscribers, most specific first, the first holding a
+//! row for a topic decides it, as recall does, and a row inherited from a role
+//! or project gives that origin.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.

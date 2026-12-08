@@ -15,7 +15,9 @@ use systemprompt_models::origin::ClientKind;
 pub type NewOutcome = BrainOutcome;
 pub type NewProposal = ProposalDraft;
 
-/// One recall to record: who asked (the principal, and the agent when an
+/// One recall to record.
+///
+/// Who asked (the principal, and the agent when an
 /// agent made the request), in which conversation, what was injected or why
 /// it was skipped, the exact block that was sent and the reranker that
 /// ordered it, if one ran.

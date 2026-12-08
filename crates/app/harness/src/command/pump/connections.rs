@@ -19,15 +19,18 @@ use std::io::Write;
 
 use systemprompt_engine::config::ToolFilter;
 use systemprompt_engine::mcp::ServerStatus;
+use systemprompt_engine::run::{Engine, PromptInput};
+use systemprompt_engine::store::SessionId;
 use systemprompt_models::sessions::{ConnectionState, ConnectionStatus, RemoteRoleLine};
 
 use super::{Pump, PumpError};
 
 pub const PUBLIC_ERROR_CHARS: usize = 200;
 
-/// An MCP error as the owner may see it: every whitespace-separated word
-/// holding `://` dropped (an address can carry credentials or internal
-/// hosts), the rest joined by single spaces and cut to
+/// An MCP error as the owner may see it.
+///
+/// Every whitespace-separated word holding `://` dropped (an address can carry
+/// credentials or internal hosts), the rest joined by single spaces and cut to
 /// [`PUBLIC_ERROR_CHARS`] characters.
 #[must_use]
 pub fn public_error(text: &str) -> String {
@@ -74,7 +77,7 @@ impl<W: Write + Send> Pump<'_, W> {
                 return Ok(());
             },
         };
-        let scope = self.server_scope().await;
+        let scope = server_scope(self.engine, &self.template, &self.root).await;
         let connections = statuses
             .iter()
             .filter(|(server, _)| scope.as_ref().is_none_or(|scope| scope.permits(server)))
@@ -90,24 +93,28 @@ impl<W: Write + Send> Pump<'_, W> {
             .map_err(PumpError::Output)
     }
 
-    async fn server_scope(&self) -> Option<ToolFilter> {
-        let name = self.template.agent.as_deref()?;
-        match self.engine.agents(&self.template.directory).await {
-            Ok(agents) => agents
-                .into_iter()
-                .find(|agent| agent.name == name)
-                .map(|agent| agent.mcp_servers),
-            Err(error) => {
-                tracing::warn!(session = %self.root, %error, "the run's agent could not be read; its connections are not scoped");
-                None
-            },
-        }
-    }
-
     pub(crate) async fn report_due_connections(&mut self) -> Result<(), PumpError> {
         if self.connections_due {
             self.report_connections().await?;
         }
         Ok(())
+    }
+}
+
+async fn server_scope(
+    engine: &Engine,
+    template: &PromptInput,
+    root: &SessionId,
+) -> Option<ToolFilter> {
+    let name = template.agent.as_deref()?;
+    match engine.agents(&template.directory).await {
+        Ok(agents) => agents
+            .into_iter()
+            .find(|agent| agent.name == name)
+            .map(|agent| agent.mcp_servers),
+        Err(error) => {
+            tracing::warn!(session = %root, %error, "the run's agent could not be read; its connections are not scoped");
+            None
+        },
     }
 }

@@ -149,7 +149,7 @@ where
             Arc::new(move |state: &S| deliver(snapshot(state)));
         let render_latest = Arc::clone(&render);
         let flusher = Arc::clone(&pending).flusher(interval, move |state: &Arc<S>| {
-            render_latest(state.as_ref())
+            render_latest(state.as_ref());
         });
         let first = AtomicBool::new(true);
         let subscription = cell.on_change_shared(move |state: &Arc<S>| {

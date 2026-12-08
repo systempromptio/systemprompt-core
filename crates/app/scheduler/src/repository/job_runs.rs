@@ -86,7 +86,7 @@ impl RunClaim {
 /// One row of a job's run history, newest first from
 /// [`JobRunRepository::list_recent`]. `status` is `None` while the run is
 /// unfinished or when the stored text names no [`JobStatus`].
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct JobRunEntry {
     pub scheduled_at: DateTime<Utc>,
     pub claimed_at: DateTime<Utc>,

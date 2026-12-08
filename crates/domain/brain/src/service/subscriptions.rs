@@ -73,14 +73,12 @@ impl BrainService {
         let declared = self.declared.load().await?;
         let held = self.held_of(subscriber).await;
         let subscribers = inherited(subscriber, held.as_ref());
-        let read;
-        let rows = match rows {
-            Some(rows) => rows,
-            None => {
-                read = self.repos.subscriptions.list_for(&subscribers).await?;
-                read.as_slice()
-            },
+        let read = if rows.is_none() {
+            self.repos.subscriptions.list_for(&subscribers).await?
+        } else {
+            Vec::new()
         };
+        let rows = rows.unwrap_or(read.as_slice());
         Ok(SubscriptionsView {
             subject: subscriber.clone(),
             topics: topic_views_from(&subscribers, &declared.topics, held.as_ref(), rows),

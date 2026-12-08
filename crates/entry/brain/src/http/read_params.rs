@@ -57,7 +57,7 @@ pub struct SubscriptionParams {
     pub subject: Option<String>,
 }
 
-#[derive(Debug, Default, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct StatsParams {
     #[serde(default)]
@@ -68,7 +68,7 @@ pub struct StatsParams {
     pub days: Option<u32>,
 }
 
-#[derive(Debug, Default, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SourcesParams {
     #[serde(default)]
