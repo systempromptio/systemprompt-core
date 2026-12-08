@@ -155,7 +155,14 @@ pub const BRAIN_SCHEMAS: &[SchemaEntry] = &[
     (
         "brain_subscriptions",
         include_str!("../schema/brain_subscriptions.sql"),
-        &["subject_kind", "subject_id", "topic_id", "state", "set_by", "set_at"],
+        &[
+            "subject_kind",
+            "subject_id",
+            "topic_id",
+            "state",
+            "set_by",
+            "set_at",
+        ],
     ),
 ];
 

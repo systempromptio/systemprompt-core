@@ -66,7 +66,11 @@ async fn the_receipt_names_the_agent_that_asked() {
     let by_person = NewRecall::builder(user.clone(), ClientKind::ClaudeCode, audit())
         .skipped("no_facts")
         .build();
-    let agent_id = repos.recalls.record_detached(&by_agent).await.expect("agent");
+    let agent_id = repos
+        .recalls
+        .record_detached(&by_agent)
+        .await
+        .expect("agent");
     let person_id = repos
         .recalls
         .record_detached(&by_person)

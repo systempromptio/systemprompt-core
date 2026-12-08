@@ -20,10 +20,9 @@ fn a_subscriber_without_a_known_kind_or_an_id_is_refused() {
 
 #[test]
 fn a_write_reads_the_three_states_and_default_stores_nothing() {
-    let write: SubscriptionWrite = serde_json::from_str(
-        r#"{"subject":"role:sales","topic":"pricing","state":"default"}"#,
-    )
-    .expect("parses");
+    let write: SubscriptionWrite =
+        serde_json::from_str(r#"{"subject":"role:sales","topic":"pricing","state":"default"}"#)
+            .expect("parses");
     assert_eq!(write.state, SubscriptionChange::Default);
     assert_eq!(write.state.stored(), None);
     assert_eq!(

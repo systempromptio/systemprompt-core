@@ -122,7 +122,10 @@ pub fn week_runs_of(
     runs.sort_by_key(|(_, run)| run.started_at);
     let mut schedules: Vec<ScheduleWeekRuns> = Vec::new();
     for (schedule, run) in runs {
-        match schedules.iter_mut().find(|entry| &entry.schedule == schedule) {
+        match schedules
+            .iter_mut()
+            .find(|entry| &entry.schedule == schedule)
+        {
             Some(entry) => entry.runs.push(run),
             None => schedules.push(ScheduleWeekRuns {
                 schedule: schedule.clone(),

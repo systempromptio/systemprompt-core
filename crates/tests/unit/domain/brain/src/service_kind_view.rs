@@ -1,4 +1,5 @@
-//! A declared kind as the kinds route answers it: the weight and the quota it is declared with, absent when it is not named.
+//! A declared kind as the kinds route answers it: the weight and the quota it
+//! is declared with, absent when it is not named.
 
 use std::collections::BTreeMap;
 
@@ -26,7 +27,10 @@ fn decl(id: &str) -> KindDecl {
 #[test]
 fn a_kind_carries_its_declared_weight_and_quota() {
     let mut importance = ImportanceConfig::default();
-    importance.base.kind_weight.insert(kind("client_contact"), 0.9);
+    importance
+        .base
+        .kind_weight
+        .insert(kind("client_contact"), 0.9);
     let mut retrieval = RetrievalDoc::default();
     retrieval.quotas.insert(kind("client_contact"), 3);
     let view = kind_view(&decl("client_contact"), &importance, &retrieval);

@@ -95,7 +95,9 @@ pub fn count_visible_sources(
         add_kind(&mut counts.kinds, fact, week);
     }
     counts.by_week.sort_by_key(|row| row.start);
-    counts.kinds.sort_by(|a, b| a.source_kind.cmp(&b.source_kind));
+    counts
+        .kinds
+        .sort_by(|a, b| a.source_kind.cmp(&b.source_kind));
     counts
 }
 

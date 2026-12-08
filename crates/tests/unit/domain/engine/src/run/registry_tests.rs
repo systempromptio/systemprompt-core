@@ -140,7 +140,8 @@ async fn an_unset_agent_skill_scope_lists_every_skill() {
 }
 
 async fn child_request(settings: &str) -> serde_json::Value {
-    let task = serde_json::json!({"description": "look", "prompt": "Look around", "agent": "general"});
+    let task =
+        serde_json::json!({"description": "look", "prompt": "Look around", "agent": "general"});
     let transport = Arc::new(Scripted::with(vec![
         (200, tool_reply("call_task", tool_names::TASK, &task)),
         (200, text_reply("child done")),

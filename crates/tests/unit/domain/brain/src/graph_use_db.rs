@@ -49,7 +49,11 @@ async fn a_facts_gifts_are_counted_over_the_window() {
             as_of: Utc::now(),
         };
         let recall = NewRecall::builder(user.clone(), ClientKind::ClaudeCode, audit).build();
-        repos.recalls.record_detached(&recall).await.expect("recall");
+        repos
+            .recalls
+            .record_detached(&recall)
+            .await
+            .expect("recall");
     }
     let since = Utc::now() - Duration::days(30);
     let used = repos

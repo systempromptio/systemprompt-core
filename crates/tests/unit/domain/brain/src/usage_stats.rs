@@ -91,8 +91,16 @@ async fn one_principals_recalls_total_their_given_and_held_facts() {
     let by_agent = NewRecall::builder(user.clone(), ClientKind::ClaudeCode, audit(1, 3))
         .agent(AgentName::new("triage"))
         .build();
-    repos.recalls.record_detached(&by_person).await.expect("person");
-    repos.recalls.record_detached(&by_agent).await.expect("agent");
+    repos
+        .recalls
+        .record_detached(&by_person)
+        .await
+        .expect("person");
+    repos
+        .recalls
+        .record_detached(&by_agent)
+        .await
+        .expect("agent");
 
     let since = Utc::now() - Duration::days(1);
     let totals = repos

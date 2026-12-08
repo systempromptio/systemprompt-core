@@ -146,7 +146,13 @@ pub(crate) fn assemble(ctx: &StepContext) -> ToolBox {
         let caller_writes = can_write(&ctx.config, &ctx.agent);
         let model = ctx.model.id.clone();
         let scope = ParentScope::of(&ctx.agent);
-        let task = TaskTool::new(Arc::clone(&ctx.inner), subagents, model, caller_writes, scope);
+        let task = TaskTool::new(
+            Arc::clone(&ctx.inner),
+            subagents,
+            model,
+            caller_writes,
+            scope,
+        );
         tools.push(Arc::new(task));
     }
     let skills: Vec<_> = if visible(tool_names::SKILL) {

@@ -103,7 +103,10 @@ async fn subtree_listing_pages_every_depth_and_refuses_a_stranger() {
             None => break,
         }
     }
-    assert!(!seen.contains(&outside), "a document outside the root is not listed");
+    assert!(
+        !seen.contains(&outside),
+        "a document outside the root is not listed"
+    );
     let mut sorted = seen.clone();
     sorted.sort_by(|a, b| a.as_str().cmp(b.as_str()));
     assert_eq!(sorted, expected, "every depth is listed once");
@@ -149,8 +152,14 @@ async fn subtree_listing_drops_a_document_the_hook_denies_and_still_advances() {
         }
     }
     assert!(seen.contains(&kept), "the admitted document is listed");
-    assert!(!seen.contains(&hidden), "the denied folder's document is dropped");
-    assert!(pages >= 2, "the cursor advances past a page the hook thinned");
+    assert!(
+        !seen.contains(&hidden),
+        "the denied folder's document is dropped"
+    );
+    assert!(
+        pages >= 2,
+        "the cursor advances past a page the hook thinned"
+    );
 }
 
 #[tokio::test]
@@ -173,7 +182,11 @@ async fn subtree_listing_drops_a_document_an_agent_is_capped_out_of() {
         .expect("owner lists");
     assert!(owners.documents.iter().any(|d| d.id == id));
 
-    let agents = as_agent(h.service.list_subtree_documents(&owner, &root, None, 50, &trace())).await;
+    let agents = as_agent(
+        h.service
+            .list_subtree_documents(&owner, &root, None, 50, &trace()),
+    )
+    .await;
     if let Ok(page) = agents {
         assert!(
             page.documents.iter().all(|d| d.id != id),

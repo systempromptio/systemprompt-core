@@ -50,7 +50,10 @@ fn weeks_with_no_facts_are_filled_with_zeros() {
 fn only_always_lands_confirmed() {
     assert_eq!(lands_as(AutoConfirm::Always), SourceLanding::Confirmed);
     assert_eq!(lands_as(AutoConfirm::Never), SourceLanding::Proposal);
-    assert_eq!(lands_as(AutoConfirm::ProjectPolicy), SourceLanding::Proposal);
+    assert_eq!(
+        lands_as(AutoConfirm::ProjectPolicy),
+        SourceLanding::Proposal
+    );
 }
 
 fn capture() -> BrainCaptureProfile {
@@ -91,7 +94,9 @@ fn each_source_reads_its_switch_landing_counts_and_runs() {
     let ids: Vec<&str> = views.iter().map(|view| view.id.as_str()).collect();
     assert_eq!(
         ids,
-        ["document", "comment", "entered", "session", "external", "run"]
+        [
+            "document", "comment", "entered", "session", "external", "run"
+        ]
     );
     let document = &views[0];
     assert!(document.enabled);

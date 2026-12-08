@@ -159,7 +159,10 @@ impl RecallRepository {
         )
         .fetch_all(&*self.pools.read)
         .await?;
-        Ok(rows.into_iter().map(|row| (row.reason, row.count)).collect())
+        Ok(rows
+            .into_iter()
+            .map(|row| (row.reason, row.count))
+            .collect())
     }
 
     pub async fn list_fact_use_since(

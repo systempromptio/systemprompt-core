@@ -99,7 +99,11 @@ impl TopicPriority {
     }
 
     #[must_use]
-    pub fn apply(&self, visible: Vec<ScoredFact>, withheld: &mut WithheldSummary) -> Vec<ScoredFact> {
+    pub fn apply(
+        &self,
+        visible: Vec<ScoredFact>,
+        withheld: &mut WithheldSummary,
+    ) -> Vec<ScoredFact> {
         if self.is_empty() {
             return visible;
         }

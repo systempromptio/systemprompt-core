@@ -49,9 +49,8 @@ use super::lifecycle::lifecycle_withheld;
 use super::limits::tier_limits;
 use super::score::{self, ScoreInput};
 use super::service::{BrainRecallService, fact_text};
-use super::subscribed;
 use super::visible::Visibility;
-use super::{fusion, introduce, query, rerank, signal};
+use super::{fusion, introduce, query, rerank, signal, subscribed};
 
 #[derive(Debug, Clone, Copy)]
 struct PlanShape {

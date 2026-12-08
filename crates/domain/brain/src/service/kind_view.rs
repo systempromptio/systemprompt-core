@@ -1,4 +1,7 @@
-//! One declared kind as `GET /api/v1/brain/kinds` answers it: its fields and topics, the base importance weight `importance.yaml` declares for it and the per-reply cap `retrieval.yaml` declares for it, each `None` when the kind is not named there.
+//! One declared kind as `GET /api/v1/brain/kinds` answers it: its fields and
+//! topics, the base importance weight `importance.yaml` declares for it and the
+//! per-reply cap `retrieval.yaml` declares for it, each `None` when the kind is
+//! not named there.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.

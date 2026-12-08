@@ -174,8 +174,14 @@ async fn fleet_count_spans_live_instances_and_counts_each_name_once() {
     register(&b, &shared, 222).await;
     register(&b, &only_b, 333).await;
 
-    assert_eq!(a.count_running_services(ServiceModule::Mcp).await.unwrap(), 1);
-    let with_both = a.count_running_services_fleet(ServiceModule::Mcp).await.unwrap();
+    assert_eq!(
+        a.count_running_services(ServiceModule::Mcp).await.unwrap(),
+        1
+    );
+    let with_both = a
+        .count_running_services_fleet(ServiceModule::Mcp)
+        .await
+        .unwrap();
     assert!(
         with_both >= 2,
         "both names run on live instances; the shared name counts once"
@@ -189,7 +195,10 @@ async fn fleet_count_spans_live_instances_and_counts_each_name_once() {
     .execute(&pg)
     .await
     .expect("age presence");
-    let without_b = a.count_running_services_fleet(ServiceModule::Mcp).await.unwrap();
+    let without_b = a
+        .count_running_services_fleet(ServiceModule::Mcp)
+        .await
+        .unwrap();
     assert!(
         without_b < with_both,
         "a name running only on a dead instance leaves the fleet count"

@@ -64,7 +64,11 @@ fn the_audience_and_the_rows_make_the_subscribers() {
             ("user:ana".to_owned(), SubscriptionOrigin::Role, true),
             ("agent:bot".to_owned(), SubscriptionOrigin::Chosen, false),
             ("role:lead".to_owned(), SubscriptionOrigin::Role, false),
-            ("project:apollo".to_owned(), SubscriptionOrigin::Project, false),
+            (
+                "project:apollo".to_owned(),
+                SubscriptionOrigin::Project,
+                false
+            ),
         ]
     );
     assert_eq!(all[1].kind, TopicSubscriberKind::Agent);
@@ -76,7 +80,11 @@ fn the_audience_and_the_rows_make_the_subscribers() {
 fn a_non_admin_sees_only_themselves_and_what_they_hold() {
     let rows = vec![row("agent:bot", "pricing", SubscriptionState::Subscribed)];
     let held = HeldKeys {
-        keys: vec!["org".to_owned(), "role:lead".to_owned(), "user:ben".to_owned()],
+        keys: vec![
+            "org".to_owned(),
+            "role:lead".to_owned(),
+            "user:ben".to_owned(),
+        ],
         enumerated: Vec::new(),
     };
     let kept: Vec<String> = held_subscribers(topic_subscribers(&pricing(), &rows), &held)

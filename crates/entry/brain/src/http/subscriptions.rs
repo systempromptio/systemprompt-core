@@ -1,6 +1,7 @@
 //! The subscription routes: the audiences view, one subject's topics, one
 //! topic's subscribers and the write that subscribes, mutes or resets one
-//! topic. The service authorizes each; a person's role is read here from the role directory.
+//! topic. The service authorizes each; a person's role is read here from the
+//! role directory.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.

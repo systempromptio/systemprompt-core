@@ -53,7 +53,11 @@ fn a_held_role_gives_role_origin_and_a_held_dimension_project_origin() {
     );
     assert_eq!(origin_of(&ana, &elsewhere, Some(&keys)), None);
     assert_eq!(
-        origin_of(&sub("agent:bot"), &decl("all", vec![AudienceSubject::Everyone]), None),
+        origin_of(
+            &sub("agent:bot"),
+            &decl("all", vec![AudienceSubject::Everyone]),
+            None
+        ),
         Some(SubscriptionOrigin::Role)
     );
 }

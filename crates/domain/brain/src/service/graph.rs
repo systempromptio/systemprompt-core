@@ -135,7 +135,9 @@ impl BrainService {
                     .facts
                     .iter()
                     .filter_map(|id| used.get(id))
-                    .fold((0_i64, 0_i64), |(g, c), (given, cited)| (g + given, c + cited));
+                    .fold((0_i64, 0_i64), |(g, c), (given, cited)| {
+                        (g + given, c + cited)
+                    });
                 GraphNode {
                     display_name: names.get(&key).cloned(),
                     subject_kind: key.kind,

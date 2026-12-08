@@ -14,11 +14,7 @@ fn until() -> DateTime<Utc> {
     Utc.with_ymd_and_hms(2026, 12, 7, 12, 0, 0).unwrap()
 }
 
-fn session(
-    provenance: SessionProvenance,
-    state: SessionState,
-    hours_ago: i64,
-) -> SessionSummary {
+fn session(provenance: SessionProvenance, state: SessionState, hours_ago: i64) -> SessionSummary {
     let created_at = until() - Duration::hours(hours_ago);
     SessionSummary {
         context_id: ContextId::generate(),
@@ -67,16 +63,27 @@ fn groups_window_runs_by_schedule_in_start_order() {
     assert!(week.complete);
     let names: Vec<&ScheduledJobId> = week.schedules.iter().map(|entry| &entry.schedule).collect();
     assert_eq!(names, vec![&weekly, &daily]);
-    let daily_states: Vec<SessionState> = week.schedules[1].runs.iter().map(|run| run.state).collect();
-    assert_eq!(daily_states, vec![SessionState::Completed, SessionState::Running]);
-    assert_eq!(week.schedules[1].runs[0].started_at, until() - Duration::hours(25));
+    let daily_states: Vec<SessionState> =
+        week.schedules[1].runs.iter().map(|run| run.state).collect();
+    assert_eq!(
+        daily_states,
+        vec![SessionState::Completed, SessionState::Running]
+    );
+    assert_eq!(
+        week.schedules[1].runs[0].started_at,
+        until() - Duration::hours(25)
+    );
     assert_eq!(week.schedules[0].runs[0].state, SessionState::Failed);
 }
 
 #[test]
 fn empty_when_nothing_ran_in_the_window() {
     let daily = ScheduledJobId::new("daily");
-    let sessions = vec![session(scheduled(&daily), SessionState::Completed, 24 * 7 + 1)];
+    let sessions = vec![session(
+        scheduled(&daily),
+        SessionState::Completed,
+        24 * 7 + 1,
+    )];
 
     let week = week_runs_of(&sessions, until() - Duration::days(7), until());
 

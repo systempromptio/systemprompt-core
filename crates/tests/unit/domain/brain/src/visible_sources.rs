@@ -16,7 +16,9 @@ fn only_the_facts_handed_in_are_counted() {
     this_week.created_at = at(1_700_700_000);
     let mut entered = with_source(
         brain_fact(2, "decision"),
-        FactSource::EnteredBy { user_id: user("ana") },
+        FactSource::EnteredBy {
+            user_id: user("ana"),
+        },
     );
     entered.status = FactStatus::Proposed;
     entered.created_at = at(1_700_100_000);
@@ -28,7 +30,14 @@ fn only_the_facts_handed_in_are_counted() {
     let kinds: Vec<(&str, i64, i64, i64)> = counts
         .kinds
         .iter()
-        .map(|row| (row.source_kind.as_str(), row.added, row.added_week, row.confirmed))
+        .map(|row| {
+            (
+                row.source_kind.as_str(),
+                row.added,
+                row.added_week,
+                row.confirmed,
+            )
+        })
         .collect();
     assert_eq!(kinds, vec![("document", 1, 1, 1), ("entered_by", 1, 0, 0)]);
     let added: i64 = counts

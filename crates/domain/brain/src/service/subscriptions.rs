@@ -9,8 +9,8 @@
 //! 30 days, every agent whose recalls were given facts in that window and
 //! every user or agent holding a row; a non-admin sees only their own row.
 //! A user's view also takes the rows of the roles they hold, the first
-//! holding a row deciding a topic, as recall does. A person's name is their id and their role is left for
-//! the HTTP layer, which reads the role directory.
+//! holding a row deciding a topic, as recall does. A person's name is their id
+//! and their role is left for the HTTP layer, which reads the role directory.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.

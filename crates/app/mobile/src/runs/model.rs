@@ -13,8 +13,8 @@ use systemprompt_models::ai::EffortLevel;
 use systemprompt_models::sessions::{
     CreateScheduleRequest, ExecutionMode, ModeAvailability, ModeUnavailable, RemoteIsolation,
     RepositoryCheckout, ResourceRef, ScheduleCadence, ScheduleDetail, SchedulePauseReason,
-    ScheduleState, ScheduleSummary, SessionOrigin, SessionProvenance, SessionState,
-    SessionSummary, StartRemoteSessionRequest, StartRemoteSessionResponse, WorkspaceSource,
+    ScheduleState, ScheduleSummary, SessionOrigin, SessionProvenance, SessionState, SessionSummary,
+    StartRemoteSessionRequest, StartRemoteSessionResponse, WorkspaceSource,
 };
 
 uniffi::custom_type!(EffortLevel, String, {
