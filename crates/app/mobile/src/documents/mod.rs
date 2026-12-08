@@ -19,6 +19,7 @@ mod mine;
 mod model;
 mod model_sharing;
 mod person;
+mod proposals;
 mod scope;
 mod sharing;
 

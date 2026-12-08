@@ -1,0 +1,9 @@
+[root]
+section = "Added"
+area = "Mobile"
+text = "The mobile binding lists a document's proposals, reads one with the blocks it changes, and accepts or rejects it (a reject may carry a note) over the signed-in device's credential."
+
+[[crate]]
+name = "systemprompt-mobile"
+section = "Added"
+text = "`Documents::proposals`, `Documents::proposal` and `Documents::review_proposal`; `DriveProposal`, `DriveProposalChange`, `DriveProposalDetail`, `DriveReviewed` and `ProposalChangeKind` cross the binding, and `DocumentNodeId` crosses as a named string."
