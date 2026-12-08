@@ -58,6 +58,7 @@ GET	/api/v1/agents/registry	agent-http	Agent	A2a,Admin,Anon,Mcp,Service,User	-	p
 GET	/api/v1/analytics/stream	analytics-http	ContentAndMisc	Admin	-	-	User	content	Content	-	Default	-	admitted
 GET	/api/v1/approvals	agent_runs_api	Agent	Admin,User	-	-	User	agent_runs	Tasks	-	Default	-	admitted
 GET	/api/v1/approvals/{call_id}	agent_runs_api	Agent	Admin,User	-	-	User	agent_runs	Tasks	-	Default	-	admitted
+GET	/api/v1/brain/audiences	brain-http	ContentAndMisc	Admin,User	-	-	User	brain	Brain	-	Default	-	admitted
 GET	/api/v1/brain/disputes	brain-http	ContentAndMisc	Admin,User	-	-	User	brain	Brain	-	Default	-	admitted
 GET	/api/v1/brain/facts	brain-http	ContentAndMisc	Admin,User	-	-	User	brain	Brain	-	Default	-	admitted
 GET	/api/v1/brain/facts/{id}	brain-http	ContentAndMisc	Admin,User	-	-	User	brain	Brain	-	Default	-	admitted
@@ -70,7 +71,11 @@ GET	/api/v1/brain/proposals	brain-http	ContentAndMisc	Admin,User	-	-	User	brain	
 GET	/api/v1/brain/recalls	brain-http	ContentAndMisc	Admin,User	-	-	User	brain	Brain	-	Default	-	admitted
 GET	/api/v1/brain/recalls/{id}	brain-http	ContentAndMisc	Admin,User	-	-	User	brain	Brain	-	Default	-	admitted
 GET	/api/v1/brain/search	brain-http	ContentAndMisc	Admin,User	-	-	User	brain	Brain	-	Default	-	admitted
+GET	/api/v1/brain/sources	brain-http	ContentAndMisc	Admin,User	-	-	User	brain	Brain	-	Default	-	admitted
+GET	/api/v1/brain/stats	brain-http	ContentAndMisc	Admin,User	-	-	User	brain	Brain	-	Default	-	admitted
 GET	/api/v1/brain/subjects/{kind}/{id}	brain-http	ContentAndMisc	Admin,User	-	-	User	brain	Brain	-	Default	-	admitted
+GET	/api/v1/brain/subscriptions	brain-http	ContentAndMisc	Admin,User	-	-	User	brain	Brain	-	Default	-	admitted
+GET	/api/v1/brain/subscriptions/topic/{topic_id}	brain-http	ContentAndMisc	Admin,User	-	-	User	brain	Brain	-	Default	-	admitted
 GET	/api/v1/brain/topics	brain-http	ContentAndMisc	Admin,User	-	-	User	brain	Brain	-	Default	-	admitted
 GET	/api/v1/consumer/resources/{resource}/publications/{publication}/bundle	kernel	Managed	-	ManagedDeviceCredential	-	HandlerResolved	shared:consumer_evidence	PerSecond(10)	-	Bytes(1048576)	layer:ConsumerOrigin;feature:bridge&provided:consumer-catalog	hand:crates/entry/marketplace/src/http/managed/consumer/mod.rs:51
 GET	/api/v1/content/links	content-http	ContentAndMisc	Admin	-	-	User	content	Content	-	Default	-	admitted
@@ -173,6 +178,7 @@ GET	/api/v1/sessions/modes	agent_runs_api	Agent	Admin,User	-	-	User	agent_runs	T
 GET	/api/v1/sessions/schedules	agent_runs_api	Agent	Admin,User	-	-	User	agent_runs	Tasks	-	Default	-	admitted
 GET	/api/v1/sessions/schedules/{schedule_id}	agent_runs_api	Agent	Admin,User	-	-	User	agent_runs	Tasks	-	Default	-	admitted
 GET	/api/v1/sessions/{context_id}	agent_runs_api	Agent	Admin,User	-	-	User	agent_runs	Tasks	-	Default	-	admitted
+GET	/api/v1/sessions/{context_id}/connections	agent_runs_api	Agent	Admin,User	-	-	User	agent_runs	Tasks	-	Default	-	admitted
 GET	/api/v1/sessions/{context_id}/stream	agent_runs_api	Agent	Admin,User	-	-	User	agent_runs	Tasks	-	Default	-	admitted
 GET	/api/v1/stream/a2a	kernel	McpAndStream	Admin,User	-	-	User	stream	Stream	-	Default	-	hand:crates/entry/agent/src/http/stream/mod.rs:78
 GET	/api/v1/stream/agui	kernel	McpAndStream	Admin,User	-	-	User	stream	Stream	-	Default	-	hand:crates/entry/agent/src/http/stream/mod.rs:78
@@ -362,6 +368,7 @@ POST	/v1/messages/count_tokens	kernel	Gateway	-	GatewayCredential	-	HandlerResol
 POST	/v1/otel	kernel	Gateway	-	GatewayCredential	-	HandlerResolved	shared:gateway	Gateway	bearer	Default	gateway-operations&feature:otel	hand:crates/entry/gateway/src/http/sets/otel.rs:19
 POST	/v1/otel/{*rest}	kernel	Gateway	-	GatewayCredential	-	HandlerResolved	shared:gateway	Gateway	bearer	Default	gateway-operations&feature:otel	hand:crates/entry/gateway/src/http/sets/otel.rs:19
 POST	/v1/responses	kernel	Gateway	-	GatewayCredential	-	HandlerResolved	shared:gateway	Gateway	bearer	Default	gateway-operations	hand:crates/entry/gateway/src/http/sets/mod.rs:144
+PUT	/api/v1/brain/subscriptions	brain-http	ContentAndMisc	Admin,User	-	-	User	brain	Brain	-	Default	-	admitted
 PUT	/api/v1/core/contexts/{id}	agent-http	Agent	Admin,User	-	-	User	contexts	Contexts	-	Default	-	admitted
 PUT	/api/v1/core/oauth/clients/{client_id}	kernel	Oauth	Admin,User	-	-	User	oauth_auth	OauthAuth	-	Default	layer:RefuseFileManagedClientWrites	hand:crates/entry/identity/src/http/oauth/routes.rs:163
 PUT	/api/v1/core/oauth/register/{client_id}	kernel	Oauth	A2a,Admin,Anon,Mcp,Service,User	-	public	Public	oauth_public	OauthPublic	-	Default	-	hand:crates/entry/identity/src/http/oauth/routes.rs:101

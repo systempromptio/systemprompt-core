@@ -44,6 +44,10 @@ const TARGET_ADDED: &str = "a notification opened from a push resolves what it o
      held call or document its subjects name (the mobile surface)";
 const BRAIN_VIEWS_ADDED: &str = "the brain's read views: the overview, the declared kinds and topics, \
      ranked search, recall receipts, the subject graph and disputes (the desktop brain views)";
+const BRAIN_USAGE_ADDED: &str = "the brain's usage and subscription views: recall stats, source \
+     counts, audiences and topic subscriptions, read and set per caller (the brain six-tab pass)";
+const CONNECTIONS_ADDED: &str = "the owner reads the MCP connection state a Remote session's role \
+     last reported (the Remote runtime)";
 const CLASSIFIERS_ADDED: &str = "the users member runs every member-contributed session classifier \
      (SessionClassifierSlot)";
 const APPROVAL_TIMEOUT_ADDED: &str = "a held call no one answers in time is denied by the approval \
@@ -80,6 +84,41 @@ const RELAY_SIGN_IN: &str = "a relay member route, public as a step of the phone
      one-time code exchange with its PKCE verifier";
 
 const ROUTE_DELTA: &[(&str, Side, &str)] = &[
+    (
+        "GET /api/v1/brain/audiences",
+        Side::OnlyAdmitted,
+        BRAIN_USAGE_ADDED,
+    ),
+    (
+        "GET /api/v1/brain/sources",
+        Side::OnlyAdmitted,
+        BRAIN_USAGE_ADDED,
+    ),
+    (
+        "GET /api/v1/brain/stats",
+        Side::OnlyAdmitted,
+        BRAIN_USAGE_ADDED,
+    ),
+    (
+        "GET /api/v1/brain/subscriptions",
+        Side::OnlyAdmitted,
+        BRAIN_USAGE_ADDED,
+    ),
+    (
+        "GET /api/v1/brain/subscriptions/topic/{topic_id}",
+        Side::OnlyAdmitted,
+        BRAIN_USAGE_ADDED,
+    ),
+    (
+        "PUT /api/v1/brain/subscriptions",
+        Side::OnlyAdmitted,
+        BRAIN_USAGE_ADDED,
+    ),
+    (
+        "GET /api/v1/sessions/{context_id}/connections",
+        Side::OnlyAdmitted,
+        CONNECTIONS_ADDED,
+    ),
     (
         "GET /api/v1/brain/disputes",
         Side::OnlyAdmitted,

@@ -35,6 +35,7 @@ const NOTIFY: &str = "notifications/http/mod.rs::user_routes";
 const BRIDGE_NOTIFY: &str = "notifications/http/mod.rs::bridge_routes";
 const BYOK: &str = "gateway/http/sets/principal.rs::principal_bound_routes";
 const BRAIN: &str = "brain/http/mount.rs::user_routes";
+const BRAIN_LIFE: &str = "brain/http/mount.rs::lifecycle_routes";
 const CLIENTS: &str = "identity/http/oauth/clients.rs::router";
 const CLIENTS_SET: &str = "identity/http/oauth/routes.rs::authenticated_routes";
 const SESSION: &str = "agent-runs/http/sessions/mod.rs::record_routes";
@@ -227,15 +228,15 @@ pub(super) const OWNED: &[Row] = &[
     owned(BRAIN, "GET", r#""/facts/{id}""#, Brain, NotFound, Empty),
     owned(BRAIN, "GET", r#""/facts/{id}/timeline""#, Brain, NotFound, Empty),
     owned(BRAIN, "GET", r#""/facts/{id}/why""#, Brain, NotFound, Empty),
-    owned(BRAIN, "POST", r#""/facts/{id}/confirm""#, Brain, NotFound, Empty),
-    owned(BRAIN, "POST", r#""/facts/{id}/dispute""#, Brain, NotFound, Json(FACT_NOTE)),
-    owned(BRAIN, "POST", r#""/facts/{id}/retract""#, Brain, NotFound, Json(FACT_NOTE)),
-    owned(BRAIN, "POST", r#""/facts/{id}/erase""#, Brain, NotFound, Empty),
-    owned(BRAIN, "POST", r#""/facts/{id}/pin""#, Brain, NotFound, Empty),
-    owned(BRAIN, "POST", r#""/facts/{id}/unpin""#, Brain, NotFound, Empty),
-    owned(BRAIN, "POST", r#""/facts/{id}/scope""#, Brain, NotFound, Json(r#"{"scope":{"level":"org"}}"#)),
-    owned_at(BRAIN, "POST", r#""/disputes/{id}/resolve""#, "/disputes/8f14e45f-ceea-4e7a-9d3f-6a1e2b4c5d60/resolve", (Brain, NotFound, Json(r#"{"fact_id":"$ID","outcome":"dismissed"}"#))),
-    owned(BRAIN, "PATCH", r#""/facts/{id}/fields""#, Brain, NotFound, Json(r#"{"fields":{}}"#)),
+    owned(BRAIN_LIFE, "POST", r#""/facts/{id}/confirm""#, Brain, NotFound, Empty),
+    owned(BRAIN_LIFE, "POST", r#""/facts/{id}/dispute""#, Brain, NotFound, Json(FACT_NOTE)),
+    owned(BRAIN_LIFE, "POST", r#""/facts/{id}/retract""#, Brain, NotFound, Json(FACT_NOTE)),
+    owned(BRAIN_LIFE, "POST", r#""/facts/{id}/erase""#, Brain, NotFound, Empty),
+    owned(BRAIN_LIFE, "POST", r#""/facts/{id}/pin""#, Brain, NotFound, Empty),
+    owned(BRAIN_LIFE, "POST", r#""/facts/{id}/unpin""#, Brain, NotFound, Empty),
+    owned(BRAIN_LIFE, "POST", r#""/facts/{id}/scope""#, Brain, NotFound, Json(r#"{"scope":{"level":"org"}}"#)),
+    owned_at(BRAIN_LIFE, "POST", r#""/disputes/{id}/resolve""#, "/disputes/8f14e45f-ceea-4e7a-9d3f-6a1e2b4c5d60/resolve", (Brain, NotFound, Json(r#"{"fact_id":"$ID","outcome":"dismissed"}"#))),
+    owned(BRAIN_LIFE, "PATCH", r#""/facts/{id}/fields""#, Brain, NotFound, Json(r#"{"fields":{}}"#)),
     owned_at(BRAIN, "GET", r#""/subjects/{kind}/{id}""#, "/subjects/{subject}", (Brain, Listing, Empty)),
     owned_at(CLIENTS, "GET", r#""/""#, "/clients", (OAuthClients, Listing, Empty)),
     owned_at(CLIENTS, "POST", r#""/""#, "/clients", (OAuthClients, Create, Json("{}"))),
@@ -254,6 +255,7 @@ pub(super) const OWNED: &[Row] = &[
     owned(SESSION, "PUT", r#""/{context_id}/title""#, Sessions, NotFound, Json(SESSION_TITLE)),
     owned(SESSION, "PUT", r#""/{context_id}/archive""#, Sessions, NotFound, Json(SESSION_ARCHIVED)),
     owned(SESSION, "GET", r#""/{context_id}/stream""#, Sessions, NotFound, Empty),
+    owned(SESSION, "GET", r#""/{context_id}/connections""#, Sessions, NotFound, Empty),
     owned(SESSION, "POST", r#""/{context_id}/control""#, Sessions, NotFound, Json(CONTROL)),
     owned(SCHEDULE, "GET", r#""/schedules""#, Schedules, Listing, Empty),
     owned(SCHEDULE, "POST", r#""/schedules""#, Schedules, Create, Json(SCHEDULE_BODY)),

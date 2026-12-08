@@ -33,6 +33,9 @@ const BRAIN_OVERVIEW: &str = "the caller's brain overview: a non-admin sees the 
 const BRAIN_VISIBLE: &str = "a brain read over facts filtered by the caller's per-fact visibility (retain_visible with the caller's held audiences); no resource is addressed by id";
 const BRAIN_GRAPH: &str = "the subject graph built only from facts the caller may see; a fact outside the caller's scope is left out, proven in systemprompt-brain-integration-tests routes_views::the_graph_leaves_out_facts_outside_the_callers_scope";
 const BRAIN_RECALLS: &str = "a caller lists only their own recall receipts and only an admin lists every principal's; another user's recall is not listed and reads as not found, proven in systemprompt-brain-integration-tests routes_views::another_users_recall_reads_as_not_found and routes_views::a_non_admin_cannot_list_every_principals_recalls";
+const BRAIN_USAGE: &str = "brain recall stats and source counts: an admin reads store-wide, anyone else only their own recalls and the facts they may see; no resource is addressed by id";
+const BRAIN_AUDIENCE: &str = "brain audiences and topic subscribers: an admin sees every subscriber, anyone else only themselves and the roles and projects they hold; the topic is a store-wide declaration, not a user resource";
+const BRAIN_SUBSCRIBE: &str = "the caller's own topic subscriptions; reading or setting another subject is admin-only and answers 403";
 const PUBLISH: &str =
     "stream publish is admitted by the stream's declared publishers, not by ownership";
 const BROADCAST: &str =
@@ -61,7 +64,7 @@ pub(super) const NOT_USER_OWNED: &[Row] = &[
     free("agent/http/webhook/mod.rs::webhook_routes", "POST", r#""/agui""#, BROADCAST),
     free("agent/http/mod.rs::registry_routes", "GET", r#""/""#, CATALOG),
     free("brain/http/mount.rs::admin_routes", "POST", r#""/simulate""#, ADMIN),
-    free("brain/http/mount.rs::user_routes", "GET", r#""/proposals""#, GOVERN),
+    free("brain/http/mount.rs::lifecycle_routes", "GET", r#""/proposals""#, GOVERN),
     free("brain/http/mount.rs::user_routes", "GET", r#""/overview""#, BRAIN_OVERVIEW),
     free("brain/http/mount.rs::user_routes", "GET", r#""/kinds""#, BRAIN_DECLARED),
     free("brain/http/mount.rs::user_routes", "GET", r#""/topics""#, BRAIN_DECLARED),
@@ -70,9 +73,15 @@ pub(super) const NOT_USER_OWNED: &[Row] = &[
     free("brain/http/mount.rs::user_routes", "GET", r#""/graph""#, BRAIN_GRAPH),
     free("brain/http/mount.rs::user_routes", "GET", r#""/recalls""#, BRAIN_RECALLS),
     free("brain/http/mount.rs::user_routes", "GET", r#""/recalls/{id}""#, BRAIN_RECALLS),
-    free("brain/http/mount.rs::user_routes", "POST", r#""/proposals/{id}/approve""#, GOVERN),
-    free("brain/http/mount.rs::user_routes", "POST", r#""/proposals/{id}/reject""#, GOVERN),
-    free("brain/http/mount.rs::user_routes", "POST", r#""/proposals/{id}/replay""#, GOVERN),
+    free("brain/http/mount.rs::user_routes", "GET", r#""/stats""#, BRAIN_USAGE),
+    free("brain/http/mount.rs::user_routes", "GET", r#""/sources""#, BRAIN_USAGE),
+    free("brain/http/mount.rs::user_routes", "GET", r#""/audiences""#, BRAIN_AUDIENCE),
+    free("brain/http/mount.rs::user_routes", "GET", r#""/subscriptions/topic/{topic_id}""#, BRAIN_AUDIENCE),
+    free("brain/http/mount.rs::user_routes", "GET", r#""/subscriptions""#, BRAIN_SUBSCRIBE),
+    free("brain/http/mount.rs::user_routes", "PUT", r#""/subscriptions""#, BRAIN_SUBSCRIBE),
+    free("brain/http/mount.rs::lifecycle_routes", "POST", r#""/proposals/{id}/approve""#, GOVERN),
+    free("brain/http/mount.rs::lifecycle_routes", "POST", r#""/proposals/{id}/reject""#, GOVERN),
+    free("brain/http/mount.rs::lifecycle_routes", "POST", r#""/proposals/{id}/replay""#, GOVERN),
     free("content/http/mod.rs::authenticated_routes", "POST", r#""/links/generate""#, CONTENT),
     free("content/http/mod.rs::authenticated_routes", "GET", r#""/links""#, ADMIN),
     free("content/http/mod.rs::authenticated_routes", "GET", r#""/links/campaigns/{campaign_id}/performance""#, ADMIN),
