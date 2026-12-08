@@ -26,6 +26,7 @@ use systemprompt_traits::RepositoryError;
 use super::DocumentService;
 use super::grants::{ShareRequest, check_message};
 use super::ownership::USER_SUBJECT;
+use crate::documents::agents::scoped_agent;
 use crate::documents::error::DocumentsError;
 use crate::documents::models::{DocumentAccessRequest, GrantTarget, NewAccessRequest};
 use crate::documents::repository::DocumentAccessRequestRepository;
@@ -117,6 +118,7 @@ impl DocumentService {
             requester_display: who.username.clone(),
             level: request.level,
             message: request.message.clone(),
+            via_agent: scoped_agent(),
         };
         if let Err(error) = self
             .events

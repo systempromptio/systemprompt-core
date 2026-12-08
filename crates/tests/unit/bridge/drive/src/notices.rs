@@ -15,6 +15,7 @@ fn opened(document: &DocumentId) -> String {
         reviewer_id: None,
         landed_revision_id: None,
         message: Some("tighten intro".to_owned()),
+        via_agent: None,
     })
     .expect("event json")
 }

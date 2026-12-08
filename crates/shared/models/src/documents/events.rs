@@ -10,7 +10,7 @@
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use systemprompt_identifiers::{
-    ContentHash, DocumentCommentId, DocumentEditSessionId, DocumentId, DocumentNodeId,
+    AgentName, ContentHash, DocumentCommentId, DocumentEditSessionId, DocumentId, DocumentNodeId,
     DocumentProposalId, DocumentRevisionId, DriveDeviceId, UserId,
 };
 
@@ -226,6 +226,8 @@ pub struct DocumentCommentCreatedEvent {
     pub author_id: UserId,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub mentions: Vec<UserId>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub via_agent: Option<AgentName>,
 }
 
 impl DocumentCommentCreatedEvent {
@@ -259,6 +261,8 @@ pub struct DocumentProposalEvent {
     pub landed_revision_id: Option<DocumentRevisionId>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub message: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub via_agent: Option<AgentName>,
 }
 
 impl DocumentProposalEvent {

@@ -12,6 +12,7 @@ use systemprompt_models::documents::{
 
 use super::DocumentService;
 use crate::documents::access::AccessTarget;
+use crate::documents::agents::scoped_agent;
 use crate::documents::error::DocumentsError;
 use crate::documents::models::{Document, DocumentFolder, DocumentProposal};
 
@@ -140,6 +141,7 @@ impl DocumentService {
             reviewer_id: proposal.reviewer_user_id.clone(),
             landed_revision_id: proposal.landed_revision_id.clone(),
             message: proposal.message.clone(),
+            via_agent: scoped_agent(),
         };
         let mut to = self.recipients(document).await;
         if !to.contains(&proposal.proposer_user_id) {

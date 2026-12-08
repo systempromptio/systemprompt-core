@@ -121,6 +121,7 @@ impl DocumentService {
             parent_id: comment.parent_id.clone(),
             author_id: comment.author_user_id.clone(),
             mentions: comment.mentions.clone(),
+            via_agent: comment.via_agent.clone(),
         };
         let to = self.recipients(&document).await;
         if let Err(error) = self.events.comment_created(&to, &event).await {

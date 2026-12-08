@@ -122,6 +122,11 @@ pub fn scoped_actor() -> Option<DocumentActor> {
 }
 
 #[must_use]
+pub fn scoped_agent() -> Option<AgentName> {
+    scoped_actor().and_then(|actor| actor.as_agent().map(|agent| agent.name.clone()))
+}
+
+#[must_use]
 pub fn current_actor() -> DocumentActor {
     scoped_actor().unwrap_or_else(unscoped_actor)
 }

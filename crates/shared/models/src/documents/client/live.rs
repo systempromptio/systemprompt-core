@@ -4,7 +4,9 @@
 //! The channel is server-sent events named by [`DocumentEventName`]; each
 //! frame's data is the event's JSON payload. Revisions, the proposal
 //! transitions, comments created and resolved, shares and access requests
-//! decode into their own variant, each naming the user who acted; every
+//! decode into their own variant, each naming the user who acted (and, for
+//! the opened proposal, the created comment, the share and the access
+//! request, the agent they acted through, when one did); every
 //! other event, and a known one whose payload does not decode, is `Other`.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
@@ -13,8 +15,8 @@
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use systemprompt_identifiers::{
-    DocumentAccessRequestId, DocumentCommentId, DocumentId, DocumentProposalId, DocumentRevisionId,
-    UserId,
+    AgentName, DocumentAccessRequestId, DocumentCommentId, DocumentId, DocumentProposalId,
+    DocumentRevisionId, UserId,
 };
 
 use crate::documents::access::AccessLevel;
@@ -34,6 +36,9 @@ pub enum DocumentLiveEvent {
     ProposalOpened {
         document_id: DocumentId,
         proposal_id: DocumentProposalId,
+        actor: UserId,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        via_agent: Option<AgentName>,
     },
     ProposalAccepted {
         document_id: DocumentId,
@@ -55,6 +60,8 @@ pub enum DocumentLiveEvent {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         parent_id: Option<DocumentCommentId>,
         actor: UserId,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        via_agent: Option<AgentName>,
     },
     CommentResolved {
         document_id: DocumentId,
@@ -68,12 +75,16 @@ pub enum DocumentLiveEvent {
         actor: UserId,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         comment_id: Option<DocumentCommentId>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        via_agent: Option<AgentName>,
     },
     AccessRequested {
         document_id: DocumentId,
         request_id: DocumentAccessRequestId,
         level: AccessLevel,
         actor: UserId,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        via_agent: Option<AgentName>,
     },
     Other,
 }
@@ -103,6 +114,7 @@ impl DocumentLiveEvent {
                         comment_id: created.comment_id,
                         parent_id: created.parent_id,
                         actor: created.author_id,
+                        via_agent: created.via_agent,
                     }
                 })
             },
@@ -122,6 +134,7 @@ impl DocumentLiveEvent {
                     level: shared.level,
                     actor: shared.by,
                     comment_id: shared.comment_id,
+                    via_agent: shared.via_agent,
                 })
             },
             Some(DocumentEventName::AccessRequested) => {
@@ -131,6 +144,7 @@ impl DocumentLiveEvent {
                         request_id: requested.request_id,
                         level: requested.level,
                         actor: requested.requester_user_id,
+                        via_agent: requested.via_agent,
                     }
                 })
             },
@@ -147,12 +161,16 @@ impl DocumentLiveEvent {
             document_id,
             proposal_id,
             landed_revision_id,
+            proposer_id,
+            via_agent,
             ..
         } = event;
         match name {
             DocumentEventName::ProposalOpened => Self::ProposalOpened {
                 document_id,
                 proposal_id,
+                actor: proposer_id,
+                via_agent,
             },
             DocumentEventName::ProposalAccepted => Self::ProposalAccepted {
                 document_id,
@@ -190,15 +208,31 @@ impl DocumentLiveEvent {
     #[must_use]
     pub const fn actor(&self) -> Option<&UserId> {
         match self {
-            Self::CommentCreated { actor, .. }
+            Self::ProposalOpened { actor, .. }
+            | Self::CommentCreated { actor, .. }
             | Self::CommentResolved { actor, .. }
             | Self::Shared { actor, .. }
             | Self::AccessRequested { actor, .. } => Some(actor),
             Self::RevisionCreated { .. }
-            | Self::ProposalOpened { .. }
             | Self::ProposalAccepted { .. }
             | Self::ProposalRejected { .. }
             | Self::ProposalSuperseded { .. }
+            | Self::Other => None,
+        }
+    }
+
+    #[must_use]
+    pub const fn via_agent(&self) -> Option<&AgentName> {
+        match self {
+            Self::ProposalOpened { via_agent, .. }
+            | Self::CommentCreated { via_agent, .. }
+            | Self::Shared { via_agent, .. }
+            | Self::AccessRequested { via_agent, .. } => via_agent.as_ref(),
+            Self::RevisionCreated { .. }
+            | Self::ProposalAccepted { .. }
+            | Self::ProposalRejected { .. }
+            | Self::ProposalSuperseded { .. }
+            | Self::CommentResolved { .. }
             | Self::Other => None,
         }
     }

@@ -1,0 +1,14 @@
+[root]
+section = "Added"
+area = "Documents"
+text = "The `document.comment.created`, `document.proposal.*` and `document.access_requested` payloads carry `via_agent` (omitted when no agent acted), like `document.shared` already did, and a live-channel reader keeps it."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Added"
+text = "`via_agent: Option<AgentName>` on `DocumentCommentCreatedEvent`, `DocumentProposalEvent` and `DocumentAccessRequestedEvent`; `DocumentLiveEvent::{ProposalOpened, CommentCreated, Shared, AccessRequested}` carry `via_agent`, `ProposalOpened` also its required `actor` (the proposer), so a host that deserialises a stored `DocumentLiveEvent` JSON without `actor` must re-read it from the wire; `DocumentLiveEvent::via_agent()`; `actor()` answers for an opened proposal."
+
+[[crate]]
+name = "systemprompt-files"
+section = "Added"
+text = "`documents::agents::scoped_agent()`, the agent of the scoped document actor; the comment, proposal and access-request publishers set `via_agent`."
