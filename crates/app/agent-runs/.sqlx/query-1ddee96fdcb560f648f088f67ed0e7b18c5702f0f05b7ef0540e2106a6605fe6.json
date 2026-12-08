@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            INSERT INTO session_records\n                (context_id, parent_context_id, user_id, agent_name, mode, provenance, device_id,\n                 isolation, workspace, node_id, schedule_id, model, effort)\n            SELECT $2, p.context_id, p.user_id, p.agent_name, p.mode, p.provenance, p.device_id,\n                   p.isolation, p.workspace, p.node_id, p.schedule_id, p.model, p.effort\n            FROM session_records p\n            WHERE p.context_id = $1\n            ON CONFLICT (context_id) DO NOTHING\n            RETURNING context_id\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "context_id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "session_records",
+            "name": "context_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "1ddee96fdcb560f648f088f67ed0e7b18c5702f0f05b7ef0540e2106a6605fe6"
+}
