@@ -15,7 +15,7 @@
 
 mod content;
 mod manage;
-mod mine;
+pub(crate) mod mine;
 mod model;
 mod model_sharing;
 mod person;

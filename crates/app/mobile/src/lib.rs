@@ -113,6 +113,8 @@ pub use chat::{
 };
 pub use diagnostics::{Diagnostics, diagnostics};
 #[cfg(feature = "documents")]
+pub use documents::mine::{PersonDocumentEvent, PersonDocumentFollow, PersonDocumentListener};
+#[cfg(feature = "documents")]
 pub use documents::{
     CommentSettleFault, DocumentList, DocumentListListener, DocumentListSnapshot, DocumentListener,
     DocumentScope, DocumentSnapshot, DocumentUpload, DocumentView, Documents, PersonEdit,
