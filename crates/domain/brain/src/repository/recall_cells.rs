@@ -42,9 +42,7 @@ impl RecallRepository {
                    GROUP BY recall_id, fact_id
                )
                SELECT CASE WHEN $5::text = 'agent' THEN g.agent ELSE g.principal_user_id END AS "key!",
-                      CASE WHEN $5::text = 'agent' THEN g.agent
-                           ELSE COALESCE(u.display_name, u.full_name, u.name, g.principal_user_id)
-                      END AS "label!",
+                      CASE WHEN $5::text = 'agent' THEN g.agent ELSE g.principal_user_id END AS "label!",
                       CASE WHEN $6::text = 'topic' THEN t.topic ELSE f.kind END AS "then_key!",
                       count(*)::bigint AS "given!",
                       count(*) FILTER (WHERE o.cited)::bigint AS "cited!",
@@ -52,7 +50,6 @@ impl RecallRepository {
                FROM g
                JOIN brain_facts f ON f.id = g.fact_id
                LEFT JOIN o ON o.recall_id = g.recall_id AND o.fact_id = g.fact_id
-               LEFT JOIN users u ON u.id = g.principal_user_id
                LEFT JOIN LATERAL unnest(
                    CASE WHEN $6::text = 'topic' THEN f.topics ELSE ARRAY[NULL::text] END
                ) t(topic) ON true
