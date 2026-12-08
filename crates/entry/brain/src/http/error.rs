@@ -20,7 +20,7 @@ use systemprompt_extension::router::{ApiHttpError, IntoApiError};
 use systemprompt_governance::authz::AuthzError;
 use systemprompt_identifiers::error::IdValidationError;
 use systemprompt_models::api::ApiError;
-use systemprompt_models::brain::{SubjectKeyError, UnknownFactStatus};
+use systemprompt_models::brain::{SubjectKeyError, SubscriptionParseError, UnknownFactStatus};
 use systemprompt_traits::RepositoryError;
 
 /// A brain route failure, rendered through the shared API error envelope.
@@ -137,6 +137,12 @@ impl From<RecallError> for BrainHttpError {
 
 impl From<SubjectKeyError> for BrainHttpError {
     fn from(error: SubjectKeyError) -> Self {
+        invalid(error.to_string(), "invalid_subject").into()
+    }
+}
+
+impl From<SubscriptionParseError> for BrainHttpError {
+    fn from(error: SubscriptionParseError) -> Self {
         invalid(error.to_string(), "invalid_subject").into()
     }
 }

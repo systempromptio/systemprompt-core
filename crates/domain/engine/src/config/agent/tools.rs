@@ -40,12 +40,6 @@ impl ToolFilter {
         self.allow.is_empty() && self.deny.is_empty() && self.within.is_empty()
     }
 
-    /// This filter held inside `parent`'s, never wider than either: an empty
-    /// filter takes the parent's whole; otherwise the parent's `deny` is added
-    /// and, when the parent admits only some names (a non-empty `allow` or an
-    /// outer filter of its own), the parent's admission is kept in `within`, so
-    /// a name passes only when it passes both. Allow patterns are never merged,
-    /// since two wildcard lists have no exact intersection as patterns.
     #[must_use]
     pub fn narrowed_by(&self, parent: &Self) -> Self {
         if self.is_empty() {

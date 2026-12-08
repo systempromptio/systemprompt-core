@@ -17,7 +17,6 @@ use crate::config::{AgentDef, ToolFilter};
 
 const SCOPE_KEY: &str = "agent_scope";
 
-/// The skill and MCP server filters of the agent a subagent was started by.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct ParentScope {
     pub(crate) skills: ToolFilter,
@@ -68,8 +67,6 @@ impl ParentScope {
     }
 }
 
-/// Narrows the agent a session runs by the scope its metadata holds; a root
-/// session, which holds none, keeps its agent as defined.
 pub(crate) fn narrow(agent: &mut AgentDef, session: &Session) {
     let Some(value) = session.metadata.get(SCOPE_KEY) else {
         return;

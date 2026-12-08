@@ -8,6 +8,7 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use std::path::{Path, PathBuf};
+use tokio::io::AsyncWriteExt;
 
 use systemprompt_agent_runs::remote::RoleLaunch;
 use systemprompt_models::sessions::AGENT_OVERRIDE_FILE;
@@ -15,7 +16,6 @@ use systemprompt_models::sessions::AGENT_OVERRIDE_FILE;
 const PROMPT_FILE: &str = "prompt.txt";
 const AGENT_PROMPT_FILE: &str = "agent-prompt.txt";
 
-/// The paths of the files written for one start.
 #[derive(Debug)]
 pub(super) struct RoleFiles {
     pub(super) prompt: PathBuf,
@@ -51,13 +51,16 @@ pub(super) async fn write(launch: &RoleLaunch<'_>) -> std::io::Result<RoleFiles>
 }
 
 async fn write_private(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    let mut options = tokio::fs::OpenOptions::new();
+    options.write(true).create(true).truncate(true);
+    #[cfg(unix)]
+    options.mode(0o600);
+    let mut file = options.open(path).await?;
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        let mut options = tokio::fs::OpenOptions::new();
-        options.write(true).create(true).truncate(true).mode(0o600);
-        drop(options.open(path).await?);
         tokio::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600)).await?;
     }
-    tokio::fs::write(path, bytes).await
+    file.write_all(bytes).await?;
+    file.flush().await
 }

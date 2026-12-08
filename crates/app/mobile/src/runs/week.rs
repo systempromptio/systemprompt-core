@@ -95,9 +95,6 @@ pub(crate) async fn read(context: ClientContext) -> Result<WeekRunsSnapshot, Mob
     Ok(week)
 }
 
-/// Groups scheduled runs started in `[since, until)` by the schedule that
-/// started them, schedules and runs in start order. A session no schedule
-/// started is left out.
 #[must_use]
 pub fn week_runs_of(
     sessions: &[SessionSummary],

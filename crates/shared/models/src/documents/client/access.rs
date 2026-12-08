@@ -55,8 +55,6 @@ pub struct DriveAccess {
     pub inherited: Vec<DriveGrant>,
     #[serde(default)]
     pub agent_cap: Option<AccessCap>,
-    /// The open access requests, answered only to a caller holding `share`;
-    /// empty from an instance that does not send them.
     #[serde(default)]
     pub requests: Vec<DriveAccessRequest>,
 }

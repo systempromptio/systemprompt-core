@@ -31,7 +31,7 @@ fn named(text: &str) -> Option<String> {
     Some(text.to_owned()).filter(|text| !text.is_empty())
 }
 
-pub(super) fn denial(call_id: &str, state: &ToolState) -> Vec<RemoteRoleLine> {
+pub(super) fn denial(call_id: AiToolCallId, state: &ToolState) -> Vec<RemoteRoleLine> {
     if !matches!(state, ToolState::Error { .. }) {
         return Vec::new();
     }
@@ -42,7 +42,7 @@ pub(super) fn denial(call_id: &str, state: &ToolState) -> Vec<RemoteRoleLine> {
         .or_else(|| metadata_text(state, denied::FEEDBACK))
         .map(str::to_owned);
     custom(&SessionCustomEvent::ToolDenied(ToolDeniedPayload {
-        tool_call_id: AiToolCallId::new(call_id),
+        tool_call_id: call_id,
         by: by.to_owned(),
         reason,
     }))

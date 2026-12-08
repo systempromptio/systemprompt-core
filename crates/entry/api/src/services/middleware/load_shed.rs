@@ -23,7 +23,6 @@
 
 use std::num::NonZeroU32;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU64, Ordering};
 
 use axum::Json;
 use axum::body::Body;
@@ -40,24 +39,6 @@ pub(crate) const HTTP_LOAD_SHED_TOTAL: &str = "http_load_shed_total";
 pub(crate) const HTTP_IN_FLIGHT_LIMIT: &str = "http_in_flight_limit";
 pub(crate) const HTTP_IN_FLIGHT_SATURATION: &str = "http_in_flight_saturation";
 pub(crate) const HTTP_PROBE_SHED_TOTAL: &str = "http_probe_shed_total";
-
-static SHED_TOTAL: AtomicU64 = AtomicU64::new(0);
-static IN_FLIGHT_LIMIT: AtomicU64 = AtomicU64::new(0);
-
-/// The shedder's process-wide counts: requests refused for the in-flight
-/// ceiling, and that ceiling (0 when none is set).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub(crate) struct ShedCounters {
-    pub(crate) shed_total: u64,
-    pub(crate) in_flight_limit: u64,
-}
-
-pub(crate) fn shed_counters() -> ShedCounters {
-    ShedCounters {
-        shed_total: SHED_TOTAL.load(Ordering::Relaxed),
-        in_flight_limit: IN_FLIGHT_LIMIT.load(Ordering::Relaxed),
-    }
-}
 
 /// The two in-flight ceilings: requests (`None` is no ceiling) and probes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -90,7 +71,6 @@ impl LoadShed {
     pub(crate) fn new(max: NonZeroU32) -> Self {
         let max = max.get();
         metrics::gauge!(HTTP_IN_FLIGHT_LIMIT).set(f64::from(max));
-        IN_FLIGHT_LIMIT.store(u64::from(max), Ordering::Relaxed);
         Self {
             permits: Arc::new(Semaphore::new(max as usize)),
             max,
@@ -146,7 +126,6 @@ async fn shed(State(shedders): State<Shedders>, mut req: Request, next: Next) ->
     };
     let Ok(permit) = Arc::clone(&shed.permits).try_acquire_owned() else {
         metrics::counter!(HTTP_LOAD_SHED_TOTAL).increment(1);
-        SHED_TOTAL.fetch_add(1, Ordering::Relaxed);
         shed.publish_saturation();
         return overloaded();
     };

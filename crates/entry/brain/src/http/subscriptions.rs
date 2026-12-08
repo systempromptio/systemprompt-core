@@ -10,7 +10,6 @@ use axum::extract::{Path, Query};
 use axum::{Extension, Json};
 use systemprompt_identifiers::{TopicId, UserId};
 use systemprompt_models::RequestContext;
-use systemprompt_models::api::ApiError;
 use systemprompt_models::auth::BaseRoles;
 use systemprompt_models::brain::{
     AudienceKind, AudienceView, Subscriber, SubscriptionWrite, SubscriptionsView,
@@ -46,12 +45,7 @@ pub(super) async fn subscriptions(
 ) -> Result<Json<SubscriptionsView>, BrainHttpError> {
     let (service, caller) = state.open(&req_ctx)?;
     let subject = match params.subject {
-        Some(raw) => raw.parse::<Subscriber>().map_err(|e| {
-            BrainHttpError::from(
-                ApiError::validation_error(e.to_string(), Vec::new())
-                    .with_error_key("invalid_subject"),
-            )
-        })?,
+        Some(raw) => raw.parse::<Subscriber>()?,
         None => Subscriber::user(&caller.user_id),
     };
     Ok(Json(service.subscriptions(&caller, &subject).await?))

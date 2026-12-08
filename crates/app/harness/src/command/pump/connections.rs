@@ -27,11 +27,6 @@ use super::{Pump, PumpError};
 
 pub const PUBLIC_ERROR_CHARS: usize = 200;
 
-/// An MCP error as the owner may see it.
-///
-/// Every whitespace-separated word holding `://` dropped (an address can carry
-/// credentials or internal hosts), the rest joined by single spaces and cut to
-/// [`PUBLIC_ERROR_CHARS`] characters.
 #[must_use]
 pub fn public_error(text: &str) -> String {
     let kept: Vec<&str> = text

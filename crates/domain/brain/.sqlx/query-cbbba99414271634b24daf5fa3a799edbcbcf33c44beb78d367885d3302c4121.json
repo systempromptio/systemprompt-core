@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT subject_kind, subject_id, topic_id, state, set_by, set_at\n               FROM brain_subscriptions\n               WHERE topic_id = $1\n               ORDER BY subject_kind, subject_id",
+  "query": "SELECT s.subject_kind, s.subject_id, s.topic_id AS \"topic_id: TopicId\", s.state, s.set_by, s.set_at\n               FROM brain_subscriptions s\n               JOIN unnest($1::text[], $2::text[]) AS wanted(kind, id)\n                 ON wanted.kind = s.subject_kind AND wanted.id = s.subject_id\n               ORDER BY s.subject_kind, s.subject_id, s.topic_id",
   "describe": {
     "columns": [
       {
@@ -27,7 +27,7 @@
       },
       {
         "ordinal": 2,
-        "name": "topic_id",
+        "name": "topic_id: TopicId",
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -72,7 +72,8 @@
     ],
     "parameters": {
       "Left": [
-        "Text"
+        "TextArray",
+        "TextArray"
       ]
     },
     "nullable": [
@@ -84,5 +85,5 @@
       false
     ]
   },
-  "hash": "047bbcecc8a2030c38b18a4f09f42f0000123565a31a308d77885b431fc5ac3c"
+  "hash": "cbbba99414271634b24daf5fa3a799edbcbcf33c44beb78d367885d3302c4121"
 }

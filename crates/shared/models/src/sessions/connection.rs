@@ -18,10 +18,8 @@ use crate::agui::{AgUiEvent, CustomPayload, GenericCustomPayload};
 
 pub const CONNECTIONS_EVENT: &str = "session_connections";
 
-/// The most connections the instance keeps from one reported status.
 pub const MAX_CONNECTIONS: usize = 256;
 
-/// The most bytes of one connection's error the instance keeps.
 pub const MAX_CONNECTION_ERROR_BYTES: usize = 512;
 
 /// Where one MCP connection stands.
@@ -56,9 +54,6 @@ pub struct SessionConnections {
 }
 
 impl SessionConnections {
-    /// The status as the instance keeps it: at most [`MAX_CONNECTIONS`]
-    /// connections, each error cut to [`MAX_CONNECTION_ERROR_BYTES`] at a
-    /// character boundary.
     #[must_use]
     pub fn capped(mut self) -> Self {
         self.connections.truncate(MAX_CONNECTIONS);

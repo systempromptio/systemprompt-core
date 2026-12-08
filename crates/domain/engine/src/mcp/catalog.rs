@@ -38,6 +38,7 @@ pub struct McpTool {
     pub title: String,
     pub description: String,
     pub input_schema: Value,
+    // JSON: an MCP tool declares its step metadata as free-form JSON in its _meta.
     pub step_metadata: Map<String, Value>,
 }
 
@@ -123,6 +124,7 @@ fn declared_step_metadata(meta: Option<&Value>) -> Map<String, Value> {
         .collect()
 }
 
+// JSON: one entry of a tool's free-form _meta step metadata.
 fn admissible_step_entry(key: &str, value: &Value) -> bool {
     let key_fits = !key.is_empty()
         && key.len() <= MAX_STEP_METADATA_KEY_LEN

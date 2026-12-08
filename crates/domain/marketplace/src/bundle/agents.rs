@@ -35,7 +35,6 @@ pub(crate) fn resolve_agents(config: &PluginConfig, agents: &[AgentEntry]) -> Ve
     }
 }
 
-/// The kit an agent's front matter names: skill names and MCP server names.
 #[derive(Debug, Default)]
 struct Kit {
     skills: Vec<String>,

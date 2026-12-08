@@ -6,17 +6,16 @@
 //! help text. The gateway's latency histograms and stream gauge are the
 //! `gateway` member's descriptors, so a node without it installs none.
 //!
-//! [`http_load_snapshot`] reads process-wide counters kept beside the metrics
-//! macros, so a host can show HTTP load whether or not a recorder is installed.
-//! `requests_total`, `failed_total` (5xx) and `in_flight` count the
-//! requests [`track_metrics`] sees, which are the admitted ones; `shed_total`
-//! and `in_flight_limit` (0 when no ceiling is set) come from the load
-//! shedder.
+//! [`http_load_snapshot`] sums the installed recorder's own series, so a host
+//! can show HTTP load without a metrics port: `requests_total`,
+//! `failed_total` (5xx) and `in_flight` are the requests [`track_metrics`]
+//! sees, which are the admitted ones; `shed_total` and `in_flight_limit`
+//! (0 when no ceiling is set) are the load shedder's. Before the recorder is
+//! installed every count is 0.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Instant;
 
@@ -42,10 +41,6 @@ pub(crate) const HTTP_BUCKETS: [f64; 11] = [
 const HTTP_REQUESTS_IN_FLIGHT: &str = "http_requests_in_flight";
 const SSE_CONNECTIONS: &str = "sse_active_connections";
 
-static REQUESTS_TOTAL: AtomicU64 = AtomicU64::new(0);
-static FAILED_TOTAL: AtomicU64 = AtomicU64::new(0);
-static IN_FLIGHT: AtomicU64 = AtomicU64::new(0);
-
 /// This process's HTTP load since start, read without a metrics recorder.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct HttpLoadSnapshot {
@@ -58,14 +53,38 @@ pub struct HttpLoadSnapshot {
 
 #[must_use]
 pub fn http_load_snapshot() -> HttpLoadSnapshot {
-    let shed = crate::services::middleware::load_shed::shed_counters();
-    HttpLoadSnapshot {
-        requests_total: REQUESTS_TOTAL.load(Ordering::Relaxed),
-        failed_total: FAILED_TOTAL.load(Ordering::Relaxed),
-        in_flight: IN_FLIGHT.load(Ordering::Relaxed),
-        in_flight_limit: shed.in_flight_limit,
-        shed_total: shed.shed_total,
+    RECORDER
+        .get()
+        .map_or_else(HttpLoadSnapshot::default, |handle| {
+            http_load_from(&handle.render())
+        })
+}
+
+fn http_load_from(rendered: &str) -> HttpLoadSnapshot {
+    use crate::services::middleware::load_shed::{HTTP_IN_FLIGHT_LIMIT, HTTP_LOAD_SHED_TOTAL};
+    let mut load = HttpLoadSnapshot::default();
+    for line in rendered.lines().filter(|line| !line.starts_with('#')) {
+        let Some((series, value)) = line.rsplit_once(' ') else {
+            continue;
+        };
+        let Ok(count) = value.parse::<u64>() else {
+            continue;
+        };
+        let name = series.split('{').next().unwrap_or(series);
+        match name {
+            HTTP_REQUESTS_TOTAL => {
+                load.requests_total = load.requests_total.saturating_add(count);
+                if series.contains("status=\"5") {
+                    load.failed_total = load.failed_total.saturating_add(count);
+                }
+            },
+            HTTP_REQUESTS_IN_FLIGHT => load.in_flight = load.in_flight.saturating_add(count),
+            HTTP_LOAD_SHED_TOTAL => load.shed_total = load.shed_total.saturating_add(count),
+            HTTP_IN_FLIGHT_LIMIT => load.in_flight_limit = count,
+            _ => {},
+        }
     }
+    load
 }
 
 // Why: the metrics crate's global recorder is process-wide and set-once, and
@@ -232,18 +251,12 @@ pub async fn track_metrics(req: Request, next: Next) -> Response {
 
     let in_flight = metrics::gauge!(HTTP_REQUESTS_IN_FLIGHT);
     in_flight.increment(1.0);
-    IN_FLIGHT.fetch_add(1, Ordering::Relaxed);
 
     let start = Instant::now();
     let response = next.run(req).await;
     let elapsed = start.elapsed().as_secs_f64();
 
     in_flight.decrement(1.0);
-    IN_FLIGHT.fetch_sub(1, Ordering::Relaxed);
-    REQUESTS_TOTAL.fetch_add(1, Ordering::Relaxed);
-    if response.status().is_server_error() {
-        FAILED_TOTAL.fetch_add(1, Ordering::Relaxed);
-    }
 
     let status = response.status().as_u16().to_string();
     let method = method.to_string();

@@ -85,7 +85,7 @@ pub(super) fn apply_snapshot(state: &mut ConversationState, messages: &[Value]) 
             continue;
         }
         for call in message.tool_calls {
-            remember_subtask(state, &call.id, &call.marks);
+            remember_subtask(state, AiToolCallId::new(call.id.clone()), &call.marks);
             push_tool(
                 state,
                 ToolActivity {
@@ -166,7 +166,7 @@ fn reopen(
     }
 }
 
-fn remember_subtask(state: &mut ConversationState, call_id: &str, marks: &SnapshotMarks) {
+fn remember_subtask(state: &mut ConversationState, call_id: AiToolCallId, marks: &SnapshotMarks) {
     let Some(child) = &marks.child_session else {
         return;
     };
@@ -179,7 +179,7 @@ fn remember_subtask(state: &mut ConversationState, call_id: &str, marks: &Snapsh
     }
     state.subtasks.push(Subtask {
         child_session: child.clone(),
-        tool_call_id: Some(AiToolCallId::new(call_id)),
+        tool_call_id: Some(call_id),
         agent: marks.child_agent.clone(),
         description: marks.child_description.clone(),
     });

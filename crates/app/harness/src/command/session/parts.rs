@@ -52,7 +52,7 @@ impl SessionProjection {
                 let settled = self.tool(&part.id, call_id, tool, state);
                 if !settled.is_empty() {
                     lines.extend(settled);
-                    lines.extend(denial(call_id.as_str(), state));
+                    lines.extend(denial(AiToolCallId::new(call_id.as_str()), state));
                 }
                 lines
             },

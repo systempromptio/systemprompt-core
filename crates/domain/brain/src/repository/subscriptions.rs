@@ -23,7 +23,7 @@ pub struct SubscriptionRepository {
 struct Row {
     subject_kind: String,
     subject_id: String,
-    topic_id: String,
+    topic_id: TopicId,
     state: String,
     set_by: String,
     set_at: DateTime<Utc>,
@@ -39,11 +39,9 @@ impl Row {
             .state
             .parse()
             .map_err(|e| RepositoryError::decode("brain_subscriptions", e))?;
-        let topic = TopicId::try_new(self.topic_id)
-            .map_err(|e| RepositoryError::decode("brain_subscriptions", e))?;
         Ok(Subscription {
             subscriber: Subscriber::new(kind, self.subject_id),
-            topic,
+            topic: self.topic_id,
             state,
             set_by: UserId::new(self.set_by),
             set_at: self.set_at,
@@ -73,7 +71,7 @@ impl SubscriptionRepository {
         let (kinds, ids) = split(subscribers);
         let rows = sqlx::query_as!(
             Row,
-            r#"SELECT s.subject_kind, s.subject_id, s.topic_id, s.state, s.set_by, s.set_at
+            r#"SELECT s.subject_kind, s.subject_id, s.topic_id AS "topic_id: TopicId", s.state, s.set_by, s.set_at
                FROM brain_subscriptions s
                JOIN unnest($1::text[], $2::text[]) AS wanted(kind, id)
                  ON wanted.kind = s.subject_kind AND wanted.id = s.subject_id
@@ -89,7 +87,7 @@ impl SubscriptionRepository {
     pub async fn list_all(&self) -> Result<Vec<Subscription>, RepositoryError> {
         let rows = sqlx::query_as!(
             Row,
-            r#"SELECT subject_kind, subject_id, topic_id, state, set_by, set_at
+            r#"SELECT subject_kind, subject_id, topic_id AS "topic_id: TopicId", state, set_by, set_at
                FROM brain_subscriptions
                ORDER BY subject_kind, subject_id, topic_id"#
         )
@@ -104,7 +102,7 @@ impl SubscriptionRepository {
     ) -> Result<Vec<Subscription>, RepositoryError> {
         let rows = sqlx::query_as!(
             Row,
-            r#"SELECT subject_kind, subject_id, topic_id, state, set_by, set_at
+            r#"SELECT subject_kind, subject_id, topic_id AS "topic_id: TopicId", state, set_by, set_at
                FROM brain_subscriptions
                WHERE topic_id = $1
                ORDER BY subject_kind, subject_id"#,

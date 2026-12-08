@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT subject_kind, subject_id, topic_id, state, set_by, set_at\n               FROM brain_subscriptions\n               ORDER BY subject_kind, subject_id, topic_id",
+  "query": "SELECT subject_kind, subject_id, topic_id AS \"topic_id: TopicId\", state, set_by, set_at\n               FROM brain_subscriptions\n               ORDER BY subject_kind, subject_id, topic_id",
   "describe": {
     "columns": [
       {
@@ -27,7 +27,7 @@
       },
       {
         "ordinal": 2,
-        "name": "topic_id",
+        "name": "topic_id: TopicId",
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -82,5 +82,5 @@
       false
     ]
   },
-  "hash": "bae2c3ffdd8b353f343356a3ef52829f261b444dfefc67e40fa870ddc53529c3"
+  "hash": "c1e5a7c88eb07fa256ca7c6a70011fc1b4f2b86724dec39b34548a4bc49fb13b"
 }

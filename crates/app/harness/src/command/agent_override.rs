@@ -12,9 +12,6 @@ use crate::command::usage::UsageError;
 
 const AGENT_OVERRIDE_FLAG: &str = "--agent-override-file";
 
-/// The owner's override of the run's agent, read from `path` only when it
-/// is the regular file [`AGENT_OVERRIDE_FILE`] directly in `data_root`,
-/// where the instance's launcher writes it; any other path is refused.
 pub fn read_agent_override(
     path: &Path,
     data_root: Option<&Path>,
