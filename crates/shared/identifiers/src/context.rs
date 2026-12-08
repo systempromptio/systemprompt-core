@@ -3,6 +3,7 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+use crate::engine::SessionId as EngineSessionId;
 use crate::error::IdValidationError;
 use crate::{
     ClientSessionId, GatewayConversationId, McpServerId, ServiceName, SessionId, TaskId, UserId,
@@ -34,6 +35,9 @@ const MCP_VALIDATION_NAMESPACE: uuid::Uuid =
     uuid::Uuid::from_u128(0x91b6_04ce_7d2f_4380_b8a9_5e16_c74d_2f08);
 
 const TASK_NAMESPACE: uuid::Uuid = uuid::Uuid::from_u128(0x5ae0_37b9_8f14_4c26_9d7b_e842_06c1_fd35);
+
+const CHILD_SESSION_NAMESPACE: uuid::Uuid =
+    uuid::Uuid::from_u128(0x0c7f_52a1_e6b4_4d93_a815_3f2e_9b60_d47c);
 
 const LEGACY_CONTEXT_UUID: &str = "00000000-0000-0000-0000-4c4547414359";
 
@@ -96,6 +100,15 @@ impl ContextId {
     #[must_use]
     pub fn derived_from_task(task_id: &TaskId) -> Self {
         Self(uuid::Uuid::new_v5(&TASK_NAMESPACE, task_id.as_str().as_bytes()).to_string())
+    }
+
+    // Why: an engine session id is unique only inside the run that made it,
+    // so the parent context is part of the key; one sub-task run twice under
+    // the same parent resolves to the same child context row.
+    #[must_use]
+    pub fn derived_from_child_session(parent: &Self, child: &EngineSessionId) -> Self {
+        let owner = uuid::Uuid::new_v5(&CHILD_SESSION_NAMESPACE, parent.as_str().as_bytes());
+        Self(uuid::Uuid::new_v5(&owner, child.as_str().as_bytes()).to_string())
     }
 
     // Why: migrations 012 (security) and 014 (ai) backfilled NULL

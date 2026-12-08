@@ -14,6 +14,7 @@ use systemprompt_models::ai::EffortLevel;
 use super::SessionRepository;
 use crate::sessions::error::SessionsResult;
 
+mod children;
 mod counts;
 mod lifecycle;
 mod manage;
@@ -160,6 +161,7 @@ impl SessionRepository {
               AND (r.archived_at IS NOT NULL) = $6
               AND ($8::text IS NULL OR r.schedule_id = $8::text)
               AND ($9::text IS NULL OR (r.provenance = 'schedule') = ($9::text = 'schedule'))
+              AND r.parent_context_id IS NULL
             ORDER BY r.updated_at DESC, r.context_id DESC
             LIMIT $7
             "#,
@@ -204,7 +206,8 @@ impl SessionRepository {
             r#"
             SELECT user_id AS "user_id: UserId", provenance,
                    device_id AS "device_id: DeviceId", state,
-                   node_id AS "node_id: InstanceId"
+                   node_id AS "node_id: InstanceId",
+                   parent_context_id AS "parent_context_id: ContextId"
             FROM session_records WHERE context_id = $1
             FOR UPDATE
             "#,
@@ -218,6 +221,7 @@ impl SessionRepository {
             device_id: r.device_id,
             state: r.state,
             node_id: r.node_id,
+            parent_context_id: r.parent_context_id,
         }))
     }
 

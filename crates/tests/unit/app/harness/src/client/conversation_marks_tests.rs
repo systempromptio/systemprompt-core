@@ -104,6 +104,7 @@ fn live() -> ConversationState {
                 tool_call_id: Some(AiToolCallId::new("call-1")),
                 agent: Some("explore".to_owned()),
                 description: None,
+                child_context: None,
             }),
         ),
         AgUiEvent::ToolCallResult {

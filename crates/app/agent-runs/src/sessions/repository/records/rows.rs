@@ -47,7 +47,8 @@ pub struct SessionRow {
     pub updated_at: DateTime<Utc>,
 }
 
-/// The ownership and addressing of a session, read under its row lock.
+/// The ownership and addressing of a session, read under its row lock;
+/// `parent_context_id` names the session whose sub-task started it.
 #[derive(Debug, Clone)]
 pub struct LockedRecord {
     pub user_id: UserId,
@@ -55,6 +56,7 @@ pub struct LockedRecord {
     pub device_id: Option<DeviceId>,
     pub state: String,
     pub node_id: Option<InstanceId>,
+    pub parent_context_id: Option<ContextId>,
 }
 
 /// The list filters as stored text, and the keyset position to continue

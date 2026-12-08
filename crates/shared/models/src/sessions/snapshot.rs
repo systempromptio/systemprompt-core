@@ -9,6 +9,7 @@
 
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
+use systemprompt_identifiers::ContextId;
 use systemprompt_identifiers::engine::SessionId;
 
 use super::step::StepUsage;
@@ -23,8 +24,9 @@ use super::step::StepUsage;
 /// `toolCalls`, `created_at` is the call's `TOOL_CALL_START`,
 /// `completed_at` its `TOOL_CALL_RESULT`, `failed` the `failed` of its
 /// `tool_output` event, `denied` true when a `tool_denied` event names it,
-/// and `child_session`, `child_agent` and `child_description` the
-/// `child_session`, `agent` and `description` of the `subtask_started`
+/// and `child_session`, `child_agent`, `child_description` and
+/// `child_context` the `child_session`, `agent`, `description` and
+/// `child_context` of the `subtask_started`
 /// event naming it. Each is the timestamp or value the live event carried,
 /// so a client folding the snapshot and one folding the live events hold the
 /// same. A field the log does not hold is absent, and an instance
@@ -52,4 +54,6 @@ pub struct SnapshotMarks {
     pub child_agent: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub child_description: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub child_context: Option<ContextId>,
 }

@@ -68,6 +68,7 @@ pub(super) fn absorb(state: &mut ConversationState, event: &ObservedEvent) {
                 failed: None,
                 denied: None,
                 child_session: None,
+                child_context: None,
             },
         ),
         AgUiEvent::ToolCallArgs { payload, .. } => {
@@ -138,12 +139,14 @@ pub(super) fn push_message(state: &mut ConversationState, message: ChatMessage) 
 }
 
 pub(super) fn push_tool(state: &mut ConversationState, mut tool: ToolActivity) {
-    if tool.child_session.is_none() {
-        tool.child_session = state
+    if tool.child_session.is_none()
+        && let Some(subtask) = state
             .subtasks
             .iter()
             .find(|subtask| subtask.tool_call_id.as_ref() == Some(&tool.tool_call_id))
-            .map(|subtask| subtask.child_session.clone());
+    {
+        tool.child_session = Some(subtask.child_session.clone());
+        tool.child_context.clone_from(&subtask.child_context);
     }
     state.transcript.push(TranscriptEntry::Tool {
         index: state.tools.len(),

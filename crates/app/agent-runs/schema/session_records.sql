@@ -16,6 +16,9 @@
 -- then. `model` is the model a Remote session's start chose, which every
 -- re-launch runs on again, NULL for the agent's own; `effort` is the
 -- reasoning effort level it chose, NULL for the session's own.
+-- `parent_context_id` names the session whose sub-task started this one,
+-- NULL for a session of its own: a child is read through its parent, is not
+-- listed, and takes no control.
 CREATE TABLE IF NOT EXISTS session_records (
     context_id TEXT PRIMARY KEY,
     user_id TEXT NOT NULL,
@@ -39,6 +42,7 @@ CREATE TABLE IF NOT EXISTS session_records (
     released_at TIMESTAMPTZ,
     model TEXT,
     effort TEXT,
+    parent_context_id TEXT REFERENCES session_records(context_id) ON DELETE CASCADE,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     CHECK ((provenance = 'device') = (device_id IS NOT NULL)),
@@ -53,5 +57,7 @@ CREATE INDEX IF NOT EXISTS idx_session_records_owner
     ON session_records(user_id, updated_at DESC);
 CREATE INDEX IF NOT EXISTS idx_session_records_device
     ON session_records(device_id) WHERE device_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_session_records_parent
+    ON session_records(parent_context_id) WHERE parent_context_id IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_session_records_released
     ON session_records(node_id, released_at) WHERE state = 'released';

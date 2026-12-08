@@ -11,7 +11,9 @@
 //! decision or finds the state it commits. A release, a re-launch claim and
 //! an end each move the state only from the one it read, so exactly one of
 //! them wins for a record. A released session is not an end: its grants stay
-//! until the record reaches a terminal state.
+//! until the record reaches a terminal state. A sub-task's child session is
+//! opened as its own record under its parent (`open_child`), once; it is
+//! never claimed for a re-launch.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -42,6 +44,11 @@ pub(crate) enum ReleaseDecision {
 }
 
 impl SessionService {
+    pub async fn open_child(&self, parent: &ContextId, child: &ContextId) -> SessionsResult<bool> {
+        let mut conn = self.repo.pool().acquire().await?;
+        SessionRepository::insert_child_record(&mut conn, parent, child).await
+    }
+
     pub(crate) async fn release<F>(
         &self,
         context_id: &ContextId,
@@ -97,6 +104,9 @@ impl SessionService {
             .await?
             .filter(|locked| locked.user_id == *owner)
             .ok_or_else(|| SessionsError::SessionNotFound(context_id.clone()))?;
+        if locked.parent_context_id.is_some() {
+            return Err(SessionsError::ChildSession(context_id.clone()));
+        }
         if locked.state != state_str(SessionState::Released) {
             return Ok(RelaunchClaim::NotReleased {
                 live: is_live(&locked.state),

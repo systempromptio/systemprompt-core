@@ -8,7 +8,7 @@ use systemprompt_harness::client::chat::{
     AttachmentSpec, ChatMessage, HeldCall, SentMessage, Subtask, ToolActivity,
 };
 use systemprompt_identifiers::engine::SessionId;
-use systemprompt_identifiers::{AiToolCallId, CallId, MessageId};
+use systemprompt_identifiers::{AiToolCallId, CallId, ContextId, MessageId};
 use systemprompt_models::agui::MessageRole;
 use systemprompt_models::sessions::{HeldTarget, StepUsage};
 
@@ -55,6 +55,7 @@ pub struct ToolActivity {
     pub failed: Option<bool>,
     pub denied: Option<bool>,
     pub child_session: Option<SessionId>,
+    pub child_context: Option<ContextId>,
 }
 
 #[uniffi::remote(Record)]
@@ -63,6 +64,7 @@ pub struct Subtask {
     pub tool_call_id: Option<AiToolCallId>,
     pub agent: Option<String>,
     pub description: Option<String>,
+    pub child_context: Option<ContextId>,
 }
 
 #[uniffi::remote(Record)]

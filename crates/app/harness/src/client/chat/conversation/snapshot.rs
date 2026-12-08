@@ -99,6 +99,7 @@ pub(super) fn apply_snapshot(state: &mut ConversationState, messages: &[Value]) 
                     failed: call.marks.failed,
                     denied: call.marks.denied,
                     child_session: call.marks.child_session,
+                    child_context: call.marks.child_context,
                 },
             );
         }
@@ -182,5 +183,6 @@ fn remember_subtask(state: &mut ConversationState, call_id: AiToolCallId, marks:
         tool_call_id: Some(call_id),
         agent: marks.child_agent.clone(),
         description: marks.child_description.clone(),
+        child_context: marks.child_context.clone(),
     });
 }

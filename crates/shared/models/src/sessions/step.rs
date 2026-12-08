@@ -7,7 +7,7 @@
 
 use serde::{Deserialize, Serialize};
 use systemprompt_identifiers::engine::{MessageId as EngineMessageId, PartId, SessionId};
-use systemprompt_identifiers::{AiToolCallId, MessageId};
+use systemprompt_identifiers::{AiToolCallId, ContextId, MessageId};
 
 /// The token counts of one model step and its price when the gateway priced
 /// it, as the engine records them. A count this build does not receive
@@ -57,9 +57,12 @@ pub struct StepFinishedPayload {
 /// then its id, the one its `TOOL_CALL_START` carries) or a sub-task part
 /// (no `tool_call_id`). `child_session` is the engine session the sub-task
 /// runs in, `agent` the agent it runs and `description` what it was asked
-/// to do, each absent when the part did not name it. Sent once per part,
-/// possibly before the tool call's own events, since a child session starts
-/// while the call still runs. A field this build does not know is ignored.
+/// to do, each absent when the part did not name it. `child_context` is the
+/// instance's own session record of the child, set by the instance when it
+/// records the event, so any client can open the child's log. Sent once per
+/// part, possibly before the tool call's own events, since a child session
+/// starts while the call still runs. A field this build does not know is
+/// ignored.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SubtaskStartedPayload {
     pub part_id: PartId,
@@ -70,6 +73,8 @@ pub struct SubtaskStartedPayload {
     pub agent: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub child_context: Option<ContextId>,
 }
 
 /// A tool call that failed was refused rather than failing as it ran.

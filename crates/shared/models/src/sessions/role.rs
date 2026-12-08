@@ -203,6 +203,9 @@ pub enum RemoteRoleOutcome {
 /// feed since it started: a steer the instance forwarded past that count
 /// reached a role that had already ended its turn, and the instance sends it
 /// to the next launch.
+/// `Child` carries one AG-UI event of a child session a sub-task started
+/// (`child_session` names it), kept apart from the session's own events: the
+/// instance records it in the child's own session.
 /// `Refused` is written instead of anything else when the role finds itself
 /// unconfined: it never runs a session outside the sandbox it was meant to
 /// start in. `Status` names the state of every MCP connection the role's
@@ -238,6 +241,10 @@ pub enum RemoteRoleLine {
     },
     Status {
         connections: Vec<ConnectionStatus>,
+    },
+    Child {
+        child_session: SessionId,
+        event: AgUiEvent,
     },
 }
 

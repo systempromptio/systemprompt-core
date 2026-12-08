@@ -1,4 +1,5 @@
 use std::collections::HashSet;
+use systemprompt_identifiers::engine::{IdClock, SessionId as EngineSessionId};
 use systemprompt_identifiers::{
     ClientSessionId, ContextId, DbValue, GatewayConversationId, McpServerId, ServiceName,
     SessionId, TaskId, ToDbValue,
@@ -253,4 +254,28 @@ fn every_derivation_namespace_is_disjoint_for_the_same_key() {
     ];
     let unique: HashSet<&str> = ids.iter().map(ContextId::as_str).collect();
     assert_eq!(unique.len(), ids.len());
+}
+
+#[test]
+fn derived_from_child_session_is_stable_and_distinct() {
+    let clock = IdClock::new();
+    let parent = ContextId::generate();
+    let other_parent = ContextId::generate();
+    let child = EngineSessionId::mint(&clock);
+    let sibling = EngineSessionId::mint(&clock);
+    let derived = ContextId::derived_from_child_session(&parent, &child);
+    uuid::Uuid::parse_str(derived.as_str()).expect("a derived child context is a UUID");
+    assert_eq!(
+        derived,
+        ContextId::derived_from_child_session(&parent, &child)
+    );
+    assert_ne!(
+        derived,
+        ContextId::derived_from_child_session(&parent, &sibling)
+    );
+    assert_ne!(
+        derived,
+        ContextId::derived_from_child_session(&other_parent, &child)
+    );
+    assert_ne!(derived, parent);
 }

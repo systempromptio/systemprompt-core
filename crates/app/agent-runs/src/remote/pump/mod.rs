@@ -61,6 +61,7 @@ use systemprompt_models::sessions::{
 use tokio::sync::OwnedSemaphorePermit;
 use tokio_util::sync::CancellationToken;
 
+mod children;
 mod control;
 mod ending;
 mod lines;

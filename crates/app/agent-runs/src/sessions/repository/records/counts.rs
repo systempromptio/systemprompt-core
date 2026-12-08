@@ -20,6 +20,7 @@ impl SessionRepository {
             SELECT COUNT(*) AS "count!" FROM session_records
             WHERE user_id = $1 AND mode = 'remote'
               AND state IN ('running', 'awaiting_approval', 'idle')
+              AND parent_context_id IS NULL
             "#,
             user_id as _,
         )
@@ -34,6 +35,7 @@ impl SessionRepository {
             SELECT COUNT(*) AS "count!" FROM session_records
             WHERE mode = 'remote'
               AND state IN ('running', 'awaiting_approval', 'idle')
+              AND parent_context_id IS NULL
             "#,
         )
         .fetch_one(&mut *conn)

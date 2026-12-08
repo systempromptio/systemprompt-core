@@ -22,11 +22,16 @@
 //! [`SessionCustomEvent`]s, so a phone sees what the window sees. Each
 //! artifact version is projected once from its part and once from the
 //! store's write, which carries its body within the payload's cap.
+//! Once the run's `started` line names its session, the events of any other
+//! session (a child a sub-task started) are projected apart, one projection
+//! per child, and written as `child` lines naming it, so the session's own
+//! lines never carry a child's text, tools or idle status.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 mod calls;
+mod children;
 mod parts;
 mod steps;
 
@@ -34,7 +39,7 @@ use std::collections::{HashMap, HashSet};
 
 use chrono::Utc;
 use systemprompt_engine::run::{Reply, RunStatus};
-use systemprompt_engine::store::PartId;
+use systemprompt_engine::store::{PartId, SessionId};
 use systemprompt_identifiers::engine::now_ms;
 use systemprompt_identifiers::{ArtifactId, CallId, MessageId};
 use systemprompt_models::agui::{AgUiEvent, CustomPayload, GenericCustomPayload, RunErrorPayload};
@@ -58,6 +63,8 @@ use crate::command::exit::ExitStatus;
 /// again, so text is never projected twice), and the tool parts already
 /// projected, the model of each assistant message, the step-finish parts
 /// already projected and the parts whose sub-task start was projected.
+/// `root` is the session the run started, once its `started` line is seen;
+/// each other session's events are projected apart in `children`.
 #[derive(Debug)]
 pub struct SessionProjection {
     opened_at: i64,
@@ -71,6 +78,8 @@ pub struct SessionProjection {
     models: HashMap<systemprompt_identifiers::engine::MessageId, String>,
     finished: HashSet<PartId>,
     subtasks: HashSet<PartId>,
+    root: Option<SessionId>,
+    children: HashMap<SessionId, Self>,
 }
 
 const fn outcome_of(status: ExitStatus) -> RemoteRoleOutcome {
@@ -186,6 +195,8 @@ impl Default for SessionProjection {
             models: HashMap::new(),
             finished: HashSet::new(),
             subtasks: HashSet::new(),
+            root: None,
+            children: HashMap::new(),
         }
     }
 }
@@ -196,7 +207,14 @@ impl SessionProjection {
     }
 
     pub fn project(&mut self, run: &RunEvent) -> Vec<RemoteRoleLine> {
+        if let Some(lines) = self.routed(run) {
+            return lines;
+        }
         match run {
+            RunEvent::Started { session_id, .. } => {
+                self.root = Some(session_id.clone());
+                Vec::new()
+            },
             RunEvent::Message { message } => {
                 self.remember(message);
                 Vec::new()
@@ -248,8 +266,7 @@ impl SessionProjection {
             | RunEvent::PermissionReplied { .. }
             | RunEvent::DeskRequested { .. }
             | RunEvent::DeskWithdrawn { .. } => typed(run),
-            RunEvent::Started { .. }
-            | RunEvent::Session { .. }
+            RunEvent::Session { .. }
             | RunEvent::Status { .. }
             | RunEvent::MessageRemoved { .. }
             | RunEvent::PartRemoved { .. }

@@ -119,6 +119,7 @@ impl Marks {
                     marks.child_session = Some(started.child_session.clone());
                     marks.child_agent.clone_from(&started.agent);
                     marks.child_description.clone_from(&started.description);
+                    marks.child_context.clone_from(&started.child_context);
                 }
             },
             Ok(SessionCustomEvent::ToolDenied(refused)) => {

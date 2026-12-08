@@ -15,7 +15,8 @@
 //!
 //! A `status` line is kept in the session's log as the instance's own
 //! connections event (`SessionConnections`), the latest one being the
-//! session's connection state; nothing else records it. What is kept is
+//! session's connection state; nothing else records it. A `child` line and
+//! a `subtask_started` event are recorded as `children` says. What is kept is
 //! capped (`SessionConnections::capped`) whatever the role sent.
 //!
 //! A held call naming a target the instance does not admit (`HeldTargets`:
@@ -75,9 +76,17 @@ impl Pump {
                     tracing::warn!(context_id = %self.context_id, event_type = ?event.event_type(), "a reserved event from the remote role was dropped");
                     return Ok(None);
                 }
+                let event = self.subtask_marked(event).await?;
                 self.sessions
                     .append_next(&self.context_id, self.turn, vec![event])
                     .await?;
+                Ok(None)
+            },
+            RemoteRoleLine::Child {
+                child_session,
+                event,
+            } => {
+                self.child_event(&child_session, event).await?;
                 Ok(None)
             },
             RemoteRoleLine::ApprovalAsked {

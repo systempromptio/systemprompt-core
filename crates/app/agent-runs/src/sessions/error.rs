@@ -67,6 +67,9 @@ pub enum SessionsError {
     #[error("this instance does not admit sessions published by a device")]
     PublishNotAdmitted,
 
+    #[error("session {0} is a sub-task's child session; it is steered through its parent")]
+    ChildSession(ContextId),
+
     #[error("session {0} has ended; the instance takes no more of its log")]
     PublishEnded(ContextId),
 

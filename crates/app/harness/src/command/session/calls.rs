@@ -62,6 +62,7 @@ impl SessionProjection {
                 tool_call_id: None,
                 agent: named(agent),
                 description: named(description),
+                child_context: None,
             },
             PartBody::Tool {
                 call_id,
@@ -80,6 +81,7 @@ impl SessionProjection {
                     tool_call_id: Some(AiToolCallId::new(call_id.as_str())),
                     agent: metadata_text(state, "agent").map(str::to_owned),
                     description: title(state),
+                    child_context: None,
                 }
             },
             _ => return Vec::new(),

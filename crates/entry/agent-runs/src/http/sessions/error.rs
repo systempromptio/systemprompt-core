@@ -22,6 +22,7 @@ const PUBLISH_GAP: &str = "publish_gap";
 const PUBLISH_UNOPENED: &str = "publish_unopened";
 const DEVICE_REQUIRED: &str = "device_required";
 const SESSION_LIVE: &str = "session_live";
+const CHILD_SESSION: &str = "child_session";
 const DECISION_SEAL_UNAVAILABLE: &str = "decision_seal_unavailable";
 
 #[derive(Debug, thiserror::Error)]
@@ -149,6 +150,9 @@ fn sessions_error(error: SessionsError) -> ApiError {
         },
         SessionsError::PublishNotAdmitted => {
             ApiError::forbidden(error.to_string()).with_error_key(PUBLISH_NOT_ADMITTED)
+        },
+        SessionsError::ChildSession(_) => {
+            ApiError::conflict(error.to_string()).with_error_key(CHILD_SESSION)
         },
         SessionsError::PublishEnded(_) => {
             ApiError::conflict(error.to_string()).with_error_key(PUBLISH_ENDED)

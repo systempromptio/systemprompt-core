@@ -196,12 +196,16 @@ fn subtask(state: &mut ConversationState, started: SubtaskStartedPayload) {
         && let Some(activity) = tool(state, call)
     {
         activity.child_session = Some(started.child_session.clone());
+        activity.child_context.clone_from(&started.child_context);
     }
-    if state
+    if let Some(held) = state
         .subtasks
-        .iter()
-        .any(|held| held.child_session == started.child_session)
+        .iter_mut()
+        .find(|held| held.child_session == started.child_session)
     {
+        if held.child_context.is_none() {
+            held.child_context = started.child_context;
+        }
         return;
     }
     state.subtasks.push(Subtask {
@@ -209,5 +213,6 @@ fn subtask(state: &mut ConversationState, started: SubtaskStartedPayload) {
         tool_call_id: started.tool_call_id,
         agent: started.agent,
         description: started.description,
+        child_context: started.child_context,
     });
 }

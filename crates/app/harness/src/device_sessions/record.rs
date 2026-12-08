@@ -212,7 +212,8 @@ impl Forward {
             | RemoteRoleLine::TurnEnded { .. }
             | RemoteRoleLine::Finished { .. }
             | RemoteRoleLine::Refused { .. }
-            | RemoteRoleLine::Status { .. } => Ok(()),
+            | RemoteRoleLine::Status { .. }
+            | RemoteRoleLine::Child { .. } => Ok(()),
         }
     }
 }

@@ -12,7 +12,9 @@
 //! the record is still locked, so it is serialised against the end of the
 //! session's turn: it reaches the role's channel before the turn is decided,
 //! or it finds the session released. A session the instance runs that is
-//! neither running nor awaiting approval takes no control.
+//! neither running nor awaiting approval takes no control, and neither does
+//! a sub-task's child session (`ChildSession`): it is steered through its
+//! parent.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -42,6 +44,9 @@ impl SessionService {
             .await?
             .filter(|locked| locked.user_id == *owner)
             .ok_or_else(|| SessionsError::SessionNotFound(context_id.clone()))?;
+        if locked.parent_context_id.is_some() {
+            return Err(SessionsError::ChildSession(context_id.clone()));
+        }
         if instance_kept(&locked.provenance) && self.runtime.is_none() {
             return Err(SessionsError::RuntimeUnavailable(context_id.clone()));
         }

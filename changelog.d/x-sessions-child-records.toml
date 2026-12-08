@@ -1,0 +1,24 @@
+[root]
+section = "Added"
+area = "Sessions"
+text = "a sub-task's child session is kept as its own session record: the headless role writes a child's events as `child` lines, the instance opens the child's record under `ContextId::derived_from_child_session(parent, child)` (same owner, agent, mode and provenance as its parent) and appends them there, so the parent's log no longer carries them and any client can read the child's log. `subtask_started` and the snapshot's call marks name the record (`child_context`, `childContext`). A child is left out of the session list, and a steer, control or re-launch of one answers 409 `child_session`."
+
+[[crate]]
+name = "systemprompt-identifiers"
+section = "Added"
+text = "`ContextId::derived_from_child_session(&ContextId, &engine::SessionId)`: a stable v5 derivation keyed by the parent context."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Added"
+text = "`RemoteRoleLine::Child { child_session, event }`; `SubtaskStartedPayload::child_context` and `SnapshotMarks::child_context` (`childContext`), both `Option<ContextId>`, absent when None."
+
+[[crate]]
+name = "systemprompt-agent-runs"
+section = "Added"
+text = "migration 026 adds `session_records.parent_context_id`; `SessionService::open_child`, `SessionRepository::insert_child_record`, `SessionsError::ChildSession` and `LockedRecord::parent_context_id`."
+
+[[crate]]
+name = "systemprompt-harness"
+section = "Changed"
+text = "the session projection routes every message, part, delta, status, error and todo list of a session other than the run's root to a per-child projection and writes its events as `child` lines; `ToolActivity` and `Subtask` gain `child_context: Option<ContextId>`."

@@ -7,7 +7,7 @@
 
 use chrono::{DateTime, Utc};
 use systemprompt_identifiers::engine::{PartId, QuestionId, SessionId};
-use systemprompt_identifiers::{AiToolCallId, ArtifactId, CallId, MessageId};
+use systemprompt_identifiers::{AiToolCallId, ArtifactId, CallId, ContextId, MessageId};
 use systemprompt_models::agui::MessageRole;
 use systemprompt_models::session::ArtifactBody;
 use systemprompt_models::session::run::Question;
@@ -41,8 +41,9 @@ pub struct ChatMessage {
 /// `created_at` is when it started, `completed_at` when its result was
 /// recorded, `failed` the `failed` of its `tool_output`, `denied` true when
 /// a `tool_denied` says it was refused rather than failing as it ran, and
-/// `child_session` the session a sub-task it started runs in, each absent
-/// until known.
+/// `child_session` the session a sub-task it started runs in and
+/// `child_context` the instance's session record of it, each absent until
+/// known.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ToolActivity {
     pub tool_call_id: AiToolCallId,
@@ -55,6 +56,7 @@ pub struct ToolActivity {
     pub failed: Option<bool>,
     pub denied: Option<bool>,
     pub child_session: Option<SessionId>,
+    pub child_context: Option<ContextId>,
 }
 
 /// A message this device sent, as it was sent: `attachments` holds only the
@@ -135,14 +137,16 @@ pub struct ArtifactRef {
 ///
 /// Kept in the order its `subtask_started` arrived: the child session it runs
 /// in, the tool call that started it when one did, and the agent and
-/// description when the part named them. From a snapshot only a tool call's
-/// child session and agent are known.
+/// description when the part named them, and the instance's session record
+/// of the child (`child_context`) once the instance named it. From a snapshot
+/// only a tool call's child session, agent and record are known.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Subtask {
     pub child_session: SessionId,
     pub tool_call_id: Option<AiToolCallId>,
     pub agent: Option<String>,
     pub description: Option<String>,
+    pub child_context: Option<ContextId>,
 }
 
 /// One item of the conversation in the order it happened: an index into
