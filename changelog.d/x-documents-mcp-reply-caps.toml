@@ -1,9 +1,9 @@
 [root]
 section = "Changed"
 area = "Documents"
-text = "`documents_list`, `documents_search` and `documents_inbox` pick a 5600-byte result budget through `McpToolHandler::model_text_budget`, so their whole reply stays small; `documents_list` and `documents_inbox` default to 10 items (were 50), and a listed document carries its `head_revision_id` only when `verbose` is set."
+text = "`documents_list` and `documents_inbox` default to 10 items (were 50), and a listed document carries its `head_revision_id` only when `verbose` is set, so a default listing is small for a model to read."
 
 [[crate]]
 name = "systemprompt-documents"
 section = "Changed"
-text = "`documents_list`, `documents_search` and `documents_inbox` set a 5600-byte `model_text_budget`; `documents_list` and `documents_inbox` default to 10 items (were 50); a listed document drops `head_revision_id` unless `verbose` is set."
+text = "`documents_list` and `documents_inbox` default to 10 items (were 50); a listed document drops `head_revision_id` unless `verbose` is set."

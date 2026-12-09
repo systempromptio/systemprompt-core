@@ -5,7 +5,7 @@
 
 use rmcp::model::{CallToolResult, ContentBlock, MetaObject, ResourceContents};
 use serde_json::Value as JsonValue;
-use systemprompt_extension::mcp::{body_text, fit_result, model_text};
+use systemprompt_extension::mcp::{MODEL_TEXT_BUDGET, body_text, fit_result, model_text};
 use systemprompt_identifiers::{ArtifactId, McpExecutionId, McpServerId};
 use systemprompt_models::RequestContext;
 use systemprompt_models::artifacts::{EXECUTION_META_KEY, ExecutionMetadata};
@@ -82,18 +82,13 @@ impl WireShape<'_> {
     }
 
     // JSON: the text block and the `structuredContent` for a client that
-    // takes structured content, within one budget for the two. With an
-    // embedded UI the text is the summary and the structured content gets the
-    // whole budget.
+    // takes structured content. The text is always held to its half of the
+    // budget. The structured content is data a program may read, so it is
+    // trimmed to the other half only for a tool that set a budget of its
+    // own; under the default budget, and beside an embedded UI, it is whole.
     fn fitted(&self, include_ui: bool) -> (String, JsonValue) {
         if include_ui {
-            let fitted = fit_result(
-                &self.summary,
-                &self.structured_output,
-                None,
-                self.model_text_budget.saturating_mul(2),
-            );
-            return (self.summary.clone(), fitted.structured);
+            return (self.summary.clone(), self.structured_output.clone());
         }
         let body = if self.terse {
             None
@@ -106,6 +101,9 @@ impl WireShape<'_> {
             body,
             self.model_text_budget,
         );
+        if self.model_text_budget == MODEL_TEXT_BUDGET {
+            return (fitted.text, self.structured_output.clone());
+        }
         (fitted.text, fitted.structured)
     }
 

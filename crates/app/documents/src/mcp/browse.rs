@@ -20,7 +20,7 @@ use super::outputs::{
     DocumentItem, FolderItem, HistoryOutput, ListOutput, RevisionAttributionItem, RevisionItem,
     SearchHit, SearchOutput,
 };
-use super::support::{LISTING_BUDGET, LISTING_LIMIT, caller, clamp_limit, tool_error};
+use super::support::{LISTING_LIMIT, caller, clamp_limit, tool_error};
 use crate::attribution::{attributed_context, owned_context_names};
 
 fn document_uri(document: &Document) -> DocumentUri {
@@ -71,10 +71,6 @@ impl McpToolHandler for ListHandler<'_> {
 
     fn description(&self) -> &'static str {
         "List documents by scope."
-    }
-
-    fn model_text_budget(&self) -> usize {
-        LISTING_BUDGET
     }
 
     fn read_only(&self) -> bool {
@@ -171,10 +167,6 @@ impl McpToolHandler for SearchHandler<'_> {
 
     fn description(&self) -> &'static str {
         "Search documents you may view."
-    }
-
-    fn model_text_budget(&self) -> usize {
-        LISTING_BUDGET
     }
 
     fn read_only(&self) -> bool {

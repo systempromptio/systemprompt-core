@@ -23,7 +23,6 @@ use crate::refusal::RefusalCode;
 
 const DEFAULT_LIMIT: u32 = 10;
 
-const INBOX_BUDGET: usize = 5600;
 
 const MAX_LIMIT: u32 = 100;
 
@@ -194,10 +193,6 @@ impl McpToolHandler for InboxHandler<'_> {
 
     fn description(&self) -> &'static str {
         "Your user's notifications: list, mark_read, escalate. Guide: inbox."
-    }
-
-    fn model_text_budget(&self) -> usize {
-        INBOX_BUDGET
     }
 
     async fn handle(

@@ -144,14 +144,7 @@ fn render(
 // trailing items of its largest arrays go first, then its longest strings
 // are shortened. Answers the items dropped and the bytes cut.
 fn fit_value(value: &mut JsonValue, budget: usize) -> (usize, usize) {
-    let mut dropped = 0usize;
-    while value.to_string().len() > budget {
-        let Some(path) = largest_array(value) else {
-            break;
-        };
-        let kept = fitting_length(value, &path, budget);
-        dropped += truncate_at(value, &path, kept, false);
-    }
+    let mut dropped = trim_arrays(value, budget, true);
     let mut cut_bytes = 0usize;
     loop {
         let over = value.to_string().len().saturating_sub(budget);
@@ -169,7 +162,43 @@ fn fit_value(value: &mut JsonValue, budget: usize) -> (usize, usize) {
         cut_bytes += text.len().saturating_sub(shortened.len());
         *text = shortened;
     }
+    dropped += trim_arrays(value, budget, false);
     (dropped, cut_bytes)
+}
+
+// JSON: trailing items leave the largest array until the output fits. With
+// `spare_outweighed`, an array smaller than the longest string is left for the
+// string to be shortened first.
+fn trim_arrays(value: &mut JsonValue, budget: usize, spare_outweighed: bool) -> usize {
+    let mut dropped = 0usize;
+    while value.to_string().len() > budget {
+        let Some(path) = largest_array(value) else {
+            break;
+        };
+        if spare_outweighed && outweighed(value, &path) {
+            break;
+        }
+        let kept = fitting_length(value, &path, budget);
+        let removed = truncate_at(value, &path, kept, false);
+        if removed == 0 {
+            break;
+        }
+        dropped += removed;
+    }
+    dropped
+}
+
+// JSON: whether the longest string of an output is larger than the array at
+// `path`.
+fn outweighed(value: &mut JsonValue, path: &[Step]) -> bool {
+    let array = at_mut(value, path).map_or(0, |found| found.to_string().len());
+    let Some(longest) = longest_string(value) else {
+        return false;
+    };
+    match at_mut(value, &longest) {
+        Some(JsonValue::String(text)) => text.len() > array,
+        _ => false,
+    }
 }
 
 // JSON: the path to the longest string still worth shortening.
