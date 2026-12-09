@@ -176,10 +176,12 @@ async fn a_provider_run_search_yields_its_pages_and_no_tool_call() {
             WebSource {
                 title: "Page A".into(),
                 url: "https://example.com/a".into(),
+                cited: false,
             },
             WebSource {
                 title: String::new(),
                 url: "https://example.com/b".into(),
+                cited: false,
             },
         ])]
     );
@@ -201,4 +203,19 @@ async fn a_failed_provider_search_yields_no_pages() {
     assert_ne!(failed, SEARCH_STREAM);
     let events = decode(messages(), &failed, 64).await.unwrap();
     assert!(!events.iter().any(|event| matches!(event, Event::Sources(_))));
+}
+
+#[tokio::test]
+async fn a_citation_in_the_answer_names_its_page_as_cited() {
+    let cited = SEARCH_STREAM.replace(
+        "\"delta\":{\"type\":\"text_delta\",\"text\":\"Page A says so.\"}}\n\n",
+        "\"delta\":{\"type\":\"text_delta\",\"text\":\"Page A says so.\"}}\n\nevent: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":2,\"delta\":{\"type\":\"citations_delta\",\"citation\":{\"type\":\"web_search_result_location\",\"url\":\"https://example.com/a\",\"title\":\"Page A\",\"cited_text\":\"so\"}}}\n\n",
+    );
+    assert_ne!(cited, SEARCH_STREAM);
+    let events = decode(messages(), &cited, 64).await.unwrap();
+    assert!(events.contains(&Event::Sources(vec![WebSource {
+        title: "Page A".into(),
+        url: "https://example.com/a".into(),
+        cited: true,
+    }])));
 }

@@ -132,19 +132,24 @@ impl Tool for WebSearchTool {
         };
         let sources = distinct(found.sources, most);
         let answer = found.text.trim();
+        let cited = sources.iter().filter(|source| source.cited).count();
         if answer.is_empty() && sources.is_empty() {
             return Err(ToolError::failed(
                 "the search returned no answer and no sources",
             ));
         }
         let metadata = json!({ "query": query, "model": self.model.id, "sources": sources });
-        Ok(ToolOutput::new(query, render(answer, &sources)).with_metadata(metadata))
+        Ok(ToolOutput::new(query, render(answer, &sources, cited)).with_metadata(metadata))
     }
 }
 
+// Why: the pages the answer cites come first, in the order it cites them;
+// the other results fill what is left of the list.
 fn distinct(found: Vec<WebSource>, most: u32) -> Vec<WebSource> {
+    let (cited, listed): (Vec<WebSource>, Vec<WebSource>) =
+        found.into_iter().partition(|source| source.cited);
     let mut kept: Vec<WebSource> = Vec::new();
-    for source in found {
+    for source in cited.into_iter().chain(listed) {
         if kept.iter().all(|seen| seen.url != source.url) {
             kept.push(source);
         }
@@ -153,7 +158,7 @@ fn distinct(found: Vec<WebSource>, most: u32) -> Vec<WebSource> {
     kept
 }
 
-fn render(answer: &str, sources: &[WebSource]) -> String {
+fn render(answer: &str, sources: &[WebSource], cited: usize) -> String {
     if sources.is_empty() {
         return format!("{answer}\n\nThe search listed no sources: treat this as unverified.");
     }
@@ -169,9 +174,16 @@ fn render(answer: &str, sources: &[WebSource]) -> String {
         })
         .collect();
     let list = listed.join("\n");
-    if answer.is_empty() {
-        format!("Sources:\n{list}")
+    let heading = if cited == 0 {
+        "Sources (results of the search; the answer cited none of them by address):".to_owned()
+    } else if cited >= sources.len() {
+        "Sources (each cited by the answer):".to_owned()
     } else {
-        format!("{answer}\n\nSources:\n{list}")
+        format!("Sources (the first {cited} cited by the answer, the rest other results):")
+    };
+    if answer.is_empty() {
+        format!("{heading}\n{list}")
+    } else {
+        format!("{answer}\n\n{heading}\n{list}")
     }
 }

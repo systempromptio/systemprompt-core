@@ -36,10 +36,14 @@ pub enum FinishReason {
 }
 
 /// A page a provider-run web search returned.
+///
+/// `cited` is whether the answer's text cites it, as opposed to it only
+/// being among the results.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct WebSource {
     pub title: String,
     pub url: String,
+    pub cited: bool,
 }
 
 /// One step of a streamed model answer.

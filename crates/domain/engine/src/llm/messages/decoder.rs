@@ -35,9 +35,29 @@ fn web_sources(content: Option<&Value>) -> Vec<WebSource> {
             Some(WebSource {
                 title: title.to_owned(),
                 url: url.to_owned(),
+                cited: false,
             })
         })
         .collect()
+}
+
+// JSON: the `citation` of a Messages `citations_delta`; only a web search
+// result's location names a page.
+fn cited_source(citation: Option<&Value>) -> Option<WebSource> {
+    let citation = citation?;
+    let url = citation
+        .get("url")
+        .and_then(Value::as_str)
+        .filter(|url| !url.is_empty())?;
+    let title = citation
+        .get("title")
+        .and_then(Value::as_str)
+        .unwrap_or_default();
+    Some(WebSource {
+        title: title.to_owned(),
+        url: url.to_owned(),
+        cited: true,
+    })
 }
 
 enum Block {
@@ -256,6 +276,11 @@ impl MessagesDecoder {
                         id: id.clone(),
                         fragment,
                     });
+                }
+            },
+            "citations_delta" => {
+                if let Some(source) = cited_source(delta.get("citation")) {
+                    events.push(Event::Sources(vec![source]));
                 }
             },
             _ => {},
