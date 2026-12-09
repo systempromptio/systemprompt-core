@@ -85,9 +85,16 @@ pub struct GuideHandler<'a> {
     pub tools: &'a DocumentsMcpTools,
 }
 
+// A guide is read by a model only: its text and structured copy share this.
+const GUIDE_BUDGET: usize = 11_000;
+
 impl McpToolHandler for GuideHandler<'_> {
     type Input = GuideInput;
     type Output = GuideOutput;
+
+    fn model_text_budget(&self) -> usize {
+        GUIDE_BUDGET
+    }
 
     fn tool_name(&self) -> &'static str {
         "documents_guide"

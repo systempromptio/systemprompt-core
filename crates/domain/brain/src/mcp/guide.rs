@@ -91,9 +91,16 @@ pub fn guide_text(topics: &[String]) -> String {
 #[derive(Debug, Clone, Copy)]
 pub struct GuideHandler;
 
+// A guide is read by a model only: its text and structured copy share this.
+const GUIDE_BUDGET: usize = 11_000;
+
 impl McpToolHandler for GuideHandler {
     type Input = GuideInput;
     type Output = GuideOutput;
+
+    fn model_text_budget(&self) -> usize {
+        GUIDE_BUDGET
+    }
 
     fn tool_name(&self) -> &'static str {
         "brain_guide"
