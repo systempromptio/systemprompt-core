@@ -127,8 +127,11 @@ DELETE	/api/v1/core/tasks/{task_id}	user	User	tasks/Tasks	Default	Agent	agent-ht
 GET	/api/v1/core/tasks/{task_id}/artifacts	user	User	tasks/Tasks	Default	Agent	agent-http	-
 GET	/api/v1/core/tasks/{task_id}/messages	user	User	tasks/Tasks	Default	Agent	agent-http	-
 GET	/api/v1/core/users/me/approval-default	user	User	oauth_auth/OauthAuth	Default	ContentAndMisc	identity-http	-
+GET	/api/v1/core/users/me/default-agent	user	User	oauth_auth/OauthAuth	Default	ContentAndMisc	identity-http	-
 PUT	/api/v1/core/users/me/approval-default	user	User	oauth_auth/OauthAuth	Default	ContentAndMisc	identity-http	-
+PUT	/api/v1/core/users/me/default-agent	user	User	oauth_auth/OauthAuth	Default	ContentAndMisc	identity-http	-
 GET	/api/v1/core/users/me/devices	user	User	oauth_auth/OauthAuth	Default	ContentAndMisc	identity-http	-
+DELETE	/api/v1/core/users/me/default-agent	user	User	oauth_auth/OauthAuth	Default	ContentAndMisc	identity-http	-
 DELETE	/api/v1/core/users/me/devices/{id}	user	User	oauth_auth/OauthAuth	Default	ContentAndMisc	identity-http	-
 GET	/api/v1/core/users/me/sessions	user	User	oauth_auth/OauthAuth	Default	ContentAndMisc	identity-http	-
 POST	/api/v1/core/users/me/sessions/revoke_all	user	User	oauth_auth/OauthAuth	Default	ContentAndMisc	identity-http	-

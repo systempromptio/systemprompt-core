@@ -19,6 +19,7 @@ mod approval_default;
 mod archive;
 mod bulk;
 mod declared;
+mod default_agent;
 mod directory;
 mod find;
 pub(crate) use find::active_user_row;

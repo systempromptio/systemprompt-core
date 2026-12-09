@@ -154,6 +154,8 @@ mod routes_admin_keys;
 #[cfg(test)]
 mod routes_users_approval_default;
 #[cfg(test)]
+mod routes_users_default_agent;
+#[cfg(test)]
 mod settings_proposals;
 
 #[cfg(test)]

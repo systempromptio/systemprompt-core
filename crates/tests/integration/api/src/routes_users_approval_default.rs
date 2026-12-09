@@ -32,6 +32,7 @@ impl Fixture {
             sessions: Arc::clone(&self.sessions),
             users: UserService::new(Arc::clone(&self.users)),
             devices: DeviceCertService::new(Arc::clone(&self.users)),
+            agents: None,
         };
         Router::new()
             .route(

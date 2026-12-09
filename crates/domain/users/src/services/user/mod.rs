@@ -26,6 +26,7 @@
 
 mod approval_default;
 mod archive;
+mod default_agent;
 
 pub use archive::PurgedArchive;
 mod bulk;

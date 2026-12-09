@@ -98,6 +98,7 @@ pub(super) fn schemas() -> Vec<SchemaDefinition> {
     .chain(std::iter::once(api_key_session_schema()))
     .chain(federation_schemas())
     .chain(std::iter::once(approval_default_schema()))
+    .chain(std::iter::once(default_agent_schema()))
     .collect()
 }
 
@@ -130,6 +131,14 @@ fn approval_default_schema() -> SchemaDefinition {
         include_str!("../schema/user_approval_defaults.sql"),
     )
     .with_required_columns(vec!["user_id".into(), "approval_default".into()])
+}
+
+fn default_agent_schema() -> SchemaDefinition {
+    SchemaDefinition::new(
+        "user_default_agents",
+        include_str!("../schema/user_default_agents.sql"),
+    )
+    .with_required_columns(vec!["user_id".into(), "agent_name".into()])
 }
 
 fn api_key_session_schema() -> SchemaDefinition {

@@ -64,6 +64,7 @@ mod extension_schema_tests {
                 "federated_identities",
                 "sso_login_events",
                 "user_approval_defaults",
+                "user_default_agents",
             ]
         );
     }

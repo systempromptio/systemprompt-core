@@ -4,7 +4,8 @@
 //! [`sessions`] (listed through the users member's user service, ended one at a
 //! time or all at once through the sign-in session view conferred on
 //! `identity-http`), the caller's own enrolled devices in [`devices`] and the
-//! caller's own approval default in [`approval_default`]. The
+//! caller's own approval default in [`approval_default`] and default agent in
+//! [`default_agent`]. The
 //! subject of every route is the authenticated caller; no route takes a user
 //! id, and an id the caller does not own answers as an unknown one does.
 //! [`sessions_routes`] is the route set the member
@@ -15,6 +16,7 @@
 //! See <https://systemprompt.io> for licensing details.
 
 pub mod approval_default;
+pub mod default_agent;
 pub mod devices;
 pub mod sessions;
 
@@ -27,7 +29,7 @@ use systemprompt_extension::{
     AuthzPolicy, ContextKind, FromState, MissingDependency, RateBudget, RateLimit, Resolved,
     RouteGroup,
 };
-use systemprompt_traits::DynSignInSessions;
+use systemprompt_traits::{AgentRegistryProvider, DynSignInSessions};
 use systemprompt_users::{DeviceCertService, UserService};
 
 use super::IdentityHttpRepositories;
@@ -47,6 +49,7 @@ pub struct SessionsState {
     pub sessions: DynSignInSessions,
     pub users: UserService,
     pub devices: DeviceCertService,
+    pub agents: Option<std::sync::Arc<dyn AgentRegistryProvider>>,
 }
 
 impl std::fmt::Debug for SessionsState {
@@ -62,6 +65,7 @@ impl FromState for SessionsState {
             sessions: r.get::<DynSignInSessions>()?,
             users: UserService::new(std::sync::Arc::clone(&own.users)),
             devices: DeviceCertService::new(std::sync::Arc::clone(&own.users)),
+            agents: r.optional::<std::sync::Arc<dyn AgentRegistryProvider>>(),
         })
     }
 }
@@ -88,6 +92,24 @@ pub fn sessions_routes() -> RouteSet {
         Method::PUT,
         "/me/approval-default",
         approval_default::set_mine,
+        SESSIONS,
+    )
+    .route(
+        Method::GET,
+        "/me/default-agent",
+        default_agent::get_mine,
+        SESSIONS,
+    )
+    .route(
+        Method::PUT,
+        "/me/default-agent",
+        default_agent::set_mine,
+        SESSIONS,
+    )
+    .route(
+        Method::DELETE,
+        "/me/default-agent",
+        default_agent::clear_mine,
         SESSIONS,
     )
     .route(Method::GET, "/me/devices", devices::list_mine, SESSIONS)
