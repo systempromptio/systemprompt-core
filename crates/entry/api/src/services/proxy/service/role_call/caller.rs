@@ -16,7 +16,10 @@
 //! the same input rejoins it), and any other outcome is refused with the
 //! ledger's reason. A server no longer an enabled internal server, a ledger
 //! the proxy cannot read, an evaluation that could not run and a hold whose
-//! timings the governance engine does not declare are refused.
+//! timings the governance engine does not declare are refused. A caller that
+//! sends the `ASKS_OWNER` header puts a held call to its own person, so its
+//! hold does not wait: the call is answered pending at once, and the retry
+//! it sends after the person's decision is settled the same way.
 //!
 //! An anonymous caller is never held for: its pending call is refused
 //! `caller_unidentified` (the sibling `unidentified` module refuses its
@@ -38,6 +41,7 @@ use axum::http::Method;
 use axum::response::IntoResponse;
 use systemprompt_governance::authz::{Decision, PendingReason};
 use systemprompt_governance::policy::{ApprovalSettings, GovernanceEngine};
+use systemprompt_identifiers::headers::ASKS_OWNER;
 use systemprompt_identifiers::{CallId, McpServerId, McpToolName, ServiceName};
 use systemprompt_models::RequestContext;
 use systemprompt_runtime::AppContext;
@@ -68,7 +72,8 @@ pub(super) async fn govern(
     let Some(frame) = frame else {
         return Ok(refuse_unreadable(ctx, service, caller).await);
     };
-    if let Some(answered) = judge(ctx, service, caller, &frame).await {
+    let asks_owner = parts.headers.contains_key(ASKS_OWNER);
+    if let Some(answered) = judge(ctx, service, caller, &frame, asks_owner).await {
         return Ok(answered);
     }
     Ok(forward_judged(parts, &frame, service))
@@ -80,6 +85,7 @@ async fn judge(
     service: &ServiceName,
     caller: &RequestContext,
     frame: &serde_json::Value,
+    asks_owner: bool,
 ) -> Option<RoleGate> {
     match classify_any(frame) {
         RoleFrame::Pass => None,
@@ -116,6 +122,7 @@ async fn judge(
                 service,
                 tool: &tool,
                 arguments: &arguments,
+                asks_owner,
             };
             governed(ctx, caller, &call, &id).await
         },
@@ -127,6 +134,7 @@ struct CallerCall<'a> {
     tool: &'a McpToolName,
     // JSON: the tool's arguments, whose schema the MCP server owns.
     arguments: &'a serde_json::Value,
+    asks_owner: bool,
 }
 
 enum Settlement {
@@ -233,7 +241,11 @@ async fn hold(
         tool: call.tool,
         arguments: call.arguments,
         rule,
-        wait: Duration::from_secs(settings.hold_seconds),
+        wait: if call.asks_owner {
+            Duration::ZERO
+        } else {
+            Duration::from_secs(settings.hold_seconds)
+        },
         expiry: Duration::from_secs(settings.expiry_seconds),
     };
     match ledger.hold(request).await {
@@ -256,7 +268,7 @@ async fn hold(
         Ok(HoldOutcome::Pending(call_id)) => Settlement::Pending(call_id),
         Ok(HoldOutcome::Refused(refusal)) => Settlement::Refuse(
             refusal.reason(),
-            "this call needs its owner's approval, and its held call admits it no longer"
+            "this call did not run: the person who asked for it did not allow it, or their allow has lapsed or was used"
                 .to_owned(),
         ),
         Err(error) => {

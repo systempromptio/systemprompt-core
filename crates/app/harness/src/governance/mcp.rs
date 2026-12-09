@@ -3,7 +3,9 @@
 //! A server's headers are read again before every request: the declared ones,
 //! plus the user's JWT as `Authorization` only for a server the projection
 //! marked for it and that sits on the instance's own origin. A JWT that cannot
-//! be had, or has expired, is left out rather than sent.
+//! be had, or has expired, is left out rather than sent. A request carrying the
+//! JWT also says the client asks its own person about a held call
+//! (`ASKS_OWNER`), so the instance answers one pending at once.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -17,6 +19,7 @@ use systemprompt_device::client::{CredentialSource, Freshness};
 use systemprompt_device::protocol::origin::bearer_allowed;
 use systemprompt_engine::mcp::{BoxError, HeaderSource};
 use systemprompt_engine::run::McpSpec;
+use systemprompt_identifiers::headers::ASKS_OWNER;
 use url::Url;
 
 use crate::governance::instance::JWT_MIN_VALIDITY;
@@ -94,6 +97,7 @@ impl HeaderSource for InstanceHeaders {
                     "Authorization".to_owned(),
                     format!("Bearer {}", jwt.expose()),
                 ));
+                headers.push((ASKS_OWNER.to_owned(), "1".to_owned()));
             },
             Ok(_) => {
                 tracing::debug!(

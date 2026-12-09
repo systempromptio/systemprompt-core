@@ -92,7 +92,7 @@ pub fn pending(id: &serde_json::Value, call_id: &CallId) -> serde_json::Value {
         "id": id,
         "error": {
             "code": CALL_PENDING,
-            "message": "this call is held for its owner's approval; retry it with the same arguments once it is allowed",
+            "message": "this call has not run: it waits for the approval of the signed-in person who asked for it, given in their own app, and no one else decides it. Call it again with the same arguments once they have allowed it",
             "data": { "reason": "approval_pending", "call_id": call_id },
         },
     })

@@ -1,0 +1,24 @@
+[root]
+section = "Fixed"
+area = "Agent runs"
+text = "a device chat's call to a managed MCP tool that governance holds for approval is put to the signed-in person in that chat at once. Before, the proxy held the request for the whole require-approval hold with nothing shown in the chat, then answered it pending in words a model read as the server owner's approval. The harness now tells the proxy it asks its own person (`x-systemprompt-asks-owner`), the proxy answers the held call pending at once, the engine puts it to the person with the instance's held call in the request's details, and the call is sent again once they answer; the host records the decision at the instance (`POST /api/v1/approvals/{call_id}/decision`) before it answers the engine. A client that does not send the header is held as before."
+
+[[crate]]
+name = "systemprompt-engine"
+section = "Changed"
+text = "an MCP call answered `approval_pending` is put to the owner (`PermissionGate::ask_owner`), the request's metadata naming the instance's held call under `io.systemprompt/held-call`, and sent again; an approval answer is no longer worded as a server fault."
+
+[[crate]]
+name = "systemprompt-identifiers"
+section = "Added"
+text = "`headers::ASKS_OWNER`."
+
+[[crate]]
+name = "systemprompt-api"
+section = "Changed"
+text = "a managed server's caller that sends `x-systemprompt-asks-owner` has its held call answered pending without waiting the hold; the pending and refused answers name the signed-in person who asked, not an owner."
+
+[[crate]]
+name = "systemprompt-harness"
+section = "Changed"
+text = "a managed MCP request that carries the person's token also carries `x-systemprompt-asks-owner`."

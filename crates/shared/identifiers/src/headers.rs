@@ -14,7 +14,11 @@
 //! that were injected; `RECOVERY_COUNT` the response header counting the
 //! upstream recoveries a gateway response took. `PLATFORM_PREFIX` is the
 //! namespace every platform-owned `x-systemprompt-*` header lives in, for code
-//! that withholds the whole class rather than one name.
+//! that withholds the whole class rather than one name. `ASKS_OWNER` is the
+//! request header a client of a managed MCP server sends when it puts a held
+//! call to its own signed-in person: the proxy then answers a held call
+//! pending at once instead of waiting the hold out, and the decision stays
+//! the person's, recorded by the instance.
 //!
 //! [`ALL`] lists every header name defined here and [`PREFIXES`] every
 //! namespace, so a boundary that must not leak this platform's headers (a
@@ -59,6 +63,7 @@ pub const CALLER_PURPOSE: &str = "x-systemprompt-caller";
 pub const MCP_SERVER: &str = "x-systemprompt-mcp-server";
 pub const CREDENTIAL_BROKER: &str = "x-systemprompt-credential-broker";
 pub const MCP_HOP: &str = "x-systemprompt-mcp-hop";
+pub const ASKS_OWNER: &str = "x-systemprompt-asks-owner";
 pub const MEMORY: &str = "x-systemprompt-memory";
 pub const MEMORY_IDS: &str = "x-systemprompt-memory-ids";
 pub const RECOVERY_COUNT: &str = "x-systemprompt-recovery-count";
@@ -101,6 +106,7 @@ pub const ALL: &[&str] = &[
     CALLER_PURPOSE,
     MCP_SERVER,
     MCP_HOP,
+    ASKS_OWNER,
     CREDENTIAL_BROKER,
     MEMORY,
     MEMORY_IDS,
