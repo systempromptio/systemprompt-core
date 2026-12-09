@@ -253,3 +253,121 @@ fn agent_services(
         instance,
     )
 }
+
+mod bounded_start {
+    use std::collections::BTreeSet;
+    use std::sync::Mutex;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    use async_trait::async_trait;
+    use systemprompt_api::services::server::lifecycle::agents::start_agents_bounded;
+    use systemprompt_identifiers::ServiceName;
+    use systemprompt_manifest::services::{
+        AgentCardConfig, AgentConfig, AgentMetadataConfig, OAuthConfig,
+    };
+    use systemprompt_traits::{
+        RestartMode, ServiceProcessError, ServiceProcessKind, ServiceProcessSet,
+        ServiceProcessStatus, ServiceRun, StatusDepth, StopMode,
+    };
+
+    #[derive(Default)]
+    struct CountingSet {
+        current: AtomicUsize,
+        peak: AtomicUsize,
+        attempted: Mutex<BTreeSet<String>>,
+    }
+
+    #[async_trait]
+    impl ServiceProcessSet for CountingSet {
+        fn kind(&self) -> ServiceProcessKind {
+            ServiceProcessKind::Agent
+        }
+
+        async fn statuses(
+            &self,
+            _depth: StatusDepth,
+        ) -> Result<Vec<ServiceProcessStatus>, ServiceProcessError> {
+            Ok(Vec::new())
+        }
+
+        async fn start(
+            &self,
+            _name: Option<&ServiceName>,
+        ) -> Result<Vec<ServiceRun>, ServiceProcessError> {
+            Ok(Vec::new())
+        }
+
+        async fn stop(
+            &self,
+            _name: Option<&ServiceName>,
+            _mode: StopMode,
+        ) -> Result<(), ServiceProcessError> {
+            Ok(())
+        }
+
+        async fn restart(
+            &self,
+            name: Option<&ServiceName>,
+            _mode: RestartMode,
+        ) -> Result<Vec<ServiceRun>, ServiceProcessError> {
+            let now = self.current.fetch_add(1, Ordering::SeqCst) + 1;
+            self.peak.fetch_max(now, Ordering::SeqCst);
+            if let Some(name) = name {
+                self.attempted
+                    .lock()
+                    .expect("attempted lock")
+                    .insert(name.to_string());
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+            self.current.fetch_sub(1, Ordering::SeqCst);
+            Ok(Vec::new())
+        }
+    }
+
+    fn agent(name: &str) -> AgentConfig {
+        AgentConfig {
+            name: name.to_owned(),
+            port: 9100,
+            endpoint: String::new(),
+            enabled: true,
+            dev_only: false,
+            is_primary: false,
+            default: false,
+            tags: vec![],
+            card: AgentCardConfig {
+                protocol_version: "0.3.0".into(),
+                name: Some(name.to_owned()),
+                display_name: name.to_owned(),
+                description: format!("{name} agent"),
+                version: "1.0.0".into(),
+                preferred_transport: "JSONRPC".into(),
+                icon_url: None,
+                documentation_url: None,
+                provider: None,
+                capabilities: Default::default(),
+                default_input_modes: vec!["text/plain".into()],
+                default_output_modes: vec!["text/plain".into()],
+                security_schemes: None,
+                security_requirements: None,
+            },
+            metadata: AgentMetadataConfig::default(),
+            oauth: OAuthConfig::default(),
+            secrets: Vec::new(),
+        }
+    }
+
+    #[tokio::test]
+    async fn agents_start_at_most_the_bound_at_a_time_and_every_one_is_attempted() {
+        let set = CountingSet::default();
+        let configs: Vec<AgentConfig> = (0..11).map(|i| agent(&format!("agent_{i}"))).collect();
+
+        let (started, failed) = start_agents_bounded(&set, &configs, None, 2).await;
+
+        assert_eq!(started, 11);
+        assert!(failed.is_empty());
+        let peak = set.peak.load(Ordering::SeqCst);
+        assert!(peak <= 2, "at most two agents start at once, saw {peak}");
+        assert_eq!(peak, 2, "the bound is used, not serialised to one");
+        assert_eq!(set.attempted.lock().expect("attempted lock").len(), 11);
+    }
+}

@@ -7,11 +7,21 @@
 //! API. With no agent process set admitted no agent is supervised here and
 //! reconciliation starts nothing.
 //!
+//! Agents start with bounded concurrency: at most
+//! [`agent_start_bound`] (the host's available parallelism, at least one) boot
+//! at a time, on the first pass and on the retry. Each agent is a full process
+//! boot that must listen within the supervisor's startup deadline; starting
+//! every agent at once on a host with few cores lets them starve each other
+//! past that deadline, fail, be retried all at once again and fail the server.
+//! On a host with as many cores as agents the bound changes nothing.
+//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 use anyhow::Result;
-use futures_util::future::join_all;
+use futures_util::FutureExt;
+use futures_util::future::BoxFuture;
+use futures_util::stream::{self, StreamExt};
 use std::sync::Arc;
 use std::time::Instant;
 use systemprompt_extension::service_process::ServiceProcessSets;
@@ -102,17 +112,40 @@ pub async fn reconcile_agents(
     Ok(started)
 }
 
+#[must_use]
+pub fn agent_start_bound() -> usize {
+    std::thread::available_parallelism().map_or(1, std::num::NonZeroUsize::get)
+}
+
 async fn start_agents(
     agents: &dyn systemprompt_traits::ServiceProcessSet,
     configs: &[AgentConfig],
     events: Option<&StartupEventSender>,
 ) -> (usize, Vec<(AgentConfig, ServiceProcessError)>) {
-    let results = join_all(configs.iter().map(|config| async move {
-        start_agent(agents, config, events)
-            .await
-            .map_err(|e| (config.clone(), e))
-    }))
-    .await;
+    start_agents_bounded(agents, configs, events, agent_start_bound()).await
+}
+
+pub async fn start_agents_bounded(
+    agents: &dyn systemprompt_traits::ServiceProcessSet,
+    configs: &[AgentConfig],
+    events: Option<&StartupEventSender>,
+    bound: usize,
+) -> (usize, Vec<(AgentConfig, ServiceProcessError)>) {
+    let starts: Vec<BoxFuture<'_, Result<(), (AgentConfig, ServiceProcessError)>>> = configs
+        .iter()
+        .map(|config| {
+            async move {
+                start_agent(agents, config, events)
+                    .await
+                    .map_err(|e| (config.clone(), e))
+            }
+            .boxed()
+        })
+        .collect();
+    let results: Vec<Result<(), (AgentConfig, ServiceProcessError)>> = stream::iter(starts)
+        .buffer_unordered(bound.max(1))
+        .collect()
+        .await;
     let started = results.iter().filter(|result| result.is_ok()).count();
     let failed = results.into_iter().filter_map(Result::err).collect();
     (started, failed)

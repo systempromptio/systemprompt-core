@@ -56,6 +56,34 @@ async fn unwritable_root_fails_the_probe() {
         .expect_err("a root that is a regular file cannot hold markers");
 }
 
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn concurrent_probes_of_one_instance_all_read_back_and_leave_one_marker() {
+    let dir = TempDir::new().expect("tempdir");
+    let root = dir.path().to_path_buf();
+    let probes: Vec<_> = (0..16)
+        .map(|_| {
+            let root = root.clone();
+            tokio::spawn(async move { probe_shared_mount(&root, &InstanceId::new("node-a")).await })
+        })
+        .collect();
+    for probe in probes {
+        let report = probe.await.expect("join").expect("probe");
+        assert!(report.write_read_ok);
+        assert!(report.instances.is_empty(), "{:?}", report.instances);
+    }
+    let names: Vec<String> = std::fs::read_dir(dir.path().join(".systemprompt/instances"))
+        .expect("marker dir")
+        .map(|entry| {
+            entry
+                .expect("entry")
+                .file_name()
+                .to_string_lossy()
+                .into_owned()
+        })
+        .collect();
+    assert_eq!(names, vec!["node-a".to_owned()]);
+}
+
 fn chrono_like(body: &str) -> bool {
     body.len() >= 20 && body.as_bytes()[4] == b'-' && body.contains('T')
 }

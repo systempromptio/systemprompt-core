@@ -1,0 +1,14 @@
+[root]
+section = "Fixed"
+area = "Agents"
+text = "startup starts enabled agents at most the host's available parallelism at a time, on the first pass and the retry, so a small host no longer starves every agent past its listen deadline and exits in a restart loop; concurrent shared-mount probes of one instance no longer fail reading back each other's marker."
+
+[[crate]]
+name = "systemprompt-api"
+section = "Fixed"
+text = "Agent reconciliation starts agents with bounded concurrency (available parallelism, at least one) instead of all at once."
+
+[[crate]]
+name = "systemprompt-storage"
+section = "Fixed"
+text = "`probe_shared_mount` writes and reads back a unique `.probe-` temporary file and renames it over the instance marker, so concurrent probes of one instance all succeed; temporary files are never reported as siblings."
