@@ -61,6 +61,7 @@ pub struct DocumentItem {
     pub folder_id: Option<DocumentFolderId>,
     pub name: String,
     pub format: DocumentFormat,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub head_revision_id: Option<DocumentRevisionId>,
     pub updated_at: DateTime<Utc>,
     #[serde(skip_serializing_if = "Option::is_none")]

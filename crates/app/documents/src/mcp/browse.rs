@@ -20,7 +20,7 @@ use super::outputs::{
     DocumentItem, FolderItem, HistoryOutput, ListOutput, RevisionAttributionItem, RevisionItem,
     SearchHit, SearchOutput,
 };
-use super::support::{caller, clamp_limit, tool_error};
+use super::support::{LISTING_BUDGET, LISTING_LIMIT, caller, clamp_limit, tool_error};
 use crate::attribution::{attributed_context, owned_context_names};
 
 fn document_uri(document: &Document) -> DocumentUri {
@@ -46,10 +46,13 @@ pub(super) fn document_item(document: Document, verbose: bool) -> DocumentItem {
 }
 
 fn listed_item(listed: ListedDocument, verbose: bool) -> DocumentItem {
+    let document = listed.document;
+    let head_revision_id = document.head_revision_id.clone().filter(|_| verbose);
     DocumentItem {
         size_bytes: listed.size_bytes,
         my_access: Some(listed.my_access),
-        ..document_item(listed.document, verbose)
+        head_revision_id,
+        ..document_item(document, verbose)
     }
 }
 
@@ -68,6 +71,10 @@ impl McpToolHandler for ListHandler<'_> {
 
     fn description(&self) -> &'static str {
         "List documents by scope."
+    }
+
+    fn model_text_budget(&self) -> usize {
+        LISTING_BUDGET
     }
 
     fn read_only(&self) -> bool {
@@ -117,7 +124,7 @@ impl McpToolHandler for ListHandler<'_> {
                     query: input.query,
                     sort: input.sort.sort(),
                     cursor,
-                    limit: clamp_limit(input.limit),
+                    limit: clamp_limit(input.limit.or(Some(LISTING_LIMIT))),
                 },
                 ctx.trace_id(),
             )
@@ -164,6 +171,10 @@ impl McpToolHandler for SearchHandler<'_> {
 
     fn description(&self) -> &'static str {
         "Search documents you may view."
+    }
+
+    fn model_text_budget(&self) -> usize {
+        LISTING_BUDGET
     }
 
     fn read_only(&self) -> bool {

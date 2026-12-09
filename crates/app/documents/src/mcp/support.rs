@@ -29,6 +29,10 @@ pub(super) const DEFAULT_LIMIT: i64 = 50;
 
 pub(super) const MAX_LIMIT: i64 = 200;
 
+pub(super) const LISTING_LIMIT: i64 = 10;
+
+pub(super) const LISTING_BUDGET: usize = 5600;
+
 pub(super) fn caller(ctx: &RequestContext) -> Result<&AuthenticatedUser, McpError> {
     ctx.user.as_ref().ok_or_else(|| {
         refusal(
