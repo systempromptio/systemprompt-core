@@ -1,4 +1,5 @@
-//! A child host confers nothing. A member that declared a conferral boots
+//! A child host confers nothing that needs the API's keys. A member that
+//! declared such a conferral boots
 //! there with its value withheld and observes `ConferralError::Withheld`; a
 //! member that declared nothing reads `Missing`, so no member reads another
 //! member's capability; and the child holds no conferral issuer even when the

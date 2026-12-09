@@ -12,8 +12,11 @@
 //! window is refused, and a share records the subject's display name. Every
 //! sharing rule of the service (`share` access, level ceilings, subject
 //! validation, the grant audit log, the `document.shared` event) applies
-//! unchanged. A child host confers nothing, so the issuer is withheld there,
-//! as it is on a host that seeds no document store.
+//! unchanged. A child host issues it too
+//! (`InstallConferral::child_host_issued`): the process that serves the
+//! document tools holds the same store, so a member's tool there (a message
+//! that attaches a document) shares as its caller could. The issuer is
+//! withheld on a host that seeds no document store.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -21,7 +24,6 @@
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use systemprompt_extension::ConferralsWithheld;
 use systemprompt_extension::prelude::{ProvideError, Resolved};
 use systemprompt_files::documents::agents::{DocumentActor, act_as};
 use systemprompt_files::documents::models::{DocumentGrant, GrantTarget};
@@ -63,9 +65,6 @@ impl DocumentGrantsIssuer {
         r: &Resolved<'_>,
         users: Arc<UserRepository>,
     ) -> Result<DynConferralIssuer<dyn DocumentGrants>, ProvideError> {
-        if r.optional::<ConferralsWithheld>().is_some() {
-            return Err(ProvideError::Withheld);
-        }
         let slot = r
             .optional::<DocumentsHandlesSlot>()
             .ok_or(ProvideError::Withheld)?;

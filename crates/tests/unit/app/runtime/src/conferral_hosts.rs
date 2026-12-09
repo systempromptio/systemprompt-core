@@ -1,7 +1,9 @@
 //! Every install conferral answers a member that declared it on every host
 //! kind: issued on the API kernel (the one kernel every API, gateway,
 //! worker, scheduler and CLI command process builds) and
-//! `ConferralError::Withheld` on a child host, never missing. The row list
+//! `ConferralError::Withheld` on a child host, never missing, except a row a
+//! child host issues too (`InstallConferral::child_host_issued`), which is
+//! issued there as well. The row list
 //! is `INSTALL_CONFERRALS` and the read is an exhaustive match, so a new row
 //! fails here until it is seeded.
 
@@ -79,7 +81,7 @@ async fn the_api_kernel_issues_every_declared_conferral() {
 }
 
 #[tokio::test]
-async fn a_child_host_withholds_every_declared_conferral() {
+async fn a_child_host_withholds_every_declared_conferral_it_does_not_issue() {
     let bootstrap = ensure_test_bootstrap();
     seed_fixture_system_admin(&test_db_pool().await)
         .await
@@ -100,7 +102,20 @@ async fn a_child_host_withholds_every_declared_conferral() {
             .expect("provided")
             .clone(),
     );
+    let issued_here: Vec<&str> = INSTALL_CONFERRALS
+        .iter()
+        .filter(|row| row.child_host_issued())
+        .map(|row| row.name())
+        .collect();
+    assert_eq!(issued_here, ["document-grants"]);
     for Answer(row, refused) in answers.iter() {
+        if issued_here.contains(row) {
+            assert!(
+                refused.is_none(),
+                "{row} is issued on a child host that holds the document store: {refused:?}"
+            );
+            continue;
+        }
         assert!(
             matches!(refused, Some(ConferralError::Withheld(_))),
             "{row} is withheld on a child host, never missing: {refused:?}"

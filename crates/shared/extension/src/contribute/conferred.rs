@@ -17,13 +17,16 @@
 //! composition's sealed `reserved::Reservations` table names). A command's or a
 //! route set's resolution reads none.
 //!
-//! A host that confers nothing (a child host serving MCP or an agent) seeds
-//! [`ConferralsWithheld`] sealed. There a declared read is
+//! A child host (serving MCP or an agent) seeds [`ConferralsWithheld`]
+//! sealed. There a declared read of every row but the ones a child host
+//! issues too ([`InstallConferral::child_host_issued`]) is
 //! [`ConferralError::Withheld`], which a provide fn's `?` turns into
 //! `ProvideError::Withheld`: the member's value is withheld on that host and
 //! the host boots, and a member that can run without the handle matches the
-//! variant. An undeclared read is still the typed missing dependency, so no
-//! member reads another member's conferral on any host.
+//! variant. A row a child host issues is read there under the same checks as
+//! on the API: the member declared it, and the issuer is sealed and came from
+//! the row's core provider. An undeclared read is still the typed missing
+//! dependency, so no member reads another member's conferral on any host.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -46,8 +49,9 @@ use super::error::{FactoryError, ProvideError};
 use super::resolved::Resolved;
 use crate::reserved::{InstallConferral, KERNEL_OWNER, Reservations};
 
-/// The host marker that withholds every conferral on this host; seeded
-/// sealed by a child host only, and reserved on the API.
+/// The host marker that withholds every conferral on this host but the rows
+/// a child host issues too; seeded sealed by a child host only, and reserved
+/// on the API.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ConferralsWithheld;
 
@@ -172,7 +176,8 @@ impl Resolved<'_> {
             .find::<Arc<ConferralDeclarations>>()
             .and_then(|declarations| declarations.grant(owner, row))
             .ok_or_else(missing)?;
-        if state.find::<ConferralsWithheld>().is_some()
+        if !row.child_host_issued()
+            && state.find::<ConferralsWithheld>().is_some()
             && state.is_sealed::<ConferralsWithheld>()
             && matches!(
                 state.provider_of::<ConferralsWithheld>(),
