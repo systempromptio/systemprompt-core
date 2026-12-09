@@ -111,6 +111,16 @@ A toolset that serves resources overrides `serves_resources`, `list_resources` a
 
 Core contributes three toolsets: `issues` (wrapping `IssuesMcpTools`), `documents` (wrapping `DocumentsMcpTools`) and `agent_settings` (wrapping `SettingsProposalTools`: `propose_settings_change`, always held for the signed-in person and applied only when that person allows it on `POST /api/v1/approvals/{call_id}/decision`). The libraries stay public for servers that compose them by hand.
 
+### What a model reads from a result
+
+A handler returns its typed output and a one-line summary. The output is sent whole as `structuredContent` to a client that takes it, and the text block a model reads is the summary followed by the output rendered compactly (`systemprompt_extension::mcp::model_text`): compact JSON with null fields, empty strings and empty arrays and objects left out, within a byte budget of 8 KiB (`MODEL_TEXT_BUDGET`). Override `McpToolHandler::model_text_budget` to change the budget for one tool; return `0` when the summary already says everything, and nothing is appended. A rendering over the budget drops trailing items of its largest arrays first (only when no array is left does it cut the text) and ends with a sentence naming how many items or bytes were left out and asking the caller to narrow the request. A client that negotiated the MCP Apps UI gets the summary alone beside its embedded resource, and a client that takes no structured content gets the whole output as text. For a list the model reads, for example:
+
+```text
+50 deals
+{"deals":[{"id":"deal_01","name":"Acme renewal","stage":"proposal","value":12000},{"id":"deal_02","name":"Globex pilot","stage":"qualified"}]}
+[30 more items not shown; narrow the request with a filter or a limit, or fetch one record by id.]
+```
+
 ## The server binary
 
 An enabled internal server with `toolsets:` and no `binary:` is hosted by the composed binary itself: the API spawns `admin mcp serve --server <id>`, which admits the composition against the profile the API granted it and serves the server's toolsets.

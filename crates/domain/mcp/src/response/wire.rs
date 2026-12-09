@@ -5,6 +5,7 @@
 
 use rmcp::model::{CallToolResult, ContentBlock, MetaObject, ResourceContents};
 use serde_json::Value as JsonValue;
+use systemprompt_extension::mcp::model_text;
 use systemprompt_identifiers::{ArtifactId, McpExecutionId, McpServerId};
 use systemprompt_models::RequestContext;
 use systemprompt_models::artifacts::{EXECUTION_META_KEY, ExecutionMetadata};
@@ -30,6 +31,7 @@ pub(super) struct WireShape<'a> {
     pub(super) summary: String,
     pub(super) text_body: Option<String>,
     pub(super) terse: bool,
+    pub(super) model_text_budget: usize,
     // JSON: MCP `structuredContent` — schema-less per the spec.
     pub(super) structured_output: JsonValue,
     pub(super) metadata: &'a ExecutionMetadata,
@@ -77,20 +79,22 @@ impl WireShape<'_> {
 
     fn text_block(&self, include_ui: bool, include_structured: bool) -> String {
         let summary = &self.summary;
-        if self.terse {
-            return if include_structured {
-                summary.clone()
-            } else {
-                format!("{summary}\n{}", self.structured_output)
-            };
-        }
         // Why: MCP 2025-06-18 says structuredContent SHOULD be mirrored as serialised
-        // JSON in a text block; hosts such as OpenCode show the model only `content`.
+        // JSON in a text block; a model reads only `content`, so a client that
+        // takes structured content still needs the data rendered as text.
+        if self.terse && !include_structured {
+            return format!("{summary}\n{}", self.structured_output);
+        }
         if include_ui {
             return summary.clone();
         }
-        if let Some(body) = &self.text_body {
+        if !self.terse
+            && let Some(body) = &self.text_body
+        {
             return format!("{summary}\n\n{body}");
+        }
+        if include_structured {
+            return model_text(summary, &self.structured_output, self.model_text_budget);
         }
         let pretty = serde_json::to_string_pretty(&self.structured_output)
             .unwrap_or_else(|_| self.structured_output.to_string());

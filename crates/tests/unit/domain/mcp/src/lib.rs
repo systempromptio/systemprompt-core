@@ -61,6 +61,8 @@ mod lib_smoke;
 #[cfg(test)]
 mod middleware;
 #[cfg(test)]
+mod model_text;
+#[cfg(test)]
 mod models;
 #[cfg(test)]
 mod repository;

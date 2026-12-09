@@ -17,6 +17,7 @@ pub mod capabilities;
 mod events;
 mod execution;
 mod handler;
+mod model_text;
 mod recorder;
 mod recorders;
 mod refusal;
@@ -34,6 +35,7 @@ pub use execution::{
     execute,
 };
 pub use handler::{McpToolHandler, declared_output_schema, object_input_schema};
+pub use model_text::{MODEL_TEXT_BUDGET, model_text};
 pub use recorder::{McpAccessEvent, McpAccessOutcome, McpAccessRecorder, SharedMcpAccessRecorder};
 pub use recorders::{AccessRecorderSlot, AccessRecorderSlotBuilder, AccessRecorders};
 pub use refusal::{

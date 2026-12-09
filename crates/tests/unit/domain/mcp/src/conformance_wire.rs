@@ -221,7 +221,7 @@ async fn structured_client_without_ui_also_gets_the_data_as_text() {
     assert!(result.structured_content.is_some());
     let json = serde_json::to_value(&result).expect("serializes");
     let text = json["content"][0]["text"].as_str().expect("text block");
-    assert!(text.starts_with("summary line\n\n```json\n"), "{text}");
+    assert!(text.starts_with("summary line\n{"), "{text}");
     assert!(
         text.contains("ed@example.com"),
         "rows must reach hosts that ignore structuredContent: {text}"

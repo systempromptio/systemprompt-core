@@ -17,6 +17,7 @@ use serde_json::Value as JsonValue;
 use systemprompt_identifiers::{McpExecutionId, McpServerId};
 use systemprompt_models::RequestContext;
 
+use super::model_text::MODEL_TEXT_BUDGET;
 use super::schema::McpOutputSchema;
 
 pub trait McpToolHandler: Send + Sync {
@@ -48,6 +49,10 @@ pub trait McpToolHandler: Send + Sync {
 
     fn read_only(&self) -> bool {
         false
+    }
+
+    fn model_text_budget(&self) -> usize {
+        MODEL_TEXT_BUDGET
     }
 
     fn tool_definition(&self, server_name: &McpServerId) -> Tool {

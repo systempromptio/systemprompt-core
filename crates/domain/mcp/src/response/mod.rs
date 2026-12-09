@@ -128,6 +128,7 @@ impl<T: Serialize + JsonSchema + McpOutputSchema> McpResponseBuilder<T> {
         })?;
         let text_body = self.output.text_body();
         let terse = self.output.terse_wire();
+        let model_text_budget = self.output.model_text_budget();
 
         let outcome = persist_artifact(
             ingest,
@@ -189,6 +190,7 @@ impl<T: Serialize + JsonSchema + McpOutputSchema> McpResponseBuilder<T> {
             summary: summary_str,
             text_body: if redacted { None } else { text_body },
             terse,
+            model_text_budget,
             structured_output: wire_output,
             metadata: &metadata,
         };

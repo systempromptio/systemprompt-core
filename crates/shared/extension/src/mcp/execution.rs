@@ -54,6 +54,7 @@ pub struct ToolOutput {
     pub title: Option<String>,
     pub text_body: Option<String>,
     pub terse_wire: bool,
+    pub model_text_budget: usize,
 }
 
 /// Records and shapes one tool execution for one MCP server.
@@ -106,7 +107,9 @@ pub async fn execute<H: McpToolHandler>(
         handler.handle(input, &run.context, &run.exec_id).await
     }
     .await;
-    let outcome = result.and_then(|(output, summary)| erase(handler.tool_name(), &output, summary));
+    let budget = handler.model_text_budget();
+    let outcome =
+        result.and_then(|(output, summary)| erase(handler.tool_name(), &output, summary, budget));
     execution.finish(run, outcome, client).await
 }
 
@@ -114,6 +117,7 @@ fn erase<O: serde::Serialize + McpOutputSchema>(
     tool: &str,
     output: &O,
     summary: String,
+    model_text_budget: usize,
 ) -> Result<ToolOutput, McpError> {
     let value = serde_json::to_value(output).map_err(|e| {
         tracing::error!(error = %e, tool, "Failed to serialize tool output");
@@ -126,6 +130,7 @@ fn erase<O: serde::Serialize + McpOutputSchema>(
         title: output.artifact_title(),
         text_body: output.text_body(),
         terse_wire: output.terse_wire(),
+        model_text_budget,
     })
 }
 

@@ -1,0 +1,19 @@
+[root]
+section = "Fixed"
+area = "MCP"
+text = "a hosted tool's text content is its summary followed by its output rendered compactly for a model (null fields, empty strings and empty containers dropped) within an 8 KiB budget a handler may change, ending with a sentence on what was left out when the output is cut; before, a client that takes `structuredContent` (the native engine among them) gave its model only the summary line of a terse output, so a chat saw \"50 deals\" and no ids. `structuredContent` is unchanged."
+
+[[crate]]
+name = "systemprompt-extension"
+section = "Added"
+text = "`mcp::model_text`, `mcp::MODEL_TEXT_BUDGET`, `McpToolHandler::model_text_budget`, `McpOutputSchema::model_text_budget` and `ToolOutput::model_text_budget`."
+
+[[crate]]
+name = "systemprompt-extension"
+section = "Breaking"
+text = "`ToolOutput` gains `model_text_budget`; a struct literal names it (`MODEL_TEXT_BUDGET`)."
+
+[[crate]]
+name = "systemprompt-mcp"
+section = "Changed"
+text = "the text block of a result for a client that takes `structuredContent` (and no MCP Apps UI) is the summary and the output rendered by `model_text`, for terse and full outputs alike."

@@ -219,6 +219,10 @@ impl McpOutputSchema for ErasedOutput {
     fn terse_wire(&self) -> bool {
         self.0.terse_wire
     }
+
+    fn model_text_budget(&self) -> usize {
+        self.0.model_text_budget
+    }
 }
 
 pub struct McpToolExecutions {
