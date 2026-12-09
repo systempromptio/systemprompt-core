@@ -2,8 +2,10 @@
 //!
 //! A profile states the public URL once. The API URLs, the JWT issuer, the
 //! CORS origin and HTTPS flag follow from it; the internal URL and the
-//! governance webhook follow from `server.host`/`server.port`. Stating any of
-//! them in YAML is refused, because a second copy is a second place to drift.
+//! governance webhook follow from `server.host`/`server.port`, unless
+//! `server.gateway_url` names the node that serves the API (a runner's own
+//! listener serves probes only). Stating any derived field in YAML is refused,
+//! because a second copy is a second place to drift.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -82,7 +84,16 @@ impl Profile {
             return Err(ProfileError::ExternalUrlNotHttp { url: raw });
         }
 
-        let internal = internal_url_for(&self.server.host, self.server.port);
+        let internal = self
+            .server
+            .gateway_url
+            .as_deref()
+            .map(|url| url.trim().trim_end_matches('/'))
+            .filter(|url| !url.is_empty())
+            .map_or_else(
+                || internal_url_for(&self.server.host, self.server.port),
+                str::to_owned,
+            );
         let mut origins = vec![origin_of(&parsed)];
         for extra in &self.server.extra_cors_origins {
             if !origins.contains(extra) {

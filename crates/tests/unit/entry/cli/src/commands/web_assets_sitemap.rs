@@ -56,6 +56,8 @@ fn make_profile(services: &Path) -> Profile {
             port: 8080,
             api_server_url: "http://localhost:8080".to_string(),
             api_internal_url: "http://localhost:8080".to_string(),
+            gateway_url: None,
+            claim_agent_runs: true,
             external_url: "https://example.com".to_string(),
             extra_cors_origins: Vec::new(),
             api_external_url: "https://example.com".to_string(),

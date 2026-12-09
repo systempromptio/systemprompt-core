@@ -6,14 +6,17 @@
 //! declares `a2a` ([`a2a_origin`]), the origin the A2A server queues a run
 //! under for an agent whose manifest carries `metadata.agent_run`. This
 //! service runs one [`ClaimLoop`] per declared origin, with that origin's
-//! concurrency, on every `all` and `runner` node, and hands each claimed run
-//! to that origin's [`AgentRunHandler`]. Every handler shares one
+//! concurrency, on every `all` and `runner` node whose profile leaves
+//! `server.claim_agent_runs` on, and hands each claimed run to that origin's
+//! [`AgentRunHandler`]. A node that declines starts no claim loop and the service idles until
+//! shutdown, so a run waits for a runner that can execute it. Every handler shares one
 //! [`RunCredentialService`]: core issues and revokes every run credential, a
 //! member only reacts before and after through its
 //! [`RunHooks`](crate::contract::RunHooks).
 //!
 //! [`AgentRunnerConfig`] holds what the handler needs from the host: the
-//! gateway base URL and hook endpoints (both from `Config::api_internal_url`),
+//! gateway base URL and hook endpoints (both from `Config::api_internal_url`,
+//! which is `server.gateway_url` when the profile states one),
 //! the JWT issuer for hook tokens, and the root that run directories live
 //! under (`<storage data>/agent-runs/<run id>`). [`credential_request`] is the
 //! claimed row and request mapped to the run's credentials, named and
@@ -155,12 +158,14 @@ pub struct AgentRunnerService {
     handlers: Vec<Arc<AgentRunHandler>>,
     runs: AgentRunRepository,
     claimed_by: String,
+    claims: bool,
 }
 
 impl std::fmt::Debug for AgentRunnerService {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("AgentRunnerService")
             .field("claimed_by", &self.claimed_by)
+            .field("claims", &self.claims)
             .field("origins", &self.origins())
             .finish_non_exhaustive()
     }
@@ -208,6 +213,18 @@ impl AgentRunnerService {
             repos.runs,
             claimer_id(config.instance_id.as_str()),
         )
+        .with_claims(config.claim_agent_runs)
+    }
+
+    #[must_use]
+    pub const fn with_claims(mut self, claims: bool) -> Self {
+        self.claims = claims;
+        self
+    }
+
+    #[must_use]
+    pub const fn claims(&self) -> bool {
+        self.claims
     }
 
     #[must_use]
@@ -225,6 +242,7 @@ impl AgentRunnerService {
             handlers,
             runs,
             claimed_by,
+            claims: true,
         }
     }
 
@@ -241,6 +259,9 @@ impl AgentRunnerService {
 
     #[must_use]
     pub fn claim_loops(&self) -> Vec<(ClaimLoop, Arc<dyn RunHandler>)> {
+        if !self.claims {
+            return Vec::new();
+        }
         self.handlers
             .iter()
             .map(|handler| {
@@ -272,6 +293,14 @@ impl RunnerService for AgentRunnerService {
                 })
             })
             .collect();
+        if loops.is_empty() {
+            tracing::info!(
+                claims = self.claims,
+                "no agent run claim loop on this node; queued runs wait for a runner"
+            );
+            shutdown.cancelled().await;
+            return;
+        }
         for task in loops {
             if let Err(error) = task.join_named().await {
                 tracing::error!(%error, "agent run claim loop ended abnormally");

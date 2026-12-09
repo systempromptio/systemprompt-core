@@ -85,7 +85,12 @@ pub(crate) const RULES: &[ProfileRule] = &[
     },
     ProfileRule {
         name: "role",
-        inputs: &["server.role", "server.advertise_url", "storage"],
+        inputs: &[
+            "server.role",
+            "server.advertise_url",
+            "server.gateway_url",
+            "storage",
+        ],
         check: |p, e| p.validate_role(e),
     },
     ProfileRule {

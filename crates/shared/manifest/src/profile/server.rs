@@ -10,6 +10,14 @@
 //! byte limit may declare ([`DEFAULT_MAX_ROUTE_BODY_BYTES`]); zero and values
 //! above [`MAX_ROUTE_BODY_BYTES_LIMIT`] are refused at parse.
 //!
+//! `gateway_url` is the base URL this node reaches the API at when that is
+//! not its own listener: a `runner` container serves only probes, so the
+//! model gateway, the hook routes and a run's MCP servers are at the node
+//! that serves them. Stated, it replaces the internal URL derived from the
+//! bind address. `claim_agent_runs` is whether a node that starts runner
+//! services claims queued agent runs; `false` on an `all` node leaves
+//! every run to a separate runner.
+//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
@@ -70,6 +78,12 @@ pub struct ServerConfig {
 
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub advertise_url: Option<String>,
+
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gateway_url: Option<String>,
+
+    #[serde(default = "default_claim_agent_runs")]
+    pub claim_agent_runs: bool,
 
     #[serde(default = "default_max_in_flight")]
     pub max_in_flight: Option<std::num::NonZeroU32>,
@@ -153,6 +167,8 @@ impl ServerConfig {
             max_concurrent_streams: default_max_concurrent_streams(),
             role: super::NodeRole::default(),
             advertise_url: None,
+            gateway_url: None,
+            claim_agent_runs: default_claim_agent_runs(),
             max_in_flight: default_max_in_flight(),
             max_probe_in_flight: default_max_probe_in_flight(),
             max_route_body_bytes: default_max_route_body_bytes(),
@@ -161,6 +177,10 @@ impl ServerConfig {
             shutdown: super::ShutdownConfig::default(),
         }
     }
+}
+
+const fn default_claim_agent_runs() -> bool {
+    true
 }
 
 pub const DEFAULT_MAX_IN_FLIGHT: std::num::NonZeroU32 =

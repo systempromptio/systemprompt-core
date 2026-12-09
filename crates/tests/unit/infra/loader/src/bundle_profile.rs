@@ -86,6 +86,8 @@ pub fn profile(
             port: 8080,
             api_server_url: "http://localhost:8080".to_owned(),
             api_internal_url: "http://localhost:8080".to_owned(),
+            gateway_url: None,
+            claim_agent_runs: true,
             external_url: "https://example.com".to_owned(),
             extra_cors_origins: Vec::new(),
             api_external_url: "https://example.com".to_owned(),

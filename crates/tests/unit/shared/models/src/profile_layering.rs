@@ -152,6 +152,45 @@ fn derived_fields_follow_external_url_and_bind() {
 }
 
 #[test]
+fn a_stated_gateway_url_replaces_the_internal_url_derived_from_the_bind() {
+    let tree = Tree::new(
+        Some(BASE),
+        "runner",
+        Some(
+            "server:\n  host: 0.0.0.0\n  port: 9000\n  role: runner\n  gateway_url: \
+             http://app:8080/\n",
+        ),
+    );
+    let profile = Profile::load_layered(&tree.profiles, "runner").unwrap();
+    assert_eq!(profile.server.api_internal_url, "http://app:8080");
+    let hook = &profile.governance.unwrap().authz.unwrap().hook;
+    assert_eq!(
+        hook.url.as_deref(),
+        Some("http://app:8080/api/public/govern/authz")
+    );
+}
+
+#[test]
+fn a_node_claims_agent_runs_unless_its_profile_declines() {
+    let tree = Tree::new(
+        Some(BASE),
+        "local",
+        Some("server:\n  external_url: http://example.test\n"),
+    );
+    let profile = Profile::load_layered(&tree.profiles, "local").unwrap();
+    assert!(profile.server.claim_agent_runs);
+    assert_eq!(profile.server.gateway_url, None);
+
+    let tree = Tree::new(
+        Some(BASE),
+        "app",
+        Some("server:\n  claim_agent_runs: false\n"),
+    );
+    let profile = Profile::load_layered(&tree.profiles, "app").unwrap();
+    assert!(!profile.server.claim_agent_runs);
+}
+
+#[test]
 fn http_external_url_default_port_origin() {
     let tree = Tree::new(
         Some(BASE),

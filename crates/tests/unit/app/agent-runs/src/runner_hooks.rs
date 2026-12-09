@@ -270,6 +270,23 @@ async fn the_runner_starts_one_claim_loop_per_origin_with_its_concurrency() {
 }
 
 #[tokio::test]
+async fn a_runner_that_declines_claims_starts_no_claim_loop() {
+    let r = rig().await;
+    let base = handler(&r, "true", None).await;
+    let service = AgentRunnerService::from_handler(
+        &base,
+        vec![OriginRuntime::new(a2a_origin())],
+        r.f.repo.clone(),
+        "claimer".to_owned(),
+    );
+    assert!(service.claims());
+    assert_eq!(service.claim_loops().len(), 1);
+    let declining = service.with_claims(false);
+    assert!(!declining.claims());
+    assert!(declining.claim_loops().is_empty());
+}
+
+#[tokio::test]
 async fn the_launcher_refuses_an_undeclared_origin() {
     let pool = sqlx::PgPool::connect_lazy("postgres://unused@127.0.0.1:1/none").expect("lazy pool");
     let launcher = RepositoryRunLauncher::new(

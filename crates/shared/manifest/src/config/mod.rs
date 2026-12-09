@@ -63,6 +63,7 @@ pub struct Config {
     pub max_concurrent_streams: usize,
     pub role: crate::profile::NodeRole,
     pub advertise_url: Option<String>,
+    pub claim_agent_runs: bool,
     pub max_in_flight: Option<std::num::NonZeroU32>,
     pub max_probe_in_flight: std::num::NonZeroU32,
     pub max_route_body_bytes: usize,
@@ -128,6 +129,7 @@ impl std::fmt::Debug for Config {
             .field("max_concurrent_streams", &self.max_concurrent_streams)
             .field("role", &self.role)
             .field("advertise_url", &self.advertise_url)
+            .field("claim_agent_runs", &self.claim_agent_runs)
             .field("max_in_flight", &self.max_in_flight)
             .field("max_probe_in_flight", &self.max_probe_in_flight)
             .field("max_route_body_bytes", &self.max_route_body_bytes)

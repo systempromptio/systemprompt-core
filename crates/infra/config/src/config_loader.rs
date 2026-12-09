@@ -160,6 +160,7 @@ fn build_config(
         max_concurrent_streams: profile.server.max_concurrent_streams,
         role: profile.server.role,
         advertise_url: profile.server.advertise_url.clone(),
+        claim_agent_runs: profile.server.claim_agent_runs,
         max_in_flight: profile.server.max_in_flight,
         max_probe_in_flight: profile.server.max_probe_in_flight,
         max_route_body_bytes: profile.server.max_route_body_bytes,

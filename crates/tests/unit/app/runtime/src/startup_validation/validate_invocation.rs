@@ -47,6 +47,7 @@ fn minimal_config() -> Config {
         port: 8080,
         api_server_url: "http://127.0.0.1:8080".to_string(),
         api_internal_url: "http://127.0.0.1:8080".to_string(),
+        claim_agent_runs: true,
         api_external_url: "http://example.test".to_string(),
         jwt_issuer: "https://issuer.test".to_string(),
         jwt_access_token_expiration: 3600,

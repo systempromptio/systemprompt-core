@@ -101,3 +101,13 @@ fn scaled_roles_refuse_unshared_local_storage() {
         assert!(!errors_of(&p).contains("storage.shared: true"));
     }
 }
+
+#[test]
+fn a_relative_gateway_url_is_rejected() {
+    let mut p = valid_profile();
+    p.server.gateway_url = Some("app:8080".to_owned());
+    assert!(errors_of(&p).contains("server.gateway_url"));
+    p.server.gateway_url = Some("http://app:8080".to_owned());
+    let errors = errors_of(&p);
+    assert!(!errors.contains("gateway_url"), "{errors}");
+}

@@ -39,6 +39,13 @@ impl Profile {
             )),
             _ => {},
         }
+        if let Some(url) = self.server.gateway_url.as_deref()
+            && !is_http_url(url.trim())
+        {
+            errors.push(format!(
+                "server.gateway_url must be an absolute http(s) URL (got '{url}')"
+            ));
+        }
     }
 
     pub(crate) fn validate_shutdown(&self, errors: &mut Vec<String>) {
