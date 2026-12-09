@@ -35,7 +35,7 @@ pub use execution::{
     execute,
 };
 pub use handler::{McpToolHandler, declared_output_schema, object_input_schema};
-pub use model_text::{MODEL_TEXT_BUDGET, model_text};
+pub use model_text::{FittedResult, MODEL_TEXT_BUDGET, body_text, fit_result, model_text};
 pub use recorder::{McpAccessEvent, McpAccessOutcome, McpAccessRecorder, SharedMcpAccessRecorder};
 pub use recorders::{AccessRecorderSlot, AccessRecorderSlotBuilder, AccessRecorders};
 pub use refusal::{

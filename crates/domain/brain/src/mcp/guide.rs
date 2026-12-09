@@ -118,12 +118,17 @@ impl McpToolHandler for GuideHandler {
         _exec_id: &McpExecutionId,
     ) -> Result<(GuideOutput, String), McpError> {
         let guide = guide_text(&input.topics);
+        let summary = if input.topics.is_empty() {
+            format!("guide: {}", TOPICS.join(", "))
+        } else {
+            format!("guide: {}", input.topics.join(", "))
+        };
         Ok((
             GuideOutput {
                 topics: input.topics,
-                guide: guide.clone(),
+                guide,
             },
-            guide,
+            summary,
         ))
     }
 }

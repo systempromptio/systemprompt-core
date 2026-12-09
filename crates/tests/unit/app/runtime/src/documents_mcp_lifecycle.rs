@@ -247,7 +247,7 @@ async fn share_transfers_ownership_and_lists_show_access() {
 async fn the_guide_explains_comments_lifecycle_and_skeletons() {
     let h = harness().await;
     let owner = registered("mcp-guide-new").await;
-    let (_, text) = GuideHandler { tools: &h.tools }
+    let (output, _) = GuideHandler { tools: &h.tools }
         .handle(
             GuideInput {
                 topics: vec![
@@ -262,7 +262,7 @@ async fn the_guide_explains_comments_lifecycle_and_skeletons() {
         .await
         .expect("guide");
     for needle in ["allow_detach", "documents_untrash", "pending"] {
-        assert!(text.contains(needle), "guide lacks {needle}");
+        assert!(output.guide.contains(needle), "guide lacks {needle}");
     }
 }
 

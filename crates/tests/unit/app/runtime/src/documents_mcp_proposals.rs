@@ -213,7 +213,7 @@ async fn a_comment_only_edit_proposes_and_a_viewer_review_is_refused() {
 async fn the_proposals_guide_topic_names_the_review_actions() {
     let h = harness().await;
     let owner = registered("mcp-guide").await;
-    let (_, text) = GuideHandler { tools: &h.tools }
+    let (output, _) = GuideHandler { tools: &h.tools }
         .handle(
             GuideInput {
                 topics: vec!["proposals".to_owned()],
@@ -223,6 +223,7 @@ async fn the_proposals_guide_topic_names_the_review_actions() {
         )
         .await
         .expect("guide");
+    let text = output.guide;
     assert!(text.contains("action: accept"), "{text}");
     assert!(text.contains("proposal_conflict"), "{text}");
 }

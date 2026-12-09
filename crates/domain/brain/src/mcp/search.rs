@@ -27,7 +27,7 @@ use super::tools::{
 };
 use super::{BrainMcpTools, agent_actor, brain_caller};
 
-const DEFAULT_LIMIT: i64 = 20;
+const DEFAULT_LIMIT: i64 = 8;
 const MAX_LIMIT: i64 = 50;
 const SCAN_LIMIT: i64 = 200;
 
@@ -112,7 +112,11 @@ impl McpToolHandler for SearchHandler<'_> {
             }
         }
         let facts: Vec<FactItem> = found.into_iter().map(FactItem::from).collect();
-        let summary = format!("{} facts", facts.len());
+        let summary = if next.is_some() {
+            format!("{} facts; more match, pass next as after", facts.len())
+        } else {
+            format!("{} facts", facts.len())
+        };
         Ok((SearchOutput { facts, next }, summary))
     }
 }

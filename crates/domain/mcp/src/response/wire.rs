@@ -5,7 +5,7 @@
 
 use rmcp::model::{CallToolResult, ContentBlock, MetaObject, ResourceContents};
 use serde_json::Value as JsonValue;
-use systemprompt_extension::mcp::model_text;
+use systemprompt_extension::mcp::{body_text, fit_result, model_text};
 use systemprompt_identifiers::{ArtifactId, McpExecutionId, McpServerId};
 use systemprompt_models::RequestContext;
 use systemprompt_models::artifacts::{EXECUTION_META_KEY, ExecutionMetadata};
@@ -48,16 +48,20 @@ impl WireShape<'_> {
         let include_structured = self.client.supports_structured_content();
         let uri = artifact_resource_uri(&artifact.server_name, &artifact.artifact_id);
 
-        let mut content = vec![ContentBlock::text(
-            self.text_block(include_ui, include_structured),
-        )];
+        let (text, structured) = if include_structured {
+            let (text, structured) = self.fitted(include_ui);
+            (text, Some(structured))
+        } else {
+            (self.unstructured_text(), None)
+        };
+        let mut content = vec![ContentBlock::text(text)];
         if include_ui && let Some(block) = ui_resource_block(artifact, ctx, renderers, &uri) {
             content.push(block);
         }
 
         let mut result = CallToolResult::success(content);
-        if include_structured {
-            result.structured_content = Some(self.structured_output);
+        if let Some(structured) = structured {
+            result.structured_content = Some(structured);
         }
         if self.terse {
             let mut meta = terse_execution_meta(&artifact.artifact_id, &artifact.mcp_execution_id);
@@ -77,24 +81,44 @@ impl WireShape<'_> {
         result
     }
 
-    fn text_block(&self, include_ui: bool, include_structured: bool) -> String {
+    // JSON: the text block and the `structuredContent` for a client that
+    // takes structured content, within one budget for the two. With an
+    // embedded UI the text is the summary and the structured content gets the
+    // whole budget.
+    fn fitted(&self, include_ui: bool) -> (String, JsonValue) {
+        if include_ui {
+            let fitted = fit_result(
+                &self.summary,
+                &self.structured_output,
+                None,
+                self.model_text_budget.saturating_mul(2),
+            );
+            return (self.summary.clone(), fitted.structured);
+        }
+        let body = if self.terse {
+            None
+        } else {
+            self.text_body.as_deref()
+        };
+        let fitted = fit_result(
+            &self.summary,
+            &self.structured_output,
+            body,
+            self.model_text_budget,
+        );
+        (fitted.text, fitted.structured)
+    }
+
+    fn unstructured_text(&self) -> String {
         let summary = &self.summary;
         // Why: MCP 2025-06-18 says structuredContent SHOULD be mirrored as serialised
-        // JSON in a text block; a model reads only `content`, so a client that
-        // takes structured content still needs the data rendered as text.
-        if self.terse && !include_structured {
-            return format!("{summary}\n{}", self.structured_output);
-        }
-        if include_ui {
-            return summary.clone();
-        }
-        if !self.terse
-            && let Some(body) = &self.text_body
-        {
-            return format!("{summary}\n\n{body}");
-        }
-        if include_structured {
+        // JSON in a text block; a client that takes no structured content reads
+        // the data only here, so it gets the whole budget.
+        if self.terse {
             return model_text(summary, &self.structured_output, self.model_text_budget);
+        }
+        if let Some(body) = &self.text_body {
+            return body_text(summary, body, self.model_text_budget);
         }
         let pretty = serde_json::to_string_pretty(&self.structured_output)
             .unwrap_or_else(|_| self.structured_output.to_string());

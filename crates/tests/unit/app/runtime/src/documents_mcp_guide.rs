@@ -17,7 +17,8 @@ async fn guide(topics: &[&str]) -> String {
         )
         .await
         .expect("guide")
-        .1
+        .0
+        .guide
 }
 
 #[tokio::test]

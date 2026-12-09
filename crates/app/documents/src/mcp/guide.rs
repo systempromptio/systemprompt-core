@@ -117,12 +117,13 @@ impl McpToolHandler for GuideHandler<'_> {
             .map(|name| topic(self.tools, name))
             .collect::<Vec<_>>()
             .join("\n\n");
+        let summary = format!("guide: {}", input.topics.join(", "));
         Ok((
             GuideOutput {
                 topics: input.topics,
-                guide: text.clone(),
+                guide: text,
             },
-            text,
+            summary,
         ))
     }
 }
