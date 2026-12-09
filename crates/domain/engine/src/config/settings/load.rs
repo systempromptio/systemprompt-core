@@ -193,6 +193,7 @@ impl Fold {
             shell: raw.shell.filter(|shell| !shell.trim().is_empty()),
             instructions: self.instructions,
             compaction: raw.compaction,
+            mcp_wait_ms: raw.mcp_wait_ms,
             experimental: raw.experimental,
             extra: raw.extra,
         };

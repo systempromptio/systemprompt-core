@@ -7,5 +7,5 @@ mod headers_tests;
 mod manager_tests;
 mod reconcile_tests;
 mod sse_tests;
-mod support;
+pub(crate) mod support;
 mod title_tests;

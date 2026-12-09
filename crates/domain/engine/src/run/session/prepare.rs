@@ -1,4 +1,7 @@
-//! Preparing one step's request: the context, the parent prompt, the tools,
+//! Preparing one step's request: the context, the parent prompt, the MCP
+//! servers still connecting (awaited up to the `mcp_wait_ms` setting, ten
+//! seconds by default, so the first step offers their tools; one that has not
+//! settled by then is left out and logged), the tools,
 //! the system prompt and history, the output limit held under the model's
 //! ceiling, the step limit, and the context used by the last answer.
 //!
@@ -6,9 +9,11 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use std::sync::Arc;
+use std::time::Duration;
 
 use crate::config::AgentDef;
 use crate::llm::Request;
+use crate::mcp::{ServerStatus, StatusMap};
 use crate::store::{MessageId, SessionId};
 use systemprompt_models::session::run::ModelSpec;
 use systemprompt_models::session::{MessageWithParts, PartBody};
@@ -21,6 +26,7 @@ use crate::run::inner::Inner;
 use crate::run::tools::registry::{self, ToolBox};
 
 const DEFAULT_MAX_STEPS: u32 = 100;
+const DEFAULT_MCP_WAIT: Duration = Duration::from_secs(10);
 
 pub(super) struct Prepared {
     pub(super) ctx: StepContext,
@@ -37,6 +43,7 @@ pub(super) async fn prepare(
     cancel: &CancellationToken,
 ) -> Result<Prepared, EngineError> {
     let (ctx, history) = context(inner, session_id, cancel).await?;
+    await_connecting_servers(&ctx).await;
     let parent = history
         .iter()
         .rev()
@@ -65,6 +72,37 @@ pub(super) async fn prepare(
         max_steps,
         used,
     })
+}
+
+fn connecting(statuses: &StatusMap) -> Vec<String> {
+    statuses
+        .iter()
+        .filter(|(_, status)| matches!(status, ServerStatus::Connecting))
+        .map(|(name, _)| name.clone())
+        .collect()
+}
+
+async fn await_connecting_servers(ctx: &StepContext) {
+    if connecting(&ctx.dir.mcp.status()).is_empty() {
+        return;
+    }
+    let wait = ctx
+        .config
+        .settings
+        .mcp_wait_ms
+        .map_or(DEFAULT_MCP_WAIT, Duration::from_millis);
+    if tokio::time::timeout(wait, ctx.dir.mcp.settle())
+        .await
+        .is_err()
+    {
+        let pending = connecting(&ctx.dir.mcp.status());
+        tracing::warn!(
+            session = %ctx.session.id,
+            servers = ?pending,
+            wait_ms = wait.as_millis(),
+            "MCP servers still connecting; this step is sent without their tools"
+        );
+    }
 }
 
 fn output_limit(agent: &AgentDef, model: &ModelSpec) -> Option<u32> {

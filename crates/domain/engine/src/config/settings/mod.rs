@@ -25,6 +25,9 @@ use crate::config::permission::Ruleset;
 pub(crate) use load::{load, validate_text};
 
 /// The merged settings for one working directory.
+///
+/// `mcp_wait_ms` bounds how long a step waits for MCP servers that are still
+/// connecting before it assembles its tools (ten seconds when unset).
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Settings {
     pub model: Option<String>,
@@ -38,6 +41,7 @@ pub struct Settings {
     pub shell: Option<String>,
     pub instructions: Vec<String>,
     pub compaction: Compaction,
+    pub mcp_wait_ms: Option<u64>,
     // JSON: experimental switches are free-form values the engine reads by name.
     pub experimental: IndexMap<String, Value>,
     // JSON: settings keys this crate does not interpret, kept as written.

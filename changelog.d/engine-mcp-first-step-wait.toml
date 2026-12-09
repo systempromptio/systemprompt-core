@@ -1,0 +1,9 @@
+[root]
+section = "Fixed"
+area = "Engine"
+text = "a step waits for MCP servers that are still connecting before it assembles its tools, up to the `mcp_wait_ms` setting (ten seconds by default), so the first model call of a session carries every connected server's tools and the tool list no longer changes between the first and second call. A server that has not settled by then is left out and logged; nothing waits when every server has settled."
+
+[[crate]]
+name = "systemprompt-engine"
+section = "Added"
+text = "`Settings::mcp_wait_ms` (settings key `mcp_wait_ms`): how long a step waits for connecting MCP servers before it assembles its tools."

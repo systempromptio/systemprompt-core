@@ -24,6 +24,7 @@ pub(super) struct RawSettings {
     pub(super) shell: Option<String>,
     pub(super) instructions: Vec<String>,
     pub(super) compaction: Compaction,
+    pub(super) mcp_wait_ms: Option<u64>,
     // JSON: experimental switches are free-form values the engine reads by name.
     pub(super) experimental: IndexMap<String, Value>,
     // JSON: settings keys this crate does not interpret, kept as written.
