@@ -8,13 +8,16 @@
 //! runs automatically, the cloud tenant id, the OTLP target and `paths.bin`.
 //! The OTLP target is the endpoint without user info, query or fragment, its
 //! protocol and its signals: the export headers, which carry the collector's
-//! credentials, are not in it. The struct is exhaustive on purpose: a field
+//! credentials, are not in it. It also copies `extensions.settings`, each
+//! member's opaque settings value, which holds no secrets. The struct is exhaustive on purpose: a field
 //! added to it is a contract amendment and a breaking change.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use systemprompt_identifiers::TenantId;
+use std::collections::BTreeMap;
+
+use systemprompt_identifiers::{ExtensionId, TenantId};
 
 use super::{Environment, OtlpExportConfig, OtlpProtocol, OtlpSignal, Profile, ProfileType};
 
@@ -28,6 +31,8 @@ pub struct ProfileView {
     pub cloud_tenant_id: Option<TenantId>,
     pub otlp: Option<OtlpTargetView>,
     pub bin_path: String,
+    // JSON: each member's own settings, opaque to core.
+    pub extension_settings: BTreeMap<ExtensionId, serde_json::Value>,
 }
 
 /// Where the OTLP exporter sends, without the credentials it sends with.
@@ -52,7 +57,17 @@ impl ProfileView {
                 .and_then(|cloud| cloud.tenant_id.clone()),
             otlp: profile.observability.otlp().and_then(OtlpTargetView::of),
             bin_path: profile.paths.bin.clone(),
+            extension_settings: profile.extensions.settings.clone(),
         }
+    }
+
+    /// The member's own settings from `extensions.settings`, for the member
+    /// to deserialise and validate. Core neither reads nor checks the value,
+    /// and it holds no secrets.
+    #[must_use]
+    // JSON: a member's own settings; their shape belongs to the member.
+    pub fn extension_settings(&self, id: &ExtensionId) -> Option<&serde_json::Value> {
+        self.extension_settings.get(id)
     }
 }
 

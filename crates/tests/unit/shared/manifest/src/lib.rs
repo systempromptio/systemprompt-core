@@ -24,6 +24,8 @@ mod deployments_serde;
 #[cfg(test)]
 mod disabled_provenance;
 #[cfg(test)]
+mod extension_settings;
+#[cfg(test)]
 mod external_agent_reserved;
 #[cfg(test)]
 mod gateway_state;

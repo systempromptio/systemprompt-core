@@ -1,7 +1,9 @@
 use std::path::{Path, PathBuf};
 
 use systemprompt_identifiers::ExtensionId;
-use systemprompt_manifest::profile::{ProfileError, expand_home, resolve_path, resolve_with_home};
+use systemprompt_manifest::profile::{
+    ProfileError, ProfileView, expand_home, resolve_path, resolve_with_home,
+};
 use systemprompt_manifest::services::SystemAdminConfig;
 use systemprompt_manifest::{
     CloudConfig, CloudValidationMode, ContentNegotiationConfig, Environment, ExtensionsConfig,
@@ -1011,5 +1013,23 @@ fn referrer_policy_deserializes_header_token() {
         serde_yaml::from_str::<systemprompt_manifest::profile::ReferrerPolicy>("bogus-policy")
             .is_err(),
         "an unknown referrer-policy token must fail load"
+    );
+}
+
+#[test]
+fn profile_view_carries_each_members_settings() {
+    let mut profile = make_profile("settings");
+    profile.extensions.settings.insert(
+        ExtensionId::new("programs"),
+        serde_json::json!({"follow_schedules": true}),
+    );
+    let view = ProfileView::of(&profile);
+    assert_eq!(
+        view.extension_settings(&ExtensionId::new("programs")),
+        Some(&serde_json::json!({"follow_schedules": true}))
+    );
+    assert!(
+        view.extension_settings(&ExtensionId::new("other"))
+            .is_none()
     );
 }

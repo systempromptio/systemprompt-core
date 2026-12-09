@@ -1,0 +1,9 @@
+[root]
+section = "Added"
+area = "Extensions"
+text = "a profile can give a member its own settings: `extensions.settings` maps a member id to a free value that core passes through unread, and the member reads it from its `Arc<ProfileView>` with `extension_settings(&id)` and deserialises and validates it itself. It is not for secrets. A profile without the key is unchanged."
+
+[[crate]]
+name = "systemprompt-manifest"
+section = "Breaking"
+text = "`ExtensionsConfig` gains `settings: BTreeMap<ExtensionId, serde_json::Value>` (default empty, omitted when empty) and `settings_of`; `ProfileView` gains the field `extension_settings` and the method `extension_settings(&ExtensionId) -> Option<&serde_json::Value>`. Migrate a `ProfileView` struct literal by adding `extension_settings: BTreeMap::new()`; an `ExtensionsConfig` literal using `..ExtensionsConfig::default()` needs no change."
