@@ -112,7 +112,10 @@ impl DriveError {
             Self::NotFound { error_key, .. }
             | Self::Forbidden { error_key, .. }
             | Self::Conflict { error_key, .. }
-            | Self::Client(ClientError::Unauthorized { error_key, .. }) => error_key.as_deref(),
+            | Self::Client(
+                ClientError::Unauthorized { error_key, .. }
+                | ClientError::RouteRefused { error_key, .. },
+            ) => error_key.as_deref(),
             Self::AgentRefused { error_key, .. } => Some(error_key),
             _ => None,
         }

@@ -4,7 +4,9 @@
 //!
 //! Concurrent callers share one mint per account: a caller asking for a fresh
 //! token gets a new one unless another caller minted one while it waited. A
-//! token the instance refuses after a fresh mint signs the account out.
+//! refused mint signs the account out; a route refusing a freshly minted
+//! token does not, except the inference gateway on a governed model call,
+//! which reports it through [`CredentialSource::rejected`].
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.

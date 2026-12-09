@@ -1,13 +1,57 @@
 use std::sync::atomic::Ordering;
 
 use systemprompt_device::accounts::{AccountsError, DeviceEntry};
-use systemprompt_device::client::{CredentialError, Freshness};
+use systemprompt_device::client::{ClientError, CredentialError, Freshness, with_jwt};
 use systemprompt_device::protocol::DeviceCredential;
 use systemprompt_device::view::{AccountStatus, SignInOutcome};
 use systemprompt_identifiers::{DeviceId, UserId};
 use systemprompt_models::bridge::manifest_version::ManifestVersion;
 
 use crate::accounts::support::{FakeInstance, PAT, open_plain, store_path};
+
+#[tokio::test]
+async fn a_route_refusing_a_fresh_token_keeps_the_account_signed_in() {
+    let instance = FakeInstance::start().await;
+    let dir = tempfile::tempdir().unwrap();
+    let accounts = open_plain(&store_path(&dir));
+    let outcome = accounts
+        .sign_in_pat(&instance.url, PAT.to_owned(), true)
+        .await;
+    assert_eq!(outcome, SignInOutcome::SignedIn);
+    let id = accounts.active_id().unwrap();
+    let credentials = accounts.credentials(&id);
+
+    let calls = std::sync::atomic::AtomicUsize::new(0);
+    let refused: Result<(), ClientError> = with_jwt(credentials.as_ref(), |_jwt| {
+        calls.fetch_add(1, Ordering::SeqCst);
+        async {
+            Err(ClientError::Unauthorized {
+                endpoint: "POST /v1/bridge/notifications/unread",
+                error_key: None,
+            })
+        }
+    })
+    .await;
+    assert!(matches!(
+        refused,
+        Err(ClientError::RouteRefused {
+            endpoint: "POST /v1/bridge/notifications/unread",
+            ..
+        })
+    ));
+    assert_eq!(calls.load(Ordering::SeqCst), 2);
+    let account = accounts.get(&id).unwrap();
+    assert_ne!(account.status, AccountStatus::SignedOut);
+    assert!(account.active);
+    assert!(accounts.session(&id, Freshness::Any).await.is_ok());
+
+    let answered = with_jwt(credentials.as_ref(), |_jwt| async {
+        Ok::<_, ClientError>("answered")
+    })
+    .await
+    .unwrap();
+    assert_eq!(answered, "answered");
+}
 
 #[tokio::test]
 async fn a_refused_pat_signs_the_account_out_and_keeps_the_row() {

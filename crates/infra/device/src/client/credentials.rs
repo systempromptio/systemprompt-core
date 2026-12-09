@@ -4,10 +4,12 @@
 //! The client never holds a credential; a [`CredentialSource`] (implemented by
 //! the accounts crate) hands out JWTs on demand. [`with_jwt`] runs one call
 //! with a token, and when the instance refuses it, mints a fresh one and runs
-//! the call once more. A fresh token refused again is reported to the source
-//! with [`CredentialSource::rejected`], which is the signed-out signal; a
-//! session mismatch earns the same single retry but is not a refusal of the
-//! credential.
+//! the call once more. A fresh token refused again is the route's refusal,
+//! not the credential's: the call fails with [`ClientError::RouteRefused`]
+//! naming the route and the account stays signed in. Only the session
+//! endpoint refusing the credential itself (a refused mint or refresh) signs
+//! the account out, inside the source. A session mismatch earns the same
+//! single retry but is not a refusal of the credential.
 //!
 //! A [`DeviceTokenSource`] (implemented by the same crate) hands out the
 //! device token of the account's current sign-in, the credential the Drive sync
@@ -50,8 +52,8 @@ pub enum CredentialError {
 /// cache in memory and renew.
 ///
 /// `jwt` answers with a token at least as fresh as asked (`Freshness::Fresh`
-/// always mints a new one); `rejected` is told when the instance refused a
-/// freshly minted token. It uses `#[async_trait]` because callers hold it as
+/// always mints a new one); `rejected` is told when the inference gateway
+/// refused a freshly minted token on a governed model call. It uses `#[async_trait]` because callers hold it as
 /// `dyn CredentialSource`.
 #[async_trait::async_trait]
 pub trait CredentialSource: Send + Sync {
@@ -92,14 +94,22 @@ where
                 .jwt(Freshness::Fresh)
                 .await
                 .map_err(ClientError::Credential)?;
-            let second = call(fresh).await;
-            if let Err(again) = &second
-                && again.is_unauthorized()
-            {
-                tracing::warn!(error = %again, "a freshly minted session token was refused");
-                source.rejected().await;
+            match call(fresh).await {
+                Err(ClientError::Unauthorized {
+                    endpoint,
+                    error_key,
+                }) => {
+                    tracing::warn!(
+                        route = endpoint,
+                        "a route refused a freshly minted session token; the account stays signed in"
+                    );
+                    Err(ClientError::RouteRefused {
+                        endpoint,
+                        error_key,
+                    })
+                },
+                second => second,
             }
-            second
         },
         other => other,
     }

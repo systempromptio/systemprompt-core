@@ -16,6 +16,7 @@ pub const fn failure_of_client(error: &ClientError) -> BrainFailure {
         ClientError::Unauthorized { .. }
         | ClientError::SessionMismatch { .. }
         | ClientError::Credential(_) => BrainFailure::SignedOut,
+        ClientError::RouteRefused { .. } | ClientError::Forbidden { .. } => BrainFailure::Forbidden,
         ClientError::RateLimited { .. } => BrainFailure::RateLimited,
         ClientError::Unreachable { .. } => BrainFailure::Unreachable,
         _ => BrainFailure::Unexpected,

@@ -36,6 +36,11 @@ pub enum ClientError {
         endpoint: &'static str,
         error_key: Option<String>,
     },
+    #[error("{endpoint}: the instance refused this route a freshly minted session token")]
+    RouteRefused {
+        endpoint: &'static str,
+        error_key: Option<String>,
+    },
     #[error("{endpoint}: the instance forbids this request")]
     Forbidden {
         endpoint: &'static str,
@@ -139,9 +144,10 @@ impl ClientError {
                 error_key: Some(key),
                 ..
             } if key == HOST_NOT_ENABLED_FOR_USER => SignInFailure::HostNotEnabledForUser,
-            Self::Unauthorized { .. } | Self::SessionMismatch { .. } | Self::Forbidden { .. } => {
-                SignInFailure::Refused
-            },
+            Self::Unauthorized { .. }
+            | Self::RouteRefused { .. }
+            | Self::SessionMismatch { .. }
+            | Self::Forbidden { .. } => SignInFailure::Refused,
             Self::RateLimited { .. } => SignInFailure::RateLimited,
             Self::Unreachable { .. } => SignInFailure::Unreachable,
             Self::Incompatible {
@@ -173,7 +179,9 @@ impl ClientError {
                 error_key: Some(key),
                 ..
             } if key == HOST_NOT_ENABLED_FOR_USER => SyncErrorKind::HostNotEnabledForUser,
-            Self::Unauthorized { .. } | Self::SessionMismatch { .. } => SyncErrorKind::Refused,
+            Self::Unauthorized { .. }
+            | Self::RouteRefused { .. }
+            | Self::SessionMismatch { .. } => SyncErrorKind::Refused,
             Self::RateLimited { .. } => SyncErrorKind::RateLimited,
             Self::Unreachable { .. } => SyncErrorKind::Unreachable,
             Self::KeyChanged { .. } => SyncErrorKind::KeyChanged,
@@ -202,7 +210,9 @@ impl ClientError {
     #[must_use]
     pub const fn status(&self) -> Option<u16> {
         match self {
-            Self::Unauthorized { .. } | Self::SessionMismatch { .. } => Some(401),
+            Self::Unauthorized { .. }
+            | Self::RouteRefused { .. }
+            | Self::SessionMismatch { .. } => Some(401),
             Self::Forbidden { .. } => Some(403),
             Self::RateLimited { .. } => Some(429),
             Self::Unreachable {
@@ -217,6 +227,11 @@ impl ClientError {
     #[must_use]
     pub const fn is_unauthorized(&self) -> bool {
         matches!(self, Self::Unauthorized { .. })
+    }
+
+    #[must_use]
+    pub const fn is_route_refused(&self) -> bool {
+        matches!(self, Self::RouteRefused { .. })
     }
 
     #[must_use]

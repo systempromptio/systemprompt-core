@@ -160,6 +160,7 @@ pub(super) fn fault_of(error: &ClientError) -> SignInFault {
     }
     match error {
         ClientError::Unauthorized { .. }
+        | ClientError::RouteRefused { .. }
         | ClientError::SessionMismatch { .. }
         | ClientError::Forbidden { .. }
         | ClientError::SignatureInvalid { .. }

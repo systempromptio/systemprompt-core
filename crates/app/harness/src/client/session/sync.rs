@@ -143,7 +143,9 @@ impl Session {
         let fault = match error {
             ClientError::SignatureInvalid { .. } => SyncFault::SignatureInvalid,
             ClientError::Incompatible { .. } => SyncFault::Incompatible,
-            ClientError::Unauthorized { .. } => SyncFault::Refused,
+            ClientError::Unauthorized { .. } | ClientError::RouteRefused { .. } => {
+                SyncFault::Refused
+            },
             _ => SyncFault::Unreachable,
         };
         let last_synced = self.last_synced();
