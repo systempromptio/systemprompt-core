@@ -19,9 +19,10 @@
 
 use systemprompt_identifiers::{NotificationId, UserId};
 use systemprompt_models::notifications::{
-    Attention, Escalate, FeedQuery, MarkRead, MarkReadOutcome, NOTIFICATION_ESCALATED,
-    NOTIFICATION_READ, Notification, NotificationEscalatedPayload, NotificationPage,
-    NotificationReadPayload, NotificationTarget, ReceiptState,
+    Attention, Escalate, FeedQuery, MarkRead, MarkReadOutcome, MarkUnread, MarkUnreadOutcome,
+    NOTIFICATION_ESCALATED, NOTIFICATION_READ, NOTIFICATION_UNREAD, Notification,
+    NotificationEscalatedPayload, NotificationPage, NotificationReadPayload, NotificationTarget,
+    ReceiptState,
 };
 
 use systemprompt_traits::EscalationDelivery;
@@ -148,6 +149,29 @@ impl NotificationsService {
         )
         .await?;
         Ok(MarkReadOutcome { ids, unread })
+    }
+
+    pub async fn mark_unread(
+        &self,
+        user: &UserId,
+        request: MarkUnread,
+    ) -> NotificationsResult<MarkUnreadOutcome> {
+        let ids = self
+            .repos
+            .notifications
+            .mark_unread(user, &request.ids)
+            .await?;
+        let unread = self.unread_count(user).await?;
+        self.emit(
+            user,
+            NOTIFICATION_UNREAD,
+            &NotificationReadPayload {
+                ids: ids.clone(),
+                unread,
+            },
+        )
+        .await?;
+        Ok(MarkUnreadOutcome { ids, unread })
     }
 
     pub async fn target(

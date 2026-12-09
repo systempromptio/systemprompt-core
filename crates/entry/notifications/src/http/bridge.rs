@@ -1,5 +1,5 @@
 //! `/v1/bridge/notifications*` — the bridge's view of the user's inbox:
-//! feed, mark seen, mark read, escalate, streams and subscriptions.
+//! feed, mark seen, mark read, mark unread, escalate, streams and subscriptions.
 //!
 //! The set is the member's one gateway route: the gateway verifies the
 //! bridge credential under the `bridge_notifications` scope, the
@@ -16,7 +16,8 @@ use axum::http::StatusCode;
 use axum::{Extension, Json};
 use systemprompt_extension::router::GatewayPrincipal;
 use systemprompt_models::notifications::{
-    Escalate, MarkRead, MarkSeen, Notification, NotificationPage, SURFACE_BRIDGE, SubscriptionDecl,
+    Escalate, MarkRead, MarkSeen, MarkUnread, MarkUnreadOutcome, Notification, NotificationPage,
+    SURFACE_BRIDGE, SubscriptionDecl,
 };
 use systemprompt_notifications::service::SubscriptionView;
 
@@ -41,6 +42,15 @@ pub(super) async fn mark_read(
     Ok(Json(
         ops::mark_read(&state.service, user, body, SURFACE_BRIDGE).await?,
     ))
+}
+
+pub(super) async fn mark_unread(
+    State(state): State<NotificationsState>,
+    Extension(principal): Extension<GatewayPrincipal>,
+    Json(body): Json<MarkUnread>,
+) -> Result<Json<MarkUnreadOutcome>, NotificationsHttpError> {
+    let user = principal.user_id();
+    Ok(Json(ops::mark_unread(&state.service, user, body).await?))
 }
 
 pub(super) async fn mark_seen(

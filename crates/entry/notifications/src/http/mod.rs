@@ -203,6 +203,12 @@ pub fn bridge_routes() -> RouteSet {
         )
         .route(
             Method::POST,
+            at(ApiPaths::BRIDGE_NOTIFICATIONS_UNREAD),
+            bridge::mark_unread,
+            BRIDGE,
+        )
+        .route(
+            Method::POST,
             at(ApiPaths::BRIDGE_NOTIFICATIONS_ESCALATE_ROUTE),
             bridge::escalate,
             BRIDGE,

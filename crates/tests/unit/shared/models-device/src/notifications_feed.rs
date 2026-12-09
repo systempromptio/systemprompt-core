@@ -53,6 +53,10 @@ fn feed_routes_are_the_bridge_notification_routes() {
         ApiPaths::BRIDGE_NOTIFICATIONS_SEEN,
         "/v1/bridge/notifications/seen"
     );
+    assert_eq!(
+        ApiPaths::BRIDGE_NOTIFICATIONS_UNREAD,
+        "/v1/bridge/notifications/unread"
+    );
     assert_eq!(FEED_PAGE_MAX, 100);
 }
 

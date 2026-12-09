@@ -313,6 +313,7 @@ POST	/v1/bridge/notifications/seen	handler_verified(GatewayCredential)	HandlerRe
 GET	/v1/bridge/notifications/streams	handler_verified(GatewayCredential)	HandlerResolved	bridge_notifications/Notifications+bearer	Default	Gateway	notifications-http	register_gateway_route!
 GET	/v1/bridge/notifications/subscriptions	handler_verified(GatewayCredential)	HandlerResolved	bridge_notifications/Notifications+bearer	Default	Gateway	notifications-http	register_gateway_route!
 POST	/v1/bridge/notifications/subscriptions	handler_verified(GatewayCredential)	HandlerResolved	bridge_notifications/Notifications+bearer	Default	Gateway	notifications-http	register_gateway_route!
+POST	/v1/bridge/notifications/unread	handler_verified(GatewayCredential)	HandlerResolved	bridge_notifications/Notifications+bearer	Default	Gateway	notifications-http	register_gateway_route!
 DELETE	/v1/bridge/notifications/subscriptions/{id}	handler_verified(GatewayCredential)	HandlerResolved	bridge_notifications/Notifications+bearer	Default	Gateway	notifications-http	register_gateway_route!
 POST	/v1/bridge/notifications/{id}/escalate	handler_verified(GatewayCredential)	HandlerResolved	bridge_notifications/Notifications+bearer	Default	Gateway	notifications-http	register_gateway_route!
 GET	/v1/bridge/plugins/{plugin_id}/{*path}	handler_verified(GatewayCredential)	HandlerResolved	gateway/Gateway+bearer	Default	Gateway	gateway-http	-

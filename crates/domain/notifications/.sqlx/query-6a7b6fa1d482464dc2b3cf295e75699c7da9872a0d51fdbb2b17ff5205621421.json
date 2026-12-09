@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE notifications SET read_at = NULL\n               WHERE recipient_user_id = $1 AND id = ANY($2::text[]::uuid[]) AND read_at IS NOT NULL\n               RETURNING id::text AS \"id!: NotificationId\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id!: NotificationId",
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "6a7b6fa1d482464dc2b3cf295e75699c7da9872a0d51fdbb2b17ff5205621421"
+}

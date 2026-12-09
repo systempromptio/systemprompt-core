@@ -42,6 +42,22 @@ impl NotificationRepository {
         .await?)
     }
 
+    pub async fn mark_unread(
+        &self,
+        recipient: &UserId,
+        ids: &[NotificationId],
+    ) -> Result<Vec<NotificationId>, RepositoryError> {
+        Ok(sqlx::query_scalar!(
+            r#"UPDATE notifications SET read_at = NULL
+               WHERE recipient_user_id = $1 AND id = ANY($2::text[]::uuid[]) AND read_at IS NOT NULL
+               RETURNING id::text AS "id!: NotificationId""#,
+            recipient as _,
+            ids as _,
+        )
+        .fetch_all(&*self.pools.write)
+        .await?)
+    }
+
     pub async fn mark_all_read(
         &self,
         recipient: &UserId,

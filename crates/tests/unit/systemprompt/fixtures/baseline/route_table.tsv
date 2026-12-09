@@ -357,6 +357,7 @@ POST	/v1/bridge/heartbeat	kernel	Gateway	-	GatewayCredential	-	HandlerResolved	s
 POST	/v1/bridge/notifications/read	notifications-http	Gateway	-	GatewayCredential	-	HandlerResolved	bridge_notifications	Notifications	bearer	Default	-	admitted
 POST	/v1/bridge/notifications/seen	notifications-http	Gateway	-	GatewayCredential	-	HandlerResolved	bridge_notifications	Notifications	bearer	Default	-	admitted
 POST	/v1/bridge/notifications/subscriptions	notifications-http	Gateway	-	GatewayCredential	-	HandlerResolved	bridge_notifications	Notifications	bearer	Default	-	admitted
+POST	/v1/bridge/notifications/unread	notifications-http	Gateway	-	GatewayCredential	-	HandlerResolved	bridge_notifications	Notifications	bearer	Default	-	admitted
 POST	/v1/bridge/notifications/{id}/escalate	notifications-http	Gateway	-	GatewayCredential	-	HandlerResolved	bridge_notifications	Notifications	bearer	Default	-	admitted
 POST	/v1/bridge/profile/enabled_hosts	kernel	Gateway	-	GatewayCredential	-	HandlerResolved	shared:gateway	Gateway	bearer	Default	gateway-operations	hand:crates/entry/gateway/src/http/sets/bridge.rs:49
 POST	/v1/bridge/profile/host-model-filter	kernel	Gateway	-	GatewayCredential	-	HandlerResolved	shared:gateway	Gateway	bearer	Default	gateway-operations	hand:crates/entry/gateway/src/http/sets/bridge.rs:49

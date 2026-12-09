@@ -215,6 +215,7 @@ pub(super) const OWNED: &[Row] = &[
     owned_at(BRIDGE_NOTIFY, "GET", "at(ApiPaths::BRIDGE_NOTIFICATIONS)", "/bridge/notifications", (BridgeNotifications, Listing, Empty)),
     owned_at(BRIDGE_NOTIFY, "POST", "at(ApiPaths::BRIDGE_NOTIFICATIONS_READ)", "/bridge/notifications/read", (BridgeNotifications, CallerScoped, Json(r#"{"ids":["$ID"]}"#))),
     owned_at(BRIDGE_NOTIFY, "POST", "at(ApiPaths::BRIDGE_NOTIFICATIONS_SEEN)", "/bridge/notifications/seen", (BridgeNotifications, CallerScoped, Json(r#"{"ids":["$ID"]}"#))),
+    owned_at(BRIDGE_NOTIFY, "POST", "at(ApiPaths::BRIDGE_NOTIFICATIONS_UNREAD)", "/bridge/notifications/unread", (BridgeNotifications, CallerScoped, Json(r#"{"ids":["$ID"]}"#))),
     owned_at(BRIDGE_NOTIFY, "POST", "at(ApiPaths::BRIDGE_NOTIFICATIONS_ESCALATE_ROUTE)", "/bridge/notifications/{id}/escalate", (BridgeNotifications, NotFound, Json("{}"))),
     owned_at(BRIDGE_NOTIFY, "GET", "at(ApiPaths::BRIDGE_NOTIFICATIONS_STREAMS)", "/bridge/notifications/streams", (BridgeNotifications, CallerScoped, Empty)),
     owned_at(BRIDGE_NOTIFY, "GET", "at(ApiPaths::BRIDGE_NOTIFICATIONS_SUBSCRIPTIONS)", "/bridge/notifications/subscriptions", (BridgeNotifications, CallerScoped, Empty)),

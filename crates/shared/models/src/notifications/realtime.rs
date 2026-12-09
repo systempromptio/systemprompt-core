@@ -12,6 +12,7 @@ use super::notification::Notification;
 
 pub const NOTIFICATION_CREATED: &str = "notification.created";
 pub const NOTIFICATION_READ: &str = "notification.read";
+pub const NOTIFICATION_UNREAD: &str = "notification.unread";
 pub const NOTIFICATION_ESCALATED: &str = "notification.escalated";
 
 /// Payload of [`NOTIFICATION_CREATED`].
@@ -21,7 +22,7 @@ pub struct NotificationCreatedPayload {
     pub unread: i64,
 }
 
-/// Payload of [`NOTIFICATION_READ`].
+/// Payload of [`NOTIFICATION_READ`] and [`NOTIFICATION_UNREAD`].
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct NotificationReadPayload {
     pub ids: Vec<NotificationId>,

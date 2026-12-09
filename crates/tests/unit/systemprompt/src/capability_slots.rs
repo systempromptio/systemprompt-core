@@ -335,7 +335,7 @@ fn bridge_notifications_gateway_route_carries_the_bearer_window() {
         listed.shape.context,
         listed.shape.limits,
     );
-    assert_eq!(route.decl.router.defs().len(), 8);
+    assert_eq!(route.decl.router.defs().len(), 9);
     assert!(
         route
             .decl

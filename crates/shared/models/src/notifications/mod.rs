@@ -42,8 +42,8 @@ pub use event::{
 };
 pub use kind::{NotificationKind, NotificationKindError};
 pub use notification::{
-    DeliveryState, Escalate, FeedQuery, MarkRead, MarkReadOutcome, MarkSeen, Notification,
-    NotificationPage,
+    DeliveryState, Escalate, FeedQuery, MarkRead, MarkReadOutcome, MarkSeen, MarkUnread,
+    MarkUnreadOutcome, Notification, NotificationPage,
 };
 pub use push::{
     CollapseKey, CollapseKeyError, PushCategory, PushPayload, PushProvider, PushTokenRegistration,
@@ -51,8 +51,8 @@ pub use push::{
 };
 pub use push_token::{PushToken, PushTokenError};
 pub use realtime::{
-    NOTIFICATION_CREATED, NOTIFICATION_ESCALATED, NOTIFICATION_READ, NotificationCreatedPayload,
-    NotificationEscalatedPayload, NotificationReadPayload,
+    NOTIFICATION_CREATED, NOTIFICATION_ESCALATED, NOTIFICATION_READ, NOTIFICATION_UNREAD,
+    NotificationCreatedPayload, NotificationEscalatedPayload, NotificationReadPayload,
 };
 pub use receipt::{
     Receipt, ReceiptState, SURFACE_AGUI, SURFACE_API, SURFACE_BRIDGE, SURFACE_DASHBOARD,

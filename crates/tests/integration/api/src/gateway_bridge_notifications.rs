@@ -16,6 +16,11 @@ async fn every_bridge_notification_route_refuses_a_missing_credential() -> anyho
             Some(r#"{"all":true}"#),
         ),
         ("POST", "/bridge/notifications/seen", Some(r#"{"ids":[]}"#)),
+        (
+            "POST",
+            "/bridge/notifications/unread",
+            Some(r#"{"ids":[]}"#),
+        ),
         ("POST", "/bridge/notifications/n1/escalate", Some("{}")),
         ("GET", "/bridge/notifications/streams", None),
         ("GET", "/bridge/notifications/subscriptions", None),
@@ -54,6 +59,19 @@ async fn a_bridge_user_reads_and_acknowledges_an_empty_feed() -> anyhow::Result<
     ))
     .await?;
     assert_eq!(status, StatusCode::OK, "{body}");
+
+    let stranger = uuid::Uuid::new_v4().to_string();
+    let (status, body) = send(request(
+        "POST",
+        "/bridge/notifications/unread",
+        auth,
+        Some(format!(r#"{{"ids":["{stranger}"]}}"#)),
+    ))
+    .await?;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    let unread: serde_json::Value = serde_json::from_str(&body)?;
+    assert_eq!(unread["ids"], serde_json::json!([]), "{body}");
+    assert!(unread["unread"].is_i64(), "{body}");
 
     for uri in [
         "/bridge/notifications/streams",

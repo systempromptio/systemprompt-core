@@ -137,6 +137,7 @@ impl ApiPaths {
     pub const BRIDGE_NOTIFICATIONS: &'static str = "/v1/bridge/notifications";
     pub const BRIDGE_NOTIFICATIONS_READ: &'static str = "/v1/bridge/notifications/read";
     pub const BRIDGE_NOTIFICATIONS_SEEN: &'static str = "/v1/bridge/notifications/seen";
+    pub const BRIDGE_NOTIFICATIONS_UNREAD: &'static str = "/v1/bridge/notifications/unread";
     pub const BRIDGE_NOTIFICATIONS_ESCALATE_ROUTE: &'static str =
         "/v1/bridge/notifications/{id}/escalate";
     pub const BRIDGE_NOTIFICATIONS_SUBSCRIPTIONS: &'static str =

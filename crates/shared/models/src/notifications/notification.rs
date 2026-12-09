@@ -103,6 +103,12 @@ pub struct MarkRead {
     pub all: bool,
 }
 
+/// Request body returning the listed read notifications to unread.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct MarkUnread {
+    pub ids: Vec<NotificationId>,
+}
+
 /// Request body recording the listed notifications as seen.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct MarkSeen {
@@ -135,6 +141,13 @@ impl Default for FeedQuery {
             unread_only: false,
         }
     }
+}
+
+/// The ids a mark-unread changed and the caller's unread count after it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MarkUnreadOutcome {
+    pub ids: Vec<NotificationId>,
+    pub unread: i64,
 }
 
 /// The ids a mark-read changed and the caller's unread count after it.

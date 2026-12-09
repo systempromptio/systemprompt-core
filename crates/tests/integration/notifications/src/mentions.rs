@@ -1,8 +1,8 @@
 use chrono::Utc;
 use systemprompt_identifiers::DocumentId;
 use systemprompt_models::notifications::{
-    Attention, AttentionReason, DeliveryState, FeedQuery, MarkRead, NOTIFICATIONS_CONSUMER,
-    SURFACE_API,
+    Attention, AttentionReason, DeliveryState, FeedQuery, MarkRead, MarkUnread,
+    NOTIFICATIONS_CONSUMER, SURFACE_API,
 };
 
 use crate::harness::{Harness, mention};
@@ -130,6 +130,69 @@ async fn a_mention_flows_from_the_outbox_to_the_feed_and_read_state() {
         .expect("receipts");
         assert_eq!(receipts, 1, "one {state} receipt");
     }
+    h.finish().await;
+}
+
+#[tokio::test]
+async fn a_read_notification_returns_to_unread_for_its_owner_only() {
+    let h = Harness::new("notif_mark_unread").await;
+    let author = h.user("author", &[]).await;
+    let reader = h.user("reader", &[]).await;
+    let (event, _) = mention(&author, &reader, &DocumentId::generate(), Utc::now());
+    h.emit(&event).await;
+    h.drain().await;
+    let row = h.rows_for(&reader).await.remove(0);
+    h.service
+        .mark_read(
+            &reader,
+            MarkRead {
+                ids: vec![row.id.clone()],
+                all: false,
+            },
+            SURFACE_API,
+        )
+        .await
+        .expect("mark read");
+    assert_eq!(h.service.unread_count(&reader).await.expect("count"), 0);
+
+    let foreign = h
+        .service
+        .mark_unread(
+            &author,
+            MarkUnread {
+                ids: vec![row.id.clone()],
+            },
+        )
+        .await
+        .expect("foreign mark unread");
+    assert!(foreign.ids.is_empty());
+    assert_eq!(h.service.unread_count(&reader).await.expect("count"), 0);
+
+    let own = h
+        .service
+        .mark_unread(
+            &reader,
+            MarkUnread {
+                ids: vec![row.id.clone()],
+            },
+        )
+        .await
+        .expect("mark unread");
+    assert_eq!(own.ids, vec![row.id.clone()]);
+    assert_eq!(own.unread, 1);
+
+    let again = h
+        .service
+        .mark_unread(
+            &reader,
+            MarkUnread {
+                ids: vec![row.id.clone()],
+            },
+        )
+        .await
+        .expect("mark unread again");
+    assert!(again.ids.is_empty(), "an unread row is not changed again");
+    assert_eq!(again.unread, 1);
     h.finish().await;
 }
 
