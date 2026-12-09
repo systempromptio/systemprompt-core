@@ -123,6 +123,9 @@ fn common_prefix(names: &[String]) -> &str {
     let Some((first, rest)) = names.split_first() else {
         return "";
     };
+    if rest.is_empty() {
+        return "";
+    }
     let mut length = first.len();
     for name in rest {
         length = first
