@@ -394,7 +394,7 @@ async fn a_refused_call_is_charged_once() -> Result<()> {
         let frame = call(n, "create_event", &arguments(), None);
         let answer = send_in(&edge, &server.name, &who, (&context, &token), frame).await?;
         let expected = if n < 2 {
-            "approval_missing"
+            "approval_required"
         } else {
             "policy_denied"
         };

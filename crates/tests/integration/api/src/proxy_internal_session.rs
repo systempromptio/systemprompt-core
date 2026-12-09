@@ -488,7 +488,7 @@ async fn a_role_call_to_a_prompt_tool_naming_no_allowed_held_call_is_refused() -
     assert_eq!(status, http::StatusCode::OK, "{body}");
     let answer: serde_json::Value = serde_json::from_str(&body)?;
     assert_eq!(
-        answer["error"]["data"]["reason"], "approval_missing",
+        answer["error"]["data"]["reason"], "approval_required",
         "{body}"
     );
     assert_eq!(upstream_count(&edge).await, 0);

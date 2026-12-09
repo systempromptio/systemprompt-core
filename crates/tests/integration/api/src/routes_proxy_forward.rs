@@ -117,7 +117,7 @@ async fn proxy_reports_a_dead_registered_backend_and_recovers_when_that_backend_
     let name = &declared.name;
     let token = ctx_token();
     let app = super::common::with_config(
-        super::common::agent_proxy_router(&declared.ctx),
+        super::common::mcp_proxy_router(&declared.ctx),
         &declared.ctx,
     )
     .layer(middleware::from_fn_with_state(token.clone(), inject_ctx));
@@ -127,9 +127,9 @@ async fn proxy_reports_a_dead_registered_backend_and_recovers_when_that_backend_
         .oneshot(authed_get(&format!("/{name}/health"), &token))
         .await?;
     let (status, body) = body_to_string(unavailable).await?;
-    assert_eq!(status, http::StatusCode::BAD_GATEWAY, "{body}");
+    assert_eq!(status, http::StatusCode::SERVICE_UNAVAILABLE, "{body}");
     assert!(
-        body.is_empty(),
+        !body.contains(&address.port().to_string()) && !body.contains("127.0.0.1"),
         "the proxy does not expose transport internals: {body}"
     );
     assert!(
@@ -216,22 +216,22 @@ async fn declared_mock() -> anyhow::Result<(MockServer, DeclaredBackend)> {
 }
 
 #[tokio::test]
-async fn agent_proxy_forwards_get_to_backend() -> anyhow::Result<()> {
+async fn mcp_proxy_forwards_get_to_backend() -> anyhow::Result<()> {
     let (backend, declared) = declared_mock().await?;
     Mock::given(method("GET"))
-        .and(path("/"))
+        .and(path("/status"))
         .respond_with(ResponseTemplate::new(200).set_body_string("backend-ok"))
         .mount(&backend)
         .await;
 
     let token = ctx_token();
     let app = super::common::with_config(
-        super::common::agent_proxy_router(&declared.ctx),
+        super::common::mcp_proxy_router(&declared.ctx),
         &declared.ctx,
     )
     .layer(middleware::from_fn_with_state(token.clone(), inject_ctx));
     let resp = app
-        .oneshot(authed_get(&format!("/{}", declared.name), &token))
+        .oneshot(authed_get(&format!("/{}/status", declared.name), &token))
         .await?;
     let (status, body) = body_to_string(resp).await?;
     assert_eq!(status.as_u16(), 200, "{body}");
@@ -240,7 +240,7 @@ async fn agent_proxy_forwards_get_to_backend() -> anyhow::Result<()> {
 }
 
 #[tokio::test]
-async fn agent_proxy_forwards_subpath_with_query() -> anyhow::Result<()> {
+async fn mcp_proxy_forwards_subpath_with_query() -> anyhow::Result<()> {
     let (backend, declared) = declared_mock().await?;
     Mock::given(method("GET"))
         .and(path("/api/v1/items"))
@@ -250,7 +250,7 @@ async fn agent_proxy_forwards_subpath_with_query() -> anyhow::Result<()> {
 
     let token = ctx_token();
     let app = super::common::with_config(
-        super::common::agent_proxy_router(&declared.ctx),
+        super::common::mcp_proxy_router(&declared.ctx),
         &declared.ctx,
     )
     .layer(middleware::from_fn_with_state(token.clone(), inject_ctx));
@@ -267,7 +267,7 @@ async fn agent_proxy_forwards_subpath_with_query() -> anyhow::Result<()> {
 }
 
 #[tokio::test]
-async fn agent_proxy_forwards_post_body() -> anyhow::Result<()> {
+async fn mcp_proxy_forwards_post_body() -> anyhow::Result<()> {
     let (backend, declared) = declared_mock().await?;
     Mock::given(method("POST"))
         .and(path("/submit"))
@@ -277,7 +277,7 @@ async fn agent_proxy_forwards_post_body() -> anyhow::Result<()> {
 
     let token = ctx_token();
     let app = super::common::with_config(
-        super::common::agent_proxy_router(&declared.ctx),
+        super::common::mcp_proxy_router(&declared.ctx),
         &declared.ctx,
     )
     .layer(middleware::from_fn_with_state(token.clone(), inject_ctx));
@@ -295,7 +295,7 @@ async fn agent_proxy_forwards_post_body() -> anyhow::Result<()> {
 }
 
 #[tokio::test]
-async fn agent_proxy_propagates_backend_error_status() -> anyhow::Result<()> {
+async fn mcp_proxy_propagates_backend_error_status() -> anyhow::Result<()> {
     let (backend, declared) = declared_mock().await?;
     Mock::given(method("GET"))
         .and(path("/boom"))
@@ -305,7 +305,7 @@ async fn agent_proxy_propagates_backend_error_status() -> anyhow::Result<()> {
 
     let token = ctx_token();
     let app = super::common::with_config(
-        super::common::agent_proxy_router(&declared.ctx),
+        super::common::mcp_proxy_router(&declared.ctx),
         &declared.ctx,
     )
     .layer(middleware::from_fn_with_state(token.clone(), inject_ctx));
