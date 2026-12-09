@@ -1,5 +1,10 @@
 //! Post-start agent verification with bounded readiness retries.
 //!
+//! An agent has thirty one-second attempts to listen: a full process boot on
+//! a throttled shared-core node takes longer than five. The wait ends at
+//! once when the spawned child has exited, so a crashed agent does not hold
+//! the start for the whole window.
+//!
 //! Each attempt gathers a [`StartupObservation`] and lets
 //! [`startup_verdict`](super::readiness::startup_verdict) decide. Where the
 //! port's listeners can be identified, only the spawned pid is readiness and
@@ -95,7 +100,7 @@ impl AgentLifecycle {
         pid: u32,
         port: u16,
     ) -> OrchestrationResult<()> {
-        const MAX_ATTEMPTS: u32 = 5;
+        const MAX_ATTEMPTS: u32 = 30;
         const SLEEP_MS: u64 = 1000;
 
         for attempt in 1..=MAX_ATTEMPTS {
@@ -111,6 +116,9 @@ impl AgentLifecycle {
                         max_attempts = MAX_ATTEMPTS,
                         "agent not yet listening on its port"
                     );
+                    if !subprocess::is_running(pid).await {
+                        break;
+                    }
                 },
             }
         }

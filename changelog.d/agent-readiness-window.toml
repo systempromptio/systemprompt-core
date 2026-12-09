@@ -1,0 +1,9 @@
+[root]
+section = "Fixed"
+area = "Agents"
+text = "a starting agent has thirty seconds to listen instead of five, and the wait ends at once when its process has exited, so a full process boot on a throttled shared-core node is no longer read as a failed start."
+
+[[crate]]
+name = "systemprompt-agent"
+section = "Fixed"
+text = "`verify_startup` waits up to thirty one-second attempts and stops early when the spawned child is no longer running."
