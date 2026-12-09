@@ -35,7 +35,7 @@ const LIVE: [FactStatus; 5] = [
 ];
 const SCAN: usize = 2000;
 const PAGE: i64 = 500;
-const USE_DAYS: i64 = 30;
+pub(crate) const USE_DAYS: i64 = 30;
 
 /// Which part of the graph to read.
 #[derive(Debug, Clone, PartialEq, Eq)]

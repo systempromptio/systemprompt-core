@@ -15,9 +15,9 @@
 
 use chrono::{DateTime, Datelike, Duration, NaiveDate, Utc};
 use systemprompt_manifest::profile::{AutoConfirm, BrainCaptureProfile, CaptureSource};
-use systemprompt_models::brain::BrainEventKind;
 use systemprompt_models::brain::usage_views::share;
 use systemprompt_models::brain::views::{BrainSources, SourceLanding, SourceView, SourceWeek};
+use systemprompt_models::brain::{BrainEventKind, SourceClass};
 
 use super::{BrainCaller, BrainService};
 use crate::error::BrainResult;
@@ -25,6 +25,7 @@ use crate::repository::{EventKindRuns, SourceKindCounts};
 
 struct SourceSpec {
     id: &'static str,
+    name: &'static str,
     capture: Option<CaptureSource>,
     fact_kinds: &'static [&'static str],
     events: &'static [&'static str],
@@ -34,6 +35,7 @@ struct SourceSpec {
 const SOURCES: [SourceSpec; 6] = [
     SourceSpec {
         id: "document",
+        name: "Documents",
         capture: Some(CaptureSource::Document),
         fact_kinds: &["document"],
         events: &[BrainEventKind::REVISION_LANDED],
@@ -41,6 +43,7 @@ const SOURCES: [SourceSpec; 6] = [
     },
     SourceSpec {
         id: "comment",
+        name: "Comments",
         capture: Some(CaptureSource::Comment),
         fact_kinds: &["comment"],
         events: &[
@@ -51,6 +54,7 @@ const SOURCES: [SourceSpec; 6] = [
     },
     SourceSpec {
         id: "entered",
+        name: "Entered by people",
         capture: Some(CaptureSource::Entered),
         fact_kinds: &["entered_by"],
         events: &[BrainEventKind::FACT_ENTERED],
@@ -58,6 +62,7 @@ const SOURCES: [SourceSpec; 6] = [
     },
     SourceSpec {
         id: "session",
+        name: "Chat sessions",
         capture: Some(CaptureSource::Session),
         fact_kinds: &["session"],
         events: &[BrainEventKind::SESSION_TURN_CLOSED],
@@ -65,6 +70,7 @@ const SOURCES: [SourceSpec; 6] = [
     },
     SourceSpec {
         id: "external",
+        name: "External feeds",
         capture: None,
         fact_kinds: &["external", "aggregate"],
         events: &[],
@@ -72,12 +78,31 @@ const SOURCES: [SourceSpec; 6] = [
     },
     SourceSpec {
         id: "run",
+        name: "Agent runs",
         capture: None,
         fact_kinds: &["run"],
         events: &[],
         document_rule: false,
     },
 ];
+
+/// The sources-view row a fact's origin counts under, and that row's name.
+#[must_use]
+pub fn source_of(class: SourceClass) -> (&'static str, &'static str) {
+    let id = match class {
+        SourceClass::Document => "document",
+        SourceClass::Comment => "comment",
+        SourceClass::EnteredBy => "entered",
+        SourceClass::Session => "session",
+        SourceClass::External | SourceClass::Aggregate => "external",
+        SourceClass::Run => "run",
+    };
+    let name = SOURCES
+        .iter()
+        .find(|spec| spec.id == id)
+        .map_or(id, |spec| spec.name);
+    (id, name)
+}
 
 #[must_use]
 pub fn week_start(now: DateTime<Utc>) -> DateTime<Utc> {
@@ -154,6 +179,7 @@ pub fn source_views(
             };
             SourceView {
                 id: spec.id.to_owned(),
+                name: spec.name.to_owned(),
                 enabled: enabled(capture, spec.capture),
                 lands_as: lands_as(rule),
                 added: mine.iter().map(|row| row.added_week).sum(),

@@ -1,0 +1,14 @@
+[root]
+section = "Added"
+area = "Brain"
+text = "a fact view (`GET /api/v1/brain/facts`, `GET /api/v1/brain/facts/{id}`) carries `provenance` (`source_id`, `source_name`, `origin_name`, `by`, `by_name`) and how often recall gave it and a response cited it in the last 30 days (`given_30d`, `cited_30d`); every `GET /api/v1/brain/sources` row carries a `name`."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Added"
+text = "`brain::views::FactProvenance`; `FactView` gains `provenance`, `given_30d` and `cited_30d`, `SourceView` gains `name`, all defaulted when absent."
+
+[[crate]]
+name = "systemprompt-brain"
+section = "Added"
+text = "`service::provenance`, `provenance_keys` and `source_of`; fact views read display names from the subject store and per-fact use from the recall store, two queries per page."

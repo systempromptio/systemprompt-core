@@ -114,6 +114,8 @@ pub struct SourceWeek {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SourceView {
     pub id: String,
+    #[serde(default)]
+    pub name: String,
     pub enabled: bool,
     pub lands_as: SourceLanding,
     pub added: i64,

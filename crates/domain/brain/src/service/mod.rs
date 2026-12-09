@@ -20,6 +20,7 @@ mod insight;
 mod kind_view;
 mod lifecycle;
 mod proposals;
+mod provenance;
 mod reads;
 mod recall_reads;
 mod rescope;
@@ -48,7 +49,8 @@ pub use disputes::{DisputeOutcome, DisputeResolution, FACT_DISPUTED, FACT_SUBJEC
 pub use graph::GraphQuery;
 pub use kind_view::kind_view;
 pub use reads::FactWhy;
-pub use sources::{fill_weeks, lands_as, source_views, week_start};
+pub use provenance::{provenance, provenance_keys};
+pub use sources::{fill_weeks, lands_as, source_of, source_views, week_start};
 pub use text_search::TextQuery;
 pub use usage::withheld_counts;
 pub(crate) use visibility::NoSourceAccess;

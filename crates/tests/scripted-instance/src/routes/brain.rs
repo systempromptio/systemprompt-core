@@ -23,7 +23,7 @@ use systemprompt_identifiers::{
 use systemprompt_models::brain::client::{
     DisputeCreated, EnterAccepted, FactWhy, FieldsRequest, ImportanceTerms,
 };
-use systemprompt_models::brain::views::{FactView, FactViewPage};
+use systemprompt_models::brain::views::{FactProvenance, FactView, FactViewPage};
 use systemprompt_models::brain::{
     BrainFact, BrainProposal, EnteredFact, FactRevision, FactSource, FactStatus, ProposalBody,
     ProposalKind, ProposalStatus, RevisionChange,
@@ -195,6 +195,9 @@ fn governed(fact: BrainFact) -> FactView {
     FactView {
         fact,
         can_govern: true,
+        provenance: FactProvenance::default(),
+        given_30d: 0,
+        cited_30d: 0,
     }
 }
 

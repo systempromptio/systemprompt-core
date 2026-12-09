@@ -10,19 +10,27 @@
 //! answers the visible facts found so far, perhaps fewer than the page size,
 //! with the cursor of the last row read. A fact view adds whether the caller
 //! may govern the fact, decided by the rule the governance actions enforce over
-//! the facts already read, with no further query per fact.
+//! the facts already read, its provenance with the names the subject store
+//! holds, and how often recall gave it and a response cited it in the last 30
+//! days (store-wide for an admin, the caller's own recalls otherwise): two
+//! queries per page, none per fact.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+
+use chrono::{Duration, Utc};
 use serde::Serialize;
 use systemprompt_identifiers::BrainFactId;
 use systemprompt_manifest::profile::StalePolicy;
 use systemprompt_models::brain::views::{FactView, FactViewPage};
 use systemprompt_models::brain::{
-    BrainFact, FactRevision, FactScope, RecallCtx, WithheldReason, WorkflowProfileDecl,
+    BrainFact, FactRevision, FactScope, RecallCtx, SubjectKey, WithheldReason, WorkflowProfileDecl,
 };
 
+use super::graph::USE_DAYS;
+use super::provenance::{provenance, provenance_keys};
 use super::{BrainCaller, BrainService, authority};
 use crate::error::{BrainError, BrainResult};
 use crate::models::{FactCursor, FactFilter, FactPage};
@@ -41,9 +49,19 @@ pub struct FactWhy {
 
 pub(crate) const MAX_PASSES: usize = 10;
 
-fn view(caller: &BrainCaller, fact: BrainFact, workflows: &[WorkflowProfileDecl]) -> FactView {
+fn view(
+    caller: &BrainCaller,
+    fact: BrainFact,
+    workflows: &[WorkflowProfileDecl],
+    names: &BTreeMap<SubjectKey, String>,
+    used: &HashMap<String, (i64, i64)>,
+) -> FactView {
+    let (given, cited) = used.get(fact.id.as_str()).copied().unwrap_or((0, 0));
     FactView {
         can_govern: authority::can_govern(caller, &fact.scope, &fact.kind, workflows),
+        provenance: provenance(&fact.source, names),
+        given_30d: u32::try_from(given).unwrap_or(u32::MAX),
+        cited_30d: u32::try_from(cited).unwrap_or(u32::MAX),
         fact,
     }
 }
@@ -75,8 +93,40 @@ impl BrainService {
 
     pub async fn get_view(&self, caller: &BrainCaller, id: &BrainFactId) -> BrainResult<FactView> {
         let fact = self.get(caller, id).await?;
+        let mut views = self.views(caller, vec![fact]).await?;
+        views.pop().ok_or_else(|| BrainError::NotFound(id.clone()))
+    }
+
+    async fn views(
+        &self,
+        caller: &BrainCaller,
+        facts: Vec<BrainFact>,
+    ) -> BrainResult<Vec<FactView>> {
         let declared = self.declared.load().await?;
-        Ok(view(caller, fact, &declared.workflows))
+        let keys: Vec<SubjectKey> = facts
+            .iter()
+            .flat_map(|fact| provenance_keys(&fact.source))
+            .collect::<BTreeSet<_>>()
+            .into_iter()
+            .collect();
+        let names = self.repos.subjects.list_display_names(&keys).await?;
+        let ids: Vec<String> = facts
+            .iter()
+            .map(|fact| fact.id.as_str().to_owned())
+            .collect();
+        let since = Utc::now() - Duration::days(USE_DAYS);
+        let used: HashMap<String, (i64, i64)> = self
+            .repos
+            .recalls
+            .list_fact_use_since(&ids, (!caller.is_admin()).then_some(&caller.user_id), since)
+            .await?
+            .into_iter()
+            .map(|(id, given, cited)| (id, (given, cited)))
+            .collect();
+        Ok(facts
+            .into_iter()
+            .map(|fact| view(caller, fact, &declared.workflows, &names, &used))
+            .collect())
     }
 
     pub async fn search_views(
@@ -85,11 +135,7 @@ impl BrainService {
         filter: &FactFilter,
     ) -> BrainResult<FactViewPage> {
         let FactPage { facts, next } = self.search(caller, filter).await?;
-        let declared = self.declared.load().await?;
-        let facts = facts
-            .into_iter()
-            .map(|fact| view(caller, fact, &declared.workflows))
-            .collect();
+        let facts = self.views(caller, facts).await?;
         Ok(FactViewPage { facts, next })
     }
 

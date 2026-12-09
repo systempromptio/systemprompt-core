@@ -186,12 +186,35 @@ pub struct SearchHit {
     pub can_govern: bool,
 }
 
+/// Where a fact came from, in words a person reads: the source row it counts
+/// under on the sources view (`source_id` and its `source_name`), the
+/// named origin within it (a document's title, an external system) and the
+/// person it came from (who entered it, whose session it was), each name
+/// absent when the store holds none.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FactProvenance {
+    pub source_id: String,
+    pub source_name: String,
+    #[serde(default)]
+    pub origin_name: Option<String>,
+    #[serde(default)]
+    pub by: Option<UserId>,
+    #[serde(default)]
+    pub by_name: Option<String>,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct FactView {
     #[serde(flatten)]
     pub fact: BrainFact,
     #[serde(default)]
     pub can_govern: bool,
+    #[serde(default)]
+    pub provenance: FactProvenance,
+    #[serde(default)]
+    pub given_30d: u32,
+    #[serde(default)]
+    pub cited_30d: u32,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
