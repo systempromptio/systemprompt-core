@@ -4,7 +4,8 @@
 //! `tool_search` tool loads held-back tools by exact name, by group or by
 //! keyword, and a call to a held-back tool loads it instead of running it.
 //! Loading never widens what the agent may use: only permitted tools are held
-//! back.
+//! back. The `skill` tool is never held back, since the skills listing in the
+//! system prompt names it.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -17,6 +18,7 @@ use systemprompt_models::session::rules::wildcard;
 
 use crate::config::ToolFilter;
 use crate::prompt::deferred::{CORE_GROUP, ToolGroup};
+use crate::prompt::tool_names::SKILL;
 use crate::run::extension::ExtensionTool;
 use crate::tools::Tool;
 
@@ -78,7 +80,7 @@ pub(crate) struct Split {
 pub(crate) fn split(offered: Vec<Offered>, eager: &ToolFilter, loaded: &[String]) -> Split {
     let (eager, mut held): (Vec<Offered>, Vec<Offered>) = offered
         .into_iter()
-        .partition(|tool| eager.permits(tool.name()));
+        .partition(|tool| tool.name() == SKILL || eager.permits(tool.name()));
     let groups = group(&held);
     let mut active = Vec::new();
     for pattern in loaded {

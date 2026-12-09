@@ -1,0 +1,4 @@
+[[crate]]
+name = "systemprompt-engine"
+section = "Changed"
+text = "`artifact_create` and `artifact_update` cost under 1.5 KB of definition each (was about 5 KB): a compact body-shape line in the description and a body schema kept to its `type` discriminator, the body still read strictly into `ArtifactBody`. They group as `artifact`, so an agent's `eager` filter can defer them; every engine built-in is deferrable, and `skill` (with `tool_search`) stays sent whenever an agent defers anything."

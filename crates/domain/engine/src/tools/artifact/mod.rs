@@ -61,19 +61,24 @@ pub trait ArtifactSink: Send + Sync {
     async fn revise(&self, revision: ArtifactRevision) -> Result<RevisionOutcome, ToolError>;
 }
 
-const BODY_SHAPES: &str = "The body is one of these objects, chosen by `type`:\n\
-     - {\"type\": \"text\", \"markdown\": \"...\"}\n\
-     - {\"type\": \"table\", \"columns\": [{\"key\": \"region\", \"label\": \"Region\", \"numeric\": false}], \
-     \"rows\": [[\"EMEA\", 12.5, true, null]]}: every row holds one cell per column in column order; a cell is \
-     a string, number, boolean or null\n\
-     - {\"type\": \"list\", \"items\": [{\"title\": \"...\", \"detail\": \"...\", \"done\": false}]}: \
-     detail and done are optional; set done on every item for a checklist\n\
-     - {\"type\": \"chart\", \"kind\": \"bar\" | \"line\" | \"pie\", \"x_label\": \"...\", \"y_label\": \"...\", \
-     \"series\": [{\"name\": \"Revenue\", \"points\": [{\"label\": \"Q1\", \"value\": 4.2}]}]}\n\
-     - {\"type\": \"form\", \"fields\": [{\"key\": \"email\", \"label\": \"Email\", \"kind\": {\"type\": \"text\"}, \
-     \"required\": true, \"placeholder\": \"...\"}], \"submit_label\": \"Send\"}: a field kind is text, \
-     multiline, number, checkbox or {\"type\": \"select\", \"options\": [\"a\", \"b\"]}; the person's \
-     submission comes back to you as a message";
+const BODY_SHAPES: &str = "Body by type: text {markdown}; table {columns: [{key, label, numeric}], \
+     rows: [[one cell per column: string, number, boolean or null]]}; list {items: [{title, detail?, \
+     done?}]}; chart {kind: bar|line|pie, x_label, y_label, series: [{name, points: [{label, value}]}]}; \
+     form {fields: [{key, label, kind: {type: text|multiline|number|checkbox} or {type: select, \
+     options}, required?, placeholder?}], submit_label} (the person's submission comes back as a message).";
+
+// JSON: the artifact body's input schema, kept to its discriminator; the body
+// is read into `ArtifactBody`, which refuses any other shape.
+fn body_schema() -> Value {
+    json!({
+        "type": "object",
+        "description": "The artifact's content; its fields follow its type, as the description lists.",
+        "properties": {
+            "type": {"type": "string", "enum": ["text", "table", "list", "chart", "form"]}
+        },
+        "required": ["type"]
+    })
+}
 
 fn check_body(body: &ArtifactBody) -> Result<(), ToolError> {
     if let ArtifactBody::Table { columns, rows } = body

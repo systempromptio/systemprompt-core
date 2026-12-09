@@ -127,3 +127,16 @@ async fn a_ragged_table_and_an_empty_title_are_refused() {
         .unwrap_err();
     assert!(invalid_message(&err).contains("non-empty title"));
 }
+
+#[test]
+fn each_artifact_tool_definition_stays_under_one_and_a_half_kilobytes() {
+    let sink: Arc<dyn ArtifactSink> = Arc::new(Sink::default());
+    let tools: [Box<dyn Tool>; 2] = [
+        Box::new(ArtifactCreateTool::new(Arc::clone(&sink))),
+        Box::new(ArtifactUpdateTool::new(sink)),
+    ];
+    for tool in tools {
+        let size = tool.name().len() + tool.description().len() + tool.schema().to_string().len();
+        assert!(size < 1536, "{} costs {size} bytes", tool.name());
+    }
+}

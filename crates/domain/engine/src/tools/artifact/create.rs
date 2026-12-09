@@ -12,7 +12,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use systemprompt_models::session::ArtifactBody;
 
-use super::{ArtifactSink, BODY_SHAPES, NewArtifact, check_body, metadata};
+use super::{ArtifactSink, BODY_SHAPES, NewArtifact, body_schema, check_body, metadata};
 use crate::tools::contract::{Tool, ToolContext, ToolOutput};
 use crate::tools::error::ToolError;
 use crate::tools::repair::parse_input;
@@ -49,13 +49,9 @@ impl Tool for ArtifactCreateTool {
 
     fn description(&self) -> String {
         format!(
-            "Create an artifact: a text document, table, list, chart or form shown in the working pane \
-             beside the chat, where the person looks at it and asks you to refine it. Use it for \
-             structured results the person will read, compare, sort or fill in (a comparison table, \
-             a plan as a checklist, figures as a chart, questions as a form) rather than writing them \
-             into your reply; keep short answers in the reply. The result names the artifact id and \
-             version 1; change the artifact later with artifact_update instead of creating another.\n\n\
-             {BODY_SHAPES}"
+            "Show a text, table, list, chart or form in the working pane beside the chat, for \
+             results the person reads, compares or fills in; keep short answers in your reply. \
+             Answers the artifact id and version 1; change it later with artifact_update.\n{BODY_SHAPES}"
         )
     }
 
@@ -66,7 +62,7 @@ impl Tool for ArtifactCreateTool {
             "type": "object",
             "properties": {
                 "title": {"type": "string", "description": "A short title shown above the artifact."},
-                "body": ArtifactBody::input_schema()
+                "body": body_schema()
             },
             "required": ["title", "body"]
         })

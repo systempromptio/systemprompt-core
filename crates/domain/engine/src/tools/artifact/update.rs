@@ -13,7 +13,9 @@ use serde_json::{Value, json};
 use systemprompt_identifiers::ArtifactId;
 use systemprompt_models::session::ArtifactBody;
 
-use super::{ArtifactRevision, ArtifactSink, BODY_SHAPES, RevisionOutcome, check_body, metadata};
+use super::{
+    ArtifactRevision, ArtifactSink, BODY_SHAPES, RevisionOutcome, body_schema, check_body, metadata,
+};
 use crate::tools::contract::{Tool, ToolContext, ToolOutput};
 use crate::tools::error::ToolError;
 use crate::tools::repair::parse_input;
@@ -53,12 +55,9 @@ impl Tool for ArtifactUpdateTool {
 
     fn description(&self) -> String {
         format!(
-            "Update an artifact made with artifact_create, shown in the working pane beside the chat. \
-             Send the complete new body (it replaces the old one whole, and may change its type) and \
-             base_version, the version you last created or updated. If the person or another call \
-             changed it since, the update is refused with the current version: rebuild the body from \
-             what you know and send it again with that version. Each update bumps the version by one. \
-             Leave title out to keep it.\n\n{BODY_SHAPES}"
+            "Replace the whole body of an artifact made with artifact_create (leave title out to \
+             keep it). base_version is the version you last wrote; a stale one is refused with the \
+             current version to send again.\n{BODY_SHAPES}"
         )
     }
 
@@ -75,7 +74,7 @@ impl Tool for ArtifactUpdateTool {
                     "description": "The version this update starts from."
                 },
                 "title": {"type": "string", "description": "A new title; leave out to keep the current one."},
-                "body": ArtifactBody::input_schema()
+                "body": body_schema()
             },
             "required": ["artifact_id", "base_version", "body"]
         })
