@@ -5,8 +5,9 @@
 //! Concurrent callers share one mint per account: a caller asking for a fresh
 //! token gets a new one unless another caller minted one while it waited. A
 //! refused mint signs the account out; a route refusing a freshly minted
-//! token does not, except the inference gateway on a governed model call,
-//! which reports it through [`CredentialSource::rejected`].
+//! token does not. The inference gateway refusing one on a governed model
+//! call is reported through [`CredentialSource::rejected`], which drops the
+//! cached token so the next call mints again, and leaves the account signed in.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -233,14 +234,8 @@ impl CredentialSource for AccountCredentials {
     async fn rejected(&self) {
         tracing::warn!(
             account = %self.account,
-            "the instance refused a fresh session token; signing out"
+            "the inference gateway refused a fresh session token; dropping the cached token, the account stays signed in"
         );
-        if let Err(error) = self.accounts.sign_out(&self.account) {
-            tracing::warn!(
-                account = %self.account,
-                error = %error,
-                "signing the account out failed"
-            );
-        }
+        self.accounts.drop_session(&self.account);
     }
 }

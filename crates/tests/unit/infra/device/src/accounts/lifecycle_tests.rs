@@ -10,6 +10,27 @@ use systemprompt_models::bridge::manifest_version::ManifestVersion;
 use crate::accounts::support::{FakeInstance, PAT, open_plain, store_path};
 
 #[tokio::test]
+async fn a_gateway_refusing_a_fresh_token_keeps_the_account_signed_in() {
+    let instance = FakeInstance::start().await;
+    let dir = tempfile::tempdir().unwrap();
+    let accounts = open_plain(&store_path(&dir));
+    let outcome = accounts
+        .sign_in_pat(&instance.url, PAT.to_owned(), true)
+        .await;
+    assert_eq!(outcome, SignInOutcome::SignedIn);
+    let id = accounts.active_id().unwrap();
+    let credentials = accounts.credentials(&id);
+    credentials.jwt(Freshness::Any).await.unwrap();
+
+    credentials.rejected().await;
+
+    let account = accounts.get(&id).unwrap();
+    assert_ne!(account.status, AccountStatus::SignedOut);
+    assert!(account.active);
+    assert!(credentials.jwt(Freshness::Any).await.is_ok());
+}
+
+#[tokio::test]
 async fn a_route_refusing_a_fresh_token_keeps_the_account_signed_in() {
     let instance = FakeInstance::start().await;
     let dir = tempfile::tempdir().unwrap();

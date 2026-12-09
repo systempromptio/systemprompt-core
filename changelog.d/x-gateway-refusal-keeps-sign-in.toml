@@ -1,0 +1,14 @@
+[root]
+section = "Fixed"
+area = "Device"
+text = "the inference gateway refusing a freshly minted session token on a model call fails that call and leaves the account signed in; it signed the whole account out before."
+
+[[crate]]
+name = "systemprompt-device"
+section = "Fixed"
+text = "an account's `CredentialSource::rejected` drops the cached session token instead of signing the account out."
+
+[[crate]]
+name = "systemprompt-harness"
+section = "Changed"
+text = "the governor's second gateway refusal message says the person is still signed in."

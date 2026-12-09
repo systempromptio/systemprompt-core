@@ -27,8 +27,8 @@ use crate::governance::{hooks, telemetry};
 const RENEW_FAILED: &str =
     "The instance refused the session token and a new one could not be had. Sign in again.";
 
-const REFUSED_TWICE: &str =
-    "The instance refused a freshly issued session token. Sign in to the instance again.";
+const REFUSED_TWICE: &str = "The instance refused this model call a freshly issued session token. \
+     You are still signed in; try again, and ask an administrator if it keeps happening.";
 
 fn unavailable(error: GovernanceError) -> GovernError {
     GovernError::Unavailable {
