@@ -35,6 +35,7 @@ async fn one_prompt_is_answered_through_the_governed_engine() {
         model: None,
         agent: None,
         effort: None,
+        approval: None,
         activate: Vec::new(),
         data_root: Some(signed.root.clone()),
         sync_timeout: Duration::from_secs(30),

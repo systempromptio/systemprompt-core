@@ -173,8 +173,9 @@ async fn a_phone_starts_remote_sessions_only_and_control_takes_no_decision() {
         .json(&StartRemoteSessionRequest {
             model: None,
             effort: None,
+            approval: None,
             message_id: MessageId::generate(),
-            agent: agent(),
+            agent: Some(agent()),
             prompt: "Tidy the docs".to_owned(),
             workspace: WorkspaceSource::None,
             context: Vec::new(),
@@ -262,8 +263,9 @@ async fn an_instance_policy_reports_remote_disabled_and_refuses_it() {
         .json(&StartRemoteSessionRequest {
             model: None,
             effort: None,
+            approval: None,
             message_id: MessageId::generate(),
-            agent: agent(),
+            agent: Some(agent()),
             prompt: "x".to_owned(),
             workspace: WorkspaceSource::None,
             context: Vec::new(),

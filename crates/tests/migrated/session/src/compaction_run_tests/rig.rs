@@ -207,6 +207,7 @@ impl Rig {
             delivery: Delivery::Steer,
             form: None,
             effort: None,
+            approval: None,
             activate: Vec::new(),
         }
     }

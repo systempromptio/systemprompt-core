@@ -20,7 +20,7 @@ use std::time::Duration;
 use async_trait::async_trait;
 use systemprompt_identifiers::engine::SessionId as EngineSessionId;
 use systemprompt_identifiers::{AgentName, ContextId, ModelId, PluginId, UserId};
-use systemprompt_models::ai::EffortLevel;
+use systemprompt_models::ai::{ApprovalStance, EffortLevel};
 use systemprompt_models::sessions::{AgentOverrideSpec, ModeAvailability, RemoteIsolation};
 use tokio::io::{AsyncBufRead, AsyncWrite};
 
@@ -32,7 +32,9 @@ use super::error::{RemoteStartError, RoleNotRevoked};
 /// Whose session it is, what it is asked, the session's
 /// own directories and bounds, the model the start chose (`model`, absent
 /// for the agent's own), the effort level it chose (`effort`, absent for the
-/// session's), the engine session a re-launched role re-opens
+/// session's), the approval stance its session takes (`approval`, absent on a
+/// re-launch and for the session's own: the engine session keeps it), the
+/// engine session a re-launched role re-opens
 /// (`resume`, absent for a first start), and the text that replaces the
 /// agent's own prompt for this owner (`agent_prompt`, absent when no
 /// [`AgentPromptSource`] is registered or it has none), and the owner's
@@ -50,6 +52,7 @@ pub struct RoleLaunch<'a> {
     pub prompt: &'a str,
     pub model: Option<&'a ModelId>,
     pub effort: Option<&'a EffortLevel>,
+    pub approval: Option<ApprovalStance>,
     pub root: &'a Path,
     pub workspace: &'a Path,
     pub data_root: &'a Path,

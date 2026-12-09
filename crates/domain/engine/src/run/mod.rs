@@ -70,7 +70,7 @@ pub use governor::{
     ToolCall, ToolOutcome, UserPrompt, Verdict,
 };
 pub use options::EngineOptions;
-pub use session::meta::effort as session_effort;
+pub use session::meta::{approval as session_approval, effort as session_effort};
 pub use session::{Admitted, CommandInput, CommandOutcome, PromptInput};
 pub use start::{
     ConfinementRefused, ProcessConfinement, RecordError, SandboxSettings, SessionStart,

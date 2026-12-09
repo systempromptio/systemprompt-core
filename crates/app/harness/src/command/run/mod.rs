@@ -20,7 +20,7 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use systemprompt_engine::store::SessionId;
-use systemprompt_models::session::run::EffortLevel;
+use systemprompt_models::session::run::{ApprovalStance, EffortLevel};
 use systemprompt_models::sessions::AgentOverrideSpec;
 use systemprompt_routines::proposals::ProposalDesk;
 use systemprompt_traits::CancellationToken;
@@ -46,7 +46,9 @@ pub const DEFAULT_SYNC_TIMEOUT: Duration = Duration::from_secs(30);
 /// re-opens instead of creating one, and `release_on_idle`, set only on the
 /// remote role's path, ends the run with its first turn once nothing waits
 /// on the person or the control feed. `effort` is the reasoning effort level
-/// every prompt of the run takes; none keeps the session's. `activate` names
+/// every prompt of the run takes; none keeps the session's, and `approval`
+/// the approval stance its session takes (none keeps the session's).
+/// `activate` names
 /// the deferred tools its session loads from the first prompt on.
 /// `agent_prompt`, with `agent` named, is the prompt that agent runs in place
 /// of its own; the rest of its system prompt is unchanged. `agent_override`,
@@ -61,6 +63,7 @@ pub struct RunRequest {
     pub model: Option<String>,
     pub agent: Option<String>,
     pub effort: Option<EffortLevel>,
+    pub approval: Option<ApprovalStance>,
     pub activate: Vec<String>,
     pub data_root: Option<PathBuf>,
     pub sync_timeout: Duration,

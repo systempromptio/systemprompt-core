@@ -1,8 +1,9 @@
 //! Engine bookkeeping kept in a session's metadata: which user messages were
 //! steering messages, where the latest compaction's verbatim tail begins, the
-//! effort level the last prompt chose, and the deferred tools the session has
-//! loaded (names or wildcard patterns, in the order they were loaded; the list
-//! only grows, so the tools it adds keep their place in every request).
+//! effort level and approval stance the last prompt chose, and the deferred
+//! tools the session has loaded (names or wildcard patterns, in the order they
+//! were loaded; the list only grows, so the tools it adds keep their place in
+//! every request).
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -11,8 +12,8 @@ use crate::store::{MessageId, SessionId, StoreError};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::HashSet;
-use systemprompt_models::session::Session;
-use systemprompt_models::session::run::EffortLevel;
+use systemprompt_models::session::run::{ApprovalStance, EffortLevel};
+use systemprompt_models::session::{JsonMap, Session};
 
 use crate::run::db::Db;
 use crate::run::error::EngineError;
@@ -20,6 +21,7 @@ use crate::run::error::EngineError;
 const STEERED: &str = "steered";
 const COMPACTION: &str = "compaction";
 const EFFORT: &str = "effort";
+const APPROVAL: &str = "approval";
 const ACTIVE_TOOLS: &str = "active_tools";
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -70,6 +72,41 @@ pub(crate) fn set_effort(session: &mut Session, level: Option<&EffortLevel>) {
         session
             .metadata
             .insert(EFFORT.to_owned(), Value::String(level.as_str().to_owned()));
+    }
+}
+
+#[must_use]
+pub fn approval(session: &Session) -> ApprovalStance {
+    session
+        .metadata
+        .get(APPROVAL)
+        .and_then(Value::as_str)
+        .and_then(ApprovalStance::parse)
+        .unwrap_or_default()
+}
+
+pub(crate) fn inherit_approval(parent: &Session, metadata: &mut JsonMap) {
+    if let Some(stance) = parent.metadata.get(APPROVAL) {
+        metadata.insert(APPROVAL.to_owned(), stance.clone());
+    }
+}
+
+pub(crate) fn approval_changes(session: &Session, stance: Option<ApprovalStance>) -> bool {
+    stance.is_some_and(|stance| approval(session) != stance)
+}
+
+pub(crate) fn set_approval(session: &mut Session, stance: Option<ApprovalStance>) {
+    match stance {
+        None => {},
+        Some(ApprovalStance::Ask) => {
+            session.metadata.remove(APPROVAL);
+        },
+        Some(stance) => {
+            session.metadata.insert(
+                APPROVAL.to_owned(),
+                Value::String(stance.as_str().to_owned()),
+            );
+        },
     }
 }
 

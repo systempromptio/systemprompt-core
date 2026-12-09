@@ -165,6 +165,12 @@ fn remote_sessions_and_workspaces_round_trip() {
             "workspace": workspace
         }));
     }
+    assert_round_trip::<StartRemoteSessionRequest>(json!({
+        "message_id": "msg-start",
+        "prompt": "triage the open issues",
+        "workspace": {"kind": "none"},
+        "approval": "allow"
+    }));
     let isolation: RemoteIsolation = serde_json::from_value(json!("micro_vm")).expect("decodes");
     assert!(isolation > RemoteIsolation::Sandbox);
 }

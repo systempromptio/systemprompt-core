@@ -1,0 +1,39 @@
+[root]
+section = "Added"
+area = "Sessions"
+text = "A session takes an approval stance: `ask` (the default) puts a tool call its rules ask about to the person, `allow` lets it go ahead without asking. A rule that denies still denies, and the Governor and the reviewers still judge every call. A prompt sets it for the session from then on, a child session takes its parent's, and a `Remote` start carries it (`approval`) to its role. A `Remote` start may name no agent (the catalogue's default agent runs, the engine's `build` where no catalogue is composed), and the engine's built-in `plan` agent is always offered."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Added"
+text = "`ApprovalStance { Ask, Allow }` (`ai`, re-exported from `session::run`); `StartRemoteSessionRequest` gains `approval: Option<ApprovalStance>`, and its `agent` becomes `Option<AgentName>` (absent: the default agent)."
+
+[[crate]]
+name = "systemprompt-engine"
+section = "Added"
+text = "`PromptInput.approval: Option<ApprovalStance>` (none keeps the session's), kept in the session's metadata and read back with `run::session_approval`; the permission gate passes a call the rules ask about without asking when the stance is `Allow`."
+
+[[crate]]
+name = "systemprompt-agent-runs"
+section = "Added"
+text = "`RoleLaunch` gains `approval: Option<ApprovalStance>`; `remote::{chosen_agent, DEFAULT_AGENT, PLAN_AGENT}` resolve a start that names no agent."
+
+[[crate]]
+name = "systemprompt-agent-runs-entry"
+section = "Changed"
+text = "`POST /api/v1/sessions/remote` accepts the built-in `plan` agent and a start with no agent (the catalogue's `is_default` entry)."
+
+[[crate]]
+name = "systemprompt-harness"
+section = "Added"
+text = "`run` and `remote` take `--approval ask|allow`; `RunArgs` and `RunRequest` gain `approval`. The client `ConversationState` gains `approval` and its `agent` becomes `Option<AgentName>`; `ConversationAction::Approval(Option<ApprovalStance>)` and `Conversation::start_default` (no agent) go on the start."
+
+[[crate]]
+name = "systemprompt-mobile"
+section = "Added"
+text = "`ChatConversation::set_approval`, `Chat::start_default`; `ConversationSnapshot.agent` becomes optional and `StartRemoteSessionRequest` carries `approval`."
+
+[[crate]]
+name = "systemprompt"
+section = "Added"
+text = "The headless launcher passes `--approval` when a start chose a stance."

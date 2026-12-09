@@ -9,7 +9,9 @@
 //! composition confers the agent catalogue, a start naming an agent the
 //! caller's catalogue (the agents their bridge manifest offers) does not hold
 //! is refused 403 `agent_not_available` before it takes a place under the
-//! cap.
+//! cap. The engine's built-in `plan` agent is always offered. A start that
+//! names no agent runs the catalogue's default agent (the instance's own
+//! default where no catalogue is composed).
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -19,8 +21,10 @@ use axum::http::StatusCode;
 use axum::response::IntoResponse;
 use axum::{Extension, Json};
 use systemprompt_agent_runs::RemoteStartError;
-use systemprompt_agent_runs::remote::{SessionGrants, StartOrigin, mode_report};
+use systemprompt_agent_runs::remote::{PLAN_AGENT, SessionGrants, StartOrigin, mode_report};
+use systemprompt_identifiers::AgentName;
 use systemprompt_models::RequestContext;
+use systemprompt_models::bridge::manifest::AgentEntry;
 use systemprompt_models::sessions::{
     InstanceModePolicy, ModeAvailability, ModeUnavailable, StartRemoteSessionRequest,
 };
@@ -33,7 +37,7 @@ use super::query::surface_query;
 pub(super) async fn start_remote(
     Extension(req_ctx): Extension<RequestContext>,
     State(state): State<SessionsState>,
-    Json(body): Json<StartRemoteSessionRequest>,
+    Json(mut body): Json<StartRemoteSessionRequest>,
 ) -> Result<impl IntoResponse, SessionsHttpError> {
     a_person(&req_ctx, "start a Remote session")?;
     if let Some(agents) = &state.agents {
@@ -41,9 +45,7 @@ pub(super) async fn start_remote(
             Ok(offered) => offered,
             Err(source) => return Err(SessionsHttpError::AgentCatalog(source)),
         };
-        if !offered.iter().any(|entry| entry.name == body.agent) {
-            return Err(SessionsHttpError::AgentNotAvailable(body.agent));
-        }
+        body.agent = admitted_agent(&offered, body.agent.take())?;
     }
     let handler = state
         .remote
@@ -58,6 +60,20 @@ pub(super) async fn start_remote(
         )
         .await?;
     Ok((StatusCode::CREATED, Json(started)))
+}
+
+fn admitted_agent(
+    offered: &[AgentEntry],
+    agent: Option<AgentName>,
+) -> Result<Option<AgentName>, SessionsHttpError> {
+    let Some(agent) = agent else {
+        let default = offered.iter().find(|entry| entry.is_default);
+        return Ok(default.map(|entry| entry.name.clone()));
+    };
+    if agent.as_str() == PLAN_AGENT || offered.iter().any(|entry| entry.name == agent) {
+        return Ok(Some(agent));
+    }
+    Err(SessionsHttpError::AgentNotAvailable(agent))
 }
 
 pub(super) async fn modes(

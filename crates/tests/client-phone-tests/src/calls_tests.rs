@@ -191,8 +191,9 @@ async fn a_remote_session_starts_and_a_phone_is_offered_only_remote() {
         .start_remote_session(&StartRemoteSessionRequest {
             model: None,
             effort: None,
+            approval: None,
             message_id: MessageId::generate(),
-            agent: agent(),
+            agent: Some(agent()),
             prompt: "Tidy the docs".to_owned(),
             workspace: WorkspaceSource::None,
             context: Vec::new(),
@@ -234,8 +235,9 @@ async fn an_instance_that_forbids_remote_sessions_is_a_forbidden_error() {
         .start_remote_session(&StartRemoteSessionRequest {
             model: None,
             effort: None,
+            approval: None,
             message_id: MessageId::generate(),
-            agent: agent(),
+            agent: Some(agent()),
             prompt: "Tidy the docs".to_owned(),
             workspace: WorkspaceSource::None,
             context: Vec::new(),

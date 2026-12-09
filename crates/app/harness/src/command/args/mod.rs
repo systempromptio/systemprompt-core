@@ -11,7 +11,8 @@
 //! controlled; its `--resume` names the engine session a relaunch re-opens and
 //! its `--agent-prompt-file` the text the run's agent takes as its own prompt,
 //! and its `--agent-override-file` the owner's override of that agent.
-//! `--effort` names the reasoning effort level every prompt of the run takes.
+//! `--effort` names the reasoning effort level every prompt of the run takes,
+//! and `--approval` (`ask` or `allow`) the approval stance its session takes.
 //! `--activate` (repeatable) names deferred tools (wildcard patterns) the
 //! run's session loads from its first prompt on.
 //! `--control` leaves every permission request to the control stream, so it is
@@ -28,6 +29,7 @@ use std::time::Duration;
 use systemprompt_device::view::KeyFingerprint;
 use systemprompt_engine::environment::SandboxPreset;
 use systemprompt_identifiers::engine::SessionId;
+use systemprompt_models::ai::ApprovalStance;
 
 use crate::command::permission::PermissionMode;
 use crate::command::usage::UsageError;
@@ -51,6 +53,7 @@ const ANSWERS: &str = "--answers";
 const MODEL: &str = "--model";
 const AGENT: &str = "--agent";
 const EFFORT: &str = "--effort";
+const APPROVAL: &str = "--approval";
 const ACTIVATE: &str = "--activate";
 const DATA_ROOT: &str = "--data-root";
 const SYNC_TIMEOUT: &str = "--sync-timeout";
@@ -63,7 +66,7 @@ const RESUME: &str = "--resume";
 const AGENT_PROMPT_FILE: &str = "--agent-prompt-file";
 const AGENT_OVERRIDE_FILE: &str = "--agent-override-file";
 
-const RUN_VALUED: [&str; 16] = [
+const RUN_VALUED: [&str; 17] = [
     MODE,
     INSTANCE,
     PRESET,
@@ -76,13 +79,14 @@ const RUN_VALUED: [&str; 16] = [
     MODEL,
     AGENT,
     EFFORT,
+    APPROVAL,
     ACTIVATE,
     DATA_ROOT,
     SYNC_TIMEOUT,
     TIMEOUT,
 ];
 const RUN_SWITCHES: [&str; 1] = [CONTROL];
-const REMOTE_VALUED: [&str; 14] = [
+const REMOTE_VALUED: [&str; 15] = [
     INSTANCE,
     RESUME,
     AGENT_PROMPT_FILE,
@@ -93,6 +97,7 @@ const REMOTE_VALUED: [&str; 14] = [
     MODEL,
     AGENT,
     EFFORT,
+    APPROVAL,
     ACTIVATE,
     DATA_ROOT,
     SYNC_TIMEOUT,
@@ -121,6 +126,7 @@ pub struct RunArgs {
     pub model: Option<String>,
     pub agent: Option<String>,
     pub effort: Option<String>,
+    pub approval: Option<ApprovalStance>,
     pub activate: Vec<String>,
     pub data_root: Option<PathBuf>,
     pub sync_timeout: Duration,

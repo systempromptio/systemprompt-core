@@ -12,7 +12,11 @@
 //! the model set with [`ConversationAction::Model`] is the one the session's
 //! start asks for (the instance trims it and refuses a blank one), and has
 //! no effect once the session has started; the effort level set with
-//! [`ConversationAction::Effort`] likewise goes on the start only;
+//! [`ConversationAction::Effort`] likewise goes on the start only, and so
+//! does the approval stance set with [`ConversationAction::Approval`]
+//! (`Allow` lets the session's tool calls go ahead without asking; none
+//! leaves the session's, which asks). A conversation started with no agent
+//! ([`Conversation::start_default`]) runs the instance's default agent;
 //! a question, a permission request and a desk request are each answered
 //! with their own action.
 //!
@@ -25,7 +29,7 @@ use std::sync::atomic::AtomicU64;
 use parking_lot::Mutex;
 use systemprompt_identifiers::engine::{PermissionId, QuestionId};
 use systemprompt_identifiers::{AgentName, ContextId, ModelId, PhoneFeatureId};
-use systemprompt_models::ai::EffortLevel;
+use systemprompt_models::ai::{ApprovalStance, EffortLevel};
 use systemprompt_models::session::Todo;
 use systemprompt_models::sessions::{
     ClientControl, DeskDecision, RemoteReply, ResourceRef, SessionCursor, WidenPolicyRequest,
@@ -54,7 +58,7 @@ pub use model::{
 #[derive(Debug, Clone, PartialEq)]
 pub struct ConversationState {
     pub phase: Phase,
-    pub agent: AgentName,
+    pub agent: Option<AgentName>,
     pub context_id: Option<ContextId>,
     pub events: Vec<ObservedEvent>,
     pub cursor: Option<SessionCursor>,
@@ -73,6 +77,7 @@ pub struct ConversationState {
     pub context: Vec<ResourceRef>,
     pub model: Option<ModelId>,
     pub effort: Option<EffortLevel>,
+    pub approval: Option<ApprovalStance>,
     pub activate: Vec<String>,
     pub stream: StreamPhase,
     pub composer: Composer,
@@ -98,6 +103,7 @@ pub enum ConversationAction {
     Context(Vec<ResourceRef>),
     Model(Option<ModelId>),
     Effort(Option<EffortLevel>),
+    Approval(Option<ApprovalStance>),
     Activate(Vec<String>),
     Answer {
         question_id: QuestionId,
@@ -117,6 +123,10 @@ pub enum ConversationAction {
 impl ConversationState {
     #[must_use]
     pub fn new(agent: AgentName, context_id: Option<ContextId>, phase: Phase) -> Self {
+        Self::blank(Some(agent), context_id, phase)
+    }
+
+    fn blank(agent: Option<AgentName>, context_id: Option<ContextId>, phase: Phase) -> Self {
         Self {
             phase,
             agent,
@@ -138,6 +148,7 @@ impl ConversationState {
             context: Vec::new(),
             model: None,
             effort: None,
+            approval: None,
             activate: Vec::new(),
             stream: StreamPhase::Idle,
             composer: Composer::default(),
@@ -172,7 +183,12 @@ struct Inner {
 impl Conversation {
     pub fn start(context: &ClientContext, agent: AgentName) -> Result<Self, NotAdmitted> {
         context.require(&PhoneFeatureId::new(features::CHAT))?;
-        Ok(Self::build(context, agent, None, Phase::Empty))
+        Ok(Self::build(context, Some(agent), None, Phase::Empty))
+    }
+
+    pub fn start_default(context: &ClientContext) -> Result<Self, NotAdmitted> {
+        context.require(&PhoneFeatureId::new(features::CHAT))?;
+        Ok(Self::build(context, None, None, Phase::Empty))
     }
 
     pub async fn open(
@@ -186,7 +202,7 @@ impl Conversation {
         };
         let conversation = Self::build(
             context,
-            detail.summary.agent,
+            Some(detail.summary.agent),
             Some(context_id.clone()),
             Phase::Loading,
         );
@@ -196,13 +212,13 @@ impl Conversation {
 
     fn build(
         context: &ClientContext,
-        agent: AgentName,
+        agent: Option<AgentName>,
         context_id: Option<ContextId>,
         phase: Phase,
     ) -> Self {
         Self {
             inner: Arc::new(Inner {
-                cell: StateCell::new(ConversationState::new(agent, context_id, phase)),
+                cell: StateCell::new(ConversationState::blank(agent, context_id, phase)),
                 context: context.clone(),
                 follower: Mutex::new(None),
                 attachments: AtomicU64::new(0),
@@ -259,6 +275,9 @@ impl Conversation {
             },
             ConversationAction::Effort(effort) => {
                 self.inner.cell.update(|state| state.effort = effort);
+            },
+            ConversationAction::Approval(approval) => {
+                self.inner.cell.update(|state| state.approval = approval);
             },
             ConversationAction::Activate(tools) => {
                 self.inner.cell.update(|state| state.activate = tools);

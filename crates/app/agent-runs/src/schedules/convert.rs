@@ -132,8 +132,9 @@ pub(super) fn start_request(row: &ScheduleRow) -> ScheduleResult<StartRemoteSess
     Ok(StartRemoteSessionRequest {
         model: row.model.clone().map(ModelId::new),
         effort: None,
+        approval: None,
         message_id: MessageId::generate(),
-        agent: row.agent_name.clone(),
+        agent: Some(row.agent_name.clone()),
         prompt: row.prompt.clone(),
         workspace: serde_json::from_value(row.workspace.clone())?,
         context: Vec::new(),

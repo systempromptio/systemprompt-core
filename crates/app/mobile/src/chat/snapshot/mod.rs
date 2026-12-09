@@ -81,7 +81,7 @@ pub enum TranscriptItem {
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
 pub struct ConversationSnapshot {
     pub phase: FeaturePhase,
-    pub agent: AgentName,
+    pub agent: Option<AgentName>,
     pub context_id: Option<ContextId>,
     pub events: Vec<SessionEvent>,
     pub messages: Vec<ChatMessage>,

@@ -79,6 +79,7 @@ async fn remember_choice(
         && session.model.as_deref() == Some(model)
         && session.directory == input.directory
         && !meta::effort_changes(&session, input.effort.as_ref())
+        && !meta::approval_changes(&session, input.approval)
         && input.activate.is_empty()
     {
         return Ok(session);
@@ -86,6 +87,7 @@ async fn remember_choice(
     let key = session.id.clone();
     let (agent, model, directory) = (agent.to_owned(), model.to_owned(), input.directory.clone());
     let effort = input.effort.clone();
+    let approval = input.approval;
     let activate = input.activate.clone();
     inner
         .db
@@ -95,6 +97,7 @@ async fn remember_choice(
                 session.model = Some(model);
                 session.directory = directory;
                 meta::set_effort(session, effort.as_ref());
+                meta::set_approval(session, approval);
                 meta::add_active_tools(session, &activate);
             })
         })

@@ -204,8 +204,9 @@ async fn a_start_is_sent_once_and_reported() {
     let request = StartRemoteSessionRequest {
         model: None,
         effort: None,
+        approval: None,
         message_id: MessageId::generate(),
-        agent: agent(),
+        agent: Some(agent()),
         prompt: "Tidy the docs".to_owned(),
         workspace: WorkspaceSource::None,
         context: Vec::new(),
@@ -231,8 +232,9 @@ async fn a_repository_address_with_credentials_is_refused() {
         .start(StartRemoteSessionRequest {
             model: None,
             effort: None,
+            approval: None,
             message_id: MessageId::generate(),
-            agent: agent(),
+            agent: Some(agent()),
             prompt: "Tidy the docs".to_owned(),
             workspace: WorkspaceSource::RepositoryCheckout(RepositoryCheckout {
                 repository: "https://user:token@git.example.test/repo.git".to_owned(),

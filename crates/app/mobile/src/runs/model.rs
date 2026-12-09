@@ -9,7 +9,7 @@ use systemprompt_harness::client::runs::RunFilter;
 
 use crate::error::MobileError;
 use systemprompt_identifiers::{AgentName, ContextId, MessageId, ModelId, ScheduledJobId};
-use systemprompt_models::ai::EffortLevel;
+use systemprompt_models::ai::{ApprovalStance, EffortLevel};
 use systemprompt_models::sessions::{
     CreateScheduleRequest, ExecutionMode, ModeAvailability, ModeUnavailable, RemoteIsolation,
     RepositoryCheckout, ResourceRef, ScheduleCadence, ScheduleDetail, SchedulePauseReason,
@@ -22,6 +22,12 @@ uniffi::custom_type!(EffortLevel, String, {
     try_lift: |name| Ok(EffortLevel::new(name)),
     lower: |level| level.as_str().to_owned(),
 });
+
+#[uniffi::remote(Enum)]
+pub enum ApprovalStance {
+    Ask,
+    Allow,
+}
 
 #[uniffi::remote(Record)]
 pub struct ResourceRef {
@@ -86,12 +92,13 @@ pub enum WorkspaceSource {
 #[uniffi::remote(Record)]
 pub struct StartRemoteSessionRequest {
     pub message_id: MessageId,
-    pub agent: AgentName,
+    pub agent: Option<AgentName>,
     pub prompt: String,
     pub workspace: WorkspaceSource,
     pub context: Vec<ResourceRef>,
     pub model: Option<ModelId>,
     pub effort: Option<EffortLevel>,
+    pub approval: Option<ApprovalStance>,
     pub activate: Vec<String>,
 }
 

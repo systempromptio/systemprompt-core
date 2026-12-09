@@ -167,6 +167,7 @@ impl RemoteRunHandler {
                 prompt: &prompt,
                 model: resumed.model,
                 effort: resumed.effort,
+                approval: None,
                 root: &resumed.dirs.root,
                 workspace: &resumed.dirs.workspace,
                 data_root: &resumed.dirs.data,

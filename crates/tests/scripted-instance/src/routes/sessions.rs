@@ -332,7 +332,10 @@ pub(crate) async fn start_remote(
             "a workspace upload is not one the instance completed",
         );
     }
-    let context_id = start(&state, request.agent, request.prompt);
+    let agent = request
+        .agent
+        .unwrap_or_else(|| systemprompt_identifiers::AgentName::new("build"));
+    let context_id = start(&state, agent, request.prompt);
     Json(StartRemoteSessionResponse {
         context_id,
         mode: ExecutionMode::Remote,

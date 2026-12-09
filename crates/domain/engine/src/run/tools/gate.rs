@@ -1,10 +1,11 @@
 //! The permission gate one tool call asks before anything with side effects.
 //!
-//! The configured rules decide allow, deny or ask; an ask goes to the user, and
-//! so does an allow when the person's approval default is ask every time; the
-//! first allowed request then goes to the Governor for its verdict, and to the
-//! admitted extensions' reviewers once the Governor allowed it. A call the user
-//! allowed when asked is held: its MCP `tools/call` names the held call. A
+//! The configured rules decide allow, deny or ask; an ask goes to the user
+//! unless the session's approval stance is allow, and so does an allow when the
+//! person's approval default is ask every time, which the stance never waives;
+//! the first allowed request then goes to the Governor for its verdict, and to
+//! the admitted extensions' reviewers once the Governor allowed it. A call the
+//! user allowed when asked is held: its MCP `tools/call` names the held call. A
 //! call held with its tool's own input is first judged by that tool
 //! (`Tool::check_held`), and one it refuses is never put to the user.
 //!
@@ -30,6 +31,7 @@ use tokio::sync::OnceCell;
 use crate::run::events::{PermissionAsk, Reply};
 use crate::run::governor::{ToolCall, Verdict};
 use crate::run::inner::Inner;
+use crate::run::session::meta;
 
 pub(crate) struct Gate {
     inner: Arc<Inner>,
@@ -164,6 +166,13 @@ impl Gate {
         }
     }
 
+    async fn stance_allows(&self) -> Result<bool, ToolError> {
+        let session = self.inner.session(&self.session).await.map_err(|error| {
+            ToolError::caused("could not read the session's approval stance", error)
+        })?;
+        Ok(!meta::approval(&session).asks())
+    }
+
     async fn review(&self) -> Result<(), ToolError> {
         let verdict = self
             .verdict
@@ -202,7 +211,12 @@ impl PermissionGate for Gate {
                 let reason = format!("a rule denies {} for {patterns}", request.permission);
                 return Err(ToolError::Denied { reason });
             },
-            Action::Ask => self.ask_user(&request).await?,
+            Action::Ask => {
+                let every_time = self.inner.governed.approval_default().asks_every_time();
+                if every_time || !self.stance_allows().await? {
+                    self.ask_user(&request).await?;
+                }
+            },
             Action::Allow if self.inner.governed.approval_default().asks_every_time() => {
                 self.ask_user(&request).await?;
             },

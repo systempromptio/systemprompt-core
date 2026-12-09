@@ -4,7 +4,7 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-pub use crate::ai::EffortLevel;
+pub use crate::ai::{ApprovalStance, EffortLevel};
 use serde::{Deserialize, Serialize};
 use systemprompt_identifiers::ProviderId;
 pub use systemprompt_identifiers::engine::ModelProtocolId;

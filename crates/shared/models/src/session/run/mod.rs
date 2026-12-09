@@ -16,7 +16,9 @@ use std::path::PathBuf;
 use serde::{Deserialize, Serialize};
 use systemprompt_identifiers::engine::{CallId, QuestionId, SessionId};
 
-pub use model::{EffortLevel, ModelCost, ModelProtocolId, ModelProvider, ModelSpec, Supports};
+pub use model::{
+    ApprovalStance, EffortLevel, ModelCost, ModelProtocolId, ModelProvider, ModelSpec, Supports,
+};
 
 /// One option of a question.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

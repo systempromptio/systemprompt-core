@@ -22,7 +22,7 @@ use systemprompt_models::sessions::{
 use systemprompt_traits::BackgroundTasks;
 
 use super::availability::mode_report;
-use super::choice::{vet_effort, vet_model};
+use super::choice::{chosen_agent, vet_effort, vet_model};
 use super::config::RemoteRuntimeConfig;
 use super::error::RemoteStartError;
 use super::grants::SessionGrants;
@@ -160,10 +160,12 @@ impl RemoteRunHandler {
     ) -> Result<StartRemoteSessionResponse, RemoteStartError> {
         request.model = vet_model(request.model.take())?;
         request.effort = vet_effort(request.effort.take())?;
+        let agent = chosen_agent(request.agent.take());
         let launcher = self.admit()?;
         let parts = &self.parts;
         let slot = parts.running.take_slot()?;
-        let (context_id, dirs, held) = match self.record(owner, &request, &origin).await? {
+        let (context_id, dirs, held) = match self.record(owner, (&agent, &request), &origin).await?
+        {
             Recorded::Started(context_id, dirs, held) => (context_id, dirs, held),
             Recorded::Retried(context_id) => {
                 return Ok(StartRemoteSessionResponse {
@@ -174,19 +176,20 @@ impl RemoteRunHandler {
             },
         };
         let prompt = ResourceRef::fold_into(&request.prompt, &request.context);
-        let agent_prompt = self.agent_prompt(owner, &request.agent).await;
-        let agent_override = self.agent_override(owner, &request.agent).await;
-        let hook_plugin = parts.targets.hook_plugin(&request.agent);
+        let agent_prompt = self.agent_prompt(owner, &agent).await;
+        let agent_override = self.agent_override(owner, &agent).await;
+        let hook_plugin = parts.targets.hook_plugin(&agent);
         let process = self
             .launch(
                 launcher,
                 RoleLaunch {
                     context_id: &context_id,
                     owner,
-                    agent: &request.agent,
+                    agent: &agent,
                     prompt: &prompt,
                     model: request.model.as_ref(),
                     effort: request.effort.as_ref(),
+                    approval: request.approval,
                     root: &dirs.root,
                     workspace: &dirs.workspace,
                     data_root: &dirs.data,
@@ -207,7 +210,7 @@ impl RemoteRunHandler {
             PumpSeed {
                 context_id: context_id.clone(),
                 owner: owner.clone(),
-                agent: request.agent,
+                agent,
                 model: request.model,
                 effort: request.effort,
                 grants,

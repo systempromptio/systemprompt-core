@@ -102,6 +102,7 @@ impl Conversation {
             .start_remote_session(&StartRemoteSessionRequest {
                 model: state.model.clone(),
                 effort: state.effort.clone(),
+                approval: state.approval,
                 message_id: composer
                     .message_id
                     .clone()

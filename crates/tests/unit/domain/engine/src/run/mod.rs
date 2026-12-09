@@ -1,6 +1,7 @@
 //! Tests for `systemprompt_engine::run`, through its public API.
 
 mod approval_default_tests;
+mod approval_stance_tests;
 mod artifact_tests;
 mod attachment_tests;
 mod bound_reply_tests;

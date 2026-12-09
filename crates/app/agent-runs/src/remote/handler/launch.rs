@@ -59,7 +59,7 @@ impl RemoteRunHandler {
     pub(super) async fn record(
         &self,
         owner: &UserId,
-        request: &StartRemoteSessionRequest,
+        (agent, request): (&AgentName, &StartRemoteSessionRequest),
         origin: &StartOrigin,
     ) -> Result<Recorded, RemoteStartError> {
         let parts = &self.parts;
@@ -85,7 +85,7 @@ impl RemoteRunHandler {
                 NewSession {
                     context_id: &context_id,
                     owner,
-                    agent: &request.agent,
+                    agent,
                     mode: ExecutionMode::Remote,
                     provenance: &provenance,
                     isolation: Some(parts.config.isolation),

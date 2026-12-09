@@ -10,18 +10,20 @@ use systemprompt_device::view::KeyFingerprint;
 
 use systemprompt_engine::environment::SandboxPreset;
 use systemprompt_identifiers::engine::SessionId;
-use systemprompt_models::ai::EffortLevel;
+use systemprompt_models::ai::{ApprovalStance, EffortLevel};
 
 use super::{
-    ACTIVATE, AGENT, AGENT_OVERRIDE_FILE, AGENT_PROMPT_FILE, ANSWERS, CEILING_WRITE, CONTROL,
-    CONTROL_EXCLUDES, Command, DATA_ROOT, EFFORT, FINGERPRINT, Given, INSTANCE, LOGIN, LoginArgs,
-    MODE, MODEL, PERMISSION_MODE, PRESET, PROMPT, PROMPT_FILE, PromptSource, REMOTE, RESUME, RUN,
-    RemoteArgs, RunArgs, STDIN, SYNC_TIMEOUT, SandboxedArgs, ServeArgs, TIMEOUT, WORKSPACE, has,
-    required, seconds, single,
+    ACTIVATE, AGENT, AGENT_OVERRIDE_FILE, AGENT_PROMPT_FILE, ANSWERS, APPROVAL, CEILING_WRITE,
+    CONTROL, CONTROL_EXCLUDES, Command, DATA_ROOT, EFFORT, FINGERPRINT, Given, INSTANCE, LOGIN,
+    LoginArgs, MODE, MODEL, PERMISSION_MODE, PRESET, PROMPT, PROMPT_FILE, PromptSource, REMOTE,
+    RESUME, RUN, RemoteArgs, RunArgs, STDIN, SYNC_TIMEOUT, SandboxedArgs, ServeArgs, TIMEOUT,
+    WORKSPACE, has, required, seconds, single,
 };
 use crate::command::permission::{Answers, PermissionMode};
 use crate::command::run::{DEFAULT_SYNC_TIMEOUT, RunRequest};
 use crate::command::usage::UsageError;
+
+const APPROVALS: &str = "ask or allow";
 
 const SANDBOXED_ONLY: [&str; 3] = [INSTANCE, PRESET, CEILING_WRITE];
 const MODES: &str =
@@ -121,6 +123,7 @@ fn parse_plain(given: Vec<Given>) -> Result<Command, UsageError> {
         model: single(&given, MODEL)?,
         agent: single(&given, AGENT)?,
         effort: single(&given, EFFORT)?,
+        approval: approval(&given)?,
         activate: given
             .iter()
             .filter(|entry| entry.flag == ACTIVATE)
@@ -145,6 +148,18 @@ fn parse_plain(given: Vec<Given>) -> Result<Command, UsageError> {
         });
     }
     Ok(Command::Run(Box::new(args)))
+}
+
+fn approval(given: &[Given]) -> Result<Option<ApprovalStance>, UsageError> {
+    single(given, APPROVAL)?
+        .map(|value| {
+            ApprovalStance::parse(&value).ok_or(UsageError::Invalid {
+                flag: APPROVAL,
+                value,
+                expected: APPROVALS,
+            })
+        })
+        .transpose()
 }
 
 pub(super) fn parse_remote(given: Vec<Given>) -> Result<Command, UsageError> {
@@ -245,6 +260,7 @@ impl RunArgs {
             model: self.model,
             agent: self.agent,
             effort: self.effort.map(EffortLevel::new),
+            approval: self.approval,
             activate: self.activate,
             data_root: self.data_root,
             sync_timeout: self.sync_timeout,

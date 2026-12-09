@@ -32,7 +32,7 @@ mod user_content;
 use crate::store::{MessageId, SessionId, StoreError};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use systemprompt_models::session::run::{AttachmentInput, Delivery, EffortLevel};
+use systemprompt_models::session::run::{ApprovalStance, AttachmentInput, Delivery, EffortLevel};
 use systemprompt_models::session::{FormSubmission, JsonMap, NewSession, PartBody, Session};
 
 pub(crate) use runs::{Admit, Runs};
@@ -50,9 +50,12 @@ use crate::run::start::record as start_record;
 /// submitted form artifact's values, stored on the user message as their own
 /// part; `effort` the reasoning effort level the session takes from this prompt
 /// on (the provider's default for `EffortLevel::DEFAULT`), `None` keeping the
-/// session's. `activate` names tools (wildcard patterns) the agent defers that
-/// the session loads from this prompt on, such as those of the view a chat was
-/// opened from; the session keeps them, so later prompts need not repeat them.
+/// session's; `approval` how the session answers a tool call its rules would
+/// ask about from this prompt on (`Allow` goes ahead without asking; a deny
+/// rule still denies), `None` keeping the session's. `activate` names tools
+/// (wildcard patterns) the agent defers that the session loads from this prompt
+/// on, such as those of the view a chat was opened from; the session keeps
+/// them, so later prompts need not repeat them.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PromptInput {
     pub session_id: SessionId,
@@ -64,6 +67,7 @@ pub struct PromptInput {
     pub delivery: Delivery,
     pub form: Option<FormSubmission>,
     pub effort: Option<EffortLevel>,
+    pub approval: Option<ApprovalStance>,
     pub activate: Vec<String>,
 }
 
@@ -152,8 +156,9 @@ where
     Ok((session, decided))
 }
 
-// Why: a child copies its parent's mode, sandbox record and isolation in the
-// operation that creates it, so it is confined exactly as its parent.
+// Why: a child copies its parent's mode, sandbox record, isolation and
+// approval stance in the operation that creates it, so it is confined and asks
+// exactly as its parent.
 async fn insert(
     inner: &Inner,
     directory: &Path,
@@ -173,6 +178,7 @@ async fn insert(
         let record = inner.session(parent).await?;
         let inherited = start_record::inherited(&record)?;
         metadata.extend(inherited);
+        meta::inherit_approval(&record, &mut metadata);
         let rules = inner.session_rules(parent).await?;
         if !rules.is_empty() {
             new.permission = Some(serde_json::to_value(&rules).map_err(StoreError::from)?);

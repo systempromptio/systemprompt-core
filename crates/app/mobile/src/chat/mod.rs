@@ -62,7 +62,11 @@ impl Chat {
     }
 
     pub fn start(&self, agent: AgentName) -> Result<Arc<ChatConversation>, MobileError> {
-        ChatConversation::start(features::live(&self.context)?, agent)
+        ChatConversation::start(features::live(&self.context)?, Some(agent))
+    }
+
+    pub fn start_default(&self) -> Result<Arc<ChatConversation>, MobileError> {
+        ChatConversation::start(features::live(&self.context)?, None)
     }
 
     pub async fn open(&self, context_id: ContextId) -> Result<Arc<ChatConversation>, MobileError> {

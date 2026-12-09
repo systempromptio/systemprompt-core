@@ -20,7 +20,7 @@ use systemprompt_identifiers::{AgentName, ContextId, MessageId, ModelId};
 
 use super::control::ResourceRef;
 use super::mode::ExecutionMode;
-use crate::ai::EffortLevel;
+use crate::ai::{ApprovalStance, EffortLevel};
 
 pub const REMOTE_USER_AT_LIMIT: &str = "remote_user_at_limit";
 pub const REMOTE_NODE_AT_LIMIT: &str = "remote_node_at_limit";
@@ -77,12 +77,17 @@ pub enum WorkspaceSource {
 /// instance trims both, refuses a blank or overlong model and an overlong
 /// level, and reads a blank level as none. `activate` names tools (wildcard
 /// patterns) the agent defers that the role's session loads from its first
-/// prompt on; none loads only what the agent sends eagerly.
+/// prompt on; none loads only what the agent sends eagerly. `agent` names
+/// the agent the role runs; none runs the instance's default agent.
+/// `approval` is how the role's session answers a tool call its rules would
+/// ask about (`allow` goes ahead without asking; a deny rule still denies);
+/// none leaves the session's, which asks.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct StartRemoteSessionRequest {
     pub message_id: MessageId,
-    pub agent: AgentName,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent: Option<AgentName>,
     pub prompt: String,
     pub workspace: WorkspaceSource,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -91,6 +96,8 @@ pub struct StartRemoteSessionRequest {
     pub model: Option<ModelId>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub effort: Option<EffortLevel>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub approval: Option<ApprovalStance>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub activate: Vec<String>,
 }

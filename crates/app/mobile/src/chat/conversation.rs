@@ -23,7 +23,7 @@ use systemprompt_harness::client::chat::{AttachmentFile, Conversation, Conversat
 use systemprompt_harness::client::core::ClientContext;
 use systemprompt_identifiers::engine::{PermissionId, QuestionId};
 use systemprompt_identifiers::{AgentName, ContextId, ModelId};
-use systemprompt_models::ai::EffortLevel;
+use systemprompt_models::ai::{ApprovalStance, EffortLevel};
 use systemprompt_models::sessions::{DeskDecision, RemoteReply};
 
 use super::snapshot::{ChatContextRef, ConversationSnapshot, snapshot};
@@ -62,9 +62,13 @@ pub struct ChatConversation {
 impl ChatConversation {
     pub(crate) fn start(
         context: &ClientContext,
-        agent: AgentName,
+        agent: Option<AgentName>,
     ) -> Result<Arc<Self>, MobileError> {
-        let machine = Conversation::start(context, agent).map_err(features::not_admitted)?;
+        let machine = match agent {
+            Some(agent) => Conversation::start(context, agent),
+            None => Conversation::start_default(context),
+        }
+        .map_err(features::not_admitted)?;
         Ok(Arc::new(Self { machine }))
     }
 
@@ -159,6 +163,10 @@ impl ChatConversation {
 
     pub async fn set_effort(&self, effort: Option<EffortLevel>) -> Result<(), MobileError> {
         self.act(ConversationAction::Effort(effort)).await
+    }
+
+    pub async fn set_approval(&self, approval: Option<ApprovalStance>) -> Result<(), MobileError> {
+        self.act(ConversationAction::Approval(approval)).await
     }
 
     pub async fn set_activate(&self, tools: Vec<String>) -> Result<(), MobileError> {

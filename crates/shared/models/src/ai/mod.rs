@@ -5,6 +5,7 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+pub mod approval;
 pub mod effort;
 pub mod embedding;
 pub mod execution_plan;
@@ -26,6 +27,7 @@ pub mod tools;
 
 pub const GATEWAY_POLICIES_PLANE: &str = "gateway_policies";
 
+pub use approval::ApprovalStance;
 pub use effort::EffortLevel;
 pub use embedding::{EmbeddingRequest, EmbeddingResponse, EmbeddingUsage};
 pub use execution_plan::{

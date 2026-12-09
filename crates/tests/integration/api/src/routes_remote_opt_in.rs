@@ -102,8 +102,9 @@ fn chat() -> StartRemoteSessionRequest {
     StartRemoteSessionRequest {
         model: None,
         effort: None,
+        approval: None,
         message_id: MessageId::generate(),
-        agent: AgentName::new("developer_agent"),
+        agent: Some(AgentName::new("developer_agent")),
         prompt: "hello".to_owned(),
         workspace: WorkspaceSource::None,
         context: Vec::new(),

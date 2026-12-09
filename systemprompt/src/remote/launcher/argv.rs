@@ -30,6 +30,9 @@ pub(super) fn role(instance_url: &str, launch: &RoleLaunch<'_>, files: RoleFiles
     if let Some(effort) = launch.effort {
         role.extend(["--effort".into(), effort.as_str().into()]);
     }
+    if let Some(approval) = launch.approval {
+        role.extend(["--approval".into(), approval.as_str().into()]);
+    }
     if let Some(session) = launch.resume {
         role.extend(["--resume".into(), session.as_str().into()]);
     }

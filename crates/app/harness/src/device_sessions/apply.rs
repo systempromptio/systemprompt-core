@@ -77,6 +77,7 @@ async fn prompt(
         delivery,
         form: None,
         effort: None,
+        approval: None,
         activate,
     };
     match engine.prompt(input).await {

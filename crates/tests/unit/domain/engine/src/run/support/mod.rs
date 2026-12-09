@@ -146,6 +146,7 @@ pub(crate) fn prompt(
         delivery,
         form: None,
         effort: None,
+        approval: None,
         activate: Vec::new(),
     }
 }

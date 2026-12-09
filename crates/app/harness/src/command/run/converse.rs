@@ -53,6 +53,7 @@ pub(super) async fn converse<W: Write + Send>(
             delivery: Delivery::Queue,
             form: None,
             effort: request.effort.clone(),
+            approval: request.approval,
             activate: request.activate.clone(),
         },
         failure: None,

@@ -88,6 +88,7 @@ async fn template(
         delivery: input.delivery,
         form: None,
         effort: None,
+        approval: None,
         activate: Vec::new(),
     };
     Ok(CommandOutcome::Prompted(

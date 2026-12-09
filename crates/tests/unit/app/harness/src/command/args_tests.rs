@@ -37,6 +37,7 @@ fn run_with_the_least_it_needs_takes_the_defaults() {
             model: None,
             agent: None,
             effort: None,
+            approval: None,
             activate: Vec::new(),
             data_root: None,
             sync_timeout: DEFAULT_SYNC_TIMEOUT,

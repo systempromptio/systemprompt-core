@@ -1,5 +1,7 @@
-//! What a `Remote` start chooses for its role beside the prompt: the model
-//! its prompts run on and the reasoning effort level they take.
+//! What a `Remote` start chooses for its role beside the prompt: the agent
+//! it runs, the model its prompts run on and the reasoning effort level they
+//! take. A start that names no agent runs [`DEFAULT_AGENT`], the engine's
+//! built-in default; [`PLAN_AGENT`] is the engine's built-in read-only one.
 //!
 //! A choice is vetted where it enters (a start, and a schedule's create or
 //! edit): trimmed, and refused when it is longer than [`MAX_CHOICE_LEN`]
@@ -12,11 +14,13 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use systemprompt_identifiers::ModelId;
+use systemprompt_identifiers::{AgentName, ModelId};
 use systemprompt_models::ai::EffortLevel;
 use thiserror::Error;
 
 pub const MAX_CHOICE_LEN: usize = 128;
+pub const DEFAULT_AGENT: &str = "build";
+pub const PLAN_AGENT: &str = "plan";
 
 /// Why a start's choice was refused.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Error)]
@@ -26,6 +30,11 @@ pub enum ChoiceRefused {
 
     #[error("a {field} name is at most {MAX_CHOICE_LEN} characters")]
     TooLong { field: &'static str },
+}
+
+#[must_use]
+pub fn chosen_agent(agent: Option<AgentName>) -> AgentName {
+    agent.unwrap_or_else(|| AgentName::new(DEFAULT_AGENT))
 }
 
 pub fn vet_model(model: Option<ModelId>) -> Result<Option<ModelId>, ChoiceRefused> {

@@ -54,6 +54,7 @@ fn run_request(workspace: &Path) -> RunRequest {
         model: None,
         agent: None,
         effort: None,
+        approval: None,
         activate: Vec::new(),
         data_root: None,
         sync_timeout: Duration::from_secs(20),
