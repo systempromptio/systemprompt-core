@@ -12,6 +12,7 @@
 
 use systemprompt_identifiers::{CallId, McpToolName, ServiceName};
 use systemprompt_models::RequestContext;
+use systemprompt_models::sessions::APPROVAL_REQUIRED;
 use systemprompt_runtime::AppContext;
 use systemprompt_traits::{HeldCallAdmission, HeldCallRefusal};
 
@@ -60,6 +61,17 @@ pub(super) async fn govern_call(
     };
     let settled = match judged {
         RoleVerdict::NeedsApproval => approve(ctx, caller, &call, &arguments, asks).await,
+        other => other,
+    };
+    let settled = match settled {
+        RoleVerdict::Refuse { reason, .. }
+            if reason == HeldCallRefusal::Missing.reason() && call.held.is_none() =>
+        {
+            RoleVerdict::Refuse {
+                reason: APPROVAL_REQUIRED,
+                message: "this call needs its owner's approval: ask the owner, then call again naming the held call".to_owned(),
+            }
+        },
         other => other,
     };
     let (reason, message) = match settled {

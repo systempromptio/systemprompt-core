@@ -1,0 +1,19 @@
+[root]
+section = "Fixed"
+area = "Agent runs"
+text = "a server-run chat's call to an MCP tool whose tool policy is `prompt` or that governance holds for approval is put to the session owner (an approval card in that chat) and, once allowed, sent again naming the held call; declined, the model is told the owner rejected it. Before, the proxy refused it at once (`approval_missing`) and no approval was raised. The proxy now refuses such a call that names no held call with `approval_required`."
+
+[[crate]]
+name = "systemprompt-engine"
+section = "Added"
+text = "`PermissionGate::ask_owner` (default: refused); an MCP call refused with `approval_required` is put to the owner and sent again naming the held call."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Added"
+text = "`sessions::APPROVAL_REQUIRED`."
+
+[[crate]]
+name = "systemprompt-api"
+section = "Changed"
+text = "a remote role's `tools/call` that needs its owner's approval and names no held call is refused with the reason `approval_required` (was `approval_missing`, which still names a held call that does not admit it)."

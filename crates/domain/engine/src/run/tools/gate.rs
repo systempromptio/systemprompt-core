@@ -215,6 +215,10 @@ impl PermissionGate for Gate {
         self.held.load(Ordering::Acquire)
     }
 
+    async fn ask_owner(&self, request: PermissionRequest) -> Result<(), ToolError> {
+        self.ask_user(&request).await
+    }
+
     async fn ask_questions(&self, questions: Vec<Question>) -> Result<Vec<Vec<String>>, ToolError> {
         let ask = QuestionAsk {
             id: QuestionId::mint(self.inner.store.ids()),

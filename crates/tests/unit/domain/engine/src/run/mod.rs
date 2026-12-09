@@ -16,6 +16,7 @@ mod extension_tests;
 mod form_tests;
 mod governed_tests;
 mod held_check_tests;
+mod mcp_owner_tests;
 mod mcp_wait_tests;
 mod output_limit_tests;
 mod permission_ask_tests;

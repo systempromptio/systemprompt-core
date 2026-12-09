@@ -13,7 +13,9 @@
 //! [`HELD_CALL_META_KEY`]; the MCP proxy spends the allow it names. A held
 //! call for a managed MCP server's tool names that server and tool
 //! ([`HeldTarget`]); one without a target (any other engine tool) is never
-//! admitted at the proxy.
+//! admitted at the proxy. A `tools/call` that needs its owner's approval and
+//! names no held call is refused with the reason [`APPROVAL_REQUIRED`]; the
+//! engine then asks its owner and calls again naming the held call.
 //!
 //! A remote role's Drive write ([`DriveWrite`]) is held the same way, for the
 //! engine's own server ([`ENGINE_SERVER`]) and the write's tool: the role asks
@@ -49,6 +51,8 @@ pub const HELD_CALL_HEADER: &str = "x-held-call";
 pub const ENGINE_SERVER: &str = "engine";
 
 pub const HELD_WRITE_FAILED: &str = "approval_spent_write_failed";
+
+pub const APPROVAL_REQUIRED: &str = "approval_required";
 
 const TARGET_NAME_LIMIT: usize = 128;
 

@@ -115,13 +115,19 @@ impl Attachment {
 /// said no. `ask_questions` puts questions to the user and resolves with one
 /// list of chosen answers per question; a gate with no user to ask (the
 /// default) rejects them. `held` is whether this call was asked about and
-/// the user allowed it (by default, never).
+/// the user allowed it (by default, never). `ask_owner` puts the call to its
+/// owner whatever the rules say, for a call its server refused until its
+/// owner allows it (by default, refused).
 #[async_trait]
 pub trait PermissionGate: Send + Sync {
     async fn ask(&self, request: PermissionRequest) -> Result<(), ToolError>;
 
     fn held(&self) -> bool {
         false
+    }
+
+    async fn ask_owner(&self, _request: PermissionRequest) -> Result<(), ToolError> {
+        Err(ToolError::Rejected)
     }
 
     async fn ask_questions(

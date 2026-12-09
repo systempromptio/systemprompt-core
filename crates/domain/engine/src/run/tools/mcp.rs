@@ -2,7 +2,9 @@
 //! of a managed server names that server and its own tool name when a call
 //! to it is held for the user. A completed step carries the step metadata the
 //! server declared for the tool beside the engine's own keys, which it never
-//! replaces.
+//! replaces. A call its server refuses until the owner allows it
+//! ([`APPROVAL_REQUIRED`]) is put to the owner and, once allowed, sent again
+//! naming the held call.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -15,7 +17,8 @@ use crate::tools::{
 use async_trait::async_trait;
 use serde_json::{Value, json};
 use systemprompt_identifiers::McpToolName;
-use systemprompt_models::sessions::HeldTarget;
+use systemprompt_models::session::permission::PermissionRequest;
+use systemprompt_models::sessions::{APPROVAL_REQUIRED, HeldTarget};
 
 pub(crate) struct McpToolAdapter {
     manager: McpManager,
@@ -25,6 +28,17 @@ pub(crate) struct McpToolAdapter {
 impl McpToolAdapter {
     pub(crate) const fn new(manager: McpManager, tool: McpTool) -> Self {
         Self { manager, tool }
+    }
+
+    // JSON: the request put to the owner, showing the arguments the call runs with.
+    fn owner_request(&self, input: &Value) -> PermissionRequest {
+        PermissionRequest {
+            permission: self.tool.qualified_name.clone(),
+            patterns: vec!["*".to_owned()],
+            always: Vec::new(),
+            title: format!("Run {}", self.tool.title),
+            metadata: input.clone(),
+        }
     }
 
     fn call_error(&self, error: McpError) -> ToolError {
@@ -45,6 +59,15 @@ impl McpToolAdapter {
                 ToolError::caused(message, other)
             },
         }
+    }
+}
+
+fn needs_owner(error: &McpError) -> bool {
+    match error {
+        McpError::Rpc {
+            data: Some(data), ..
+        } => data.get("reason").and_then(Value::as_str) == Some(APPROVAL_REQUIRED),
+        _ => false,
     }
 }
 
@@ -87,11 +110,20 @@ impl Tool for McpToolAdapter {
         ctx.ensure_live()?;
         let name = &self.tool.qualified_name;
         let held = ctx.gate.held().then_some(&ctx.call_id);
-        let result = self
+        let first = self
             .manager
-            .call(name, input, held, ctx.cancel.clone())
-            .await
-            .map_err(|error| self.call_error(error))?;
+            .call(name, input.clone(), held, ctx.cancel.clone())
+            .await;
+        let result = match first {
+            Err(error) if held.is_none() && needs_owner(&error) => {
+                ctx.gate.ask_owner(self.owner_request(&input)).await?;
+                self.manager
+                    .call(name, input, Some(&ctx.call_id), ctx.cancel.clone())
+                    .await
+                    .map_err(|error| self.call_error(error))?
+            },
+            other => other.map_err(|error| self.call_error(error))?,
+        };
         let limits = OutputLimits::default();
         let truncated = truncate_output(
             &*ctx.environment,

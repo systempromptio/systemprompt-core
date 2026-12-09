@@ -74,8 +74,8 @@ pub use remote::{
 };
 pub use reply::RemoteReply;
 pub use role::{
-    DriveWrite, ENGINE_SERVER, HELD_CALL_HEADER, HELD_CALL_META_KEY, HELD_WRITE_FAILED, HeldTarget,
-    RemoteRoleControl, RemoteRoleLine, RemoteRoleOutcome,
+    APPROVAL_REQUIRED, DriveWrite, ENGINE_SERVER, HELD_CALL_HEADER, HELD_CALL_META_KEY,
+    HELD_WRITE_FAILED, HeldTarget, RemoteRoleControl, RemoteRoleLine, RemoteRoleOutcome,
 };
 pub use schedule::{
     CreateScheduleRequest, ScheduleCadence, ScheduleDetail, ScheduleListQuery, SchedulePage,
