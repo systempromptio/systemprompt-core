@@ -8,7 +8,7 @@ use crate::services::health_probe::HealthProbe;
 use std::time::Duration;
 use systemprompt_database::ServiceRepository;
 use systemprompt_identifiers::ServiceName;
-use systemprompt_manifest::services::ServiceStatus;
+use systemprompt_manifest::services::{ServiceModule, ServiceStatus};
 use tokio::net::TcpStream;
 
 #[derive(Debug)]
@@ -30,7 +30,11 @@ impl ProxyHealthCheck {
         service_name: &ServiceName,
         port: u16,
     ) -> McpDomainResult<bool> {
-        let Some(service) = self.service_repo.find_service_by_name(service_name).await? else {
+        let Some(service) = self
+            .service_repo
+            .find_service_by_name(ServiceModule::Mcp, service_name)
+            .await?
+        else {
             return Ok(false);
         };
 
@@ -40,14 +44,14 @@ impl ProxyHealthCheck {
 
         if !Self::is_port_responsive(port).await {
             self.service_repo
-                .update_service_status(service_name, ServiceStatus::Stopped)
+                .update_service_status(ServiceModule::Mcp, service_name, ServiceStatus::Stopped)
                 .await?;
             return Ok(false);
         }
 
         if !self.can_connect_mcp(service_name, port).await {
             self.service_repo
-                .update_service_status(service_name, ServiceStatus::Error)
+                .update_service_status(ServiceModule::Mcp, service_name, ServiceStatus::Error)
                 .await?;
             return Ok(false);
         }
@@ -89,7 +93,11 @@ impl ProxyHealthCheck {
                 });
             } else {
                 self.service_repo
-                    .update_service_status(&service.name, ServiceStatus::Stopped)
+                    .update_service_status(
+                        service.module_name,
+                        &service.name,
+                        ServiceStatus::Stopped,
+                    )
                     .await?;
             }
         }

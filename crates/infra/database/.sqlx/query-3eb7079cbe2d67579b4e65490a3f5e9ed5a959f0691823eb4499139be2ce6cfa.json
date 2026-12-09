@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE services SET status = $3, pid = NULL, spawn_nonce = NULL, updated_at = CURRENT_TIMESTAMP\n               WHERE instance_id = $1 AND name = $2 AND module_name = $4",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "3eb7079cbe2d67579b4e65490a3f5e9ed5a959f0691823eb4499139be2ce6cfa"
+}

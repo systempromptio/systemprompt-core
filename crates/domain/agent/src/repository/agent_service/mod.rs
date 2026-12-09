@@ -104,7 +104,11 @@ impl AgentServiceRepository {
 
     pub async fn mark_running(&self, agent_name: &AgentName) -> Result<(), RepositoryError> {
         self.services
-            .update_service_status(&ServiceName::of_agent(agent_name), ServiceStatus::Running)
+            .update_service_status(
+                ServiceModule::Agent,
+                &ServiceName::of_agent(agent_name),
+                ServiceStatus::Running,
+            )
             .await?;
         Ok(())
     }
@@ -115,7 +119,7 @@ impl AgentServiceRepository {
     ) -> Result<Option<AgentServiceRow>, RepositoryError> {
         let Some(row) = self
             .services
-            .find_service_by_name(&ServiceName::of_agent(agent_name))
+            .find_service_by_name(ServiceModule::Agent, &ServiceName::of_agent(agent_name))
             .await?
         else {
             return Ok(None);
@@ -134,14 +138,14 @@ impl AgentServiceRepository {
 
     pub async fn mark_stopped(&self, agent_name: &AgentName) -> Result<(), RepositoryError> {
         self.services
-            .update_service_stopped(&ServiceName::of_agent(agent_name))
+            .update_service_stopped(ServiceModule::Agent, &ServiceName::of_agent(agent_name))
             .await?;
         Ok(())
     }
 
     pub async fn mark_error(&self, agent_name: &AgentName) -> Result<(), RepositoryError> {
         self.services
-            .mark_service_crashed(&ServiceName::of_agent(agent_name))
+            .mark_service_crashed(ServiceModule::Agent, &ServiceName::of_agent(agent_name))
             .await?;
         Ok(())
     }
@@ -164,7 +168,7 @@ impl AgentServiceRepository {
         agent_name: &AgentName,
     ) -> Result<(), RepositoryError> {
         self.services
-            .delete_service(&ServiceName::of_agent(agent_name))
+            .delete_service(ServiceModule::Agent, &ServiceName::of_agent(agent_name))
             .await?;
         Ok(())
     }

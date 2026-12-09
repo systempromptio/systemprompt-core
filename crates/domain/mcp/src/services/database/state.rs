@@ -61,7 +61,7 @@ pub async fn register_service(
     })
     .await?;
 
-    repo.update_service_pid(&service_name, pid as i32, spawn_nonce)
+    repo.update_service_pid(ServiceModule::Mcp, &service_name, pid as i32, spawn_nonce)
         .await?;
 
     tracing::debug!(service = %config.name, pid = pid, "Service registered in database");
@@ -72,14 +72,16 @@ pub async fn unregister_service(
     repo: &ServiceRepository,
     service_name: &ServiceName,
 ) -> McpDomainResult<()> {
-    repo.delete_service(service_name).await.map_err(Into::into)
+    repo.delete_service(ServiceModule::Mcp, service_name)
+        .await
+        .map_err(Into::into)
 }
 
 pub async fn get_service_by_name(
     repo: &ServiceRepository,
     name: &ServiceName,
 ) -> McpDomainResult<Option<ServiceInfo>> {
-    let result = repo.find_service_by_name(name).await?;
+    let result = repo.find_service_by_name(ServiceModule::Mcp, name).await?;
 
     Ok(result.map(|r| ServiceInfo {
         name: r.name,

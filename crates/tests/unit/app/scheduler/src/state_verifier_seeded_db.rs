@@ -28,7 +28,7 @@ async fn insert_service(
         r#"
         INSERT INTO services (instance_id, name, module_name, status, pid, port)
         VALUES ($1, $2, $3, $4, $5, $6)
-        ON CONFLICT (instance_id, name) DO UPDATE SET
+        ON CONFLICT (instance_id, module_name, name) DO UPDATE SET
             module_name = EXCLUDED.module_name,
             status = EXCLUDED.status,
             pid = EXCLUDED.pid,

@@ -30,7 +30,7 @@ async fn register(repo: &ServiceRepository, name: &ServiceName, pid: i32) {
     })
     .await
     .expect("create service");
-    repo.update_service_pid(name, pid, &SpawnNonce::generate())
+    repo.update_service_pid(ServiceModule::Mcp, name, pid, &SpawnNonce::generate())
         .await
         .expect("set pid");
 }
@@ -54,8 +54,16 @@ async fn same_name_on_two_instances_is_two_rows() {
     register(&a, &name, 111).await;
     register(&b, &name, 222).await;
 
-    let seen_by_a = a.find_service_by_name(&name).await.unwrap().unwrap();
-    let seen_by_b = b.find_service_by_name(&name).await.unwrap().unwrap();
+    let seen_by_a = a
+        .find_service_by_name(ServiceModule::Mcp, &name)
+        .await
+        .unwrap()
+        .unwrap();
+    let seen_by_b = b
+        .find_service_by_name(ServiceModule::Mcp, &name)
+        .await
+        .unwrap()
+        .unwrap();
     assert_eq!(seen_by_a.pid, Some(111));
     assert_eq!(seen_by_b.pid, Some(222));
     assert_eq!(&seen_by_a.instance_id, a.instance_id());
@@ -77,16 +85,36 @@ async fn delete_and_stale_cleanup_never_touch_other_instances() {
     register(&a, &name, 111).await;
     register(&b, &name, 222).await;
 
-    a.delete_service(&name).await.unwrap();
-    assert!(a.find_service_by_name(&name).await.unwrap().is_none());
-    assert!(b.find_service_by_name(&name).await.unwrap().is_some());
+    a.delete_service(ServiceModule::Mcp, &name).await.unwrap();
+    assert!(
+        a.find_service_by_name(ServiceModule::Mcp, &name)
+            .await
+            .unwrap()
+            .is_none()
+    );
+    assert!(
+        b.find_service_by_name(ServiceModule::Mcp, &name)
+            .await
+            .unwrap()
+            .is_some()
+    );
 
-    b.clear_service_pid(&name).await.unwrap();
+    b.clear_service_pid(ServiceModule::Mcp, &name)
+        .await
+        .unwrap();
     register(&a, &name, 333).await;
     a.reap_stale(&LivePids::of([333])).await.unwrap();
-    assert!(a.find_service_by_name(&name).await.unwrap().is_some());
     assert!(
-        b.find_service_by_name(&name).await.unwrap().is_some(),
+        a.find_service_by_name(ServiceModule::Mcp, &name)
+            .await
+            .unwrap()
+            .is_some()
+    );
+    assert!(
+        b.find_service_by_name(ServiceModule::Mcp, &name)
+            .await
+            .unwrap()
+            .is_some(),
         "a's stale sweep must not reap b's pid-less running row"
     );
     assert_eq!(b.reap_stale(&LivePids::none()).await.unwrap().total(), 1);
@@ -99,7 +127,9 @@ async fn status_and_count_are_per_instance() {
     register(&a, &name, 111).await;
     register(&b, &name, 222).await;
 
-    a.update_service_stopped(&name).await.unwrap();
+    a.update_service_stopped(ServiceModule::Mcp, &name)
+        .await
+        .unwrap();
     assert_eq!(
         a.count_running_services(ServiceModule::Mcp).await.unwrap(),
         0
@@ -109,7 +139,11 @@ async fn status_and_count_are_per_instance() {
         1
     );
     assert_eq!(
-        b.find_service_by_name(&name).await.unwrap().unwrap().status,
+        b.find_service_by_name(ServiceModule::Mcp, &name)
+            .await
+            .unwrap()
+            .unwrap()
+            .status,
         ServiceStatus::Running
     );
 }
@@ -128,11 +162,17 @@ async fn heartbeat_touches_own_rows_and_reaper_crosses_instances() {
     let reaped = b.delete_dead_instances(90).await.unwrap();
     assert!(reaped >= 1);
     assert!(
-        a.find_service_by_name(&name).await.unwrap().is_some(),
+        a.find_service_by_name(ServiceModule::Mcp, &name)
+            .await
+            .unwrap()
+            .is_some(),
         "a heartbeated, so its row survives"
     );
     assert!(
-        b.find_service_by_name(&name).await.unwrap().is_none(),
+        b.find_service_by_name(ServiceModule::Mcp, &name)
+            .await
+            .unwrap()
+            .is_none(),
         "b stopped heartbeating, so any instance may reap it"
     );
 }
@@ -151,14 +191,22 @@ async fn reaper_skips_an_instance_that_holds_its_claim() {
 
     reaper.delete_dead_instances(300).await.expect("reap");
     assert!(
-        claimed.find_service_by_name(&name).await.unwrap().is_some(),
+        claimed
+            .find_service_by_name(ServiceModule::Mcp, &name)
+            .await
+            .unwrap()
+            .is_some(),
         "a claimed replica with a stalled heartbeat must not be reaped"
     );
 
     claim.release().await;
     reaper.delete_dead_instances(300).await.expect("reap");
     assert!(
-        claimed.find_service_by_name(&name).await.unwrap().is_none(),
+        claimed
+            .find_service_by_name(ServiceModule::Mcp, &name)
+            .await
+            .unwrap()
+            .is_none(),
         "an unclaimed replica with a stale heartbeat is reaped"
     );
 }

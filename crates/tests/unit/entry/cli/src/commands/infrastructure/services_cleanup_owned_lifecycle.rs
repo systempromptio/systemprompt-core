@@ -115,9 +115,14 @@ async fn cleanup_owned_helper() {
     })
     .await
     .expect("service row");
-    repo.update_service_pid(&service, i32::try_from(pid).expect("PID range"), &nonce)
-        .await
-        .expect("service PID");
+    repo.update_service_pid(
+        ServiceModule::Agent,
+        &service,
+        i32::try_from(pid).expect("PID range"),
+        &nonce,
+    )
+    .await
+    .expect("service PID");
     let base = CliConfig::new().with_output_format(OutputFormat::Json);
     let dry = crate::boot_ctx::with_app_boot(
         base.clone().with_interactive(false),
@@ -141,7 +146,7 @@ async fn cleanup_owned_helper() {
             .is_none()
     );
     assert_eq!(
-        repo.find_service_by_name(&service)
+        repo.find_service_by_name(ServiceModule::Agent, &service)
             .await
             .expect("row after dry run")
             .expect("row")
@@ -168,7 +173,7 @@ async fn cleanup_owned_helper() {
             .is_none()
     );
     assert_eq!(
-        repo.find_service_by_name(&service)
+        repo.find_service_by_name(ServiceModule::Agent, &service)
             .await
             .expect("row after cancel")
             .expect("row")
@@ -188,7 +193,7 @@ async fn cleanup_owned_helper() {
     );
     child.0.take();
     assert_eq!(
-        repo.find_service_by_name(&service)
+        repo.find_service_by_name(ServiceModule::Agent, &service)
             .await
             .expect("row after cleanup")
             .expect("row")

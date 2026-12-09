@@ -10,6 +10,7 @@
 use systemprompt_agent::repository::agent_service::AgentServiceRepository;
 use systemprompt_agent::services::agent_orchestration::database::AgentDatabaseService;
 use systemprompt_agent::services::agent_orchestration::{AgentStatus, OrchestrationError};
+use systemprompt_database::ServiceModule;
 use systemprompt_identifiers::{AgentName, InstanceId, SpawnNonce};
 use systemprompt_test_fixtures::{ensure_test_bootstrap, unique_agent_name, unique_instance};
 use systemprompt_traits::RepositoryError;
@@ -217,7 +218,7 @@ async fn mcp_rows_are_invisible_to_agent_supervision() {
         other => panic!("expected Failed, got {other:?}"),
     }
     let row = services
-        .find_service_by_name(&name_id)
+        .find_service_by_name(ServiceModule::Mcp, &name_id)
         .await
         .expect("find")
         .expect("mcp row");
@@ -227,7 +228,10 @@ async fn mcp_rows_are_invisible_to_agent_supervision() {
         "agent reads must not mark MCP rows"
     );
 
-    services.delete_service(&name_id).await.ok();
+    services
+        .delete_service(ServiceModule::Mcp, &name_id)
+        .await
+        .ok();
 }
 
 #[tokio::test]

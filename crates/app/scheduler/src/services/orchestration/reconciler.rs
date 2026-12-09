@@ -14,6 +14,7 @@ use systemprompt_database::{DbPool, ServiceRepository};
 use systemprompt_identifiers::ServiceName;
 use systemprompt_loader::subprocess::{self, ChildClaim, ChildKind, SpawnStamp};
 use systemprompt_manifest::profile::ShutdownConfig;
+use systemprompt_manifest::services::ServiceModule;
 
 use super::service_records::ServiceConfig;
 use super::state_types::{ServiceAction, ServiceType};
@@ -23,6 +24,14 @@ use super::verified_state::VerifiedServiceState;
 use crate::error::SchedulerResult;
 
 const PORT_RELEASE: Duration = Duration::from_secs(1);
+
+const fn module_of(service_type: ServiceType) -> Option<ServiceModule> {
+    match service_type {
+        ServiceType::Agent => Some(ServiceModule::Agent),
+        ServiceType::Mcp => Some(ServiceModule::Mcp),
+        ServiceType::Api => None,
+    }
+}
 
 const fn child_kind_of(service_type: ServiceType) -> Option<ChildKind> {
     match service_type {
@@ -172,7 +181,7 @@ impl ServiceReconciler {
         state: VerifiedServiceState,
         result: &mut ReconciliationResult,
     ) {
-        match self.cleanup_db_entry(&state.name).await {
+        match self.cleanup_db_entry(&state).await {
             Ok(()) => result.cleaned_up.push(state.name),
             Err(e) => result.failed.push((state.name, e.to_string())),
         }
@@ -187,7 +196,7 @@ impl ServiceReconciler {
             result.failed.push((state.name, e.to_string()));
             return;
         }
-        match self.cleanup_db_entry(&state.name).await {
+        match self.cleanup_db_entry(&state).await {
             Ok(()) => result.cleaned_up.push(state.name),
             Err(e) => result.failed.push((state.name, e.to_string())),
         }
@@ -196,7 +205,7 @@ impl ServiceReconciler {
     async fn stop_service(&self, state: &VerifiedServiceState) -> SchedulerResult<()> {
         self.cleanup_process(state).await?;
         wait_for_port_free(state.port, PORT_RELEASE).await?;
-        self.update_service_stopped(&state.name).await
+        self.update_service_stopped(state).await
     }
 
     async fn cleanup_process(&self, state: &VerifiedServiceState) -> SchedulerResult<()> {
@@ -204,13 +213,16 @@ impl ServiceReconciler {
             return Ok(());
         };
         let grace = self.shutdown.child_grace();
-        let stamp = self
-            .services
-            .find_service_by_name(&state.name)
-            .await?
-            .map_or(SpawnStamp::Unrecorded, |row| {
-                SpawnStamp::recorded(row.pid, row.spawn_nonce.as_ref())
-            });
+        let stamp = match module_of(state.service_type) {
+            Some(module) => self
+                .services
+                .find_service_by_name(module, &state.name)
+                .await?
+                .map_or(SpawnStamp::Unrecorded, |row| {
+                    SpawnStamp::recorded(row.pid, row.spawn_nonce.as_ref())
+                }),
+            None => SpawnStamp::Unrecorded,
+        };
         let claim = ChildClaim::spawned(kind, &state.name, stamp);
         if let Some(pid) = state.pid {
             subprocess::stop_owned(pid, &claim, grace).await?;
@@ -219,13 +231,19 @@ impl ServiceReconciler {
         Ok(())
     }
 
-    async fn cleanup_db_entry(&self, name: &ServiceName) -> SchedulerResult<()> {
-        self.services.delete_service(name).await?;
+    async fn cleanup_db_entry(&self, state: &VerifiedServiceState) -> SchedulerResult<()> {
+        if let Some(module) = module_of(state.service_type) {
+            self.services.delete_service(module, &state.name).await?;
+        }
         Ok(())
     }
 
-    async fn update_service_stopped(&self, name: &ServiceName) -> SchedulerResult<()> {
-        self.services.update_service_stopped(name).await?;
+    async fn update_service_stopped(&self, state: &VerifiedServiceState) -> SchedulerResult<()> {
+        if let Some(module) = module_of(state.service_type) {
+            self.services
+                .update_service_stopped(module, &state.name)
+                .await?;
+        }
         Ok(())
     }
 }

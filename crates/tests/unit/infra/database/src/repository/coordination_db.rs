@@ -482,7 +482,7 @@ async fn the_process_owner_is_the_live_replica_running_it_with_an_advertised_end
 
     assert_eq!(
         api.services
-            .find_process_owner(&name)
+            .find_process_owner(ServiceModule::Mcp, &name)
             .await
             .expect("lookup"),
         None,
@@ -502,7 +502,7 @@ async fn the_process_owner_is_the_live_replica_running_it_with_an_advertised_end
         .expect("register owner row");
     assert_eq!(
         api.services
-            .find_process_owner(&name)
+            .find_process_owner(ServiceModule::Mcp, &name)
             .await
             .expect("lookup"),
         None,
@@ -521,7 +521,7 @@ async fn the_process_owner_is_the_live_replica_running_it_with_an_advertised_end
         .expect("presence");
     assert_eq!(
         api.services
-            .find_process_owner(&name)
+            .find_process_owner(ServiceModule::Mcp, &name)
             .await
             .expect("lookup"),
         None,
@@ -540,7 +540,7 @@ async fn the_process_owner_is_the_live_replica_running_it_with_an_advertised_end
         .expect("lease won");
     let found = api
         .services
-        .find_process_owner(&name)
+        .find_process_owner(ServiceModule::Mcp, &name)
         .await
         .expect("lookup")
         .expect("owner found");
@@ -549,7 +549,7 @@ async fn the_process_owner_is_the_live_replica_running_it_with_an_advertised_end
     assert_eq!(
         owner
             .services
-            .find_process_owner(&name)
+            .find_process_owner(ServiceModule::Mcp, &name)
             .await
             .expect("lookup"),
         None,
@@ -559,7 +559,7 @@ async fn the_process_owner_is_the_live_replica_running_it_with_an_advertised_end
     age_heartbeat(&db, owner.services.instance_id()).await;
     assert_eq!(
         api.services
-            .find_process_owner(&name)
+            .find_process_owner(ServiceModule::Mcp, &name)
             .await
             .expect("lookup"),
         None,

@@ -19,7 +19,10 @@ pub(super) async fn stop_held(
     key: &ProcessKey,
     grace: Duration,
 ) -> bool {
-    let service = match services.find_service_by_name(key.name()).await {
+    let service = match services
+        .find_service_by_name(key.module(), key.name())
+        .await
+    {
         Ok(service) => service,
         Err(error) => {
             tracing::warn!(service = %key.name(), error = %error, "process row unreadable on shutdown");

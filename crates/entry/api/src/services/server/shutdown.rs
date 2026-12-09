@@ -33,7 +33,7 @@
 use std::convert::Infallible;
 use std::sync::Arc;
 use std::time::Duration;
-use systemprompt_database::ServiceRepository;
+use systemprompt_database::{ServiceModule, ServiceRepository};
 use systemprompt_events::EventBridgeHandle;
 use systemprompt_loader::subprocess::{ChildClaim, ChildKind, SpawnStamp, StopOutcome};
 use systemprompt_logging::LoggingRuntime;
@@ -233,7 +233,7 @@ async fn terminate_agent_children(repo: &ServiceRepository, grace: Duration) {
     };
 
     futures_util::future::join_all(names.into_iter().map(|name| async move {
-        if let Ok(Some(service)) = repo.find_service_by_name(&name).await {
+        if let Ok(Some(service)) = repo.find_service_by_name(ServiceModule::Agent, &name).await {
             terminate_service_child(repo, &service, ChildKind::Agent, grace).await;
         }
     }))
@@ -278,7 +278,7 @@ async fn terminate_service_child(
                 pid,
                 "Recorded PID is alive but is not our child (recycled/stale); clearing registry row without signalling"
             );
-            if let Err(e) = repo.update_service_stopped(name).await {
+            if let Err(e) = repo.update_service_stopped(service.module_name, name).await {
                 tracing::warn!(service = %name, error = %e, "Failed to clear stale service PID");
             }
         },

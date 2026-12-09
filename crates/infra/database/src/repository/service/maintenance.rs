@@ -102,7 +102,7 @@ impl ServiceRepository {
                 }
             })?;
             let Ok(pid) = u32::try_from(row.pid) else {
-                self.delete_service(&name).await?;
+                self.delete_service(module_name, &name).await?;
                 dead.push(ReapedService {
                     name,
                     module_name,
@@ -113,7 +113,7 @@ impl ServiceRepository {
             if liveness.owns(pid, &name, row.spawn_nonce.as_ref()).await {
                 continue;
             }
-            self.delete_service(&name).await?;
+            self.delete_service(module_name, &name).await?;
             dead.push(ReapedService {
                 name,
                 module_name,

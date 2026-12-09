@@ -99,9 +99,12 @@ mod service_management_db {
 
         // An UPDATE that matches zero rows is still a successful query; the
         // service must not error when the name is not in the table.
-        svc.mark_service_stopped(&ServiceName::new("nonexistent-service-xyz-987"))
-            .await
-            .expect("mark_service_stopped must not error for an unknown service name");
+        svc.mark_service_stopped(
+            ServiceModule::Agent,
+            &ServiceName::new("nonexistent-service-xyz-987"),
+        )
+        .await
+        .expect("mark_service_stopped must not error for an unknown service name");
     }
 
     #[tokio::test]

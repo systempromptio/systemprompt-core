@@ -41,7 +41,7 @@ async fn register_running(
     })
     .await?;
     if let Some(pid) = pid {
-        repo.update_service_pid(&name, pid, &SpawnNonce::generate())
+        repo.update_service_pid(module, &name, pid, &SpawnNonce::generate())
             .await?;
     }
     Ok(())
@@ -176,7 +176,7 @@ async fn monitor_loop_marks_vanished_service_as_error() -> anyhow::Result<()> {
 
     let repo = ServiceRepository::new(&pool, test_instance.clone());
     let status = repo
-        .find_service_by_name(&ServiceName::new(name))
+        .find_service_by_name(ServiceModule::Agent, &ServiceName::new(name))
         .await?
         .map(|svc| svc.status);
     monitor.stop();

@@ -92,7 +92,7 @@ async fn seed(pool: &DbPool, instance: &InstanceId, name: &str, status: &str) {
     sqlx::query(
         "INSERT INTO services (instance_id, name, module_name, status, port, pid)
          VALUES ($4, $1, 'mcp', $2, 0, $3)
-         ON CONFLICT (instance_id, name) DO UPDATE SET status = $2",
+         ON CONFLICT (instance_id, module_name, name) DO UPDATE SET status = $2",
     )
     .bind(name)
     .bind(status)

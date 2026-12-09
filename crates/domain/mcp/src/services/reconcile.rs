@@ -14,7 +14,7 @@ use std::collections::HashSet;
 
 use systemprompt_database::ServiceRepository;
 use systemprompt_identifiers::ServiceName;
-use systemprompt_manifest::services::ServiceStatus;
+use systemprompt_manifest::services::{ServiceModule, ServiceStatus};
 use systemprompt_traits::{Phase, StartupEventExt, StartupEventSender};
 
 use crate::McpServerConfig;
@@ -166,7 +166,7 @@ async fn verify_once<'a>(
 
     for &server in servers {
         let failure = match services
-            .find_service_by_name(&ServiceName::new(server.name.as_str()))
+            .find_service_by_name(ServiceModule::Mcp, &ServiceName::new(server.name.as_str()))
             .await
         {
             Ok(Some(service)) if service.status == ServiceStatus::Running => {

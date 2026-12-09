@@ -41,6 +41,14 @@ const fn service_type(module: ServiceModule) -> ServiceType {
     }
 }
 
+const fn module_of(service_type: ServiceType) -> Option<ServiceModule> {
+    match service_type {
+        ServiceType::Agent => Some(ServiceModule::Agent),
+        ServiceType::Mcp => Some(ServiceModule::Mcp),
+        ServiceType::Api => None,
+    }
+}
+
 fn now_epoch() -> Option<f64> {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -82,21 +90,27 @@ impl ServiceStateVerifier {
         configs: &[ServiceConfig],
     ) -> SchedulerResult<Vec<VerifiedServiceState>> {
         let db_services = self.fetch_db_services().await?;
-        let db_by_name: HashMap<&ServiceName, &DbServiceRecord> =
-            db_services.iter().map(|s| (&s.name, s)).collect();
+        let db_by_key: HashMap<(ServiceModule, &ServiceName), &DbServiceRecord> = db_services
+            .iter()
+            .map(|s| ((s.service_type, &s.name), s))
+            .collect();
 
-        let config_names: HashSet<&ServiceName> = configs.iter().map(|c| &c.name).collect();
+        let config_keys: HashSet<(ServiceModule, &ServiceName)> = configs
+            .iter()
+            .filter_map(|c| module_of(c.service_type).map(|module| (module, &c.name)))
+            .collect();
 
         let mut states = Vec::new();
 
         for config in configs {
-            let db_record = db_by_name.get(&config.name).copied();
+            let db_record = module_of(config.service_type)
+                .and_then(|module| db_by_key.get(&(module, &config.name)).copied());
             let state = self.verify_service(config, db_record).await?;
             states.push(state);
         }
 
         for db_service in &db_services {
-            if !config_names.contains(&db_service.name) {
+            if !config_keys.contains(&(db_service.service_type, &db_service.name)) {
                 let orphan_config = ServiceConfig {
                     name: db_service.name.clone(),
                     service_type: service_type(db_service.service_type),

@@ -108,7 +108,7 @@ fn register_running_service(database_url: &str, port: u16) {
         sqlx::query(
             "INSERT INTO services (instance_id, name, module_name, server_type, port, status, pid)
              VALUES ($4, $1, 'mcp', 'external', $2, 'running', $3)
-             ON CONFLICT (instance_id, name) DO UPDATE SET port = $2, status = 'running', pid = $3",
+             ON CONFLICT (instance_id, module_name, name) DO UPDATE SET port = $2, status = 'running', pid = $3",
         )
         .bind(fixture_mcp_server())
         .bind(i32::from(port))

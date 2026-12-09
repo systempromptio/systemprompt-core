@@ -44,7 +44,9 @@ async fn get_services_by_type_surfaces_seeded_service() {
         "get_services_by_type(\"mcp\") must return only mcp services"
     );
 
-    repo.delete_service(&name).await.expect("cleanup");
+    repo.delete_service(ServiceModule::Mcp, &name)
+        .await
+        .expect("cleanup");
 }
 
 #[tokio::test]
@@ -80,7 +82,10 @@ async fn mark_service_stopped_for_unknown_succeeds() {
         systemprompt_manifest::profile::ShutdownConfig::default(),
     );
     let result = svc
-        .mark_service_stopped(&ServiceName::new("nonexistent-service-name-zzz"))
+        .mark_service_stopped(
+            ServiceModule::Mcp,
+            &ServiceName::new("nonexistent-service-name-zzz"),
+        )
         .await;
     let _ = result;
 }

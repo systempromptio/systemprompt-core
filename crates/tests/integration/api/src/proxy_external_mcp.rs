@@ -544,7 +544,7 @@ async fn internal_registry_server_forwards_to_backend_with_context_headers() -> 
          substitute the callee server's name for it"
     );
     let row = repo
-        .find_service_by_name(&int_name)
+        .find_service_by_name(ServiceModule::Mcp, &int_name)
         .await?
         .expect("service row");
     assert_eq!(

@@ -3,7 +3,8 @@
 //! A crashed service is restarted through the process set the supervising
 //! member provides for its kind; a managed MCP service's recorded port is
 //! reconciled to the port this instance spawns it on, read through the MCP
-//! backends.
+//! backends. A service is looked up under the module its route names, so an
+//! agent and an MCP server that share a name resolve to their own rows.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -33,13 +34,17 @@ pub fn stale_port(db_port: i32, config_port: u16) -> Option<u16> {
 
 impl ServiceResolver {
     pub async fn resolve(
+        module: ServiceModule,
         service_name: &ServiceName,
         ctx: &AppContext,
         backends: Option<&dyn ProxyBackendResolver>,
     ) -> Result<ServiceConfig, ProxyError> {
         let service_repo = ctx.kernel().state().get::<Arc<ServiceRepository>>()?;
 
-        let service = match service_repo.find_service_by_name(service_name).await {
+        let service = match service_repo
+            .find_service_by_name(module, service_name)
+            .await
+        {
             Ok(svc) => svc,
             Err(e) => {
                 tracing::error!(service = %service_name, error = %e, "Database error when looking up service");
@@ -67,7 +72,7 @@ impl ServiceResolver {
                 }
                 if restart.is_ok() {
                     let restarted = service_repo
-                        .find_service_by_name(service_name)
+                        .find_service_by_name(module, service_name)
                         .await
                         .map_err(|e| ProxyError::DatabaseError {
                             service: service_name.to_string(),
@@ -122,7 +127,10 @@ impl ServiceResolver {
             );
             match ctx.kernel().state().get::<Arc<ServiceRepository>>() {
                 Ok(repo) => {
-                    if let Err(e) = repo.update_service_port(service_name, new_port).await {
+                    if let Err(e) = repo
+                        .update_service_port(ServiceModule::Mcp, service_name, new_port)
+                        .await
+                    {
                         tracing::error!(service = %service_name, error = %e, "Failed to persist reconciled service port");
                     }
                 },

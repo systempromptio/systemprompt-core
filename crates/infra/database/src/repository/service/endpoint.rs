@@ -15,7 +15,7 @@
 
 use systemprompt_identifiers::{InstanceId, ServiceName};
 use systemprompt_manifest::profile::NodeRole;
-use systemprompt_manifest::services::ServiceStatus;
+use systemprompt_manifest::services::{ServiceModule, ServiceStatus};
 
 use super::liveness::INSTANCE_DEAD_AFTER_SECS;
 use super::repo::ServiceRepository;
@@ -48,6 +48,7 @@ impl ServiceRepository {
 
     pub async fn find_process_owner(
         &self,
+        module: ServiceModule,
         service_name: &ServiceName,
     ) -> DatabaseResult<Option<ProcessOwner>> {
         let row = sqlx::query!(
@@ -57,6 +58,7 @@ impl ServiceRepository {
             JOIN instance_endpoints e ON e.instance_id = s.instance_id
             JOIN instance_presence p ON p.instance_id = s.instance_id
             WHERE s.name = $1
+              AND s.module_name = $6
               AND s.status = $2
               AND s.instance_id <> $3
               AND s.heartbeat_at
@@ -79,7 +81,8 @@ impl ServiceRepository {
             ServiceStatus::Running.as_str(),
             self.instance_id as _,
             INSTANCE_DEAD_AFTER_SECS as f64,
-            NodeRole::Worker.as_str()
+            NodeRole::Worker.as_str(),
+            module.as_str()
         )
         .fetch_optional(&*self.write_pool)
         .await?;

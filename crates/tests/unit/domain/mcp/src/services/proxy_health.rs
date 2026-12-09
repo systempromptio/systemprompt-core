@@ -51,13 +51,19 @@ async fn list_routable_services_excludes_service_with_unresponsive_port() {
         !routable.iter().any(|s| s.name == name_id),
         "a running service on an unresponsive port is not routable"
     );
-    let after = repo.find_service_by_name(&name_id).await.unwrap().unwrap();
+    let after = repo
+        .find_service_by_name(ServiceModule::Mcp, &name_id)
+        .await
+        .unwrap()
+        .unwrap();
     assert_eq!(
         after.status,
         ServiceStatus::Stopped,
         "an unroutable running service is marked stopped"
     );
-    repo.delete_service(&name_id).await.unwrap();
+    repo.delete_service(ServiceModule::Mcp, &name_id)
+        .await
+        .unwrap();
 }
 
 #[tokio::test]
@@ -86,7 +92,9 @@ async fn can_route_traffic_running_service_unreachable_port_returns_false() {
     .unwrap();
     let r = p.can_route_traffic(&name_id, port).await.unwrap();
     assert!(!r);
-    repo.delete_service(&name_id).await.unwrap();
+    repo.delete_service(ServiceModule::Mcp, &name_id)
+        .await
+        .unwrap();
 }
 
 #[tokio::test]
@@ -115,7 +123,9 @@ async fn can_route_traffic_stopped_service_returns_false() {
     .unwrap();
     let r = p.can_route_traffic(&name_id, port).await.unwrap();
     assert!(!r);
-    repo.delete_service(&name_id).await.unwrap();
+    repo.delete_service(ServiceModule::Mcp, &name_id)
+        .await
+        .unwrap();
 }
 
 #[test]

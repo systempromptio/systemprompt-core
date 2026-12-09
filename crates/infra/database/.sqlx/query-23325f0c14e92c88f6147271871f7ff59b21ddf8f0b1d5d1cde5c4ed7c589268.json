@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n            SELECT instance_id as \"instance_id: InstanceId\", name, module_name, status, pid,\n                   spawn_nonce as \"spawn_nonce: SpawnNonce\", port, binary_mtime,\n                   heartbeat_at::text as \"heartbeat_at!\",\n                   created_at::text as \"created_at!\", updated_at::text as \"updated_at!\"\n            FROM services\n            WHERE instance_id = $1 AND name = $2\n            ",
+  "query": "\n            SELECT instance_id as \"instance_id: InstanceId\", name, module_name, status, pid,\n                   spawn_nonce as \"spawn_nonce: SpawnNonce\", port, binary_mtime,\n                   heartbeat_at::text as \"heartbeat_at!\",\n                   created_at::text as \"created_at!\", updated_at::text as \"updated_at!\"\n            FROM services\n            WHERE instance_id = $1 AND module_name = $3 AND name = $2\n            ",
   "describe": {
     "columns": [
       {
@@ -113,6 +113,7 @@
     "parameters": {
       "Left": [
         "Text",
+        "Text",
         "Text"
       ]
     },
@@ -130,5 +131,5 @@
       null
     ]
   },
-  "hash": "600d929fd3cec03bf4d6e69ce3a2009439d70015b676c4aaafe8f7a68eca3324"
+  "hash": "23325f0c14e92c88f6147271871f7ff59b21ddf8f0b1d5d1cde5c4ed7c589268"
 }

@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM services WHERE instance_id = $1 AND name = $2 AND module_name = $3",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "714f0b54943e1043bb93ca43393a0d1a28dd98e4e5f32a1ce53b73ab8dedfc25"
+}

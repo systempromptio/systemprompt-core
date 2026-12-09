@@ -291,7 +291,7 @@ async fn restart_services_missing_binary_reports_a_failed_outcome() {
     let result = o
         .restart_services(Some(ServiceName::new(name.as_str())))
         .await;
-    repo.delete_service(&name_id).await.ok();
+    repo.delete_service(ServiceModule::Mcp, &name_id).await.ok();
     let outcomes = result.expect("target listing succeeds");
     assert_eq!(outcomes.len(), 1);
     let outcome = &outcomes[0];
@@ -433,16 +433,24 @@ async fn reconcile_with_events_kills_running_row_and_reports_cleanup() {
     })
     .await
     .unwrap();
-    repo.update_service_pid(&name_id, i32::try_from(child.id()).unwrap(), &nonce)
-        .await
-        .unwrap();
+    repo.update_service_pid(
+        ServiceModule::Mcp,
+        &name_id,
+        i32::try_from(child.id()).unwrap(),
+        &nonce,
+    )
+    .await
+    .unwrap();
 
     let (tx, mut rx) = systemprompt_traits::startup_channel();
     let result = o.reconcile_with_events(Some(&tx)).await;
     drop(tx);
 
-    let disabled_row = repo.find_service_by_name(&disabled_id).await.unwrap();
-    repo.delete_service(&name_id).await.ok();
+    let disabled_row = repo
+        .find_service_by_name(ServiceModule::Mcp, &disabled_id)
+        .await
+        .unwrap();
+    repo.delete_service(ServiceModule::Mcp, &name_id).await.ok();
 
     let err = result.expect_err("missing binary still fails the start phase");
     assert!(err.to_string().contains(&name));
@@ -486,7 +494,9 @@ async fn validate_internal_running_server_probes_local_port() {
     .unwrap();
 
     let result = o.validate_service(&ServiceName::new(name.as_str())).await;
-    repo.delete_service(&name_id).await.unwrap();
+    repo.delete_service(ServiceModule::Mcp, &name_id)
+        .await
+        .unwrap();
     result.expect("running internal service probes 127.0.0.1:<port>");
 
     let received = mock.received_requests().await.expect("requests recorded");

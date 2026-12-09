@@ -22,7 +22,7 @@ async fn running_row(repo: &ServiceRepository) -> ServiceName {
     })
     .await
     .expect("create service");
-    repo.update_service_pid(&name, 4242, &SpawnNonce::generate())
+    repo.update_service_pid(ServiceModule::Mcp, &name, 4242, &SpawnNonce::generate())
         .await
         .expect("set pid");
     name
@@ -48,7 +48,7 @@ async fn other_machine_holds(instance: &InstanceId) -> PgConnection {
 }
 
 async fn exists(repo: &ServiceRepository, name: &ServiceName) -> bool {
-    repo.find_service_by_name(name)
+    repo.find_service_by_name(ServiceModule::Mcp, name)
         .await
         .expect("lookup")
         .is_some()

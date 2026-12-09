@@ -59,6 +59,15 @@ pub enum ProxyKind {
     Agent,
 }
 
+impl ProxyKind {
+    pub const fn module(self) -> ServiceModule {
+        match self {
+            Self::Mcp => ServiceModule::Mcp,
+            Self::Agent => ServiceModule::Agent,
+        }
+    }
+}
+
 #[derive(Debug)]
 pub struct ProxyTarget<'a> {
     pub service_name: &'a ServiceName,
@@ -136,11 +145,15 @@ impl ProxyService {
 
         let config = Arc::clone(ctx.kernel().state().get::<Arc<Config>>()?);
         if !config.role.supervises_processes() {
-            return self.forward_to_owner(service_name, request, &ctx).await;
+            return self
+                .forward_to_owner(proxy_kind.module(), service_name, request, &ctx)
+                .await;
         }
         if config.role.shares_process_ownership()
             && !owner::forwarded_by_replica(request.headers(), service_name, &ctx)?
-            && let Some(owner) = self.process_owner(service_name, &ctx).await?
+            && let Some(owner) = self
+                .process_owner(proxy_kind.module(), service_name, &ctx)
+                .await?
         {
             return self.forward_to(&owner, service_name, request, &ctx).await;
         }

@@ -39,7 +39,7 @@ pub async fn seed_running_service(
     sqlx::query!(
         "INSERT INTO services (instance_id, name, module_name, status, port, pid)
          VALUES ($5, $1, $2, 'running', $3, $4)
-         ON CONFLICT (instance_id, name) DO UPDATE
+         ON CONFLICT (instance_id, module_name, name) DO UPDATE
            SET module_name = $2, status = 'running', port = $3, pid = $4,
                updated_at = CURRENT_TIMESTAMP",
         name,

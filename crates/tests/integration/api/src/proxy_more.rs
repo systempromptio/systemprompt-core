@@ -49,7 +49,7 @@ async fn resolve_returns_running_service() -> anyhow::Result<()> {
     let name = format!("run-{}", Uuid::new_v4().simple());
     seed(&ctx, &name, ServiceStatus::Running).await?;
 
-    let config = ServiceResolver::resolve(&ServiceName::new(&name), &ctx, None)
+    let config = ServiceResolver::resolve(ServiceModule::Mcp, &ServiceName::new(&name), &ctx, None)
         .await
         .map_err(|e| anyhow::anyhow!("resolve failed: {e}"))?;
     assert_eq!(config.name.as_str(), name);
@@ -61,6 +61,7 @@ async fn resolve_returns_running_service() -> anyhow::Result<()> {
 async fn resolve_missing_service_is_not_found() -> anyhow::Result<()> {
     let (_pool, ctx) = setup_ctx().await?;
     let err = ServiceResolver::resolve(
+        ServiceModule::Mcp,
         &ServiceName::new(format!("absent-{}", Uuid::new_v4().simple())),
         &ctx,
         None,
@@ -80,7 +81,7 @@ async fn resolve_stopped_service_is_not_running() -> anyhow::Result<()> {
     let name = format!("stop-{}", Uuid::new_v4().simple());
     seed(&ctx, &name, ServiceStatus::Stopped).await?;
 
-    let err = ServiceResolver::resolve(&ServiceName::new(&name), &ctx, None)
+    let err = ServiceResolver::resolve(ServiceModule::Mcp, &ServiceName::new(&name), &ctx, None)
         .await
         .expect_err("stopped must error");
     assert!(matches!(

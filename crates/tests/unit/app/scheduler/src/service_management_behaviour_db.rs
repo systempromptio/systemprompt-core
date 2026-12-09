@@ -63,6 +63,7 @@ async fn seed_running_row(
     .expect("seed service row");
     if let Some(pid) = pid {
         repo.update_service_pid(
+            module,
             name,
             pid,
             systemprompt_test_fixtures::test_spawner().nonce(),
@@ -96,7 +97,7 @@ mod service_management_behaviour_db {
         assert_eq!(outcome, StopOutcome::NotRunning);
 
         let row = repo
-            .find_service_by_name(&name)
+            .find_service_by_name(ServiceModule::Mcp, &name)
             .await
             .expect("read back")
             .expect("row must still exist");
@@ -106,7 +107,9 @@ mod service_management_behaviour_db {
             "stop_service must mark a pid-less service stopped"
         );
 
-        repo.delete_service(&name).await.expect("cleanup");
+        repo.delete_service(ServiceModule::Mcp, &name)
+            .await
+            .expect("cleanup");
     }
 
     #[tokio::test]
@@ -134,13 +137,15 @@ mod service_management_behaviour_db {
         );
 
         let row = repo
-            .find_service_by_name(&name)
+            .find_service_by_name(ServiceModule::Mcp, &name)
             .await
             .expect("read back")
             .expect("row exists");
         assert_eq!(row.status, ServiceStatus::Stopped);
 
-        repo.delete_service(&name).await.expect("cleanup");
+        repo.delete_service(ServiceModule::Mcp, &name)
+            .await
+            .expect("cleanup");
     }
 
     #[tokio::test]
@@ -200,13 +205,15 @@ mod service_management_behaviour_db {
             "a stored-but-dead PID is a stale orphan and must be reported cleaned"
         );
         let row = repo
-            .find_service_by_name(&name)
+            .find_service_by_name(ServiceModule::Agent, &name)
             .await
             .expect("read back")
             .expect("row exists");
         assert_eq!(row.status, ServiceStatus::Stopped);
 
-        repo.delete_service(&name).await.expect("cleanup");
+        repo.delete_service(ServiceModule::Agent, &name)
+            .await
+            .expect("cleanup");
     }
 
     #[cfg(unix)]
@@ -245,7 +252,7 @@ mod service_management_behaviour_db {
         assert_eq!(outcome.pid, DEAD_PID);
 
         let row = repo
-            .find_service_by_name(&name)
+            .find_service_by_name(ServiceModule::Mcp, &name)
             .await
             .expect("read back")
             .expect("row exists");
@@ -261,7 +268,9 @@ mod service_management_behaviour_db {
             "services_cleaned must be at least the number of outcomes"
         );
 
-        repo.delete_service(&name).await.expect("cleanup");
+        repo.delete_service(ServiceModule::Mcp, &name)
+            .await
+            .expect("cleanup");
         drop(svc);
         drop(repo);
         pool.write_pool().close().await;
@@ -372,13 +381,15 @@ mod live_child_stop_paths {
         assert_stopped(pid as u32).await;
 
         let row = repo
-            .find_service_by_name(&name)
+            .find_service_by_name(ServiceModule::Agent, &name)
             .await
             .expect("find service")
             .expect("row present");
         assert_eq!(row.status, ServiceStatus::Stopped);
 
-        repo.delete_service(&name).await.expect("cleanup row");
+        repo.delete_service(ServiceModule::Agent, &name)
+            .await
+            .expect("cleanup row");
     }
 
     #[tokio::test]
@@ -413,13 +424,15 @@ mod live_child_stop_paths {
         assert_stopped(pid as u32).await;
 
         let row = repo
-            .find_service_by_name(&name)
+            .find_service_by_name(ServiceModule::Agent, &name)
             .await
             .expect("find service")
             .expect("row present");
         assert_eq!(row.status, ServiceStatus::Stopped);
 
-        repo.delete_service(&name).await.expect("cleanup row");
+        repo.delete_service(ServiceModule::Agent, &name)
+            .await
+            .expect("cleanup row");
     }
 
     #[tokio::test]
@@ -455,7 +468,7 @@ mod live_child_stop_paths {
             "a live PID without our spawn markers must never be signalled"
         );
         let row = repo
-            .find_service_by_name(&name)
+            .find_service_by_name(ServiceModule::Agent, &name)
             .await
             .expect("find service")
             .expect("row present");
@@ -467,7 +480,9 @@ mod live_child_stop_paths {
 
         child.kill().expect("kill the test's own child");
         child.wait().expect("reap the test's own child");
-        repo.delete_service(&name).await.expect("cleanup row");
+        repo.delete_service(ServiceModule::Agent, &name)
+            .await
+            .expect("cleanup row");
     }
 
     #[tokio::test]
@@ -504,13 +519,15 @@ mod live_child_stop_paths {
         assert_stopped(pid as u32).await;
 
         let row = repo
-            .find_service_by_name(&name)
+            .find_service_by_name(ServiceModule::Agent, &name)
             .await
             .expect("find service")
             .expect("row present");
         assert_eq!(row.status, ServiceStatus::Stopped);
 
-        repo.delete_service(&name).await.expect("cleanup row");
+        repo.delete_service(ServiceModule::Agent, &name)
+            .await
+            .expect("cleanup row");
     }
 
     #[tokio::test]
@@ -548,7 +565,9 @@ mod live_child_stop_paths {
 
         drop(child);
         assert_stopped(pid as u32).await;
-        repo.delete_service(&name).await.expect("cleanup row");
+        repo.delete_service(ServiceModule::Agent, &name)
+            .await
+            .expect("cleanup row");
         drop(svc);
         drop(repo);
         pool.write_pool().close().await;

@@ -1,0 +1,19 @@
+[root]
+section = "Fixed"
+area = "Services"
+text = "an agent and an MCP server that share a name each keep their own registry row. The `services` table is keyed by `(instance_id, module_name, name)` (migration `019_services_module_key`), every statement on one row names its module, and the proxy resolves a route under the module it names, so `/api/v1/mcp/<name>/mcp` no longer reaches an agent of the same name with the agent's audience and port."
+
+[[crate]]
+name = "systemprompt-database"
+section = "Breaking"
+text = "`ServiceRepository::{find_service_by_name, update_service_status, delete_service, update_service_pid, update_service_port, clear_service_pid, mark_service_crashed, update_service_stopped, find_process_owner}` take a `ServiceModule` before the name; `create_service` and `upsert_service_process` upsert on `(instance_id, module_name, name)`."
+
+[[crate]]
+name = "systemprompt-api"
+section = "Breaking"
+text = "`ServiceResolver::resolve` takes the `ServiceModule` the route names first; `ProxyKind::module` maps a route kind to it."
+
+[[crate]]
+name = "systemprompt-scheduler"
+section = "Breaking"
+text = "`ServiceManagementService::mark_service_stopped` takes the row's `ServiceModule`; the state verifier and reconciler match registry rows by module and name."

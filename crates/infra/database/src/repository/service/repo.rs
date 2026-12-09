@@ -1,6 +1,8 @@
 //! Async repository over the `services` registry table.
 //!
-//! Rows are keyed by `(instance_id, name)`: every replica registers, judges
+//! Rows are keyed by `(instance_id, module_name, name)`, so an agent and an
+//! MCP server may share a name, and every statement on one row names its
+//! module. Every replica registers, judges
 //! and reaps only the processes it spawned itself. The single cross-instance
 //! statement is `delete_dead_instances` (in `maintenance`), which reaps rows
 //! whose heartbeat stopped, so a replica that vanished without cleanup is
@@ -13,7 +15,7 @@ use std::sync::Arc;
 
 use sqlx::PgPool;
 use systemprompt_identifiers::{InstanceId, ServiceName, SpawnNonce};
-use systemprompt_manifest::services::ServiceStatus;
+use systemprompt_manifest::services::{ServiceModule, ServiceStatus};
 
 use super::model::{CreateServiceInput, ServiceConfig, ServiceRow, UpsertServiceProcessInput};
 use crate::DbPool;
@@ -46,6 +48,7 @@ impl ServiceRepository {
 
     pub async fn find_service_by_name(
         &self,
+        module: ServiceModule,
         name: &ServiceName,
     ) -> DatabaseResult<Option<ServiceConfig>> {
         let row = sqlx::query_as!(
@@ -56,10 +59,11 @@ impl ServiceRepository {
                    heartbeat_at::text as "heartbeat_at!",
                    created_at::text as "created_at!", updated_at::text as "updated_at!"
             FROM services
-            WHERE instance_id = $1 AND name = $2
+            WHERE instance_id = $1 AND module_name = $3 AND name = $2
             "#,
             self.instance_id as _,
-            name as _
+            name as _,
+            module.as_str()
         )
         .fetch_optional(&*self.pool)
         .await?;
@@ -72,8 +76,7 @@ impl ServiceRepository {
             r#"
             INSERT INTO services (instance_id, name, module_name, status, port, binary_mtime)
             VALUES ($1, $2, $3, $4, $5, $6)
-            ON CONFLICT (instance_id, name) DO UPDATE SET
-              module_name = EXCLUDED.module_name,
+            ON CONFLICT (instance_id, module_name, name) DO UPDATE SET
               status = EXCLUDED.status,
               port = EXCLUDED.port,
               binary_mtime = EXCLUDED.binary_mtime,
@@ -101,7 +104,7 @@ impl ServiceRepository {
             r#"
             INSERT INTO services (instance_id, name, module_name, pid, spawn_nonce, port, status, updated_at)
             VALUES ($1, $2, $3, $4, $7, $5, $6, CURRENT_TIMESTAMP)
-            ON CONFLICT (instance_id, name) DO UPDATE SET
+            ON CONFLICT (instance_id, module_name, name) DO UPDATE SET
               pid = EXCLUDED.pid,
               spawn_nonce = EXCLUDED.spawn_nonce,
               port = EXCLUDED.port,
@@ -124,26 +127,33 @@ impl ServiceRepository {
 
     pub async fn update_service_status(
         &self,
+        module: ServiceModule,
         service_name: &ServiceName,
         status: ServiceStatus,
     ) -> DatabaseResult<()> {
         sqlx::query!(
             r#"UPDATE services SET status = $1, updated_at = CURRENT_TIMESTAMP
-               WHERE instance_id = $2 AND name = $3"#,
+               WHERE instance_id = $2 AND name = $3 AND module_name = $4"#,
             status.as_str(),
             self.instance_id as _,
-            service_name as _
+            service_name as _,
+            module.as_str()
         )
         .execute(&*self.write_pool)
         .await?;
         Ok(())
     }
 
-    pub async fn delete_service(&self, service_name: &ServiceName) -> DatabaseResult<()> {
+    pub async fn delete_service(
+        &self,
+        module: ServiceModule,
+        service_name: &ServiceName,
+    ) -> DatabaseResult<()> {
         sqlx::query!(
-            r#"DELETE FROM services WHERE instance_id = $1 AND name = $2"#,
+            r#"DELETE FROM services WHERE instance_id = $1 AND name = $2 AND module_name = $3"#,
             self.instance_id as _,
-            service_name as _
+            service_name as _,
+            module.as_str()
         )
         .execute(&*self.write_pool)
         .await?;
@@ -152,17 +162,19 @@ impl ServiceRepository {
 
     pub async fn update_service_pid(
         &self,
+        module: ServiceModule,
         service_name: &ServiceName,
         pid: i32,
         spawn_nonce: &SpawnNonce,
     ) -> DatabaseResult<()> {
         sqlx::query!(
             r#"UPDATE services SET pid = $1, spawn_nonce = $4, updated_at = CURRENT_TIMESTAMP
-               WHERE instance_id = $2 AND name = $3"#,
+               WHERE instance_id = $2 AND name = $3 AND module_name = $5"#,
             pid,
             self.instance_id as _,
             service_name as _,
-            spawn_nonce as _
+            spawn_nonce as _,
+            module.as_str()
         )
         .execute(&*self.write_pool)
         .await?;
@@ -171,54 +183,71 @@ impl ServiceRepository {
 
     pub async fn update_service_port(
         &self,
+        module: ServiceModule,
         service_name: &ServiceName,
         port: u16,
     ) -> DatabaseResult<()> {
         let port_i32 = i32::from(port);
         sqlx::query!(
             r#"UPDATE services SET port = $1, updated_at = CURRENT_TIMESTAMP
-               WHERE instance_id = $2 AND name = $3"#,
+               WHERE instance_id = $2 AND name = $3 AND module_name = $4"#,
             port_i32,
             self.instance_id as _,
-            service_name as _
+            service_name as _,
+            module.as_str()
         )
         .execute(&*self.write_pool)
         .await?;
         Ok(())
     }
 
-    pub async fn clear_service_pid(&self, service_name: &ServiceName) -> DatabaseResult<()> {
+    pub async fn clear_service_pid(
+        &self,
+        module: ServiceModule,
+        service_name: &ServiceName,
+    ) -> DatabaseResult<()> {
         sqlx::query!(
             r#"UPDATE services SET pid = NULL, spawn_nonce = NULL, updated_at = CURRENT_TIMESTAMP
-               WHERE instance_id = $1 AND name = $2"#,
+               WHERE instance_id = $1 AND name = $2 AND module_name = $3"#,
             self.instance_id as _,
-            service_name as _
+            service_name as _,
+            module.as_str()
         )
         .execute(&*self.write_pool)
         .await?;
         Ok(())
     }
 
-    pub async fn mark_service_crashed(&self, service_name: &ServiceName) -> DatabaseResult<()> {
+    pub async fn mark_service_crashed(
+        &self,
+        module: ServiceModule,
+        service_name: &ServiceName,
+    ) -> DatabaseResult<()> {
         sqlx::query!(
             r#"UPDATE services SET status = $3, pid = NULL, spawn_nonce = NULL, updated_at = CURRENT_TIMESTAMP
-               WHERE instance_id = $1 AND name = $2"#,
+               WHERE instance_id = $1 AND name = $2 AND module_name = $4"#,
             self.instance_id as _,
             service_name as _,
-            ServiceStatus::Error.as_str()
+            ServiceStatus::Error.as_str(),
+            module.as_str()
         )
         .execute(&*self.write_pool)
         .await?;
         Ok(())
     }
 
-    pub async fn update_service_stopped(&self, service_name: &ServiceName) -> DatabaseResult<()> {
+    pub async fn update_service_stopped(
+        &self,
+        module: ServiceModule,
+        service_name: &ServiceName,
+    ) -> DatabaseResult<()> {
         sqlx::query!(
             r#"UPDATE services SET status = $3, pid = NULL, spawn_nonce = NULL, updated_at = CURRENT_TIMESTAMP
-               WHERE instance_id = $1 AND name = $2"#,
+               WHERE instance_id = $1 AND name = $2 AND module_name = $4"#,
             self.instance_id as _,
             service_name as _,
-            ServiceStatus::Stopped.as_str()
+            ServiceStatus::Stopped.as_str(),
+            module.as_str()
         )
         .execute(&*self.write_pool)
         .await?;

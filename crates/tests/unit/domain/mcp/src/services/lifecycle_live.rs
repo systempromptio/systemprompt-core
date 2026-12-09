@@ -131,12 +131,14 @@ async fn health_check_live_mcp_endpoint_reports_healthy() {
     let healthy = life.health_check(&make_config(&name, port)).await.unwrap();
 
     let status = repo
-        .find_service_by_name(&name_id)
+        .find_service_by_name(ServiceModule::Mcp, &name_id)
         .await
         .unwrap()
         .unwrap()
         .status;
-    repo.delete_service(&name_id).await.unwrap();
+    repo.delete_service(ServiceModule::Mcp, &name_id)
+        .await
+        .unwrap();
 
     assert!(healthy);
     assert_eq!(status, ServiceStatus::Running);
@@ -162,6 +164,7 @@ async fn stop_server_terminates_registered_live_child_and_finalizes_row() {
 
     seed_service(&repo, &name_id, port).await;
     repo.update_service_pid(
+        ServiceModule::Mcp,
         &name_id,
         i32::try_from(marked.pid()).unwrap(),
         &marked.nonce,
@@ -171,8 +174,14 @@ async fn stop_server_terminates_registered_live_child_and_finalizes_row() {
 
     life.stop_server(&make_config(&name, port)).await.unwrap();
 
-    let row = repo.find_service_by_name(&name_id).await.unwrap().unwrap();
-    repo.delete_service(&name_id).await.unwrap();
+    let row = repo
+        .find_service_by_name(ServiceModule::Mcp, &name_id)
+        .await
+        .unwrap()
+        .unwrap();
+    repo.delete_service(ServiceModule::Mcp, &name_id)
+        .await
+        .unwrap();
 
     assert_eq!(row.status, ServiceStatus::Stopped);
     assert!(row.pid.is_none());
@@ -190,11 +199,14 @@ async fn restart_server_sweeps_stale_running_row_then_fails_on_missing_binary() 
 
     let result = life.restart_server(&make_config(&name, port)).await;
 
-    let row = repo.find_service_by_name(&name_id).await.unwrap();
+    let row = repo
+        .find_service_by_name(ServiceModule::Mcp, &name_id)
+        .await
+        .unwrap();
     if let Some(row) = &row {
         assert_ne!(row.status, ServiceStatus::Running);
     }
-    repo.delete_service(&name_id).await.ok();
+    repo.delete_service(ServiceModule::Mcp, &name_id).await.ok();
 
     assert!(result.is_err(), "startup cannot succeed without a binary");
 }
@@ -212,12 +224,14 @@ async fn health_check_non_mcp_listener_marks_service_error() {
     let healthy = life.health_check(&make_config(&name, port)).await.unwrap();
 
     let status = repo
-        .find_service_by_name(&name_id)
+        .find_service_by_name(ServiceModule::Mcp, &name_id)
         .await
         .unwrap()
         .unwrap()
         .status;
-    repo.delete_service(&name_id).await.unwrap();
+    repo.delete_service(ServiceModule::Mcp, &name_id)
+        .await
+        .unwrap();
 
     assert!(!healthy);
     assert_eq!(status, ServiceStatus::Error);

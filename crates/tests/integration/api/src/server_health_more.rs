@@ -61,7 +61,7 @@ async fn seed_mcp_service(
     })
     .await?;
     if let Some(pid) = pid {
-        repo.update_service_pid(&name, pid, &SpawnNonce::generate())
+        repo.update_service_pid(ServiceModule::Mcp, &name, pid, &SpawnNonce::generate())
             .await?;
     }
     Ok(())
@@ -84,7 +84,7 @@ async fn seed_agent_service(
     })
     .await?;
     if let Some(pid) = pid {
-        repo.update_service_pid(&name, pid, &SpawnNonce::generate())
+        repo.update_service_pid(ServiceModule::Agent, &name, pid, &SpawnNonce::generate())
             .await?;
     }
     Ok(())
@@ -117,7 +117,7 @@ async fn cleanup_removes_stale_mcp_rows() -> anyhow::Result<()> {
 
     let repo = ServiceRepository::new(ctx.db_pool(), ctx.config().instance_id.clone());
     assert!(
-        repo.find_service_by_name(&ServiceName::new(name.as_str()))
+        repo.find_service_by_name(ServiceModule::Mcp, &ServiceName::new(name.as_str()))
             .await?
             .is_none(),
         "stale row is gone"
@@ -148,7 +148,7 @@ async fn shutdown_drain_clears_dead_and_recycled_children() -> anyhow::Result<()
 
     let repo = ServiceRepository::new(ctx.db_pool(), ctx.config().instance_id.clone());
     let recycled_row = repo
-        .find_service_by_name(&ServiceName::new(recycled.as_str()))
+        .find_service_by_name(ServiceModule::Mcp, &ServiceName::new(recycled.as_str()))
         .await?
         .expect("recycled row still present");
     assert_ne!(
@@ -248,13 +248,16 @@ async fn cleanup_sweeps_stale_agent_row_and_keeps_non_stale_mcp() -> anyhow::Res
 
     let repo = ServiceRepository::new(ctx.db_pool(), ctx.config().instance_id.clone());
     assert!(
-        repo.find_service_by_name(&ServiceName::new(stale_agent.as_str()))
-            .await?
-            .is_none(),
+        repo.find_service_by_name(
+            ServiceModule::Agent,
+            &ServiceName::new(stale_agent.as_str())
+        )
+        .await?
+        .is_none(),
         "stale agent row is gone"
     );
     assert!(
-        repo.find_service_by_name(&ServiceName::new(live_mcp.as_str()))
+        repo.find_service_by_name(ServiceModule::Mcp, &ServiceName::new(live_mcp.as_str()))
             .await?
             .is_some(),
         "non-stale (starting) mcp row is retained"

@@ -12,7 +12,7 @@ CREATE TABLE IF NOT EXISTS services (
     heartbeat_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    PRIMARY KEY (instance_id, name)
+    PRIMARY KEY (instance_id, module_name, name)
 );
 
 CREATE INDEX IF NOT EXISTS idx_services_status ON services(status);

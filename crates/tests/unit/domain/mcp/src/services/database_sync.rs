@@ -42,8 +42,18 @@ async fn reap_stale_services_deletes_error_and_pidless_running_rows() {
     let reaped = reap_stale_services(&repo).await.unwrap();
     assert_eq!(reaped.stale_rows, 2);
     assert!(reaped.dead.is_empty());
-    assert!(repo.find_service_by_name(&crashed).await.unwrap().is_none());
-    assert!(repo.find_service_by_name(&pidless).await.unwrap().is_none());
+    assert!(
+        repo.find_service_by_name(ServiceModule::Mcp, &crashed)
+            .await
+            .unwrap()
+            .is_none()
+    );
+    assert!(
+        repo.find_service_by_name(ServiceModule::Mcp, &pidless)
+            .await
+            .unwrap()
+            .is_none()
+    );
 }
 
 #[tokio::test]
@@ -77,16 +87,21 @@ async fn delete_disabled_services_removes_only_the_disabled_service() {
         .unwrap();
     assert_eq!(deleted, 1, "only the disabled service is deleted");
     assert!(
-        repo.find_service_by_name(&keep).await.unwrap().is_some(),
+        repo.find_service_by_name(ServiceModule::Mcp, &keep)
+            .await
+            .unwrap()
+            .is_some(),
         "the enabled service is preserved"
     );
     assert!(
-        repo.find_service_by_name(&drop_name)
+        repo.find_service_by_name(ServiceModule::Mcp, &drop_name)
             .await
             .unwrap()
             .is_none(),
         "the disabled service is removed"
     );
 
-    repo.delete_service(&keep).await.unwrap();
+    repo.delete_service(ServiceModule::Mcp, &keep)
+        .await
+        .unwrap();
 }

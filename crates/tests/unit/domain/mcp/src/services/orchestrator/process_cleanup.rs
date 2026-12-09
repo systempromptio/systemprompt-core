@@ -119,6 +119,7 @@ async fn seed_row(repo: &ServiceRepository, spec: &RowSpec<'_>) {
     .await
     .expect("create service row");
     repo.update_service_pid(
+        ServiceModule::Mcp,
         spec.name,
         i32::try_from(spec.pid).expect("pid fits i32"),
         &spec.nonce,
@@ -179,8 +180,12 @@ async fn rebuilt_binary_kills_the_running_process_and_drops_the_row() {
 
     let restarted = sweep_stale(&internal_mcp_config(&name, FIXTURE_PORT), &fx.database).await;
 
-    let row = fx.repo.find_service_by_name(&id).await.expect("lookup");
-    fx.repo.delete_service(&id).await.ok();
+    let row = fx
+        .repo
+        .find_service_by_name(ServiceModule::Mcp, &id)
+        .await
+        .expect("lookup");
+    fx.repo.delete_service(ServiceModule::Mcp, &id).await.ok();
 
     assert_eq!(
         restarted, 1,
@@ -212,8 +217,12 @@ async fn unchanged_binary_leaves_the_service_registered() {
 
     let restarted = sweep_stale(&internal_mcp_config(&name, FIXTURE_PORT), &fx.database).await;
 
-    let row = fx.repo.find_service_by_name(&id).await.expect("lookup");
-    fx.repo.delete_service(&id).await.ok();
+    let row = fx
+        .repo
+        .find_service_by_name(ServiceModule::Mcp, &id)
+        .await
+        .expect("lookup");
+    fx.repo.delete_service(ServiceModule::Mcp, &id).await.ok();
 
     assert_eq!(restarted, 0);
     assert!(row.is_some(), "a matching mtime must not unregister");
@@ -233,8 +242,12 @@ async fn service_without_a_recorded_mtime_is_never_stale() {
 
     let restarted = sweep_stale(&internal_mcp_config(&name, FIXTURE_PORT), &fx.database).await;
 
-    let row = fx.repo.find_service_by_name(&id).await.expect("lookup");
-    fx.repo.delete_service(&id).await.ok();
+    let row = fx
+        .repo
+        .find_service_by_name(ServiceModule::Mcp, &id)
+        .await
+        .expect("lookup");
+    fx.repo.delete_service(ServiceModule::Mcp, &id).await.ok();
 
     assert_eq!(restarted, 0);
     assert!(row.is_some());
@@ -253,8 +266,12 @@ async fn unresolvable_binary_is_never_stale() {
 
     let restarted = sweep_stale(&internal_mcp_config(&name, FIXTURE_PORT), &fx.database).await;
 
-    let row = fx.repo.find_service_by_name(&id).await.expect("lookup");
-    fx.repo.delete_service(&id).await.ok();
+    let row = fx
+        .repo
+        .find_service_by_name(ServiceModule::Mcp, &id)
+        .await
+        .expect("lookup");
+    fx.repo.delete_service(ServiceModule::Mcp, &id).await.ok();
 
     assert_eq!(
         restarted, 0,
@@ -284,8 +301,12 @@ async fn stopped_service_is_never_stale() {
 
     let restarted = sweep_stale(&internal_mcp_config(&name, FIXTURE_PORT), &fx.database).await;
 
-    let row = fx.repo.find_service_by_name(&id).await.expect("lookup");
-    fx.repo.delete_service(&id).await.ok();
+    let row = fx
+        .repo
+        .find_service_by_name(ServiceModule::Mcp, &id)
+        .await
+        .expect("lookup");
+    fx.repo.delete_service(ServiceModule::Mcp, &id).await.ok();
 
     assert_eq!(restarted, 0, "only running services are restarted");
     assert!(row.is_some());
@@ -439,7 +460,7 @@ async fn a_marked_holder_that_owns_a_service_row_is_not_an_orphan() {
         detect_and_handle_orphaned_processes(std::slice::from_ref(&config), &fx.database, &nonce)
             .await;
     let alive = subprocess::is_running(pid).await;
-    fx.repo.delete_service(&id).await.ok();
+    fx.repo.delete_service(ServiceModule::Mcp, &id).await.ok();
     let cleanup = subprocess::terminate_gracefully(pid, Duration::from_secs(5)).await;
 
     assert_eq!(swept.expect("registered sweep"), 0);

@@ -171,7 +171,7 @@ async fn two_workers_split_processes_and_the_survivor_takes_over_a_crashed_peer(
         .collect();
     for (name, holder) in &expected {
         let owner = api
-            .find_process_owner(name)
+            .find_process_owner(ServiceModule::Mcp, name)
             .await
             .expect("lookup")
             .expect("owner found");
@@ -192,7 +192,7 @@ async fn two_workers_split_processes_and_the_survivor_takes_over_a_crashed_peer(
     assert_eq!(held_a.len(), keys.len(), "the survivor owns every process");
     for key in &keys {
         let owner = api
-            .find_process_owner(key.name())
+            .find_process_owner(ServiceModule::Mcp, key.name())
             .await
             .expect("lookup")
             .expect("owner found");

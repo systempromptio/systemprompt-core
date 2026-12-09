@@ -7,7 +7,7 @@
 use std::sync::Arc;
 
 use systemprompt_config::paths::AppPaths;
-use systemprompt_database::{ServiceRepository, ServiceStatus};
+use systemprompt_database::{ServiceModule, ServiceRepository, ServiceStatus};
 use systemprompt_identifiers::ServiceName;
 use systemprompt_manifest::profile::PathsConfig;
 use systemprompt_mcp::services::orchestrator::{McpEvent, McpOrchestrator};
@@ -51,7 +51,7 @@ struct LiveServer {
 impl LiveServer {
     async fn teardown(&self) {
         let _ = self.orchestrator.stop_services(Some(self.id.clone())).await;
-        let _ = self.repo.delete_service(&self.id).await;
+        let _ = self.repo.delete_service(ServiceModule::Mcp, &self.id).await;
     }
 }
 
@@ -102,7 +102,10 @@ async fn start_services_registers_a_listening_server_and_publishes_started() {
         .orchestrator
         .start_services(Some(live.id.clone()))
         .await;
-    let row = live.repo.find_service_by_name(&live.id).await;
+    let row = live
+        .repo
+        .find_service_by_name(ServiceModule::Mcp, &live.id)
+        .await;
     live.teardown().await;
 
     result.expect("a listening stub starts cleanly");
@@ -185,7 +188,7 @@ async fn a_second_reconcile_kills_the_previous_process_and_starts_a_fresh_one() 
     let first = live.orchestrator.reconcile().await;
     let first_pid = live
         .repo
-        .find_service_by_name(&live.id)
+        .find_service_by_name(ServiceModule::Mcp, &live.id)
         .await
         .ok()
         .flatten()
@@ -194,7 +197,7 @@ async fn a_second_reconcile_kills_the_previous_process_and_starts_a_fresh_one() 
     let second = live.orchestrator.reconcile().await;
     let second_pid = live
         .repo
-        .find_service_by_name(&live.id)
+        .find_service_by_name(ServiceModule::Mcp, &live.id)
         .await
         .ok()
         .flatten()
@@ -223,8 +226,11 @@ async fn stop_services_terminates_a_running_server_and_publishes_stopped() {
     let mut rx = live.orchestrator.subscribe_events();
 
     let result = live.orchestrator.stop_services(Some(live.id.clone())).await;
-    let row = live.repo.find_service_by_name(&live.id).await;
-    let _ = live.repo.delete_service(&live.id).await;
+    let row = live
+        .repo
+        .find_service_by_name(ServiceModule::Mcp, &live.id)
+        .await;
+    let _ = live.repo.delete_service(ServiceModule::Mcp, &live.id).await;
 
     result.expect("a running server stops cleanly");
     assert_ne!(
@@ -254,7 +260,7 @@ async fn restart_services_replaces_the_running_process_and_reports_it() {
         .expect("stub starts");
     let first_pid = live
         .repo
-        .find_service_by_name(&live.id)
+        .find_service_by_name(ServiceModule::Mcp, &live.id)
         .await
         .ok()
         .flatten()
@@ -266,7 +272,7 @@ async fn restart_services_replaces_the_running_process_and_reports_it() {
         .await;
     let second_pid = live
         .repo
-        .find_service_by_name(&live.id)
+        .find_service_by_name(ServiceModule::Mcp, &live.id)
         .await
         .ok()
         .flatten()

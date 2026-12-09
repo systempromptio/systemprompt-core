@@ -477,6 +477,7 @@ mod reconciler_action_arms {
         .expect("seed services row");
         if let Some(pid) = pid {
             repo.update_service_pid(
+                ServiceModule::Mcp,
                 name,
                 i32::try_from(pid).expect("pid fits i32"),
                 systemprompt_test_fixtures::test_spawner().nonce(),
@@ -487,7 +488,7 @@ mod reconciler_action_arms {
     }
 
     async fn fetch_status(repo: &ServiceRepository, name: &ServiceName) -> Option<ServiceStatus> {
-        repo.find_service_by_name(name)
+        repo.find_service_by_name(ServiceModule::Mcp, name)
             .await
             .expect("fetch services row")
             .map(|row| row.status)
@@ -581,7 +582,7 @@ mod reconciler_action_arms {
         );
         let row = t
             .repo
-            .find_service_by_name(&name)
+            .find_service_by_name(ServiceModule::Mcp, &name)
             .await
             .expect("fetch row")
             .expect("row present");
@@ -592,7 +593,10 @@ mod reconciler_action_arms {
         );
         assert_eq!(row.pid, None, "restart clears the stale PID");
 
-        t.repo.delete_service(&name).await.expect("cleanup row");
+        t.repo
+            .delete_service(ServiceModule::Mcp, &name)
+            .await
+            .expect("cleanup row");
     }
 
     #[tokio::test]
@@ -632,7 +636,10 @@ mod reconciler_action_arms {
             "the callback error must be captured, got: {failed_err}"
         );
 
-        t.repo.delete_service(&name).await.expect("cleanup row");
+        t.repo
+            .delete_service(ServiceModule::Mcp, &name)
+            .await
+            .expect("cleanup row");
     }
 
     #[tokio::test]
@@ -675,7 +682,10 @@ mod reconciler_action_arms {
             "a sweep on one instance must not delete a same-named row of another"
         );
 
-        other_repo.delete_service(&name).await.expect("cleanup row");
+        other_repo
+            .delete_service(ServiceModule::Mcp, &name)
+            .await
+            .expect("cleanup row");
     }
 
     #[tokio::test]
@@ -751,7 +761,10 @@ mod reconciler_action_arms {
             "the marked service process is stopped"
         );
 
-        t.repo.delete_service(&name).await.expect("cleanup row");
+        t.repo
+            .delete_service(ServiceModule::Mcp, &name)
+            .await
+            .expect("cleanup row");
     }
 
     #[tokio::test]
@@ -781,7 +794,10 @@ mod reconciler_action_arms {
             "a service that drains within child_grace_secs exits on its own; it is not killed"
         );
 
-        t.repo.delete_service(&name).await.expect("cleanup row");
+        t.repo
+            .delete_service(ServiceModule::Mcp, &name)
+            .await
+            .expect("cleanup row");
     }
 
     #[tokio::test]
@@ -812,7 +828,10 @@ mod reconciler_action_arms {
             "a recorded pid without this service's marker must never be signalled"
         );
 
-        t.repo.delete_service(&name).await.expect("cleanup row");
+        t.repo
+            .delete_service(ServiceModule::Mcp, &name)
+            .await
+            .expect("cleanup row");
     }
 
     #[tokio::test]
@@ -842,6 +861,9 @@ mod reconciler_action_arms {
         );
         assert!(subprocess::is_running(pid).await);
 
-        t.repo.delete_service(&name).await.expect("cleanup row");
+        t.repo
+            .delete_service(ServiceModule::Mcp, &name)
+            .await
+            .expect("cleanup row");
     }
 }

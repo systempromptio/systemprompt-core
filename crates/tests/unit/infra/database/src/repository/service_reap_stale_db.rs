@@ -25,7 +25,7 @@ async fn seed(
     .await
     .expect("create service");
     if let Some(pid) = pid {
-        repo.update_service_pid(&name, pid, &SpawnNonce::generate())
+        repo.update_service_pid(module, &name, pid, &SpawnNonce::generate())
             .await
             .expect("set pid");
     }
@@ -90,11 +90,24 @@ async fn only_the_row_whose_pid_is_ours_survives() {
     assert_eq!(reaped.total(), 3);
 
     for gone in [&errored, &pidless, &dead] {
-        assert!(repo.find_service_by_name(gone).await.unwrap().is_none());
+        assert!(
+            repo.find_service_by_name(ServiceModule::Agent, gone)
+                .await
+                .unwrap()
+                .is_none()
+        );
     }
-    assert!(repo.find_service_by_name(&live).await.unwrap().is_some());
     assert!(
-        repo.find_service_by_name(&stopped).await.unwrap().is_some(),
+        repo.find_service_by_name(ServiceModule::Agent, &live)
+            .await
+            .unwrap()
+            .is_some()
+    );
+    assert!(
+        repo.find_service_by_name(ServiceModule::Agent, &stopped)
+            .await
+            .unwrap()
+            .is_some(),
         "a stopped row claims no process and is not stale"
     );
 
@@ -120,7 +133,7 @@ async fn reaping_never_crosses_instances() {
     assert_eq!(reaped.total(), 0);
     assert!(
         theirs
-            .find_service_by_name(&their_dead)
+            .find_service_by_name(ServiceModule::Mcp, &their_dead)
             .await
             .unwrap()
             .is_some()
@@ -170,7 +183,12 @@ async fn a_running_row_with_a_negative_pid_is_reaped_as_pid_zero() {
     assert_eq!(reaped.dead.len(), 1);
     assert_eq!(reaped.dead[0].name, name);
     assert_eq!(reaped.dead[0].pid, 0);
-    assert!(repo.find_service_by_name(&name).await.unwrap().is_none());
+    assert!(
+        repo.find_service_by_name(ServiceModule::Mcp, &name)
+            .await
+            .unwrap()
+            .is_none()
+    );
 }
 
 #[tokio::test]

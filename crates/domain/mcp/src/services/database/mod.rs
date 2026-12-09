@@ -18,7 +18,7 @@ use systemprompt_config::paths::AppPaths;
 use systemprompt_database::{Reaped, ServiceRepository};
 use systemprompt_identifiers::{ServiceName, SpawnNonce};
 use systemprompt_loader::subprocess::SpawnStamp;
-use systemprompt_manifest::services::ServiceStatus;
+use systemprompt_manifest::services::{ServiceModule, ServiceStatus};
 
 // Why: `services.pid` is a signed column; a negative value is corrupt data
 // and reads as "no pid" rather than a wrapped process id.
@@ -100,14 +100,14 @@ impl DatabaseService {
         status: ServiceStatus,
     ) -> McpDomainResult<()> {
         self.service_repo
-            .update_service_status(name, status)
+            .update_service_status(ServiceModule::Mcp, name, status)
             .await
             .map_err(Into::into)
     }
 
     pub async fn clear_service_pid(&self, name: &ServiceName) -> McpDomainResult<()> {
         self.service_repo
-            .clear_service_pid(name)
+            .clear_service_pid(ServiceModule::Mcp, name)
             .await
             .map_err(Into::into)
     }

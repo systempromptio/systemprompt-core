@@ -32,9 +32,14 @@ impl ProxyService {
             path,
             kind: proxy_kind,
         } = target;
-        let service = ServiceResolver::resolve(service_name, ctx, self.backends.as_deref())
-            .await
-            .map_err(|err| unknown_service_error(service_name, proxy_kind, &request, ctx, err))?;
+        let service = ServiceResolver::resolve(
+            proxy_kind.module(),
+            service_name,
+            ctx,
+            self.backends.as_deref(),
+        )
+        .await
+        .map_err(|err| unknown_service_error(service_name, proxy_kind, &request, ctx, err))?;
 
         let req_ctx = request.extensions().get::<RequestContext>().cloned();
         let authenticated_user = AccessValidator::validate(

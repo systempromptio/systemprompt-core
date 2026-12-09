@@ -85,7 +85,9 @@ async fn orchestrator_get_running_servers_excludes_rows_absent_from_registry() {
         !running.iter().any(|c| c.name == name),
         "a running DB row with no matching registry config is excluded"
     );
-    repo.delete_service(&name_id).await.unwrap();
+    repo.delete_service(ServiceModule::Mcp, &name_id)
+        .await
+        .unwrap();
 }
 
 #[tokio::test]

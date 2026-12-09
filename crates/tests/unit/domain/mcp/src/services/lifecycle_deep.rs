@@ -146,7 +146,9 @@ async fn health_check_dead_port_returns_false_and_updates_status() {
     let r = life.health_check(&config).await.unwrap();
     assert!(!r);
 
-    repo.delete_service(&name_id).await.unwrap();
+    repo.delete_service(ServiceModule::Mcp, &name_id)
+        .await
+        .unwrap();
 }
 
 #[tokio::test]
@@ -167,7 +169,12 @@ async fn cleanup_stale_services_marks_dead_port_rows_stopped() {
 
     let reaped = reap_stale_services(&repo).await.unwrap();
     assert_eq!(reaped.stale_rows, 1, "a running row with no pid is reaped");
-    assert!(repo.find_service_by_name(&name_id).await.unwrap().is_none());
+    assert!(
+        repo.find_service_by_name(ServiceModule::Mcp, &name_id)
+            .await
+            .unwrap()
+            .is_none()
+    );
 }
 
 #[tokio::test]
@@ -188,7 +195,9 @@ async fn sync_database_state_marks_unhealthy_crashed() {
 
     let config = make_config(&name, port);
     sync_database_state(&repo, &[config]).await.unwrap();
-    repo.delete_service(&name_id).await.unwrap();
+    repo.delete_service(ServiceModule::Mcp, &name_id)
+        .await
+        .unwrap();
 }
 
 #[tokio::test]
@@ -208,7 +217,12 @@ async fn reap_stale_services_deletes_error_rows() {
     .unwrap();
     let reaped = reap_stale_services(&repo).await.unwrap();
     assert_eq!(reaped.stale_rows, 1);
-    assert!(repo.find_service_by_name(&name_id).await.unwrap().is_none());
+    assert!(
+        repo.find_service_by_name(ServiceModule::Mcp, &name_id)
+            .await
+            .unwrap()
+            .is_none()
+    );
 }
 
 #[tokio::test]
@@ -227,6 +241,7 @@ async fn health_check_with_stale_pid_marks_stopped() {
     .await
     .unwrap();
     repo.update_service_pid(
+        ServiceModule::Mcp,
         &name_id,
         999_999,
         &systemprompt_identifiers::SpawnNonce::generate(),
@@ -238,7 +253,9 @@ async fn health_check_with_stale_pid_marks_stopped() {
     let r = life.health_check(&config).await.unwrap();
     assert!(!r);
 
-    repo.delete_service(&name_id).await.unwrap();
+    repo.delete_service(ServiceModule::Mcp, &name_id)
+        .await
+        .unwrap();
 }
 
 #[tokio::test]
@@ -257,6 +274,7 @@ async fn stop_server_with_stale_db_pid_goes_through_stale_cleanup() {
     .await
     .unwrap();
     repo.update_service_pid(
+        ServiceModule::Mcp,
         &name_id,
         999_998,
         &systemprompt_identifiers::SpawnNonce::generate(),

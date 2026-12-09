@@ -36,12 +36,14 @@ async fn can_route_traffic_true_for_running_service_with_live_mcp_endpoint() {
     );
     let routable = p.can_route_traffic(&name_id, port).await.unwrap();
     let status = repo
-        .find_service_by_name(&name_id)
+        .find_service_by_name(ServiceModule::Mcp, &name_id)
         .await
         .unwrap()
         .unwrap()
         .status;
-    repo.delete_service(&name_id).await.unwrap();
+    repo.delete_service(ServiceModule::Mcp, &name_id)
+        .await
+        .unwrap();
 
     assert!(routable, "a live MCP endpoint routes traffic");
     assert_eq!(
@@ -76,7 +78,9 @@ async fn list_routable_services_includes_service_with_responsive_port() {
         systemprompt_test_fixtures::fixture_health_probe(),
     );
     let routable = p.list_routable_services().await.unwrap();
-    repo.delete_service(&name_id).await.unwrap();
+    repo.delete_service(ServiceModule::Mcp, &name_id)
+        .await
+        .unwrap();
 
     let entry = routable
         .iter()
@@ -111,12 +115,14 @@ async fn can_route_traffic_responsive_non_mcp_port_marks_service_error() {
     );
     let routable = p.can_route_traffic(&name_id, port).await.unwrap();
     let status = repo
-        .find_service_by_name(&name_id)
+        .find_service_by_name(ServiceModule::Mcp, &name_id)
         .await
         .unwrap()
         .unwrap()
         .status;
-    repo.delete_service(&name_id).await.unwrap();
+    repo.delete_service(ServiceModule::Mcp, &name_id)
+        .await
+        .unwrap();
 
     assert!(
         !routable,

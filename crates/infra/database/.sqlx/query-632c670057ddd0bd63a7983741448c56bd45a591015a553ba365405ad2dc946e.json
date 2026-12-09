@@ -1,0 +1,19 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            INSERT INTO services (instance_id, name, module_name, status, port, binary_mtime)\n            VALUES ($1, $2, $3, $4, $5, $6)\n            ON CONFLICT (instance_id, module_name, name) DO UPDATE SET\n              status = EXCLUDED.status,\n              port = EXCLUDED.port,\n              binary_mtime = EXCLUDED.binary_mtime,\n              heartbeat_at = CURRENT_TIMESTAMP,\n              updated_at = CURRENT_TIMESTAMP\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Int4",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "632c670057ddd0bd63a7983741448c56bd45a591015a553ba365405ad2dc946e"
+}

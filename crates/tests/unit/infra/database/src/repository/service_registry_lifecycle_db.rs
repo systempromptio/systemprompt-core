@@ -48,7 +48,7 @@ async fn register(
     })
     .await
     .expect("create service");
-    repo.update_service_pid(name, pid, &SpawnNonce::generate())
+    repo.update_service_pid(module, name, pid, &SpawnNonce::generate())
         .await
         .expect("set pid");
 }
@@ -61,7 +61,7 @@ async fn re_registering_the_same_name_updates_the_row_in_place() {
 
     repo.create_service(CreateServiceInput {
         name: &name,
-        module_name: ServiceModule::Agent,
+        module_name: ServiceModule::Mcp,
         status: ServiceStatus::Starting,
         port: 6666,
         binary_mtime: Some(4242),
@@ -70,11 +70,11 @@ async fn re_registering_the_same_name_updates_the_row_in_place() {
     .expect("re-register");
 
     let row = repo
-        .find_service_by_name(&name)
+        .find_service_by_name(ServiceModule::Mcp, &name)
         .await
         .expect("find")
         .expect("row");
-    assert_eq!(row.module_name, ServiceModule::Agent);
+    assert_eq!(row.module_name, ServiceModule::Mcp);
     assert_eq!(row.status, ServiceStatus::Starting);
     assert_eq!(row.port, 6666);
     assert_eq!(row.binary_mtime, Some(4242));
@@ -83,10 +83,64 @@ async fn re_registering_the_same_name_updates_the_row_in_place() {
         Some(111),
         "the upsert must not clear a pid it does not write"
     );
-    assert_eq!(repo.list_mcp_services().await.expect("list").len(), 0);
+    assert_eq!(repo.list_mcp_services().await.expect("list").len(), 1);
+    assert!(
+        repo.list_all_agent_service_names()
+            .await
+            .expect("names")
+            .is_empty()
+    );
+}
+
+#[tokio::test]
+async fn an_agent_and_an_mcp_server_sharing_a_name_keep_their_own_rows() {
+    let (repo, _db) = repo().await;
+    let name = ServiceName::new(unique_name("shared"));
+    register(&repo, &name, ServiceModule::Mcp, 5911, 111).await;
+    register(&repo, &name, ServiceModule::Agent, 9153, 222).await;
+
+    let mcp = repo
+        .find_service_by_name(ServiceModule::Mcp, &name)
+        .await
+        .expect("find mcp")
+        .expect("mcp row");
+    let agent = repo
+        .find_service_by_name(ServiceModule::Agent, &name)
+        .await
+        .expect("find agent")
+        .expect("agent row");
     assert_eq!(
-        repo.list_all_agent_service_names().await.expect("names"),
-        vec![name]
+        (mcp.module_name, mcp.port, mcp.pid),
+        (ServiceModule::Mcp, 5911, Some(111))
+    );
+    assert_eq!(
+        (agent.module_name, agent.port, agent.pid),
+        (ServiceModule::Agent, 9153, Some(222))
+    );
+
+    repo.mark_service_crashed(ServiceModule::Agent, &name)
+        .await
+        .expect("crash agent");
+    let mcp = repo
+        .find_service_by_name(ServiceModule::Mcp, &name)
+        .await
+        .expect("find mcp")
+        .expect("mcp row");
+    assert_eq!(
+        mcp.status,
+        ServiceStatus::Running,
+        "the agent's crash leaves the server"
+    );
+
+    repo.delete_service(ServiceModule::Agent, &name)
+        .await
+        .expect("delete agent");
+    assert!(
+        repo.find_service_by_name(ServiceModule::Mcp, &name)
+            .await
+            .expect("find mcp")
+            .is_some(),
+        "deleting the agent row keeps the server's"
     );
 }
 
@@ -98,9 +152,11 @@ async fn crashing_clears_the_pid_and_the_stale_sweep_reaps_the_row() {
     register(&repo, &crashed, ServiceModule::Mcp, 5555, 111).await;
     register(&repo, &healthy, ServiceModule::Mcp, 5556, 222).await;
 
-    repo.mark_service_crashed(&crashed).await.expect("crash");
+    repo.mark_service_crashed(ServiceModule::Mcp, &crashed)
+        .await
+        .expect("crash");
     let row = repo
-        .find_service_by_name(&crashed)
+        .find_service_by_name(ServiceModule::Mcp, &crashed)
         .await
         .expect("find")
         .expect("row");
@@ -121,13 +177,13 @@ async fn crashing_clears_the_pid_and_the_stale_sweep_reaps_the_row() {
         1
     );
     assert!(
-        repo.find_service_by_name(&crashed)
+        repo.find_service_by_name(ServiceModule::Mcp, &crashed)
             .await
             .expect("find")
             .is_none()
     );
     assert!(
-        repo.find_service_by_name(&healthy)
+        repo.find_service_by_name(ServiceModule::Mcp, &healthy)
             .await
             .expect("find")
             .is_some(),
@@ -153,7 +209,7 @@ async fn running_listings_are_status_filtered_and_name_ordered() {
         )
         .await;
     }
-    repo.update_service_status(&names[2], ServiceStatus::Starting)
+    repo.update_service_status(ServiceModule::Mcp, &names[2], ServiceStatus::Starting)
         .await
         .expect("status");
 
@@ -199,7 +255,7 @@ async fn dead_instance_reaper_honours_the_retention_boundary() {
         .await
         .expect("sweep");
     assert!(
-        repo.find_service_by_name(&name)
+        repo.find_service_by_name(ServiceModule::Mcp, &name)
             .await
             .expect("find")
             .is_some(),
@@ -223,7 +279,7 @@ async fn dead_instance_reaper_honours_the_retention_boundary() {
             >= 1
     );
     assert!(
-        repo.find_service_by_name(&name)
+        repo.find_service_by_name(ServiceModule::Mcp, &name)
             .await
             .expect("find")
             .is_none()

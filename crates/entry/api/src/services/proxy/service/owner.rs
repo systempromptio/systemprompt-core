@@ -5,27 +5,26 @@
 //! Either looks up the live owner in the service registry and replays the
 //! request, unchanged and with its own credentials, against the owner's
 //! advertised address, where the owner's proxy route authenticates and serves
-//! it as if it had arrived directly. No live owner is a 503 on an `api` node,
-//! never a guess. A found owner is remembered for `OWNER_CACHE_TTL` so a
-//! burst of requests costs one registry read; a miss is never remembered, so
-//! a name nothing runs cannot fill the cache.
+//! it as if it had arrived directly. No live owner is a 503 on an `api` node. A
+//! found owner is remembered for `OWNER_CACHE_TTL` so a burst of requests costs
+//! one registry read; a miss is never remembered, so a name nothing runs cannot
+//! fill the cache.
 //!
-//! A process has no owner for a moment while it moves between workers: the
-//! old one has stopped it and released its lease, and the new one is still
-//! starting it. An `api` node holds a request for a supervised process
-//! through that moment, re-reading the registry every
-//! [`OWNER_HANDOVER_POLL`] for at most [`OWNER_HANDOVER_WAIT`], and forwards
-//! it once the new owner appears. Requests for one service share the deadline
-//! and the reads ([`HandoverWaits`]); once the deadline has passed with no
-//! owner, later requests are answered 503 at once until an owner is found
-//! again, so a process that cannot start costs one wait, not one per request.
-//! A name the configuration does not supervise is never waited for. A forwarded
-//! request carries `FORWARDED_TO_OWNER` holding a short-lived marker signed
-//! with the deployment key for that one service, and a worker receiving a
-//! marker it verifies serves the request locally rather than forwarding again,
-//! so two workers whose cached owners disagree during a handover cannot bounce
-//! a request between them. A marker a client supplies does not verify and is
-//! ignored.
+//! A process has no owner for a moment while it moves between workers: the old
+//! one has stopped it and released its lease, and the new one is still starting
+//! it. An `api` node holds a request for a supervised process through that
+//! moment, re-reading the registry every [`OWNER_HANDOVER_POLL`] for at most
+//! [`OWNER_HANDOVER_WAIT`], and forwards it once the new owner appears.
+//! Requests for one service share the deadline and the reads
+//! ([`HandoverWaits`]); once the deadline has passed with no owner, later
+//! requests are answered 503 at once until an owner is found again, so a
+//! process that cannot start costs one wait, not one per request. A name the
+//! configuration does not supervise is never waited for. A forwarded request
+//! carries `FORWARDED_TO_OWNER` holding a short-lived marker signed with the
+//! deployment key for that one service, and a worker receiving a marker it
+//! verifies serves the request locally rather than forwarding again, so two
+//! workers whose cached owners disagree during a handover cannot bounce a
+//! request between them; a marker a client supplies does not verify.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -38,7 +37,7 @@ use axum::body::Body;
 use axum::extract::{OriginalUri, Request};
 use axum::http::{HeaderMap, HeaderName, HeaderValue};
 use axum::response::Response;
-use systemprompt_database::{ProcessOwner, ServiceRepository};
+use systemprompt_database::{ProcessOwner, ServiceModule, ServiceRepository};
 use systemprompt_identifiers::ServiceName;
 use systemprompt_manifest::Config;
 use systemprompt_runtime::AppContext;
@@ -52,11 +51,8 @@ use systemprompt_models::net::AGENT_REQUEST_BODY_LIMIT_BYTES;
 
 pub fn owner_url(advertise_url: &str, path_and_query: &str) -> String {
     let base = advertise_url.trim_end_matches('/');
-    if path_and_query.starts_with('/') {
-        format!("{base}{path_and_query}")
-    } else {
-        format!("{base}/{path_and_query}")
-    }
+    let path = path_and_query.strip_prefix('/').unwrap_or(path_and_query);
+    format!("{base}/{path}")
 }
 
 pub(crate) const FORWARDED_TO_OWNER: HeaderName =
@@ -149,6 +145,7 @@ async fn supervised(service_name: &ServiceName, ctx: &AppContext) -> bool {
 impl ProxyService {
     async fn await_handover(
         &self,
+        module: ServiceModule,
         service_name: &ServiceName,
         ctx: &AppContext,
     ) -> Result<Option<ProcessOwner>, ProxyError> {
@@ -166,7 +163,7 @@ impl ProxyService {
                 return Ok(Some(owner));
             }
             if self.handovers.probe_due(service_name, Instant::now())
-                && let Some(owner) = self.process_owner(service_name, ctx).await?
+                && let Some(owner) = self.process_owner(module, service_name, ctx).await?
             {
                 return Ok(Some(owner));
             }
@@ -175,6 +172,7 @@ impl ProxyService {
 
     pub(super) async fn process_owner(
         &self,
+        module: ServiceModule,
         service_name: &ServiceName,
         ctx: &AppContext,
     ) -> Result<Option<ProcessOwner>, ProxyError> {
@@ -185,7 +183,7 @@ impl ProxyService {
             .kernel()
             .state()
             .get::<Arc<ServiceRepository>>()?
-            .find_process_owner(service_name)
+            .find_process_owner(module, service_name)
             .await
             .map_err(|source| ProxyError::DatabaseError {
                 service: service_name.to_string(),
@@ -200,14 +198,15 @@ impl ProxyService {
 
     pub(super) async fn forward_to_owner(
         &self,
+        module: ServiceModule,
         service_name: &ServiceName,
         request: Request<Body>,
         ctx: &AppContext,
     ) -> Result<Response<Body>, ProxyError> {
-        let owner = match self.process_owner(service_name, ctx).await? {
+        let owner = match self.process_owner(module, service_name, ctx).await? {
             Some(owner) => owner,
             None => self
-                .await_handover(service_name, ctx)
+                .await_handover(module, service_name, ctx)
                 .await?
                 .ok_or_else(|| ProxyError::NoLiveOwner {
                     service: service_name.to_string(),

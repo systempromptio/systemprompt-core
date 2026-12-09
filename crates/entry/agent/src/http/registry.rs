@@ -14,7 +14,7 @@ use axum::extract::State;
 use axum::http::header::{CACHE_CONTROL, VARY};
 use axum::response::IntoResponse;
 use axum::{Extension, Json};
-use systemprompt_database::ServiceRepository;
+use systemprompt_database::{ServiceModule, ServiceRepository};
 use systemprompt_identifiers::ServiceName;
 use systemprompt_models::auth::UserType;
 use systemprompt_models::{CollectionResponse, RequestContext};
@@ -63,7 +63,10 @@ async fn build_agent_cards(
 
     for agent_config in agents {
         let service_name = ServiceName::new(agent_config.name.as_str());
-        let runtime_status = match service_repo.find_service_by_name(&service_name).await {
+        let runtime_status = match service_repo
+            .find_service_by_name(ServiceModule::Agent, &service_name)
+            .await
+        {
             Ok(Some(service)) => (
                 service.status.to_string(),
                 Some(agent_config.port),

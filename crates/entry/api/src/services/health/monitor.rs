@@ -114,7 +114,9 @@ impl ProcessMonitor {
                 if Self::pid_is_running(pid).await {
                     healthy_count += 1;
                 } else {
-                    repository.mark_service_crashed(&service.name).await?;
+                    repository
+                        .mark_service_crashed(service.module_name, &service.name)
+                        .await?;
 
                     crashed_count += 1;
                     warn!(

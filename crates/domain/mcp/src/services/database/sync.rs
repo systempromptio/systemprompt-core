@@ -16,7 +16,7 @@ use crate::services::process::ProcessService;
 use std::time::Duration;
 use systemprompt_database::{Reaped, ServiceRepository};
 use systemprompt_loader::subprocess::{SpawnStamp, SubprocessLiveness};
-use systemprompt_manifest::services::ServiceStatus;
+use systemprompt_manifest::services::{ServiceModule, ServiceStatus};
 
 pub async fn reap_stale_services(repository: &ServiceRepository) -> McpDomainResult<Reaped> {
     repository
@@ -31,7 +31,10 @@ pub async fn sync_database_state(
 ) -> McpDomainResult<()> {
     for server in servers {
         let server_name = server.service_name();
-        if let Some(service) = repository.find_service_by_name(&server_name).await? {
+        if let Some(service) = repository
+            .find_service_by_name(ServiceModule::Mcp, &server_name)
+            .await?
+        {
             let owned = match stored_pid(service.pid) {
                 Some(pid) => {
                     let stamp = SpawnStamp::recorded(service.pid, service.spawn_nonce.as_ref());
@@ -40,7 +43,9 @@ pub async fn sync_database_state(
                 None => false,
             };
             if service.status == ServiceStatus::Running && !owned {
-                repository.mark_service_crashed(&server_name).await?;
+                repository
+                    .mark_service_crashed(ServiceModule::Mcp, &server_name)
+                    .await?;
             }
         }
     }
@@ -66,7 +71,9 @@ pub async fn delete_disabled_services(
                 ProcessService::stop(pid, &service.name, &stamp, stop_grace).await?;
             }
 
-            repository.delete_service(&service.name).await?;
+            repository
+                .delete_service(service.module_name, &service.name)
+                .await?;
             tracing::info!(
                 service_name = %service.name,
                 "Deleted disabled service from database"

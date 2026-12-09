@@ -116,9 +116,13 @@ impl ServiceManagementService {
             .map_err(SchedulerError::from)
     }
 
-    pub async fn mark_service_stopped(&self, service_name: &ServiceName) -> SchedulerResult<()> {
+    pub async fn mark_service_stopped(
+        &self,
+        module: ServiceModule,
+        service_name: &ServiceName,
+    ) -> SchedulerResult<()> {
         self.service_repo
-            .update_service_stopped(service_name)
+            .update_service_stopped(module, service_name)
             .await
             .map_err(SchedulerError::from)
     }
@@ -232,7 +236,10 @@ impl ServiceManagementService {
             stop_owned_port_holders(port, &claim, grace).await?;
         }
 
-        if let Err(e) = self.mark_service_stopped(&service.name).await {
+        if let Err(e) = self
+            .mark_service_stopped(service.module_name, &service.name)
+            .await
+        {
             warn!(service = %service.name, error = %e, "Failed to mark service stopped");
         }
         Ok(outcome)
