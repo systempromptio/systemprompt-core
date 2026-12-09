@@ -1,5 +1,6 @@
 //! The system prompt of one step: the agent's prompt, the environment,
-//! instructions, the admitted extensions' sections, skills, subagents, the
+//! instructions, the admitted extensions' sections, skills, deferred tool
+//! groups, subagents, the
 //! governing organisation and the plan or build mode reminder.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
@@ -100,6 +101,7 @@ pub(crate) fn prompt(
         instructions: &instructions,
         extension_sections: &extension_sections,
         skills: &skills,
+        tool_groups: toolbox.tool_groups(),
         subagents: &subagents,
         governed_by: governed_by.as_deref(),
         extra: extra.as_deref(),

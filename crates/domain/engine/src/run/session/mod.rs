@@ -50,7 +50,9 @@ use crate::run::start::record as start_record;
 /// submitted form artifact's values, stored on the user message as their own
 /// part; `effort` the reasoning effort level the session takes from this prompt
 /// on (the provider's default for `EffortLevel::DEFAULT`), `None` keeping the
-/// session's.
+/// session's. `activate` names tools (wildcard patterns) the agent defers that
+/// the session loads from this prompt on, such as those of the view a chat was
+/// opened from; the session keeps them, so later prompts need not repeat them.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PromptInput {
     pub session_id: SessionId,
@@ -62,6 +64,7 @@ pub struct PromptInput {
     pub delivery: Delivery,
     pub form: Option<FormSubmission>,
     pub effort: Option<EffortLevel>,
+    pub activate: Vec<String>,
 }
 
 /// What became of a prompt.

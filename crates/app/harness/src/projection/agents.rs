@@ -4,9 +4,11 @@
 //! only when no plugin bundle already delivers `agents/<id>.md` (a bundle's
 //! file carries the same kit and wins). The file is the bundle's agent file
 //! shape: `name`, `description`, `model` when set, then `skills` (the
-//! directories of the projected skills that plugin owns) and `mcpServers` (the
-//! agent's servers the manifest manages), an empty list left out, with `mode:
-//! subagent` first as for bundle agents. The first entry for an id wins; an
+//! directories of the projected skills that plugin owns), `mcpServers` (the
+//! agent's servers the manifest manages), and the `tools` and `eager` tool
+//! filters (`allow` from the entry's `include`, `deny` from its
+//! `exclude`), an empty list or filter left out, with `mode: subagent` first
+//! as for bundle agents. The first entry for an id wins; an
 //! id that is not a plain id is skipped with a warning. An entry without a kit
 //! plugin is not projected, so a manifest that names none projects exactly as
 //! before.
@@ -20,6 +22,7 @@ use systemprompt_device::protocol::manifest::Manifest;
 use systemprompt_device::protocol::names::is_plain_id;
 use systemprompt_identifiers::{ModelId, PluginId, SkillId};
 use systemprompt_models::bridge::manifest::AgentEntry;
+use systemprompt_models::plugin::ToolPatterns;
 
 use crate::projection::bundle::{as_subagent, is_owned_path};
 use crate::projection::model::{BundleFile, SkillFile};
@@ -91,6 +94,8 @@ fn agent_md(agent: &AgentEntry, skills: &[String], servers: &[String]) -> String
     }
     push_list(&mut front, "skills", skills);
     push_list(&mut front, "mcpServers", servers);
+    push_filter(&mut front, "tools", &agent.tools);
+    push_filter(&mut front, "eager", &agent.eager);
     format!("{front}---\n\n{body}\n")
 }
 
@@ -101,6 +106,22 @@ fn push_list(front: &mut String, key: &str, items: &[String]) {
     front.push_str(&format!("{key}:\n"));
     for item in items {
         front.push_str(&format!("  - {}\n", quoted(item)));
+    }
+}
+
+fn push_filter(front: &mut String, key: &str, patterns: &ToolPatterns) {
+    if patterns.is_empty() {
+        return;
+    }
+    front.push_str(&format!("{key}:\n"));
+    for (side, items) in [("allow", &patterns.include), ("deny", &patterns.exclude)] {
+        if items.is_empty() {
+            continue;
+        }
+        front.push_str(&format!("  {side}:\n"));
+        for item in items {
+            front.push_str(&format!("    - {}\n", quoted(item)));
+        }
     }
 }
 

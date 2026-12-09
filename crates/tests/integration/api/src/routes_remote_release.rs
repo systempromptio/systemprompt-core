@@ -311,6 +311,7 @@ async fn a_schedule_started_session_ends_with_its_turn() -> Result<()> {
                 prompt: "Summarise the night".to_owned(),
                 workspace: WorkspaceSource::None,
                 context: Vec::new(),
+                activate: Vec::new(),
             },
             SessionGrants::OwnerDecides,
             StartOrigin::Schedule(schedule_id.clone()),

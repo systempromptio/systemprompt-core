@@ -82,6 +82,8 @@ fn sample_agent() -> AgentEntry {
         tags: vec![],
         system_prompt: None,
         plugin: None,
+        tools: Default::default(),
+        eager: Default::default(),
     }
 }
 

@@ -170,6 +170,7 @@ impl RemoteRunHandler {
                 resume: Some(resumed.engine_session),
                 agent_prompt: agent_prompt.as_deref(),
                 agent_override: agent_override.as_ref(),
+                activate: &[],
             })
             .await
             .map_err(|error| Unlaunched {

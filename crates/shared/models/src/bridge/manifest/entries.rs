@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::bridge::ids::Sha256Digest;
 use crate::hooks::{HookCategory, HookEvent};
-use crate::plugin::{PluginComponentRef, PluginHooksRef};
+use crate::plugin::{PluginComponentRef, PluginHooksRef, ToolPatterns};
 use systemprompt_identifiers::{
     AgentId, AgentName, HookId, LibraryArtifactId, MarketplaceRuleId, ModelId, PluginId,
     ProviderId, RuleName, SkillId, SkillName,
@@ -135,6 +135,10 @@ pub struct AgentEntry {
     pub system_prompt: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub plugin: Option<PluginId>,
+    #[serde(default, skip_serializing_if = "ToolPatterns::is_empty")]
+    pub tools: ToolPatterns,
+    #[serde(default, skip_serializing_if = "ToolPatterns::is_empty")]
+    pub eager: ToolPatterns,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

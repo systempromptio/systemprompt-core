@@ -140,6 +140,7 @@ fn sandboxed(workspace: &std::path::Path, data_root: PathBuf) -> SandboxedReques
             model: None,
             agent: None,
             effort: None,
+            activate: Vec::new(),
             data_root: Some(data_root),
             sync_timeout: Duration::from_secs(5),
             timeout: None,

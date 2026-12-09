@@ -13,10 +13,15 @@
 //! `server`, `tool`, `title`, `truncated` and `structured`. [`RECALL`]
 //! (`true`) states that the tool reads shared memory.
 //!
+//! A tool's `_meta` may also name, under [`TOOLSET_META_KEY`], the toolset
+//! that serves it; a native engine groups deferred tools by it.
+//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 pub const STEP_META_KEY: &str = "io.systemprompt/step";
+
+pub const TOOLSET_META_KEY: &str = "toolset";
 
 pub const RECALL: &str = "recall";
 

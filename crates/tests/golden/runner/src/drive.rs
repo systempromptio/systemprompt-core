@@ -188,6 +188,7 @@ pub async fn drive(
         model: None,
         agent: None,
         effort: None,
+        activate: Vec::new(),
         data_root: Some(root),
         sync_timeout: SYNC_TIMEOUT,
         timeout: Some(RUN_TIMEOUT),

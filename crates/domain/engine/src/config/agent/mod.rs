@@ -79,6 +79,12 @@ pub enum Origin {
 /// but exactly otherwise, so `-` and `_` differ. Both are empty by default,
 /// which keeps every skill and every server. A subagent's scopes are further
 /// narrowed by the agent that started it ([`ToolFilter::narrowed_by`]).
+///
+/// `eager` names the tools sent with every request. Unset, every permitted
+/// tool is sent. Set, a permitted tool it does not name is deferred: it is
+/// left out of the request until the session loads it, through the
+/// `tool_search` tool, a call to it, or the prompt's `activate` list. It
+/// grants nothing: a deferred tool passes every check a sent tool does.
 #[derive(Debug, Clone, PartialEq)]
 pub struct AgentDef {
     pub name: String,
@@ -89,6 +95,7 @@ pub struct AgentDef {
     pub tools: ToolFilter,
     pub skills: ToolFilter,
     pub mcp_servers: ToolFilter,
+    pub eager: Option<ToolFilter>,
     pub permission: Ruleset,
     pub defaults: Ruleset,
     pub temperature: Option<f32>,
@@ -111,6 +118,7 @@ impl AgentDef {
             tools: ToolFilter::default(),
             skills: ToolFilter::default(),
             mcp_servers: ToolFilter::default(),
+            eager: None,
             permission: Ruleset::new(),
             defaults: Ruleset::new(),
             temperature: None,
@@ -144,6 +152,9 @@ impl AgentDef {
         if let Some(mcp_servers) = &patch.mcp_servers {
             self.mcp_servers = mcp_servers.clone();
         }
+        if let Some(eager) = &patch.eager {
+            self.eager = Some(eager.clone());
+        }
         if let Some(temperature) = patch.temperature {
             self.temperature = Some(temperature);
         }
@@ -167,8 +178,8 @@ impl AgentDef {
 ///
 /// The front matter of an agent file or an `agent.<name>` object in
 /// settings. Unset fields leave the agent as it was; a set `tools`,
-/// `skills` or `mcp_servers` filter replaces the agent's own; rules are
-/// appended to the agent's own.
+/// `skills`, `mcp_servers` or `eager` filter replaces the agent's own; rules
+/// are appended to the agent's own.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct AgentOverride {
     pub name: Option<String>,
@@ -179,6 +190,7 @@ pub struct AgentOverride {
     pub tools: Option<ToolFilter>,
     pub skills: Option<ToolFilter>,
     pub mcp_servers: Option<ToolFilter>,
+    pub eager: Option<ToolFilter>,
     pub temperature: Option<f32>,
     pub steps: Option<u32>,
     pub max_output: Option<u32>,

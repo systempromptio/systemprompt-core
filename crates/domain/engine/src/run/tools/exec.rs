@@ -6,7 +6,9 @@
 //! recorded on its part. A tool's own held input replaces the input its owner
 //! is shown only for one of the engine's Drive writes; any other tool's ask
 //! shows the input it runs, and that held input is judged by the tool before
-//! its owner is asked.
+//! its owner is asked. A call to a tool the agent defers is not run: the tool
+//! is loaded for the session's next step and the call answered with its input
+//! schema.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -14,10 +16,10 @@
 use std::sync::Arc;
 
 use crate::environment::SharedEnvironment;
-use crate::prompt::{notices, tool_names};
+use crate::prompt::{deferred, notices, tool_names};
 use crate::run::tools::widen::Confinement;
 use crate::store::{MessageId, now_ms};
-use crate::tools::{PermissionGate, ToolContext, ToolError};
+use crate::tools::{PermissionGate, Tool, ToolContext, ToolError};
 use futures_util::future::join_all;
 use serde_json::Value;
 use systemprompt_models::session::permission::PermissionRequest;
@@ -31,6 +33,7 @@ use super::outcome::{self, Finished};
 use super::progress::{CallRecord, PartProgress};
 use super::registry::ToolBox;
 use crate::run::governor::ToolCall;
+use crate::run::session::meta;
 use crate::run::session::run::StepContext;
 use crate::run::session::stream::PendingCall;
 
@@ -112,6 +115,9 @@ impl Invocation<'_> {
     async fn invoke(&self, progress: Arc<PartProgress>) -> Finished {
         let name = self.call.name.as_str();
         let Some(tool) = self.toolbox.get(name) else {
+            if let Some(held) = self.toolbox.deferred(name) {
+                return self.load_deferred(name, held).await;
+            }
             let error = notices::unknown_tool(name, &self.toolbox.names());
             return Finished::failed(self.call.input.clone(), error, self.started);
         };
@@ -210,6 +216,19 @@ impl Invocation<'_> {
             title: format!("Use {name}"),
             metadata: input.clone(),
         }
+    }
+
+    async fn load_deferred(&self, name: &str, tool: &Arc<dyn Tool>) -> Finished {
+        let input = self.call.input.clone();
+        let session = &self.ctx.session.id;
+        let names = vec![name.to_owned()];
+        if let Err(error) = meta::activate_tools(&self.ctx.inner.db, session, names).await {
+            tracing::warn!(session = %session, tool = name, error = %error.describe(), "a deferred tool was not loaded");
+            let error = notices::unknown_tool(name, &self.toolbox.names());
+            return Finished::failed(input, error, self.started);
+        }
+        let output = deferred::loaded_on_call(name, &tool.schema());
+        Finished::loaded(input, format!("Loaded {name}"), output, self.started)
     }
 
     fn tool_context(

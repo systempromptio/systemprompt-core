@@ -8,6 +8,7 @@ use std::sync::Arc;
 
 use systemprompt_identifiers::extension_id;
 
+use crate::prompt::deferred::CORE_GROUP;
 use crate::run::extension::{EngineExtension, ExtensionMetadata, ExtensionTool};
 use crate::tools::names;
 use crate::tools::todo::{TodoSink, TodoTool};
@@ -27,6 +28,6 @@ impl EngineExtension for TodoExtension {
 
     fn tools(&self) -> Vec<ExtensionTool> {
         let tool = TodoTool::new(Arc::clone(&self.sink));
-        vec![ExtensionTool::gated(Arc::new(tool), names::TODO)]
+        vec![ExtensionTool::gated(Arc::new(tool), names::TODO).in_group(CORE_GROUP)]
     }
 }

@@ -35,6 +35,7 @@ The set follows four documentation modes — learning, tasks, reference, and exp
 - [concepts/a2a-protocol.md](concepts/a2a-protocol.md) — agents, tasks, contexts, streaming.
 - [concepts/mcp.md](concepts/mcp.md) — MCP servers, registry, signed manifests.
 - [guides/mcp-toolsets.md](guides/mcp-toolsets.md) — one MCP server declared in YAML: toolsets, per-tool access, the generic host.
+- [guides/deferred-tools.md](guides/deferred-tools.md) — an agent's eager tools, deferred tool groups, `tool_search` and per-session activation.
 - [concepts/gateway.md](concepts/gateway.md) — the provider-facing proxy and its controls.
 - [concepts/extensions.md](concepts/extensions.md) — the compile-time extension model.
 - [concepts/config-authority.md](concepts/config-authority.md) — declared configuration files projected into the database: authority, audit, the writer token, the export runbook.

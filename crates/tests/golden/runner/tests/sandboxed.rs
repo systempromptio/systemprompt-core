@@ -183,6 +183,7 @@ async fn a_sandboxed_run_is_confined_by_its_launcher_and_its_kernel() {
             model: None,
             agent: None,
             effort: None,
+            activate: Vec::new(),
             data_root: Some(root.clone()),
             sync_timeout: Duration::from_secs(30),
             timeout: Some(Duration::from_secs(120)),

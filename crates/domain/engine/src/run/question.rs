@@ -10,6 +10,7 @@
 
 use std::sync::Arc;
 
+use crate::prompt::deferred::CORE_GROUP;
 use crate::prompt::engine_tools::{QUESTION_DESCRIPTION, check_questions, question_schema};
 use crate::prompt::tool_names::QUESTION;
 use crate::run::extension::{EngineExtension, ExtensionMetadata, ExtensionTool};
@@ -33,10 +34,7 @@ impl EngineExtension for QuestionExtension {
     }
 
     fn tools(&self) -> Vec<ExtensionTool> {
-        vec![ExtensionTool::asking_itself(
-            Arc::new(QuestionTool),
-            QUESTION,
-        )]
+        vec![ExtensionTool::asking_itself(Arc::new(QuestionTool), QUESTION).in_group(CORE_GROUP)]
     }
 }
 

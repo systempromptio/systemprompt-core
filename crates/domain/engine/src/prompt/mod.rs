@@ -14,6 +14,8 @@ pub mod agents;
 pub mod base;
 /// The prompts that condense a long session into a summary.
 pub mod compaction;
+/// The `tool_search` tool and the texts of deferred tool loading.
+pub mod deferred;
 /// Descriptions and input schemas of the `task`, `skill` and `question` tools.
 pub mod engine_tools;
 /// The title and change-summary prompts of the hidden utility agents.

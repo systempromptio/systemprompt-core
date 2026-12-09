@@ -37,7 +37,9 @@ use super::error::{RemoteStartError, RoleNotRevoked};
 /// agent's own prompt for this owner (`agent_prompt`, absent when no
 /// [`AgentPromptSource`] is registered or it has none), and the owner's
 /// override of the agent (`agent_override`, absent when no
-/// [`AgentOverrideSource`] is registered or it has none).
+/// [`AgentOverrideSource`] is registered or it has none), and the deferred
+/// tools (wildcard patterns) its session loads from the first prompt on
+/// (`activate`, empty on a re-launch: the session keeps what it loaded).
 #[derive(Debug, Clone, Copy)]
 pub struct RoleLaunch<'a> {
     pub context_id: &'a ContextId,
@@ -55,6 +57,7 @@ pub struct RoleLaunch<'a> {
     pub resume: Option<&'a EngineSessionId>,
     pub agent_prompt: Option<&'a str>,
     pub agent_override: Option<&'a AgentOverrideSpec>,
+    pub activate: &'a [String],
 }
 
 /// How the pump finishes a started role: `Exit` waits for a role that ended

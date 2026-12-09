@@ -135,6 +135,7 @@ where
         model: launch.model,
         agent: launch.agent,
         effort: None,
+        activate: Vec::new(),
         data_root: Some(launch.state),
         sync_timeout: Duration::from_secs(launch.sync_timeout_secs),
         timeout: launch.timeout_secs.map(Duration::from_secs),

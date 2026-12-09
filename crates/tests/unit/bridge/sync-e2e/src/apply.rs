@@ -84,6 +84,8 @@ fn agent(name: &str) -> AgentEntry {
         tags: vec![],
         system_prompt: Some(format!("You are {name}.")),
         plugin: None,
+        tools: Default::default(),
+        eager: Default::default(),
     }
 }
 

@@ -12,6 +12,8 @@
 //! its `--agent-prompt-file` the text the run's agent takes as its own prompt,
 //! and its `--agent-override-file` the owner's override of that agent.
 //! `--effort` names the reasoning effort level every prompt of the run takes.
+//! `--activate` (repeatable) names deferred tools (wildcard patterns) the
+//! run's session loads from its first prompt on.
 //! `--control` leaves every permission request to the control stream, so it is
 //! refused beside `--permission-mode` and `--answers`. [`parse`] is pure;
 //! [`RunArgs::load`] then reads the files a `run` names and checks its
@@ -49,6 +51,7 @@ const ANSWERS: &str = "--answers";
 const MODEL: &str = "--model";
 const AGENT: &str = "--agent";
 const EFFORT: &str = "--effort";
+const ACTIVATE: &str = "--activate";
 const DATA_ROOT: &str = "--data-root";
 const SYNC_TIMEOUT: &str = "--sync-timeout";
 const TIMEOUT: &str = "--timeout";
@@ -60,7 +63,7 @@ const RESUME: &str = "--resume";
 const AGENT_PROMPT_FILE: &str = "--agent-prompt-file";
 const AGENT_OVERRIDE_FILE: &str = "--agent-override-file";
 
-const RUN_VALUED: [&str; 15] = [
+const RUN_VALUED: [&str; 16] = [
     MODE,
     INSTANCE,
     PRESET,
@@ -73,12 +76,13 @@ const RUN_VALUED: [&str; 15] = [
     MODEL,
     AGENT,
     EFFORT,
+    ACTIVATE,
     DATA_ROOT,
     SYNC_TIMEOUT,
     TIMEOUT,
 ];
 const RUN_SWITCHES: [&str; 1] = [CONTROL];
-const REMOTE_VALUED: [&str; 13] = [
+const REMOTE_VALUED: [&str; 14] = [
     INSTANCE,
     RESUME,
     AGENT_PROMPT_FILE,
@@ -89,6 +93,7 @@ const REMOTE_VALUED: [&str; 13] = [
     MODEL,
     AGENT,
     EFFORT,
+    ACTIVATE,
     DATA_ROOT,
     SYNC_TIMEOUT,
     TIMEOUT,
@@ -116,6 +121,7 @@ pub struct RunArgs {
     pub model: Option<String>,
     pub agent: Option<String>,
     pub effort: Option<String>,
+    pub activate: Vec<String>,
     pub data_root: Option<PathBuf>,
     pub sync_timeout: Duration,
     pub timeout: Option<Duration>,

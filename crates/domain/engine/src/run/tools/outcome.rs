@@ -30,6 +30,20 @@ impl Finished {
     }
 
     // JSON: the arguments as the model sent them, kept on the stored part.
+    pub(crate) fn loaded(input: Value, title: String, output: String, started: i64) -> Self {
+        let state = ToolState::Completed {
+            input,
+            output,
+            title,
+            metadata: JsonMap::new(),
+            attachments: Vec::new(),
+            started,
+            ended: now_ms(),
+        };
+        Self { state, stop: false }
+    }
+
+    // JSON: the arguments as the model sent them, kept on the stored part.
     fn refused(input: Value, error: String, started: i64, metadata: JsonMap) -> Self {
         let state = ToolState::Error {
             input,

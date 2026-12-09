@@ -195,6 +195,7 @@ impl RemoteRunHandler {
                     resume: None,
                     agent_prompt: agent_prompt.as_deref(),
                     agent_override: agent_override.as_ref(),
+                    activate: &request.activate,
                 },
             )
             .await?;

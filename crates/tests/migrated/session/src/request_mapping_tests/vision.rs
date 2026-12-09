@@ -163,6 +163,7 @@ impl Vision {
             delivery: Delivery::Steer,
             form: None,
             effort: None,
+            activate: Vec::new(),
         }
     }
 

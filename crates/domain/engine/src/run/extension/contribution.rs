@@ -17,12 +17,15 @@ use systemprompt_identifiers::{ExtensionId, ModelId};
 /// It is offered after the built-ins, behind the same agent tool filter and
 /// rules, under `permission`; a tool that shares a built-in's name is not
 /// offered. One that `asks_itself` calls the permission gate from its own
-/// `run`; any other is asked about by the engine before it runs.
+/// `run`; any other is asked about by the engine before it runs. `group`
+/// is the tool group it is listed under when an agent defers it (by default,
+/// the first `_`-separated segment of its name).
 #[derive(Clone)]
 pub struct ExtensionTool {
     pub tool: Arc<dyn Tool>,
     pub permission: &'static str,
     pub asks_itself: bool,
+    pub group: Option<&'static str>,
 }
 
 impl ExtensionTool {
@@ -31,6 +34,7 @@ impl ExtensionTool {
             tool,
             permission,
             asks_itself: true,
+            group: None,
         }
     }
 
@@ -39,7 +43,14 @@ impl ExtensionTool {
             tool,
             permission,
             asks_itself: false,
+            group: None,
         }
+    }
+
+    #[must_use]
+    pub const fn in_group(mut self, group: &'static str) -> Self {
+        self.group = Some(group);
+        self
     }
 }
 
@@ -49,6 +60,7 @@ impl fmt::Debug for ExtensionTool {
             .field("tool", &self.tool.name())
             .field("permission", &self.permission)
             .field("asks_itself", &self.asks_itself)
+            .field("group", &self.group)
             .finish()
     }
 }

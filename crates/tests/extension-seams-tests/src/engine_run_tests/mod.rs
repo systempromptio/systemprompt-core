@@ -145,6 +145,7 @@ async fn an_extension_tool_runs_through_the_engine_on_the_extension_codec() {
             delivery: Delivery::Steer,
             form: None,
             effort: None,
+            activate: Vec::new(),
         })
         .await
         .expect("prompted");

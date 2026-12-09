@@ -26,6 +26,7 @@ fn input(session: &SessionId, directory: &Path) -> PromptInput {
         delivery: Delivery::Steer,
         form: None,
         effort: None,
+        activate: Vec::new(),
     }
 }
 

@@ -107,6 +107,7 @@ impl Conversation {
                 prompt: composer.text.clone(),
                 workspace,
                 context: state.context.clone(),
+                activate: Vec::new(),
             })
             .await
             .map(|started| Some(started.context_id))

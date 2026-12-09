@@ -255,6 +255,7 @@ impl Scripted {
             delivery,
             form: None,
             effort: None,
+            activate: Vec::new(),
         }
     }
 

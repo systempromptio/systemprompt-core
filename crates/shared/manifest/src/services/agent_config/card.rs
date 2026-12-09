@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 use systemprompt_models::a2a::SecurityScheme;
 use systemprompt_models::ai::ToolModelOverrides;
 use systemprompt_models::auth::{JwtAudience, Permission};
-use systemprompt_models::plugin::PluginComponentRef;
+use systemprompt_models::plugin::{PluginComponentRef, ToolPatterns};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", try_from = "AgentCardConfigWire")]
@@ -176,6 +176,10 @@ pub struct AgentMetadataConfig {
     pub mcp_servers: PluginComponentRef,
     #[serde(default)]
     pub skills: PluginComponentRef,
+    #[serde(default, skip_serializing_if = "ToolPatterns::is_empty")]
+    pub tools: ToolPatterns,
+    #[serde(default, skip_serializing_if = "ToolPatterns::is_empty")]
+    pub eager: ToolPatterns,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub provider: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]

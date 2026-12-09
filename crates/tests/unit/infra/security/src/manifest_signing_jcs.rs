@@ -103,6 +103,8 @@ fn sample_manifest() -> SignedManifest {
             tags: vec!["prod".into()],
             system_prompt: Some("be helpful".into()),
             plugin: None,
+            tools: Default::default(),
+            eager: Default::default(),
         }],
         hooks: vec![],
         managed_mcp_servers: vec![ManagedMcpServer {

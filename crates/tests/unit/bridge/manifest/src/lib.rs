@@ -1,6 +1,8 @@
 #![allow(clippy::all)]
 
 #[cfg(test)]
+mod agent_entry;
+#[cfg(test)]
 mod bridge_floor;
 #[cfg(test)]
 mod builder;

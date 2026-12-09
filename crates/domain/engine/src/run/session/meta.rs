@@ -1,6 +1,8 @@
 //! Engine bookkeeping kept in a session's metadata: which user messages were
-//! steering messages, where the latest compaction's verbatim tail begins, and
-//! the effort level the last prompt chose.
+//! steering messages, where the latest compaction's verbatim tail begins, the
+//! effort level the last prompt chose, and the deferred tools the session has
+//! loaded (names or wildcard patterns, in the order they were loaded; the list
+//! only grows, so the tools it adds keep their place in every request).
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -18,6 +20,7 @@ use crate::run::error::EngineError;
 const STEERED: &str = "steered";
 const COMPACTION: &str = "compaction";
 const EFFORT: &str = "effort";
+const ACTIVE_TOOLS: &str = "active_tools";
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct CompactionMark {
@@ -68,6 +71,50 @@ pub(crate) fn set_effort(session: &mut Session, level: Option<&EffortLevel>) {
             .metadata
             .insert(EFFORT.to_owned(), Value::String(level.as_str().to_owned()));
     }
+}
+
+pub(crate) fn active_tools(session: &Session) -> Vec<String> {
+    session
+        .metadata
+        .get(ACTIVE_TOOLS)
+        .and_then(Value::as_array)
+        .map(|names| {
+            names
+                .iter()
+                .filter_map(Value::as_str)
+                .map(str::to_owned)
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+pub(crate) fn add_active_tools(session: &mut Session, names: &[String]) {
+    let list = session
+        .metadata
+        .entry(ACTIVE_TOOLS)
+        .or_insert_with(|| Value::Array(Vec::new()));
+    if !list.is_array() {
+        *list = Value::Array(Vec::new());
+    }
+    let Value::Array(held) = list else {
+        return;
+    };
+    for name in names.iter().map(|name| name.trim()) {
+        if !name.is_empty() && !held.iter().any(|known| known.as_str() == Some(name)) {
+            held.push(Value::String(name.to_owned()));
+        }
+    }
+}
+
+pub(crate) async fn activate_tools(
+    db: &Db,
+    session: &SessionId,
+    names: Vec<String>,
+) -> Result<(), EngineError> {
+    let key = session.clone();
+    db.run(move |store| store.update_session(&key, |session| add_active_tools(session, &names)))
+        .await?;
+    Ok(())
 }
 
 pub(crate) fn compaction(session: &Session) -> Option<CompactionMark> {

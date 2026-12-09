@@ -82,6 +82,8 @@ fn agent_entry(id: &str, description: &str, prompt: Option<&str>) -> AgentEntry 
         tags: vec![],
         system_prompt: prompt.map(str::to_owned),
         plugin: None,
+        tools: Default::default(),
+        eager: Default::default(),
     }
 }
 

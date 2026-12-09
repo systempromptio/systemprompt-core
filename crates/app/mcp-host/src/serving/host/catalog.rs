@@ -13,9 +13,11 @@
 
 use std::collections::BTreeMap;
 
-use rmcp::model::Tool;
+use rmcp::model::{MetaObject, Tool};
+use serde_json::{Map, Value};
 use systemprompt_identifiers::McpServerId;
 use systemprompt_models::auth::AuthenticatedUser;
+use systemprompt_models::mcp::step_metadata::TOOLSET_META_KEY;
 use systemprompt_models::mcp::{Deployment, ResolvedAccess};
 
 use systemprompt_extension::mcp::McpToolset;
@@ -81,7 +83,8 @@ impl HostedCatalog {
         }
         let mut tools: BTreeMap<String, HostedTool> = BTreeMap::new();
         for (index, toolset) in toolsets.iter().enumerate() {
-            for tool in toolset.tools() {
+            for mut tool in toolset.tools() {
+                tag_toolset(&mut tool, toolset.id());
                 let name = tool.name.to_string();
                 if let Some(existing) = tools.get(&name) {
                     return Err(ToolsetHostError::DuplicateTool {
@@ -175,6 +178,18 @@ impl HostedCatalog {
             .map(|(_, hosted)| hosted.tool.clone())
             .collect()
     }
+}
+
+// JSON: MCP tool `_meta` is an open object; the serving toolset is named in it.
+fn tag_toolset(tool: &mut Tool, toolset: &str) {
+    let id = Value::String(toolset.to_owned());
+    if let Some(meta) = &mut tool.meta {
+        meta.0.insert(TOOLSET_META_KEY.to_owned(), id);
+        return;
+    }
+    let mut meta = Map::new();
+    meta.insert(TOOLSET_META_KEY.to_owned(), id);
+    tool.meta = Some(MetaObject(meta));
 }
 
 #[must_use]

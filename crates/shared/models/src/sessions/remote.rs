@@ -73,7 +73,9 @@ pub enum WorkspaceSource {
 /// reasoning effort level (as the model card lists it, `default` for the
 /// provider's own) the role's prompts take; none leaves the session's. The
 /// instance trims both, refuses a blank or overlong model and an overlong
-/// level, and reads a blank level as none.
+/// level, and reads a blank level as none. `activate` names tools (wildcard
+/// patterns) the agent defers that the role's session loads from its first
+/// prompt on; none loads only what the agent sends eagerly.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct StartRemoteSessionRequest {
@@ -87,6 +89,8 @@ pub struct StartRemoteSessionRequest {
     pub model: Option<ModelId>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub effort: Option<EffortLevel>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub activate: Vec<String>,
 }
 
 /// The started session. `mode` is always `Remote`; it is returned so the

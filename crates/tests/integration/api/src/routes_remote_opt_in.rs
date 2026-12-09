@@ -107,6 +107,7 @@ fn chat() -> StartRemoteSessionRequest {
         prompt: "hello".to_owned(),
         workspace: WorkspaceSource::None,
         context: Vec::new(),
+        activate: Vec::new(),
     }
 }
 

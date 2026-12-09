@@ -92,6 +92,7 @@ pub struct StartRemoteSessionRequest {
     pub context: Vec<ResourceRef>,
     pub model: Option<ModelId>,
     pub effort: Option<EffortLevel>,
+    pub activate: Vec<String>,
 }
 
 #[uniffi::remote(Enum)]

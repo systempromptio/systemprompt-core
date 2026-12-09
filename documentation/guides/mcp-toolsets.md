@@ -7,7 +7,7 @@ Implementation: the trait is `crates/domain/mcp/src/toolset/mod.rs`, the host is
 ## What the host does on every request
 
 1. **Authenticates** through `enforce_rbac_from_registry`: the bearer JWT (or proxy-verified identity) is checked against the server's `oauth` block, and the governance authz hook runs for the server. Each outcome goes to the contributed access recorders.
-2. **`tools/list`** returns only the tools whose resolved access admits the caller.
+2. **`tools/list`** returns only the tools whose resolved access admits the caller, each naming the toolset that serves it under `toolset` in its `_meta` (a native engine groups deferred tools by it; see [deferred-tools.md](deferred-tools.md)).
 3. **`tools/call`** refuses a tool outside the caller's access with an `invalid_request` error whose `data` is `{"reason": "forbidden", "tool": "<name>"}`, records a `forbidden` outcome, and never runs it. An allowed call records `used` and runs in the owning toolset through one `McpToolExecutor`. The executor records the execution and claims the intent.
 4. **`get_info`** answers the deployment's `description` as the title, the default icons, the instructions of every hosted toolset joined in order, and the resources capability when any hosted toolset serves resources.
 

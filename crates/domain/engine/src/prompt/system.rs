@@ -11,9 +11,11 @@
 //! 4. instruction files;
 //! 5. sections extensions add, each under its own heading;
 //! 6. available skills;
-//! 7. available subagents;
-//! 8. the environment, which carries the date and the model;
-//! 9. extra system text sent with the current message.
+//! 7. the groups of tools the agent defers, which do not change as the session
+//!    loads them;
+//! 8. available subagents;
+//! 9. the environment, which carries the date and the model;
+//! 10. extra system text sent with the current message.
 //!
 //! Optional sections with nothing in them are left out rather than sent empty.
 //!
@@ -25,6 +27,7 @@ use std::path::Path;
 use systemprompt_identifiers::ModelId;
 
 use crate::prompt::base::CORE_PROMPT;
+use crate::prompt::deferred::{ToolGroup, groups_block};
 use crate::prompt::notices::POLICY_DENIAL_PREFIX;
 use crate::prompt::shell::ShellKind;
 
@@ -36,8 +39,9 @@ use crate::prompt::shell::ShellKind;
 /// not load skills or start subagents. `governed_by` names the organisation
 /// whose policy reviews tool calls and is `None` when the session is not
 /// governed. `extension_sections` are the blocks the admitted extensions add,
-/// in their resolved order. `extra` is system text sent with the current
-/// message.
+/// in their resolved order. `tool_groups` are the groups of tools the agent
+/// defers, empty when it defers none. `extra` is system text sent with the
+/// current message.
 #[derive(Debug, Clone, Copy)]
 pub struct SystemInput<'a> {
     pub agent_prompt: Option<&'a str>,
@@ -45,6 +49,7 @@ pub struct SystemInput<'a> {
     pub instructions: &'a [InstructionFile<'a>],
     pub extension_sections: &'a [ExtensionSection<'a>],
     pub skills: &'a [NamedEntry<'a>],
+    pub tool_groups: &'a [ToolGroup],
     pub subagents: &'a [NamedEntry<'a>],
     pub governed_by: Option<&'a str>,
     pub extra: Option<&'a str>,
@@ -94,7 +99,7 @@ pub struct NamedEntry<'a> {
 }
 
 pub fn build(input: &SystemInput<'_>) -> Vec<String> {
-    let mut blocks = Vec::with_capacity(8 + input.extension_sections.len());
+    let mut blocks = Vec::with_capacity(9 + input.extension_sections.len());
     blocks.push(
         non_blank(input.agent_prompt)
             .unwrap_or(CORE_PROMPT)
@@ -112,6 +117,9 @@ pub fn build(input: &SystemInput<'_>) -> Vec<String> {
     blocks.extend(input.extension_sections.iter().filter_map(extension_block));
     if !input.skills.is_empty() {
         blocks.push(skills_block(input.skills));
+    }
+    if let Some(block) = groups_block(input.tool_groups) {
+        blocks.push(block);
     }
     if !input.subagents.is_empty() {
         blocks.push(subagents_block(input.subagents));

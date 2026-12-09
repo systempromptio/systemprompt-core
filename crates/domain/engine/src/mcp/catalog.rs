@@ -10,7 +10,7 @@ use serde_json::{Map, Value};
 use systemprompt_identifiers::McpServerId;
 use systemprompt_models::mcp::step_metadata::{
     MAX_STEP_METADATA_ENTRIES, MAX_STEP_METADATA_KEY_LEN, MAX_STEP_METADATA_VALUE_LEN,
-    STEP_META_KEY,
+    STEP_META_KEY, TOOLSET_META_KEY,
 };
 use systemprompt_models::session::run::{denied, step};
 
@@ -28,7 +28,10 @@ pub const MAX_QUALIFIED_NAME_LEN: usize = 64;
 /// readable (see [`tool_title`]). `server_id` is the instance's id of a
 /// managed server. `step_metadata` holds the scalar entries the server
 /// declared under [`STEP_META_KEY`] in the tool's `_meta`, bounded and
-/// without the engine's own step keys (see `session::run::step`).
+/// without the engine's own step keys (see `session::run::step`). `group`
+/// is the toolset the server names under [`TOOLSET_META_KEY`] in the tool's
+/// `_meta`, else the tool name's first `_`-separated segment, else the
+/// server; it groups the tool when an agent defers it.
 #[derive(Debug, Clone, PartialEq)]
 pub struct McpTool {
     pub server: String,
@@ -40,6 +43,7 @@ pub struct McpTool {
     pub input_schema: Value,
     // JSON: an MCP tool declares its step metadata as free-form JSON in its _meta.
     pub step_metadata: Map<String, Value>,
+    pub group: String,
 }
 
 pub fn qualify(server: &str, tool: &str) -> String {
@@ -61,6 +65,23 @@ fn sanitize(text: &str) -> String {
             }
         })
         .collect()
+}
+
+// JSON: a tool's open `_meta` object; only a string under TOOLSET_META_KEY is
+// read.
+fn tool_group(server: &str, tool: &ToolInfo) -> String {
+    let declared = tool
+        .meta
+        .as_ref()
+        .and_then(|meta| meta.get(TOOLSET_META_KEY))
+        .and_then(Value::as_str)
+        .map(sanitize)
+        .filter(|toolset| !toolset.trim_matches('_').is_empty());
+    let group = declared.unwrap_or_else(|| match tool.name.split_once('_') {
+        Some((head, _)) if !head.is_empty() => sanitize(head),
+        _ => sanitize(server),
+    });
+    group.to_lowercase()
 }
 
 fn unique(base: String, taken: &HashSet<String>) -> String {
@@ -169,6 +190,7 @@ impl Catalog {
                         .unwrap_or_default(),
                     input_schema: normalize_schema(&tool.input_schema),
                     step_metadata: declared_step_metadata(tool.meta.as_ref()),
+                    group: tool_group(server, tool),
                 });
             }
         }

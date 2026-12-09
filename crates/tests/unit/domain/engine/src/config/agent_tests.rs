@@ -248,3 +248,37 @@ fn scopes_from_front_matter_in_every_form() {
     assert!(plain.mcp_servers.is_empty());
     assert!(!plain.extra.contains_key("skills"));
 }
+
+#[test]
+fn a_filter_object_takes_allow_and_deny_lists() {
+    let filter =
+        ToolFilter::from_value(&json!({"allow": ["crm_*", "read"], "deny": "crm_delete"})).unwrap();
+    assert!(filter.permits("crm_list"));
+    assert!(filter.permits("read"));
+    assert!(!filter.permits("crm_delete"));
+    assert!(!filter.permits("shell"));
+}
+
+#[test]
+fn an_eager_filter_from_front_matter_and_its_absence() {
+    let tmp = tempfile::tempdir().unwrap();
+    let paths = paths(tmp.path());
+    let repo = repo(tmp.path());
+    let dir = paths.config.join("agents");
+    write(
+        &dir.join("lean.md"),
+        "---\neager:\n  allow:\n    - \"read\"\n    - \"crm_*\"\n  deny:\n    - \"crm_delete\"\n---\nLean.",
+    );
+    write(&dir.join("plain.md"), "---\nsteps: 2\n---\nPlain.");
+    let loaded = load(&paths, &repo);
+    assert!(loaded.problems.is_empty(), "{:?}", loaded.problems);
+    let eager = loaded.agents["lean"]
+        .eager
+        .as_ref()
+        .expect("an eager filter");
+    assert!(eager.permits("crm_list"));
+    assert!(!eager.permits("crm_delete"));
+    assert!(!eager.permits("shell"));
+    assert_eq!(loaded.agents["plain"].eager, None);
+    assert!(!loaded.agents["lean"].extra.contains_key("eager"));
+}

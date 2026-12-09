@@ -21,6 +21,7 @@ pub const ARTIFACT_UPDATE: &str = "artifact_update";
 pub const TASK: &str = "task";
 pub const SKILL: &str = "skill";
 pub const QUESTION: &str = "question";
+pub const TOOL_SEARCH: &str = "tool_search";
 
 pub const ALL: &str = "*";
 

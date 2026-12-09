@@ -13,10 +13,11 @@ use systemprompt_models::session::rules::wildcard;
 ///
 /// A non-empty `allow` is exclusive; `deny` always wins. Names are wildcard
 /// patterns compared without regard to case. Written as `"read, grep"` or
-/// `["read", "grep"]` (allow lists) or `{"shell": false}` (where `true` only
-/// lifts an earlier deny). `within` holds the filters of the agents this one
-/// was started under (see [`ToolFilter::narrowed_by`]): a name must pass each
-/// of them as well; it is empty for every filter read from settings.
+/// `["read", "grep"]` (allow lists), `{"shell": false}` (where `true` only
+/// lifts an earlier deny), or `{"allow": [...], "deny": [...]}`. `within` holds
+/// the filters of the agents this one was started under (see
+/// [`ToolFilter::narrowed_by`]): a name must pass each of them as well; it is
+/// empty for every filter read from settings.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ToolFilter {
     pub allow: Vec<String>,
@@ -69,9 +70,15 @@ impl ToolFilter {
             Value::String(_) | Value::Array(_) => filter.allow = names(value)?,
             Value::Object(map) => {
                 for (tool, enabled) in map {
-                    match enabled {
-                        Value::Bool(false) => filter.deny.push(tool.clone()),
-                        Value::Bool(true) => filter.deny.retain(|denied| denied != tool),
+                    match (tool.as_str(), enabled) {
+                        (_, Value::Bool(false)) => filter.deny.push(tool.clone()),
+                        (_, Value::Bool(true)) => filter.deny.retain(|denied| denied != tool),
+                        ("allow", Value::String(_) | Value::Array(_)) => {
+                            filter.allow.extend(names(enabled)?);
+                        },
+                        ("deny", Value::String(_) | Value::Array(_)) => {
+                            filter.deny.extend(names(enabled)?);
+                        },
                         _ => {
                             let expected = "true or false for each tool";
                             return Err(FieldError::Type { expected });

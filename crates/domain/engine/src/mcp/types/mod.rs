@@ -103,7 +103,8 @@ pub struct ToolInfo {
     #[serde(default)]
     pub annotations: Option<ToolAnnotations>,
     // JSON: the tool's open `_meta` object, kept as it came; only the step
-    // metadata a server declares under `STEP_META_KEY` is read from it.
+    // metadata a server declares under `STEP_META_KEY` and the toolset named
+    // under `TOOLSET_META_KEY` are read from it.
     #[serde(default, rename = "_meta")]
     pub meta: Option<Value>,
 }

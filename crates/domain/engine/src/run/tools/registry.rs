@@ -6,7 +6,10 @@
 //! never offered to a subagent's session. The file writers share the `edit`
 //! permission; every other tool is governed by its own name. The built-in file
 //! tools and the engine's own tools ask the gate themselves; any other tool is
-//! asked about by the engine before it runs.
+//! asked about by the engine before it runs. An agent with an `eager`
+//! filter is sent only the tools it names, then `tool_search`, then the
+//! tools the session has loaded; every other permitted tool is deferred
+//! ([`super::deferred`]).
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -19,10 +22,13 @@ use crate::prompt::tool_names;
 use crate::tools::{Tool, names};
 use systemprompt_models::session::rules::Action;
 
+use super::deferred::{self, Offered, Split, ToolSearchTool};
 use super::mcp::McpToolAdapter;
 use super::skill::SkillTool;
 use super::task::TaskTool;
+use crate::prompt::deferred::ToolGroup;
 use crate::run::extension::ExtensionTool;
+use crate::run::session::meta;
 use crate::run::session::run::StepContext;
 use crate::run::session::scope::ParentScope;
 use crate::run::session::subtask::can_write;
@@ -31,9 +37,36 @@ pub(crate) struct ToolBox {
     tools: Vec<Arc<dyn Tool>>,
     extension_tools: Vec<ExtensionTool>,
     skills: Vec<String>,
+    deferred: Vec<Offered>,
+    groups: Vec<ToolGroup>,
 }
 
 impl ToolBox {
+    fn of(sent: Vec<Offered>, skills: Vec<String>) -> Self {
+        let extension_tools = sent
+            .iter()
+            .filter_map(|tool| tool.extension.clone())
+            .collect();
+        Self {
+            tools: sent.into_iter().map(|tool| tool.tool).collect(),
+            extension_tools,
+            skills,
+            deferred: Vec::new(),
+            groups: Vec::new(),
+        }
+    }
+
+    pub(crate) fn deferred(&self, name: &str) -> Option<&Arc<dyn Tool>> {
+        self.deferred
+            .iter()
+            .find(|tool| tool.name() == name)
+            .map(|tool| &tool.tool)
+    }
+
+    pub(crate) fn tool_groups(&self) -> &[ToolGroup] {
+        &self.groups
+    }
+
     pub(crate) fn get(&self, name: &str) -> Option<&Arc<dyn Tool>> {
         self.tools.iter().find(|tool| tool.name() == name)
     }
@@ -98,25 +131,53 @@ pub(crate) fn asks_itself(tool: &str) -> bool {
             | names::FETCH
             | tool_names::TASK
             | tool_names::SKILL
+            | tool_names::TOOL_SEARCH
     )
 }
 
 fn is_engine_tool(name: &str) -> bool {
-    matches!(name, tool_names::TASK | tool_names::SKILL)
+    matches!(
+        name,
+        tool_names::TASK | tool_names::SKILL | tool_names::TOOL_SEARCH
+    )
 }
 
 pub(crate) fn assemble(ctx: &StepContext) -> ToolBox {
+    let (offered, skills) = permitted(ctx);
+    let Some(eager) = ctx.agent.eager.as_ref() else {
+        return ToolBox::of(offered, skills);
+    };
+    let split = deferred::split(offered, eager, &meta::active_tools(&ctx.session));
+    if split.groups.is_empty() {
+        return ToolBox::of(split.eager, skills);
+    }
+    let search = ToolSearchTool::new(Arc::clone(&ctx.inner), &split);
+    let Split {
+        mut eager,
+        active,
+        deferred,
+        groups,
+    } = split;
+    eager.push(Offered::core(Arc::new(search)));
+    eager.extend(active);
+    ToolBox {
+        deferred,
+        groups,
+        ..ToolBox::of(eager, skills)
+    }
+}
+
+fn permitted(ctx: &StepContext) -> (Vec<Offered>, Vec<String>) {
     let rules = ctx.config.rules_for(&ctx.agent, &ctx.rules);
     let visible =
         |name: &str| ctx.agent.tools.permits(name) && !rules.denies_all(permission_for(name));
-    let mut tools: Vec<Arc<dyn Tool>> = Vec::new();
+    let mut tools: Vec<Offered> = Vec::new();
     for tool in &ctx.dir.builtin {
         if visible(tool.name()) {
-            tools.push(Arc::clone(tool));
+            tools.push(Offered::core(Arc::clone(tool)));
         }
     }
     let contributions = ctx.inner.governed.current();
-    let mut extension_tools = Vec::new();
     for contributed in &contributions.tools {
         let offered = &contributed.item;
         let name = offered.tool.name();
@@ -132,8 +193,7 @@ pub(crate) fn assemble(ctx: &StepContext) -> ToolBox {
             continue;
         }
         if ctx.agent.tools.permits(name) && !rules.denies_all(offered.permission) {
-            tools.push(Arc::clone(&offered.tool));
-            extension_tools.push(offered.clone());
+            tools.push(Offered::extension(offered));
         }
     }
     let subagents: Vec<String> = ctx
@@ -153,7 +213,7 @@ pub(crate) fn assemble(ctx: &StepContext) -> ToolBox {
             caller_writes,
             scope,
         );
-        tools.push(Arc::new(task));
+        tools.push(Offered::core(Arc::new(task)));
     }
     let skills: Vec<_> = if visible(tool_names::SKILL) {
         ctx.config
@@ -168,16 +228,14 @@ pub(crate) fn assemble(ctx: &StepContext) -> ToolBox {
     };
     if !skills.is_empty() {
         let tool = SkillTool::new(Arc::clone(&ctx.config), skills.clone());
-        tools.push(Arc::new(tool));
+        tools.push(Offered::core(Arc::new(tool)));
     }
     for tool in ctx.dir.mcp.tools() {
         if ctx.agent.mcp_servers.permits(&tool.server) && visible(&tool.qualified_name) {
-            tools.push(Arc::new(McpToolAdapter::new(ctx.dir.mcp.clone(), tool)));
+            let group = tool.group.clone();
+            let adapter = McpToolAdapter::new(ctx.dir.mcp.clone(), tool);
+            tools.push(Offered::grouped(Arc::new(adapter), group));
         }
     }
-    ToolBox {
-        tools,
-        extension_tools,
-        skills,
-    }
+    (tools, skills)
 }

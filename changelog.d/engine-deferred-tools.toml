@@ -1,0 +1,74 @@
+[root]
+section = "Added"
+area = "Engine"
+text = "deferred tools: an agent's `eager` filter (front matter, settings, or `metadata.eager` in the services tree) sends only the tools it names; every other permitted tool is deferred, indexed by group in the system prompt and loaded on demand with the `tool_search` tool, by calling it, or by a prompt's `activate` patterns. Loaded tools are kept with the session and appended after the eager set, so the request prefix stays cache-stable. An agent without `eager` is sent every permitted tool, as before."
+
+[[crate]]
+name = "systemprompt-engine"
+section = "Added"
+text = "`AgentDef::eager` and `AgentOverride::eager` (front matter and settings key `eager`), the `tool_search` tool, `PromptInput::activate`, `ExtensionTool::group` with `ExtensionTool::in_group`, `McpTool::group`, `SystemInput::tool_groups` and `prompt::deferred`; a tool filter object also takes `allow` and `deny` lists. A call to a deferred tool loads it and answers with its input schema instead of `unknown_tool`."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Added"
+text = "`plugin::ToolPatterns`, `AgentEntry::{tools, eager}` (left out when empty), `StartRemoteSessionRequest::activate` and `mcp::step_metadata::TOOLSET_META_KEY`."
+
+[[crate]]
+name = "systemprompt-manifest"
+section = "Added"
+text = "`AgentMetadataConfig::{tools, eager}`: an agent's `metadata.tools` and `metadata.eager` as `include` / `exclude` pattern lists."
+
+[[crate]]
+name = "systemprompt-marketplace"
+section = "Added"
+text = "an agent's manifest entry carries its `tools` and `eager` patterns."
+
+[[crate]]
+name = "systemprompt-mcp-host"
+section = "Added"
+text = "`tools/list` names the serving toolset under `toolset` in each tool's `_meta`."
+
+[[crate]]
+name = "systemprompt-agent-runs"
+section = "Added"
+text = "`RoleLaunch::activate`: a remote start's `activate` patterns reach the role (empty on a re-launch)."
+
+[[crate]]
+name = "systemprompt-harness"
+section = "Added"
+text = "`--activate` (repeatable) on `run` and `remote`, `RunArgs::activate` and `RunRequest::activate`; projected agent files carry the entry's `tools` and `eager` filters."
+
+[[crate]]
+name = "systemprompt-mobile"
+section = "Added"
+text = "`StartRemoteSessionRequest` carries `activate`."
+
+[[crate]]
+name = "systemprompt"
+section = "Added"
+text = "the headless role launcher passes a remote start's `activate` patterns as `--activate`."
+
+[[crate]]
+name = "systemprompt-engine"
+section = "Breaking"
+text = "`PromptInput` gains `activate`, `AgentDef` and `AgentOverride` gain `eager`, `SystemInput` gains `tool_groups`, `ExtensionTool` gains `group` and `McpTool` gains `group`; a struct literal names the new field (`Vec::new()`, `None`, `&[]`), or builds an `ExtensionTool` with `gated` / `asking_itself`."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Breaking"
+text = "`AgentEntry` gains `tools` and `eager` and `StartRemoteSessionRequest` gains `activate`; a struct literal names them (`ToolPatterns::default()`, `Vec::new()`). The wire forms are unchanged when they are empty."
+
+[[crate]]
+name = "systemprompt-harness"
+section = "Breaking"
+text = "`RunArgs` and `RunRequest` gain `activate`; a struct literal names it (`Vec::new()`)."
+
+[[crate]]
+name = "systemprompt-agent-runs"
+section = "Breaking"
+text = "`RoleLaunch` gains `activate`; a struct literal names it (`&[]`)."
+
+[[crate]]
+name = "systemprompt-mobile"
+section = "Breaking"
+text = "the generated `StartRemoteSessionRequest` record takes `activate`; Kotlin and Swift callers pass an empty list."

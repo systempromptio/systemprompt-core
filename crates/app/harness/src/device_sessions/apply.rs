@@ -68,6 +68,7 @@ async fn prompt(engine: &Engine, target: &Target, text: String, delivery: Delive
         delivery,
         form: None,
         effort: None,
+        activate: Vec::new(),
     };
     match engine.prompt(input).await {
         Ok(_admitted) => true,

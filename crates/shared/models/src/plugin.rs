@@ -100,6 +100,24 @@ impl PluginHooksRef {
     }
 }
 
+/// Tool names an agent declares, as wildcard patterns: `include` (when not
+/// empty) is exclusive and `exclude` always wins. Empty, it declares nothing.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ToolPatterns {
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub include: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub exclude: Vec<String>,
+}
+
+impl ToolPatterns {
+    #[must_use]
+    pub const fn is_empty(&self) -> bool {
+        self.include.is_empty() && self.exclude.is_empty()
+    }
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PluginComponentRef {
     #[serde(default)]

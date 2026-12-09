@@ -45,11 +45,12 @@ pub const DEFAULT_SYNC_TIMEOUT: Duration = Duration::from_secs(30);
 /// re-opens instead of creating one, and `release_on_idle`, set only on the
 /// remote role's path, ends the run with its first turn once nothing waits
 /// on the person or the control feed. `effort` is the reasoning effort level
-/// every prompt of the run takes; none keeps the session's. `agent_prompt`,
-/// with `agent` named, is the prompt that agent runs in place of its own; the
-/// rest of its system prompt is unchanged. `agent_override`, with `agent`
-/// named, is the owner's override of that agent (its prompt winning over
-/// `agent_prompt`), applied above every settings layer.
+/// every prompt of the run takes; none keeps the session's. `activate` names
+/// the deferred tools its session loads from the first prompt on.
+/// `agent_prompt`, with `agent` named, is the prompt that agent runs in place
+/// of its own; the rest of its system prompt is unchanged. `agent_override`,
+/// with `agent` named, is the owner's override of that agent (its prompt
+/// winning over `agent_prompt`), applied above every settings layer.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RunRequest {
     pub prompts: Vec<String>,
@@ -59,6 +60,7 @@ pub struct RunRequest {
     pub model: Option<String>,
     pub agent: Option<String>,
     pub effort: Option<EffortLevel>,
+    pub activate: Vec<String>,
     pub data_root: Option<PathBuf>,
     pub sync_timeout: Duration,
     pub timeout: Option<Duration>,

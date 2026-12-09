@@ -13,7 +13,7 @@ use systemprompt_identifiers::engine::SessionId;
 use systemprompt_models::ai::EffortLevel;
 
 use super::{
-    AGENT, AGENT_OVERRIDE_FILE, AGENT_PROMPT_FILE, ANSWERS, CEILING_WRITE, CONTROL,
+    ACTIVATE, AGENT, AGENT_OVERRIDE_FILE, AGENT_PROMPT_FILE, ANSWERS, CEILING_WRITE, CONTROL,
     CONTROL_EXCLUDES, Command, DATA_ROOT, EFFORT, FINGERPRINT, Given, INSTANCE, LOGIN, LoginArgs,
     MODE, MODEL, PERMISSION_MODE, PRESET, PROMPT, PROMPT_FILE, PromptSource, REMOTE, RESUME, RUN,
     RemoteArgs, RunArgs, STDIN, SYNC_TIMEOUT, SandboxedArgs, ServeArgs, TIMEOUT, WORKSPACE, has,
@@ -121,6 +121,11 @@ fn parse_plain(given: Vec<Given>) -> Result<Command, UsageError> {
         model: single(&given, MODEL)?,
         agent: single(&given, AGENT)?,
         effort: single(&given, EFFORT)?,
+        activate: given
+            .iter()
+            .filter(|entry| entry.flag == ACTIVATE)
+            .filter_map(|entry| entry.value.clone())
+            .collect(),
         data_root: single(&given, DATA_ROOT)?.map(PathBuf::from),
         sync_timeout: seconds(&given, SYNC_TIMEOUT)?.unwrap_or(DEFAULT_SYNC_TIMEOUT),
         timeout: seconds(&given, TIMEOUT)?,
@@ -240,6 +245,7 @@ impl RunArgs {
             model: self.model,
             agent: self.agent,
             effort: self.effort.map(EffortLevel::new),
+            activate: self.activate,
             data_root: self.data_root,
             sync_timeout: self.sync_timeout,
             timeout: self.timeout,

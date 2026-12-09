@@ -79,6 +79,8 @@ fn build_agent_entry(
         tags: cfg.tags.clone(),
         system_prompt: cfg.metadata.system_prompt.clone(),
         plugin: None,
+        tools: cfg.metadata.tools.clone(),
+        eager: cfg.metadata.eager.clone(),
     })
 }
 

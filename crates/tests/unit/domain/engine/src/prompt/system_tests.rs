@@ -30,6 +30,7 @@ fn minimal() -> SystemInput<'static> {
         instructions: &[],
         extension_sections: &[],
         skills: &[],
+        tool_groups: &[],
         subagents: &[],
         governed_by: None,
         extra: None,
@@ -61,6 +62,7 @@ fn full<'a>(instructions: &'a [InstructionFile<'a>]) -> SystemInput<'a> {
         instructions,
         extension_sections: SECTIONS,
         skills: SKILLS,
+        tool_groups: &[],
         subagents: SUBAGENTS,
         governed_by: Some("Example Corp"),
         extra: Some("Answer in British English."),
@@ -202,6 +204,7 @@ fn instructions_skip_blank_files_and_keep_order() {
 fn skills_and_subagents_list_names_and_descriptions() {
     let input = SystemInput {
         skills: SKILLS,
+        tool_groups: &[],
         subagents: SUBAGENTS,
         ..minimal()
     };
