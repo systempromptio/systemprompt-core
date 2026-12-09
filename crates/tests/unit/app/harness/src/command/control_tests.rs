@@ -24,6 +24,7 @@ fn each_command_is_one_json_object_named_by_do() {
         ControlCommand::parse(r#"{"do":"steer","text":"also the tests"}"#).unwrap(),
         ControlCommand::Steer {
             text: text("also the tests"),
+            activate: Vec::new(),
         }
     );
     assert_eq!(
@@ -191,7 +192,10 @@ async fn the_reader_feeds_the_commands_in_order_and_skips_blank_lines() {
 
     assert_eq!(
         feed.recv().await.unwrap().unwrap(),
-        ControlCommand::Steer { text: text("one") }
+        ControlCommand::Steer {
+            text: text("one"),
+            activate: Vec::new(),
+        }
     );
     assert_eq!(
         feed.recv().await.unwrap().unwrap(),

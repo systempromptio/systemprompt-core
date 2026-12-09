@@ -53,6 +53,7 @@ pub struct Relaunch {
     pub message_id: MessageId,
     pub text: String,
     pub context: Vec<ResourceRef>,
+    pub activate: Vec<String>,
     pub grants: SessionGrants,
     pub held: bool,
 }
@@ -179,6 +180,7 @@ impl RemoteRunHandler {
             message: OwnerMessage {
                 id: message.message_id.clone(),
                 text: message.text.clone(),
+                activate: message.activate.clone(),
             },
             recorded: message.held,
         }];

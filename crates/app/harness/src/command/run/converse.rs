@@ -72,7 +72,7 @@ pub(super) async fn converse<W: Write + Send>(
     pump.report_connections().await.map_err(Stop::of_pump)?;
     pump.desk_pending().map_err(Stop::of_pump)?;
     for (index, text) in request.prompts.iter().enumerate() {
-        turn(&mut pump, text.clone(), index == 0, &limits).await?;
+        turn(&mut pump, (text.clone(), Vec::new()), index == 0, &limits).await?;
     }
     while_open(&mut pump, &limits, request.release_on_idle).await
 }
@@ -89,9 +89,13 @@ async fn while_open<W: Write + Send>(
         match pump.while_idle(limits).await.map_err(Stop::of_pump)? {
             Idle::Closed => break,
             Idle::Running => follow(pump, false, limits).await?,
-            Idle::Command(ControlCommand::Prompt { text } | ControlCommand::Steer { text }) => {
+            Idle::Command(ControlCommand::Prompt { text }) => {
                 pump.steers_taken = pump.steers_taken.saturating_add(1);
-                turn(pump, text, false, limits).await?;
+                turn(pump, (text, Vec::new()), false, limits).await?;
+            },
+            Idle::Command(ControlCommand::Steer { text, activate }) => {
+                pump.steers_taken = pump.steers_taken.saturating_add(1);
+                turn(pump, (text, activate), false, limits).await?;
             },
             Idle::Command(command) => pump.carry_out(command).await.map_err(Stop::of_pump)?,
         }
@@ -126,7 +130,7 @@ fn ended<W: Write + Send>(pump: &mut Pump<'_, W>, release: bool) -> Result<bool,
 
 async fn turn<W: Write + Send>(
     pump: &mut Pump<'_, W>,
-    text: String,
+    (text, activate): (String, Vec<String>),
     first: bool,
     limits: &Limits<'_>,
 ) -> Result<(), Stop> {
@@ -134,6 +138,7 @@ async fn turn<W: Write + Send>(
     pump.failure = None;
     let input = PromptInput {
         text,
+        activate: [pump.template.activate.clone(), activate].concat(),
         ..pump.template.clone()
     };
     let admitted = engine

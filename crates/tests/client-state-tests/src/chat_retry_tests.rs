@@ -176,3 +176,28 @@ async fn retry_with_no_fault_after_a_finished_stream_does_nothing() {
     assert_eq!(requests_on(&instance, Route::Sessions).len(), requests);
     assert_eq!(conversation.state().send_fault, None);
 }
+
+#[tokio::test]
+async fn a_steer_carries_the_conversations_activation_list() {
+    let (instance, context_id) = idle_session().await;
+    let (_phone, conversation) = opened(&instance, context_id).await;
+    conversation
+        .act(ConversationAction::Activate(vec![
+            "systemprompt_crm_*".to_owned(),
+        ]))
+        .await;
+    conversation
+        .act(ConversationAction::Edit(ASKED.to_owned()))
+        .await;
+    conversation.act(ConversationAction::Send).await;
+
+    let activations: Vec<Vec<String>> = instance
+        .controls()
+        .into_iter()
+        .filter_map(|control| match control.command {
+            ClientControl::Steer { activate, .. } => Some(activate),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(activations, vec![vec!["systemprompt_crm_*".to_owned()]]);
+}

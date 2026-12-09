@@ -195,6 +195,7 @@ async fn a_phone_starts_remote_sessions_only_and_control_takes_no_decision() {
             message_id: MessageId::generate(),
             text: "Only the README".to_owned(),
             context: Vec::new(),
+            activate: Vec::new(),
         },
     };
     let sent = phone

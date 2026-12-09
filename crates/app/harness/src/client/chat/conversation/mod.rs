@@ -73,6 +73,7 @@ pub struct ConversationState {
     pub context: Vec<ResourceRef>,
     pub model: Option<ModelId>,
     pub effort: Option<EffortLevel>,
+    pub activate: Vec<String>,
     pub stream: StreamPhase,
     pub composer: Composer,
     pub sent: Vec<SentMessage>,
@@ -97,6 +98,7 @@ pub enum ConversationAction {
     Context(Vec<ResourceRef>),
     Model(Option<ModelId>),
     Effort(Option<EffortLevel>),
+    Activate(Vec<String>),
     Answer {
         question_id: QuestionId,
         answers: Vec<Vec<String>>,
@@ -136,6 +138,7 @@ impl ConversationState {
             context: Vec::new(),
             model: None,
             effort: None,
+            activate: Vec::new(),
             stream: StreamPhase::Idle,
             composer: Composer::default(),
             sent: Vec::new(),
@@ -256,6 +259,9 @@ impl Conversation {
             },
             ConversationAction::Effort(effort) => {
                 self.inner.cell.update(|state| state.effort = effort);
+            },
+            ConversationAction::Activate(tools) => {
+                self.inner.cell.update(|state| state.activate = tools);
             },
             ConversationAction::Answer {
                 question_id,

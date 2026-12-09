@@ -60,6 +60,8 @@ pub enum ControlCommand {
     },
     Steer {
         text: String,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        activate: Vec<String>,
     },
     Abort {},
     Revert {

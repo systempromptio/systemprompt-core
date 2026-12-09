@@ -33,6 +33,7 @@ const STEERS_UNTAKEN: &str = "steers_untaken";
 pub(crate) struct OwnerMessage {
     pub(crate) id: MessageId,
     pub(crate) text: String,
+    pub(crate) activate: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

@@ -265,6 +265,8 @@ pub enum RemoteRoleLine {
 pub enum RemoteRoleControl {
     Steer {
         text: String,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        activate: Vec<String>,
     },
     Abort {},
     Reply {

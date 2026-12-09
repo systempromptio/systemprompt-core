@@ -62,7 +62,8 @@ pub enum DeskDecision {
 /// A steer carries the client's `message_id`, one per thing the person said
 /// and the same on every retry of it: it is the message's id in the session's
 /// log, and a steer whose id the log already holds is answered as accepted
-/// and neither recorded nor run again.
+/// and neither recorded nor run again. A steer's `activate` names deferred
+/// tools (wildcard patterns) the session loads from that message on.
 ///
 /// A held call is decided only on
 /// `POST` [`crate::ApiPaths::APPROVAL_DECISION_ROUTE`], the one path that
@@ -75,6 +76,8 @@ pub enum ClientControl {
         text: String,
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         context: Vec<ResourceRef>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        activate: Vec<String>,
     },
     Cancel,
     Answer {
@@ -169,6 +172,8 @@ pub enum DeviceControl {
         text: String,
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         context: Vec<ResourceRef>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        activate: Vec<String>,
     },
     Cancel,
     Decided(RecordedDecision),
@@ -198,46 +203,6 @@ impl DeviceControl {
             Self::Answer { .. } => "answer",
             Self::Permit { .. } => "permit",
             Self::Desk { .. } => "desk",
-        }
-    }
-}
-
-impl From<ClientControl> for DeviceControl {
-    fn from(control: ClientControl) -> Self {
-        match control {
-            ClientControl::Steer {
-                message_id,
-                text,
-                context,
-            } => Self::Steer {
-                message_id,
-                text,
-                context,
-            },
-            ClientControl::Cancel => Self::Cancel,
-            ClientControl::Answer {
-                question_id,
-                answers,
-            } => Self::Answer {
-                question_id,
-                answers,
-            },
-            ClientControl::Permit {
-                permission_id,
-                reply,
-            } => Self::Permit {
-                permission_id,
-                reply,
-            },
-            ClientControl::Desk {
-                request_id,
-                decision,
-                text,
-            } => Self::Desk {
-                request_id,
-                decision,
-                text,
-            },
         }
     }
 }

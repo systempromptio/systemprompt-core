@@ -47,12 +47,13 @@ pub(crate) async fn next(controls: &mut Option<ControlFeed>) -> Result<ControlCo
 async fn send(
     engine: &Engine,
     template: &PromptInput,
-    text: String,
+    (text, activate): (String, Vec<String>),
     delivery: Delivery,
 ) -> Result<(), PumpError> {
     let input = PromptInput {
         text,
         delivery,
+        activate: [template.activate.clone(), activate].concat(),
         ..template.clone()
     };
     let admitted = engine.prompt(input).await;
@@ -73,11 +74,23 @@ impl<W: Write + Send> Pump<'_, W> {
         match command {
             ControlCommand::Prompt { text } => {
                 self.steers_taken = self.steers_taken.saturating_add(1);
-                send(self.engine, &self.template, text, Delivery::Queue).await
+                send(
+                    self.engine,
+                    &self.template,
+                    (text, Vec::new()),
+                    Delivery::Queue,
+                )
+                .await
             },
-            ControlCommand::Steer { text } => {
+            ControlCommand::Steer { text, activate } => {
                 self.steers_taken = self.steers_taken.saturating_add(1);
-                send(self.engine, &self.template, text, Delivery::Steer).await
+                send(
+                    self.engine,
+                    &self.template,
+                    (text, activate),
+                    Delivery::Steer,
+                )
+                .await
             },
             ControlCommand::Abort {} => {
                 self.interrupt(ExitStatus::Aborted);

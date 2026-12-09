@@ -85,6 +85,7 @@ pub(super) async fn send_control(
     if let ClientControl::Steer {
         message_id,
         context,
+        activate,
         ..
     } = &body.command
     {
@@ -100,6 +101,7 @@ pub(super) async fn send_control(
                     message_id: message_id.clone(),
                     text,
                     context: context.clone(),
+                    activate: activate.clone(),
                     grants: SessionGrants::Checked(state.decider.clone()),
                     held: true,
                 };
@@ -136,11 +138,13 @@ async fn released_control(
             message_id,
             text,
             context,
+            activate,
         } => {
             let message = Relaunch {
                 message_id,
                 text,
                 context,
+                activate,
                 grants: SessionGrants::Checked(state.decider.clone()),
                 held: false,
             };

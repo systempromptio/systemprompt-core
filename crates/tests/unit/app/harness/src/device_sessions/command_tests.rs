@@ -57,12 +57,14 @@ fn a_steer_and_a_cancel_pass_through() {
                 message_id: MessageId::generate(),
                 text: "also".to_owned(),
                 context: Vec::new(),
+                activate: Vec::new(),
             },
             &session(),
             &[]
         ),
         Some(ControlCommand::Steer {
-            text: "also".to_owned()
+            text: "also".to_owned(),
+            activate: Vec::new(),
         })
     );
     assert_eq!(

@@ -15,9 +15,11 @@ fn every_instance_command_reads_as_the_control_stream_command_of_the_same_name()
         (
             RemoteRoleControl::Steer {
                 text: "faster".to_owned(),
+                activate: Vec::new(),
             },
             ControlCommand::Steer {
                 text: "faster".to_owned(),
+                activate: Vec::new(),
             },
         ),
         (RemoteRoleControl::Abort {}, ControlCommand::Abort {}),

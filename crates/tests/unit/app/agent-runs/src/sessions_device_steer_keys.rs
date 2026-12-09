@@ -42,6 +42,7 @@ impl Device {
                     message_id: MessageId::new(key),
                     text: "look at the tests".into(),
                     context: Vec::new(),
+                    activate: Vec::new(),
                 },
             )
             .await

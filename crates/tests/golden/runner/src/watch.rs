@@ -219,7 +219,13 @@ impl<'a> Watcher<'a> {
                 .cloned()
                 .unwrap_or_default();
             let (kind, control) = match action.act.as_str() {
-                "steer" => (MarkKind::Steer, ControlCommand::Steer { text }),
+                "steer" => (
+                    MarkKind::Steer,
+                    ControlCommand::Steer {
+                        text,
+                        activate: Vec::new(),
+                    },
+                ),
                 "prompt" => (MarkKind::Prompt, ControlCommand::Prompt { text }),
                 "abort" => (MarkKind::Abort, ControlCommand::Abort {}),
                 _ => {

@@ -2,7 +2,9 @@
 //! steering it), re-sending the last message after its run failed, and
 //! following the session's stream.
 //!
-//! A start and a steer carry the composer's message id, so a send repeated
+//! A start and a steer carry the conversation's activation list (the deferred
+//! tools the session loads, such as the section the chat was moved to) and
+//! the composer's message id, so a send repeated
 //! after it failed is the same start or message to the instance. A re-send
 //! delivers the text of the last sent message once, under that message's id,
 //! without adding it to `sent` again; the run's fault is cleared when the
@@ -82,6 +84,7 @@ impl Conversation {
                             .unwrap_or_else(MessageId::generate),
                         text: composer.text.clone(),
                         context: state.context.clone(),
+                        activate: state.activate.clone(),
                     },
                 )
                 .await
@@ -107,7 +110,7 @@ impl Conversation {
                 prompt: composer.text.clone(),
                 workspace,
                 context: state.context.clone(),
-                activate: Vec::new(),
+                activate: state.activate.clone(),
             })
             .await
             .map(|started| Some(started.context_id))

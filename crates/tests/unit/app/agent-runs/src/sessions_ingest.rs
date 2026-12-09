@@ -297,6 +297,7 @@ async fn control_is_listed_after_the_cursor_and_acknowledged_once() {
                 message_id: MessageId::new("msg-ingest-steer"),
                 text: "look at the tests".into(),
                 context: Vec::new(),
+                activate: Vec::new(),
             },
         )
         .await

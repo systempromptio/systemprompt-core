@@ -154,6 +154,11 @@ impl RemoteRunHandler {
         let agent_prompt = self.agent_prompt(resumed.owner, resumed.agent).await;
         let agent_override = self.agent_override(resumed.owner, resumed.agent).await;
         let hook_plugin = parts.targets.hook_plugin(resumed.agent);
+        let activate: Vec<String> = resumed
+            .waiting
+            .iter()
+            .flat_map(|waiting| waiting.message.activate.iter().cloned())
+            .collect();
         let process = launcher
             .start(RoleLaunch {
                 context_id,
@@ -171,7 +176,7 @@ impl RemoteRunHandler {
                 resume: Some(resumed.engine_session),
                 agent_prompt: agent_prompt.as_deref(),
                 agent_override: agent_override.as_ref(),
-                activate: &[],
+                activate: &activate,
                 hook_plugin: hook_plugin.as_ref(),
             })
             .await

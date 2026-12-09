@@ -32,8 +32,12 @@ pub(super) async fn apply(engine: &Engine, target: &Target, command: ControlComm
         return false;
     }
     match command {
-        ControlCommand::Prompt { text } => prompt(engine, target, text, Delivery::Queue).await,
-        ControlCommand::Steer { text } => prompt(engine, target, text, Delivery::Steer).await,
+        ControlCommand::Prompt { text } => {
+            prompt(engine, target, (text, Vec::new()), Delivery::Queue).await
+        },
+        ControlCommand::Steer { text, activate } => {
+            prompt(engine, target, (text, activate), Delivery::Steer).await
+        },
         ControlCommand::Abort {} => engine.abort(&target.session),
         ControlCommand::Reply {
             id,
@@ -57,7 +61,12 @@ pub(super) async fn apply(engine: &Engine, target: &Target, command: ControlComm
     }
 }
 
-async fn prompt(engine: &Engine, target: &Target, text: String, delivery: Delivery) -> bool {
+async fn prompt(
+    engine: &Engine,
+    target: &Target,
+    (text, activate): (String, Vec<String>),
+    delivery: Delivery,
+) -> bool {
     let input = PromptInput {
         session_id: target.session.clone(),
         directory: target.directory.clone(),
@@ -68,7 +77,7 @@ async fn prompt(engine: &Engine, target: &Target, text: String, delivery: Delive
         delivery,
         form: None,
         effort: None,
-        activate: Vec::new(),
+        activate,
     };
     match engine.prompt(input).await {
         Ok(_admitted) => true,

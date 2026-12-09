@@ -161,6 +161,10 @@ impl ChatConversation {
         self.act(ConversationAction::Effort(effort)).await
     }
 
+    pub async fn set_activate(&self, tools: Vec<String>) -> Result<(), MobileError> {
+        self.act(ConversationAction::Activate(tools)).await
+    }
+
     pub async fn answer(
         &self,
         question_id: QuestionId,

@@ -115,6 +115,7 @@ async fn a_steer_to_a_child_session_is_refused() {
                 message_id: MessageId::new("msg-child-steer"),
                 text: "look at the tests".into(),
                 context: Vec::new(),
+                activate: Vec::new(),
             },
         )
         .await

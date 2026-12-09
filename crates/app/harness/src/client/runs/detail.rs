@@ -126,6 +126,7 @@ impl Run {
                     message_id: MessageId::generate(),
                     text,
                     context: Vec::new(),
+                    activate: Vec::new(),
                 })
                 .await;
             },

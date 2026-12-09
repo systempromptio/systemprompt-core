@@ -17,6 +17,7 @@ mod approval;
 mod artifact;
 mod connection;
 mod control;
+mod control_conversion;
 mod custom;
 mod event;
 mod mode;

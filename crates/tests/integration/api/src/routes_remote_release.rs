@@ -528,7 +528,7 @@ fn steered_texts(remote: &Remote) -> Vec<String> {
         .expect("replies")
         .iter()
         .filter_map(|control| match control {
-            RemoteRoleControl::Steer { text } => Some(text.clone()),
+            RemoteRoleControl::Steer { text, .. } => Some(text.clone()),
             _ => None,
         })
         .collect()

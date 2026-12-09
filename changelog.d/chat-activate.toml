@@ -1,0 +1,24 @@
+[root]
+section = "Added"
+area = "Sessions"
+text = "a chat can carry its activation list (the deferred tools its section needs) on every message: the start's `activate` and a steer's new `activate` (left out when empty) reach the role's engine as `PromptInput::activate`, also through a released session's re-launch. The phone's `ChatConversation::set_activate` sets it."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Breaking"
+text = "`ClientControl::Steer`, `DeviceControl::Steer` and `RemoteRoleControl::Steer` gain `activate` (serde default, skipped when empty); a struct literal names it (`Vec::new()`)."
+
+[[crate]]
+name = "systemprompt-harness"
+section = "Added"
+text = "`ConversationAction::Activate` and `ConversationState::activate`, sent with a conversation's start and every steer; `ControlCommand::Steer` carries `activate` to the session's prompt."
+
+[[crate]]
+name = "systemprompt-agent-runs"
+section = "Breaking"
+text = "`Relaunch` gains `activate`; a re-launched role loads the waiting messages' activation lists."
+
+[[crate]]
+name = "systemprompt-mobile"
+section = "Added"
+text = "`ChatConversation::set_activate`."

@@ -95,10 +95,14 @@ impl RemoteRunHandler {
         while let Ok(command) = control.try_recv() {
             match command {
                 DeviceControl::Steer {
-                    message_id, text, ..
+                    message_id,
+                    text,
+                    activate,
+                    ..
                 } => texts.push(OwnerMessage {
                     id: message_id,
                     text,
+                    activate,
                 }),
                 DeviceControl::Cancel => cancelled = true,
                 other => {
