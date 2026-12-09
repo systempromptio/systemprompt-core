@@ -89,22 +89,26 @@ async fn only_the_row_whose_pid_is_ours_survives() {
     assert_eq!(reaped.dead[0].pid, 42);
     assert_eq!(reaped.total(), 3);
 
-    for gone in [&errored, &pidless, &dead] {
+    for (module, gone) in [
+        (ServiceModule::Mcp, &errored),
+        (ServiceModule::Mcp, &pidless),
+        (ServiceModule::Agent, &dead),
+    ] {
         assert!(
-            repo.find_service_by_name(ServiceModule::Agent, gone)
+            repo.find_service_by_name(module, gone)
                 .await
                 .unwrap()
                 .is_none()
         );
     }
     assert!(
-        repo.find_service_by_name(ServiceModule::Agent, &live)
+        repo.find_service_by_name(ServiceModule::Mcp, &live)
             .await
             .unwrap()
             .is_some()
     );
     assert!(
-        repo.find_service_by_name(ServiceModule::Agent, &stopped)
+        repo.find_service_by_name(ServiceModule::Mcp, &stopped)
             .await
             .unwrap()
             .is_some(),
