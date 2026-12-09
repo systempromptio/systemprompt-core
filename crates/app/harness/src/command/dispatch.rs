@@ -30,6 +30,7 @@ use crate::command::exit::ExitStatus;
 use crate::command::host::HeadlessHost;
 use crate::command::login::{login, read_token};
 use crate::command::remote::{confinement, refuse, run_remote};
+use crate::command::role_hook;
 use crate::command::run::{RunRequest, run, run_replied};
 use crate::command::runtime::run_runtime;
 use crate::command::sandboxed::{RuntimeProgram, SandboxedRequest, ceiling, run_sandboxed};
@@ -109,7 +110,8 @@ where
     }
     match read_token(&mut input) {
         Err(error) => usage(&mut errors, &error),
-        Ok(token) => {
+        Ok(line) => {
+            let (token, hook) = role_hook::split(&line);
             let login = LoginArgs {
                 instance,
                 fingerprint: None,
@@ -120,6 +122,7 @@ where
                 host,
                 (login.request(token), request),
                 (cancel, controls),
+                hook,
                 &mut out,
             ))
             .await

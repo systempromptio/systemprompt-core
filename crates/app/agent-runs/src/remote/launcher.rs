@@ -19,7 +19,7 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use systemprompt_identifiers::engine::SessionId as EngineSessionId;
-use systemprompt_identifiers::{AgentName, ContextId, ModelId, UserId};
+use systemprompt_identifiers::{AgentName, ContextId, ModelId, PluginId, UserId};
 use systemprompt_models::ai::EffortLevel;
 use systemprompt_models::sessions::{AgentOverrideSpec, ModeAvailability, RemoteIsolation};
 use tokio::io::{AsyncBufRead, AsyncWrite};
@@ -39,7 +39,9 @@ use super::error::{RemoteStartError, RoleNotRevoked};
 /// override of the agent (`agent_override`, absent when no
 /// [`AgentOverrideSource`] is registered or it has none), and the deferred
 /// tools (wildcard patterns) its session loads from the first prompt on
-/// (`activate`, empty on a re-launch: the session keeps what it loaded).
+/// (`activate`, empty on a re-launch: the session keeps what it loaded), and
+/// the plugin the role's governance hook token is minted for (`hook_plugin`,
+/// absent when the instance names no governance plugin).
 #[derive(Debug, Clone, Copy)]
 pub struct RoleLaunch<'a> {
     pub context_id: &'a ContextId,
@@ -58,6 +60,7 @@ pub struct RoleLaunch<'a> {
     pub agent_prompt: Option<&'a str>,
     pub agent_override: Option<&'a AgentOverrideSpec>,
     pub activate: &'a [String],
+    pub hook_plugin: Option<&'a PluginId>,
 }
 
 /// How the pump finishes a started role: `Exit` waits for a role that ended

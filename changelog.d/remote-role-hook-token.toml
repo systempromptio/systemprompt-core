@@ -1,0 +1,19 @@
+[root]
+section = "Fixed"
+area = "Agent runs"
+text = "a Remote session's role reports its engine tool calls (shell, read, write, …) to the governance hooks: the launcher mints a hook token for the instance's governance plugin (the one that ships the session's agent first, else the first by id), bound to the session and revoked with it, and hands it to the role on its first stdin line. Before, the role tried to provision a hook client, which a role's credential may not do, so its govern and track hooks never ran and verdicts fell back to allow. The OAuth-client route stays closed to roles."
+
+[[crate]]
+name = "systemprompt-agent-runs"
+section = "Breaking"
+text = "`RoleLaunch` gains `hook_plugin`; `HeldTargets::hook_plugin` names the plugin a role's hook token is minted for."
+
+[[crate]]
+name = "systemprompt-harness"
+section = "Added"
+text = "`Governance::preset_hook`: a hook grant every applied instance uses for its plugin; the `remote` command reads it from its first stdin line after the access token."
+
+[[crate]]
+name = "systemprompt"
+section = "Changed"
+text = "the headless role launcher mints the role's hook token for the governance plugin and writes it after the access token on the role's first stdin line."

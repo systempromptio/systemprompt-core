@@ -11,10 +11,17 @@
 //! hold. No manifest server may take the engine's name, so the two cannot
 //! collide.
 //!
+//! [`HeldTargets::hook_plugin`] names the plugin a role's governance hook
+//! token is minted for: an enabled plugin with governance hooks, the one that
+//! ships the role's agent first, else the first by id (the harness reports
+//! tool calls to its manifest's governance plugin, so a token for any other
+//! plugin would be refused).
+//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 use systemprompt_extension::prelude::{ProvideError, Resolved};
+use systemprompt_identifiers::{AgentName, PluginId};
 use systemprompt_manifest::services::ServicesView;
 use systemprompt_models::sessions::{DriveWrite, HeldTarget};
 
@@ -33,6 +40,26 @@ impl HeldTargets {
 
     pub fn provide(r: &Resolved<'_>) -> Result<Self, ProvideError> {
         Ok(Self::new(r.get::<ServicesView>()?))
+    }
+
+    #[must_use]
+    pub fn hook_plugin(&self, agent: &AgentName) -> Option<PluginId> {
+        let config = self.services.config();
+        let mut governing: Vec<(&String, bool)> = config
+            .plugins
+            .iter()
+            .filter(|(_, plugin)| plugin.enabled && plugin.hooks.governance)
+            .map(|(id, plugin)| {
+                let ships = plugin
+                    .agents
+                    .include
+                    .iter()
+                    .any(|name| name == agent.as_str());
+                (id, ships)
+            })
+            .collect();
+        governing.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(b.0)));
+        governing.first().map(|(id, _)| PluginId::new(id.as_str()))
     }
 
     #[must_use]

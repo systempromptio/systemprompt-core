@@ -150,7 +150,14 @@ where
         session: launch.session,
     }));
     let how = (true, &opening);
-    Box::pin(conduct(&host, &request, (cancel, Some(controls)), how, out))
-        .await
-        .status
+    Box::pin(conduct(
+        &host,
+        &request,
+        (cancel, Some(controls)),
+        how,
+        None,
+        out,
+    ))
+    .await
+    .status
 }

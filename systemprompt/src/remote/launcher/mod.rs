@@ -26,7 +26,12 @@
 //! session's own purpose (`remote-session:<context id>`), which the session
 //! and approval routes refuse; it is written as the first line of the role's
 //! standard input, held only in its memory, and revoked when the role is
-//! finished, or by the start-up sweep if the server stopped first.
+//! finished, or by the start-up sweep if the server stopped first. When the
+//! instance names a governance plugin, the role is also issued a hook token
+//! for it, bound to the session's gateway session and revoked with the access
+//! token; it follows the access token on that first line (plugin id, token and
+//! expiry), so the role reports its tool calls to the governance hooks without
+//! provisioning a hook client, which its credential may not do.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -60,7 +65,9 @@ mod argv;
 mod files;
 mod roots;
 mod started;
+mod token_line;
 use started::{HeadlessGuard, RoleStreams};
+use token_line::first_line;
 
 const PASS_THROUGH: [&str; 3] = ["PATH", "LANG", "LC_ALL"];
 const CREDENTIAL_GRACE: Duration = Duration::from_secs(300);
@@ -215,7 +222,7 @@ impl HeadlessRoleLauncher {
             ))));
         };
         stdin
-            .write_all(format!("{}\n", credentials.pat.as_str()).as_bytes())
+            .write_all(first_line(&credentials, launch.hook_plugin).as_bytes())
             .await?;
         Ok((process, RoleStreams { stdout, stdin }))
     }
@@ -248,7 +255,7 @@ impl RoleLauncher for HeadlessRoleLauncher {
                 name: format!("remote-session-{}", launch.context_id),
                 ttl: launch.wall_clock + CREDENTIAL_GRACE,
                 scopes: Vec::new(),
-                plugin_id: None,
+                plugin_id: launch.hook_plugin.cloned(),
                 limits: RunCredentialLimits::default(),
                 purpose: Some(role_purpose(launch.context_id)),
             })

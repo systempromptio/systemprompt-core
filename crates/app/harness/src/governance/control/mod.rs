@@ -7,6 +7,7 @@
 mod decisions;
 mod governor;
 mod observer;
+mod preset;
 mod remote;
 mod sessions;
 
@@ -23,12 +24,12 @@ use crate::projection::Applied;
 use arc_swap::ArcSwapOption;
 use indexmap::IndexMap;
 use parking_lot::Mutex;
-use systemprompt_device::client::CredentialSource;
+use systemprompt_device::client::{CredentialSource, HookGrant};
 use systemprompt_device::protocol::DeviceCredential;
 use systemprompt_device::protocol::origin::normalize_instance_url;
 use systemprompt_engine::run::extension::EnabledExtensions;
 use systemprompt_identifiers::engine::SessionId;
-use systemprompt_identifiers::{HostId, NativeSessionId};
+use systemprompt_identifiers::{HostId, NativeSessionId, PluginId};
 use systemprompt_traits::CancellationToken;
 use tokio::sync::broadcast;
 use url::Url;
@@ -93,6 +94,7 @@ pub(crate) struct Shared {
     device: Mutex<Option<DeviceCredential>>,
     verdicts: AtomicBool,
     sessions: Mutex<IndexMap<String, PathBuf>>,
+    preset_hook: Mutex<Option<(PluginId, HookGrant)>>,
     pub(crate) bindings: broadcast::Sender<SessionBinding>,
 }
 
@@ -142,6 +144,7 @@ impl Governance {
             device: Mutex::new(None),
             verdicts: AtomicBool::new(true),
             sessions: Mutex::new(IndexMap::new()),
+            preset_hook: Mutex::new(None),
             bindings,
         });
         let events = EventQueue::start(Arc::clone(&shared), cancel.clone());
@@ -191,6 +194,9 @@ impl Governance {
         self.shared.decisions.reset();
         match Instance::new(epoch, parts) {
             Ok(instance) => {
+                if let Some((plugin, grant)) = self.shared.preset_hook.lock().clone() {
+                    instance.keep_grant(&plugin, grant);
+                }
                 tracing::info!(
                     instance = %instance.label,
                     models = instance.models.len(),

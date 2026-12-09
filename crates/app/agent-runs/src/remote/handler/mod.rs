@@ -176,6 +176,7 @@ impl RemoteRunHandler {
         let prompt = ResourceRef::fold_into(&request.prompt, &request.context);
         let agent_prompt = self.agent_prompt(owner, &request.agent).await;
         let agent_override = self.agent_override(owner, &request.agent).await;
+        let hook_plugin = parts.targets.hook_plugin(&request.agent);
         let process = self
             .launch(
                 launcher,
@@ -196,6 +197,7 @@ impl RemoteRunHandler {
                     agent_prompt: agent_prompt.as_deref(),
                     agent_override: agent_override.as_ref(),
                     activate: &request.activate,
+                    hook_plugin: hook_plugin.as_ref(),
                 },
             )
             .await?;

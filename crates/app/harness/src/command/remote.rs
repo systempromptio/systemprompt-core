@@ -44,6 +44,7 @@ use crate::command::exit::ExitStatus;
 use crate::command::host::HeadlessHost;
 use crate::command::login::{LoginRequest, login};
 use crate::command::opening::Opening;
+use crate::command::role_hook::RoleHook;
 use crate::command::run::{RunRequest, conduct};
 
 #[must_use]
@@ -91,6 +92,7 @@ pub async fn run_remote<W: Write + Send>(
     host: &HeadlessHost,
     requests: (LoginRequest, RunRequest),
     control: (&CancellationToken, ControlFeed),
+    hook: Option<RoleHook>,
     out: &mut EventWriter<W>,
 ) -> ExitStatus {
     let (sign_in, request) = requests;
@@ -118,7 +120,14 @@ pub async fn run_remote<W: Write + Send>(
         .map_or_else(|| Opening::CreateRuled(role_rules()), Opening::Reopen);
     let (cancel, controls) = control;
     let how = (true, &opening);
-    Box::pin(conduct(host, &request, (cancel, Some(controls)), how, out))
-        .await
-        .status
+    Box::pin(conduct(
+        host,
+        &request,
+        (cancel, Some(controls)),
+        how,
+        hook.as_ref(),
+        out,
+    ))
+    .await
+    .status
 }

@@ -43,6 +43,7 @@ mod opening;
 mod permission;
 mod pump;
 mod remote;
+mod role_hook;
 mod run;
 mod runtime;
 mod sandboxed;

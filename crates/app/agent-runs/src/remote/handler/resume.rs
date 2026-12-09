@@ -153,6 +153,7 @@ impl RemoteRunHandler {
         let prompt = ResourceRef::fold_into(&texts.join("\n\n"), resumed.context);
         let agent_prompt = self.agent_prompt(resumed.owner, resumed.agent).await;
         let agent_override = self.agent_override(resumed.owner, resumed.agent).await;
+        let hook_plugin = parts.targets.hook_plugin(resumed.agent);
         let process = launcher
             .start(RoleLaunch {
                 context_id,
@@ -171,6 +172,7 @@ impl RemoteRunHandler {
                 agent_prompt: agent_prompt.as_deref(),
                 agent_override: agent_override.as_ref(),
                 activate: &[],
+                hook_plugin: hook_plugin.as_ref(),
             })
             .await
             .map_err(|error| Unlaunched {

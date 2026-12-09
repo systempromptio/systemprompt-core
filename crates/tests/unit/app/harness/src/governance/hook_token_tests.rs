@@ -106,3 +106,37 @@ async fn debug_output_names_no_secret() {
     assert!(!shown.contains("hook-1"));
     assert!(!shown.contains("client-secret"));
 }
+
+#[tokio::test]
+async fn a_preset_hook_grant_reaches_the_govern_hook_without_provisioning_a_client() {
+    let rig = rig(true, 3_600);
+    let token = systemprompt_device::protocol::HookToken::new("role-hook-token").unwrap();
+    let expires_at = chrono::Utc::now() + chrono::TimeDelta::hours(1);
+    rig.governance.preset_hook(
+        systemprompt_identifiers::PluginId::new("alpha-governance"),
+        systemprompt_device::client::HookGrant {
+            token,
+            expires_in: std::time::Duration::from_secs(3_600),
+            expires_at,
+        },
+    );
+    let session = SessionId::mint(&IdClock::new());
+    assert_eq!(
+        rig.governance.tool_before(&tool(&session)).await,
+        Verdict::Allow
+    );
+    assert_eq!(rig.api.verdict_tokens(), vec!["role-hook-token".to_owned()]);
+    assert_eq!(rig.api.provisions.load(Ordering::SeqCst), 0);
+    assert_eq!(rig.api.mints.load(Ordering::SeqCst), 0);
+
+    rig.reinstall();
+    assert_eq!(
+        rig.governance.tool_before(&tool(&session)).await,
+        Verdict::Allow
+    );
+    assert_eq!(
+        rig.api.provisions.load(Ordering::SeqCst),
+        0,
+        "a reapplied instance keeps the grant"
+    );
+}

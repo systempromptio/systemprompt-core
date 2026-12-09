@@ -33,6 +33,7 @@ use crate::command::host::HeadlessHost;
 use crate::command::opening::Opening;
 use crate::command::permission::{Answers, Decider, PermissionMode};
 use crate::command::pump::Feeds;
+use crate::command::role_hook::RoleHook;
 use crate::command::stop::{Stop, describe, ready};
 
 pub const DEFAULT_SYNC_TIMEOUT: Duration = Duration::from_secs(30);
@@ -99,6 +100,7 @@ pub async fn run<W: Write + Send>(
         &request,
         (cancel, None),
         (false, &Opening::Create),
+        None,
         out,
     ))
     .await
@@ -112,7 +114,15 @@ pub async fn run_controlled<W: Write + Send>(
 ) -> RunReport {
     let (cancel, controls) = control;
     let how = (false, &Opening::Create);
-    Box::pin(conduct(host, &request, (cancel, Some(controls)), how, out)).await
+    Box::pin(conduct(
+        host,
+        &request,
+        (cancel, Some(controls)),
+        how,
+        None,
+        out,
+    ))
+    .await
 }
 
 pub async fn run_replied<W: Write + Send>(
@@ -123,7 +133,15 @@ pub async fn run_replied<W: Write + Send>(
 ) -> RunReport {
     let (cancel, controls) = control;
     let how = (true, &Opening::Create);
-    Box::pin(conduct(host, &request, (cancel, Some(controls)), how, out)).await
+    Box::pin(conduct(
+        host,
+        &request,
+        (cancel, Some(controls)),
+        how,
+        None,
+        out,
+    ))
+    .await
 }
 
 pub(crate) async fn conduct<W: Write + Send>(
@@ -131,6 +149,7 @@ pub(crate) async fn conduct<W: Write + Send>(
     request: &RunRequest,
     control: (&CancellationToken, Option<ControlFeed>),
     (asks_wait, opening): (bool, &Opening),
+    hook: Option<&RoleHook>,
     out: &mut EventWriter<W>,
 ) -> RunReport {
     let (cancel, controls) = control;
@@ -138,6 +157,11 @@ pub(crate) async fn conduct<W: Write + Send>(
     let mut decider = Decider::new(request.permission_mode, request.answers.clone());
     let report = match Composition::start(host, &root) {
         Ok(composition) => {
+            if let Some(hook) = hook {
+                composition
+                    .governance
+                    .preset_hook(hook.plugin.clone(), hook.grant.clone());
+            }
             if let Some((agent, patch)) = patch::agent_patch(request) {
                 composition.engine.override_agent(agent, patch);
             }
