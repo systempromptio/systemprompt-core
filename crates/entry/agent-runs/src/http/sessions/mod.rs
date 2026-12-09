@@ -51,7 +51,8 @@ use systemprompt_agent_runs::{ApprovalDecider, RemoteRunHandler, ScheduleService
 use systemprompt_database::DbPool;
 use systemprompt_extension::prelude::*;
 use systemprompt_extension::router::{
-    ApiBase, BasePath, BodyLimit, GatewayPath, RouteLimits, RouteSet, RouteSetBuilder, RouteSpec,
+    ApiBase, BasePath, BodyLimit, DynAgentCatalog, GatewayPath, RouteLimits, RouteSet,
+    RouteSetBuilder, RouteSpec,
 };
 use systemprompt_extension::{HandlerVerifier, RouteGroup};
 use systemprompt_models::modules::ApiPaths;
@@ -66,6 +67,7 @@ pub struct SessionsState {
     pub(crate) notifier: SessionEventNotifier,
     pub(crate) remote: Option<RemoteRunHandler>,
     pub(crate) schedules: Option<ScheduleService>,
+    pub(crate) agents: Option<DynAgentCatalog>,
 }
 
 impl std::fmt::Debug for SessionsState {
@@ -83,6 +85,7 @@ impl FromState for SessionsState {
             notifier: SessionEventNotifier::spawn(r.tasks(), db.notifications()),
             remote: r.optional::<RemoteRunHandler>(),
             schedules: r.optional::<ScheduleService>(),
+            agents: r.optional::<DynAgentCatalog>(),
         })
     }
 }

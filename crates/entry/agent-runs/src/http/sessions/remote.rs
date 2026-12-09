@@ -5,7 +5,11 @@
 //! A start the node cannot honour is refused with its typed reason: a mode
 //! the instance does not allow is 403, an isolation level this node cannot
 //! start is 503, a caller or node at its cap is 429. A node with no remote
-//! runtime reports `Remote` unavailable and refuses every start.
+//! runtime reports `Remote` unavailable and refuses every start. Where the
+//! composition confers the agent catalogue, a start naming an agent the
+//! caller's catalogue (the agents their bridge manifest offers) does not hold
+//! is refused 403 `agent_not_available` before it takes a place under the
+//! cap.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -32,6 +36,15 @@ pub(super) async fn start_remote(
     Json(body): Json<StartRemoteSessionRequest>,
 ) -> Result<impl IntoResponse, SessionsHttpError> {
     a_person(&req_ctx, "start a Remote session")?;
+    if let Some(agents) = &state.agents {
+        let offered = match agents.offered_agents(req_ctx.user_id()).await {
+            Ok(offered) => offered,
+            Err(source) => return Err(SessionsHttpError::AgentCatalog(source)),
+        };
+        if !offered.iter().any(|entry| entry.name == body.agent) {
+            return Err(SessionsHttpError::AgentNotAvailable(body.agent));
+        }
+    }
     let handler = state
         .remote
         .as_ref()

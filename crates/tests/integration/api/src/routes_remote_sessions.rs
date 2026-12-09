@@ -32,6 +32,7 @@ use systemprompt_agent_runs::{
 };
 use systemprompt_agent_runs_entry::http::sessions::{approval_routes, session_routes};
 use systemprompt_database::DbPool;
+use systemprompt_extension::router::{AgentCatalog, DynAgentCatalog};
 use systemprompt_governance::policy::{
     ApprovalRepository, GovernanceConfig, GovernanceEngine, PolicyCatalog,
 };
@@ -43,9 +44,10 @@ use systemprompt_models::agui::{
     TextMessageEndPayload, TextMessageStartPayload,
 };
 use systemprompt_models::ai::EffortLevel;
+use systemprompt_models::bridge::manifest::AgentEntry;
 use systemprompt_models::sessions::{
-    ModeAvailability, ModeUnavailable, REMOTE_USER_AT_LIMIT, RemoteIsolation, RemoteReply,
-    RemoteRoleControl, RemoteRoleLine, RemoteRoleOutcome, role_purpose,
+    AGENT_NOT_AVAILABLE, ModeAvailability, ModeUnavailable, REMOTE_USER_AT_LIMIT, RemoteIsolation,
+    RemoteReply, RemoteRoleControl, RemoteRoleLine, RemoteRoleOutcome, role_purpose,
 };
 use systemprompt_test_fixtures::{
     fixture_kernel, fixture_notification_sink, fixture_services_view, seed_admin_credential,
@@ -461,6 +463,7 @@ pub(super) struct Mount {
     pub(super) revoke_fails: bool,
     pub(super) writes: Option<usize>,
     pub(super) written_bytes: Option<u64>,
+    pub(super) agents: Option<DynAgentCatalog>,
 }
 
 fn mount(pool: &DbPool, available: bool, per_user: u32) -> Result<Remote> {
@@ -489,6 +492,7 @@ pub(super) fn mount_with(pool: &DbPool, mount: Mount) -> Result<Remote> {
         revoke_fails,
         writes,
         written_bytes,
+        agents,
     } = mount;
     let available = !unavailable;
     let per_user = per_user.unwrap_or(2);
@@ -570,6 +574,10 @@ pub(super) fn mount_with(pool: &DbPool, mount: Mount) -> Result<Remote> {
             ),
         ))
         .with(remote.clone());
+    let seed = match agents {
+        Some(agents) => seed.with(agents),
+        None => seed,
+    };
     let kernel = Arc::new(fixture_kernel(pool, seed));
     let merge = |set: systemprompt_extension::router::RouteSet| -> Result<Router> {
         Ok(set
@@ -1422,5 +1430,62 @@ async fn a_checkout_on_a_node_with_no_cgroup_parent_is_refused_before_it_is_fetc
             .map_or(true, |mut dir| dir.next().is_none()),
         "nothing is left under the sessions root"
     );
+    Ok(())
+}
+
+struct OffersOnly(&'static str);
+
+#[async_trait]
+impl AgentCatalog for OffersOnly {
+    async fn offered_agents(
+        &self,
+        _user: &UserId,
+    ) -> Result<Vec<AgentEntry>, Box<dyn std::error::Error + Send + Sync>> {
+        let entry = serde_json::from_value(json!({
+            "id": self.0,
+            "name": self.0,
+            "display_name": self.0,
+            "description": "",
+            "version": "1.0.0",
+            "endpoint": "",
+            "enabled": true,
+            "is_default": false,
+            "is_primary": false
+        }))?;
+        Ok(vec![entry])
+    }
+}
+
+#[tokio::test]
+async fn an_agent_the_callers_catalogue_does_not_offer_is_refused_before_a_role_starts()
+-> Result<()> {
+    let (pool, _ctx) = setup_ctx().await?;
+    let owner = seed_admin_credential(&pool, "remote-unentitled-owner")
+        .await?
+        .user_id;
+    let remote = mount_with(
+        &pool,
+        Mount {
+            agents: Some(Arc::new(OffersOnly("associate_agent"))),
+            ..Mount::default()
+        },
+    )?;
+    let mut log = Transcript(Vec::new());
+    let (status, body) = send(
+        remote.sessions_as(&owner),
+        json_post("/remote", start_body()),
+        &mut log,
+    )
+    .await?;
+    assert_eq!(status, StatusCode::FORBIDDEN, "{body}");
+    assert_eq!(body["error_key"], AGENT_NOT_AVAILABLE, "{body}");
+    assert!(remote.launches.lock().expect("launches").is_empty());
+    let (_, listed) = send(
+        remote.sessions_as(&owner),
+        empty_get("/?modes=remote"),
+        &mut log,
+    )
+    .await?;
+    assert_eq!(listed["sessions"], json!([]), "no session took a place");
     Ok(())
 }

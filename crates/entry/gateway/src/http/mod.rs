@@ -39,7 +39,7 @@ use std::sync::Arc;
 
 use systemprompt_database::DbPool;
 use systemprompt_extension::bridge_catalog::DynBridgeCatalogSource;
-use systemprompt_extension::router::{DynConsumerCatalog, GatewaySurfaceError};
+use systemprompt_extension::router::{DynAgentCatalog, DynConsumerCatalog, GatewaySurfaceError};
 use systemprompt_extension::{FromState, MissingDependency, ProvideError, Resolved};
 use systemprompt_gateway::surface::repositories::gateway_repositories;
 use systemprompt_gateway::surface::views::{
@@ -81,6 +81,14 @@ impl FromState for GatewayHttpState {
 }
 
 pub fn consumer_catalog(r: &Resolved<'_>) -> Result<DynConsumerCatalog, ProvideError> {
+    resolved_bridge_state(r).map(|bridge| bridge::consumer_catalog(&bridge))
+}
+
+pub fn agent_catalog(r: &Resolved<'_>) -> Result<DynAgentCatalog, ProvideError> {
+    resolved_bridge_state(r).map(|bridge| bridge::agent_catalog(&bridge))
+}
+
+fn resolved_bridge_state(r: &Resolved<'_>) -> Result<BridgeRouteState, ProvideError> {
     let (Some(own), Some(host), Some(_engines)) = (
         r.optional::<Arc<GatewayHttpRepositories>>(),
         r.optional::<Arc<GatewayHostHandles>>(),
@@ -89,10 +97,10 @@ pub fn consumer_catalog(r: &Resolved<'_>) -> Result<DynConsumerCatalog, ProvideE
         return Err(ProvideError::Withheld);
     };
     match bridge_state(r, &own, &host) {
-        Ok(Some(bridge)) => Ok(bridge::consumer_catalog(&bridge)),
+        Ok(Some(bridge)) => Ok(bridge),
         Ok(None) => Err(ProvideError::Withheld),
         Err(error) => {
-            tracing::warn!(error = %error, "consumer catalogue withheld");
+            tracing::warn!(error = %error, "bridge catalogue withheld");
             Err(ProvideError::Withheld)
         },
     }

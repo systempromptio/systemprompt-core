@@ -19,6 +19,8 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+#[cfg(feature = "router")]
+mod agent_catalog;
 mod base_ref;
 #[cfg(feature = "router")]
 mod body;
@@ -57,6 +59,8 @@ mod sse;
 #[cfg(feature = "router")]
 mod step_up;
 
+#[cfg(feature = "router")]
+pub use agent_catalog::{AgentCatalog, DynAgentCatalog};
 pub use base_ref::{BaseRef, GatewayPath};
 #[cfg(feature = "router")]
 pub use body::{BodyReadError, read_body_bounded, read_request_bounded};

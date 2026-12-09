@@ -8,11 +8,12 @@ use systemprompt_agent_runs::sessions::SessionRuntimeError;
 use systemprompt_agent_runs::{RemoteStartError, ScheduleError, SessionsError};
 use systemprompt_extension::capability_error_response;
 use systemprompt_extension::router::{ApiHttpError, IntoApiError};
+use systemprompt_identifiers::AgentName;
 use systemprompt_identifiers::error::IdValidationError;
 use systemprompt_models::api::{ApiError, LimitCount};
 use systemprompt_models::sessions::{
-    APPROVAL_POLICY_DENIED, REMOTE_NODE_AT_LIMIT, REMOTE_NOT_RUNNING, REMOTE_OTHER_NODE,
-    REMOTE_STATE_LOST, REMOTE_USER_AT_LIMIT, SESSION_ALLOW_UNAVAILABLE,
+    AGENT_NOT_AVAILABLE, APPROVAL_POLICY_DENIED, REMOTE_NODE_AT_LIMIT, REMOTE_NOT_RUNNING,
+    REMOTE_OTHER_NODE, REMOTE_STATE_LOST, REMOTE_USER_AT_LIMIT, SESSION_ALLOW_UNAVAILABLE,
 };
 
 const APPROVAL_INPUT_CHANGED: &str = "approval_input_changed";
@@ -39,6 +40,10 @@ pub(crate) enum SessionsHttpError {
     NoDevice,
     #[error("schedules are not served by this composition")]
     SchedulesAbsent,
+    #[error("agent {0} is not available to you")]
+    AgentNotAvailable(AgentName),
+    #[error("the caller's agent catalogue could not be resolved")]
+    AgentCatalog(#[source] Box<dyn std::error::Error + Send + Sync>),
     #[error("request refused by the API error model")]
     Http(ApiHttpError),
 }
@@ -64,6 +69,12 @@ impl IntoApiError for SessionsHttpError {
             Self::AgentCredential(_) => ApiError::forbidden(self.to_string()),
             Self::NoDevice => ApiError::forbidden(self.to_string()).with_error_key(DEVICE_REQUIRED),
             Self::SchedulesAbsent => ApiError::not_found(self.to_string()),
+            Self::AgentNotAvailable(_) => {
+                ApiError::forbidden(self.to_string()).with_error_key(AGENT_NOT_AVAILABLE)
+            },
+            Self::AgentCatalog(source) => {
+                ApiError::internal("The caller's agent catalogue could not be resolved", source)
+            },
             Self::Http(error) => error.into_api_error(),
         }
     }

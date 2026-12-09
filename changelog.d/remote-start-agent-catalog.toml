@@ -1,0 +1,29 @@
+[root]
+section = "Fixed"
+area = "Agent runs"
+text = "`POST /api/v1/sessions/remote` naming an agent the caller's catalogue (the agents their bridge manifest offers) does not hold is refused 403 `agent_not_available` before it takes a place under the per-user cap or starts a role, instead of answering 201 and failing in the role with \"agent … does not exist\". A catalogue that cannot be resolved refuses the start with 500."
+
+[[crate]]
+name = "systemprompt-extension"
+section = "Added"
+text = "`router::{AgentCatalog, DynAgentCatalog}`: the agents a user's bridge manifest offers."
+
+[[crate]]
+name = "systemprompt-gateway-entry"
+section = "Added"
+text = "`gateway-http` provides the agent catalogue on the sealed `agent-catalog` row conferred on `agent_runs_api`."
+
+[[crate]]
+name = "systemprompt-agent-runs-entry"
+section = "Added"
+text = "the Remote start checks the requested agent against the conferred agent catalogue and refuses one it does not offer with `agent_not_available`."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Added"
+text = "`sessions::AGENT_NOT_AVAILABLE`."
+
+[[crate]]
+name = "systemprompt"
+section = "Added"
+text = "the reference composition confers `agent-catalog` from `gateway-http` on `agent_runs_api`."

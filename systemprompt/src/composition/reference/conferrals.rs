@@ -26,6 +26,8 @@ const LIVE_PAGES_ROW: &str = "live-pages";
 
 const CONSUMER_CATALOG_ROW: &str = "consumer-catalog";
 
+const AGENT_CATALOG_ROW: &str = "agent-catalog";
+
 const fn row(name: &'static str, provider: &'static str, holder: CoreId) -> SealedConferral {
     SealedConferral::new(ConferralName::new(name), provider, holder.id())
 }
@@ -58,6 +60,11 @@ pub(super) const CONFERRALS: &[SealedConferral] = &[
         CONSUMER_CATALOG_ROW,
         CoreId::GatewayHttp.id(),
         CoreId::MarketplaceHttp,
+    ),
+    row(
+        AGENT_CATALOG_ROW,
+        CoreId::GatewayHttp.id(),
+        CoreId::AgentRunsApi,
     ),
     row(LIVE_PAGES_ROW, CoreId::Documents.id(), CoreId::FilesHttp),
     SealedConferral::new(SERVICES_REFRESH_ROW, KERNEL_OWNER, CoreId::Scheduler.id()),

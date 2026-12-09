@@ -37,7 +37,7 @@ use std::sync::Arc;
 use systemprompt_extension::bridge_catalog::{CatalogFreshness, DynBridgeCatalogSource};
 use systemprompt_extension::profile_usage::DynProfileUsageSource;
 use systemprompt_extension::router::{
-    ConsumerCatalog, DynConsumerCatalog, DynPersonalCredentialNames,
+    AgentCatalog, ConsumerCatalog, DynAgentCatalog, DynConsumerCatalog, DynPersonalCredentialNames,
 };
 use systemprompt_gateway::GatewayHostHandles;
 use systemprompt_gateway::surface::views::{
@@ -46,7 +46,7 @@ use systemprompt_gateway::surface::views::{
 use systemprompt_governance::authz::SubjectProviderSet;
 use systemprompt_identifiers::UserId;
 use systemprompt_models::auth::DynRequestAuthenticator;
-use systemprompt_models::bridge::manifest::SkillEntry;
+use systemprompt_models::bridge::manifest::{AgentEntry, SkillEntry};
 use systemprompt_oauth::repository::{BridgeHostPrefsRepository, BridgeSessionRepository};
 use systemprompt_security::http::resolve_client_ip;
 use systemprompt_traits::BoxedSource;
@@ -130,8 +130,31 @@ impl ConsumerCatalog for BridgeConsumerCatalog {
     }
 }
 
+#[async_trait::async_trait]
+impl AgentCatalog for BridgeConsumerCatalog {
+    async fn offered_agents(&self, user: &UserId) -> Result<Vec<AgentEntry>, BoxedSource> {
+        let services = self.state.host.services.view().config();
+        let (entries, _) = manifest::assemble_candidate(
+            &self.state,
+            user,
+            (*services).clone(),
+            CatalogFreshness::Memo,
+        )
+        .await
+        .map_err(|error| -> BoxedSource { Box::new(error) })?;
+        Ok(entries.agents)
+    }
+}
+
 #[must_use]
 pub fn consumer_catalog(state: &BridgeRouteState) -> DynConsumerCatalog {
+    Arc::new(BridgeConsumerCatalog {
+        state: state.clone(),
+    })
+}
+
+#[must_use]
+pub fn agent_catalog(state: &BridgeRouteState) -> DynAgentCatalog {
     Arc::new(BridgeConsumerCatalog {
         state: state.clone(),
     })

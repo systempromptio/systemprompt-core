@@ -9,7 +9,8 @@
 //! the session is released; only a message or a cancel reaches it then. A
 //! message that reaches a node other than the one keeping a released
 //! session's state is refused [`REMOTE_OTHER_NODE`] and the session stays
-//! released.
+//! released. A start naming an agent the caller's catalogue does not offer is
+//! refused [`AGENT_NOT_AVAILABLE`] before it takes a place under the cap.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -26,6 +27,7 @@ pub const REMOTE_NODE_AT_LIMIT: &str = "remote_node_at_limit";
 pub const REMOTE_STATE_LOST: &str = "remote_state_lost";
 pub const REMOTE_NOT_RUNNING: &str = "remote_not_running";
 pub const REMOTE_OTHER_NODE: &str = "remote_other_node";
+pub const AGENT_NOT_AVAILABLE: &str = "agent_not_available";
 
 /// How strongly one `Remote` session is separated from another: a typed
 /// deployment setting.

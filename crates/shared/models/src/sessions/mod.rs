@@ -67,10 +67,10 @@ pub use record::{
     SessionPage, SessionProvenance, SessionState, SessionSummary, SetSessionArchivedRequest,
 };
 pub use remote::{
-    REMOTE_NODE_AT_LIMIT, REMOTE_NOT_RUNNING, REMOTE_OTHER_NODE, REMOTE_STATE_LOST,
-    REMOTE_USER_AT_LIMIT, ROLE_PURPOSE_PREFIX, RemoteIsolation, RepositoryCheckout,
-    StartRemoteSessionRequest, StartRemoteSessionResponse, WorkspaceSource, is_role_purpose,
-    role_context, role_purpose,
+    AGENT_NOT_AVAILABLE, REMOTE_NODE_AT_LIMIT, REMOTE_NOT_RUNNING, REMOTE_OTHER_NODE,
+    REMOTE_STATE_LOST, REMOTE_USER_AT_LIMIT, ROLE_PURPOSE_PREFIX, RemoteIsolation,
+    RepositoryCheckout, StartRemoteSessionRequest, StartRemoteSessionResponse, WorkspaceSource,
+    is_role_purpose, role_context, role_purpose,
 };
 pub use reply::RemoteReply;
 pub use role::{
