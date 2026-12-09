@@ -1,0 +1,4 @@
+[root]
+section = "Fixed"
+area = "Sessions"
+text = "a remote role's MCP call that names no context (`x-context-id`) runs in its session's context, the one its credential carries. Before, it ran in a context derived from the role's own MCP connection, so a document, a revision or an artifact a server-run chat wrote was attributed to a context no one lists: `GET /documents?scope=context` for the chat answered nothing though the chat had kept a document. A role that names a context is still held to its own session's."

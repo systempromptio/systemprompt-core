@@ -11,7 +11,11 @@
 //! `remote-session:<context id>`) may name only its own session's context,
 //! the one its credential carries; any other context its owner owns is
 //! refused the same way. A request that names no context keeps the context
-//! of its session.
+//! of its session, except a remote role's: its call runs in its session's
+//! context, the one its credential carries, so what it writes there (a tool
+//! execution, a document revision, an artifact) is attributed to the chat
+//! its owner reads and not to a context derived from the role's own MCP
+//! connection, which nobody lists.
 //!
 //! A composition in which no member provides a context directory has no
 //! contexts to own: a named context is discarded and the request runs under
@@ -39,10 +43,11 @@ use systemprompt_traits::DynContextDirectory;
 use crate::services::proxy::auth::AccessValidator;
 use crate::services::proxy::backend::ProxyError;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum ContextScope {
     AsRequested,
     SessionDerived,
+    RoleSession(ContextId),
 }
 
 impl ContextScope {
@@ -53,6 +58,7 @@ impl ContextScope {
                 let derived = ContextId::derived_from_session(context.session_id());
                 context.with_context_id(derived)
             },
+            Self::RoleSession(session_context) => context.with_context_id(session_context),
         }
     }
 }
@@ -65,7 +71,11 @@ pub(super) async fn ensure_owned(
     req_context: Option<&RequestContext>,
 ) -> Result<ContextScope, ProxyError> {
     let Some(raw) = request_headers.get(headers::CONTEXT_ID) else {
-        return Ok(ContextScope::AsRequested);
+        return Ok(req_context
+            .and_then(RequestContext::caller_purpose)
+            .filter(|purpose| is_role_purpose(purpose))
+            .and_then(role_context)
+            .map_or(ContextScope::AsRequested, ContextScope::RoleSession));
     };
     let state = ctx.kernel().state();
     let Some(directory) = state.find::<DynContextDirectory>() else {
