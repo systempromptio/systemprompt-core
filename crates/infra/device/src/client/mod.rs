@@ -17,6 +17,7 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+mod auth_refusal;
 pub mod consumer;
 pub mod credentials;
 pub mod error;
@@ -30,6 +31,7 @@ pub mod sessions;
 pub mod signin;
 pub mod ui_session;
 
+pub use auth_refusal::AuthRefusal;
 pub use consumer::ConsumerOutcome;
 pub use credentials::{CredentialError, CredentialSource, DeviceTokenSource, Freshness, with_jwt};
 pub use error::{ClientError, Incompatibility, TransportFailure};

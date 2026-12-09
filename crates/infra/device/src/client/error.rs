@@ -230,11 +230,6 @@ impl ClientError {
     }
 
     #[must_use]
-    pub const fn is_route_refused(&self) -> bool {
-        matches!(self, Self::RouteRefused { .. })
-    }
-
-    #[must_use]
     pub const fn refuses_token(&self) -> bool {
         matches!(
             self,

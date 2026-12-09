@@ -1,7 +1,7 @@
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use systemprompt_device::client::{
-    ClientError, CredentialError, CredentialSource, Freshness, with_jwt,
+    AuthRefusal, ClientError, CredentialError, CredentialSource, Freshness, with_jwt,
 };
 use systemprompt_device::protocol::Jwt;
 
@@ -162,4 +162,39 @@ async fn a_source_that_cannot_hand_out_a_token_fails_the_call() {
         Err(ClientError::Credential(CredentialError::SignedOut))
     ));
     assert_eq!(calls.load(Ordering::SeqCst), 0);
+}
+
+#[test]
+fn auth_refusal_tells_signed_out_from_a_refusing_route_from_forbidden() {
+    let route = ClientError::RouteRefused {
+        endpoint: "GET /v1/bridge/notifications",
+        error_key: None,
+    };
+    assert_eq!(route.auth_refusal(), Some(AuthRefusal::RouteRefused));
+    let once = ClientError::Unauthorized {
+        endpoint: "GET /v1/bridge/notifications",
+        error_key: None,
+    };
+    assert_eq!(once.auth_refusal(), Some(AuthRefusal::RouteRefused));
+    let forbidden = ClientError::Forbidden {
+        endpoint: "GET /v1/bridge/notifications",
+        error_key: Some("not_member".to_owned()),
+    };
+    assert_eq!(forbidden.auth_refusal(), Some(AuthRefusal::Forbidden));
+    for credential in [CredentialError::SignedOut, CredentialError::Refused] {
+        assert_eq!(
+            ClientError::Credential(credential).auth_refusal(),
+            Some(AuthRefusal::SignedOut)
+        );
+    }
+    let minted = ClientError::Credential(CredentialError::Mint(Box::new(ClientError::Forbidden {
+        endpoint: "POST /v1/auth/bridge/pat",
+        error_key: None,
+    })));
+    assert_eq!(minted.auth_refusal(), Some(AuthRefusal::Forbidden));
+    let busy = ClientError::RateLimited {
+        endpoint: "GET /v1/bridge/notifications",
+        retry_after: None,
+    };
+    assert_eq!(busy.auth_refusal(), None);
 }
