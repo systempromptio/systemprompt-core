@@ -35,5 +35,6 @@ users=034
 # agent-runs 001 rewrites headless `opencode` rows to `opencode-cli` before constraining `host` to the CLI ids.
 # agent-runs 019 removes duplicate queued steers before the unique steer-key index; a fresh install has no queued steers.
 # agent-runs 020 marks control commands queued before delivered_at existed as read; a fresh install has no queued commands.
-agent-runs=020
+# agent-runs 027 registers the context of each session recorded before a session registered its own with its record; a fresh install has no sessions.
+agent-runs=027
 # oauth 021 drops bridge host-preference rows naming an id outside the HostKind vocabulary before constraining host_id to it.
