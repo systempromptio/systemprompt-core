@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH inserted AS (\n                INSERT INTO user_contexts (context_id, user_id, name, kind, created_at, updated_at)\n                VALUES ($1, $2, $3, $4, NOW(), NOW())\n                ON CONFLICT (context_id) DO NOTHING\n                RETURNING 1\n            )\n            SELECT (EXISTS (SELECT 1 FROM inserted)\n                    OR EXISTS (SELECT 1 FROM user_contexts\n                               WHERE context_id = $1 AND user_id = $2)) AS \"owned!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "owned!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "25a050bb3004076ab2cb56173997a3a2448154a5973b6e70fdbc2434b2fcae28"
+}

@@ -27,7 +27,7 @@ async fn published_parent() -> Parent {
     let tag = uuid::Uuid::new_v4().simple().to_string();
     let service =
         SessionService::new(SessionRepository::new(&pool), None).admitting_device_sessions(true);
-    let owner = UserId::new(format!("child-record-test-{tag}"));
+    let owner = crate::credentials::seed_user(&pool).await;
     let device_id = DeviceId::try_new(format!("device-{tag}")).expect("device id");
     let context_id = ContextId::generate();
     let custom = SessionCustomEvent::SessionOpened(SessionOpenedPayload {

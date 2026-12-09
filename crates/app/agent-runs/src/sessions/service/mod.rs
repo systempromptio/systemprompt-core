@@ -18,11 +18,18 @@
 //! cursor shows the client every event the snapshot does not hold, and none
 //! that it does.
 //!
+//! A session's context is registered to its owner in the transaction that
+//! creates its record (kind `session`, named for the agent until a start's
+//! title or a rename names it), so every surface that asks whose a context
+//! is answers for a session as it does for any conversation. A start whose
+//! context cannot be registered fails with its record unwritten.
+//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 use chrono::{DateTime, Duration, Utc};
 use sqlx::PgConnection;
+use systemprompt_agent::repository::ContextRepository;
 use systemprompt_identifiers::{AgentName, ContextId, InstanceId, MessageId, ModelId, UserId};
 use systemprompt_models::agui::AgUiEvent;
 use systemprompt_models::ai::EffortLevel;
@@ -206,6 +213,7 @@ impl SessionService {
             return Ok(CappedStart::AtLimit { active });
         }
         let context_id = session.context_id;
+        let owner = session.owner;
         let created = self.create_in_tx(&mut tx, session).await?;
         if created {
             let (next, _) = SessionRepository::find_next_position(&mut tx, context_id).await?;
@@ -220,6 +228,8 @@ impl SessionService {
             self.record(&mut tx, context_id, &pending).await?;
             if let Some(title) = opening.title.as_deref() {
                 SessionRepository::update_opening_title(&mut tx, context_id, title).await?;
+                ContextRepository::update_session_context_name(&mut tx, context_id, owner, title)
+                    .await?;
             }
         }
         tx.commit().await?;
@@ -259,6 +269,15 @@ impl SessionService {
             },
         )
         .await?;
+        if created {
+            ContextRepository::ensure_session_context(
+                &mut *tx,
+                session.context_id,
+                session.owner,
+                session.agent.as_str(),
+            )
+            .await?;
+        }
         if created && !session.provenance.is_device_reported() {
             let opened = custom_event(&SessionCustomEvent::SessionOpened(SessionOpenedPayload {
                 mode: session.mode,

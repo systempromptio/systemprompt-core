@@ -45,7 +45,7 @@ async fn device(admit: bool) -> Device {
     Device {
         service: SessionService::new(SessionRepository::new(&pool), None)
             .admitting_device_sessions(admit),
-        owner: UserId::new(format!("ingest-test-{tag}")),
+        owner: crate::credentials::seed_user(&pool).await,
         device_id: DeviceId::try_new(format!("device-{tag}")).expect("device id"),
         context_id: ContextId::generate(),
     }

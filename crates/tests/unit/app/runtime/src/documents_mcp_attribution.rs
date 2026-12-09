@@ -6,6 +6,8 @@ use serde_json::json;
 use systemprompt_agent::models::context::ContextKind;
 use systemprompt_agent::repository::ContextRepository;
 use systemprompt_agent::services::ContextProviderService;
+use systemprompt_agent_runs::SessionService;
+use systemprompt_agent_runs::sessions::{NewSession, SessionRepository};
 use systemprompt_ai::{AiService, AiServiceProviders, McpTool, ToolCall};
 use systemprompt_documents::mcp::{
     CommentHandler, CommentInput, CreateHandler, CreateInput, DocumentsMcpTools, HistoryHandler,
@@ -21,6 +23,9 @@ use systemprompt_identifiers::{
 };
 use systemprompt_models::auth::{AuthenticatedUser, Permission};
 use systemprompt_models::execution::context::RequestContext;
+use systemprompt_models::sessions::{
+    ExecutionMode, RemoteIsolation, SessionProvenance, WorkspaceSource,
+};
 use systemprompt_test_fixtures::catalog::CatalogFixture;
 use systemprompt_test_fixtures::{
     ensure_test_secrets_bootstrap, seed_user_row, seed_user_session, unique_user_id,
@@ -347,6 +352,47 @@ async fn a_per_call_context_must_be_owned_and_unknown_and_foreign_ids_refuse_ali
     let header_forged = chat_context(&chat, ContextId::generate());
     assert_eq!(
         create_as_agent(tools, &header_forged, None).await,
+        Err(RefusalCode::UnknownContext)
+    );
+}
+
+#[tokio::test]
+async fn a_write_naming_a_sessions_context_is_attributed_to_it_for_its_owner_only() {
+    let chat = chat_user("attr-session").await;
+    let stranger = chat_user("attr-session-stranger").await;
+    let session_context = ContextId::generate();
+    let started = SessionService::new(SessionRepository::new(&chat.rig.pool), None)
+        .create(NewSession {
+            context_id: &session_context,
+            owner: &chat.user.id,
+            agent: &AgentName::new("chat-agent"),
+            mode: ExecutionMode::Remote,
+            provenance: &SessionProvenance::Instance,
+            isolation: Some(RemoteIsolation::Sandbox),
+            workspace: &WorkspaceSource::None,
+            node_id: Some(&systemprompt_identifiers::InstanceId::new("test-node")),
+            model: None,
+            effort: None,
+        })
+        .await
+        .expect("session start");
+    assert!(started);
+
+    let ctx = chat_context(&chat, ContextId::derived_from_session(&chat.session));
+    let document = create_as_agent(&chat.rig.tools, &ctx, Some(session_context.clone()))
+        .await
+        .expect("a session's context is its owner's");
+    assert_eq!(
+        context_of(&chat, &document).await,
+        Some(session_context.clone())
+    );
+
+    let theirs = chat_context(
+        &stranger,
+        ContextId::derived_from_session(&stranger.session),
+    );
+    assert_eq!(
+        create_as_agent(&stranger.rig.tools, &theirs, Some(session_context)).await,
         Err(RefusalCode::UnknownContext)
     );
 }

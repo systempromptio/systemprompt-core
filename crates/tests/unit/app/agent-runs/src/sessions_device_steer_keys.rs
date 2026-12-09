@@ -81,7 +81,7 @@ async fn published_device() -> Device {
     let d = Device {
         service: SessionService::new(SessionRepository::new(&pool), None)
             .admitting_device_sessions(true),
-        owner: UserId::new(format!("steer-key-test-{tag}")),
+        owner: crate::credentials::seed_user(&pool).await,
         device_id: DeviceId::try_new(format!("device-{tag}")).expect("device id"),
         context_id: ContextId::generate(),
     };

@@ -20,7 +20,7 @@ use crate::sessions::error::SessionsResult;
 
 impl SessionRepository {
     pub async fn update_title(
-        &self,
+        conn: &mut PgConnection,
         context_id: &ContextId,
         user_id: &UserId,
         title: &str,
@@ -31,7 +31,7 @@ impl SessionRepository {
             user_id as _,
             title,
         )
-        .execute(self.pool())
+        .execute(&mut *conn)
         .await?;
         Ok(updated.rows_affected() == 1)
     }

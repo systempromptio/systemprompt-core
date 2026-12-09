@@ -163,9 +163,10 @@ impl ContextRepository {
                 updated_at, COALESCE(task_count, 0) as "task_count!",
                 COALESCE(message_count, 0) as "message_count!", last_message_at
             FROM user_contexts
-            WHERE user_id = $1
+            WHERE user_id = $1 AND kind != $2
             ORDER BY updated_at DESC"#,
-            user_id as _
+            user_id as _,
+            ContextKind::Session as _
         )
         .fetch_all(&*self.pool)
         .await?;

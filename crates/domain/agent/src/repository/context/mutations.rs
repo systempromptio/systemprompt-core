@@ -4,6 +4,7 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use chrono::Utc;
+use sqlx::PgConnection;
 
 use super::ContextRepository;
 use crate::models::context::ContextKind;
@@ -99,6 +100,67 @@ impl ContextRepository {
             "context",
             format!("{context_id} for user {user_id}"),
         ))
+    }
+
+    /// Registers a session's context to the session's owner, on the caller's
+    /// connection so the row commits or rolls back with the session record
+    /// it belongs to.
+    ///
+    /// An existing row is never changed. A context another user owns is
+    /// reported as not found, as [`ContextRepository::ensure_context`]
+    /// reports it.
+    pub async fn ensure_session_context(
+        conn: &mut PgConnection,
+        context_id: &ContextId,
+        user_id: &UserId,
+        name: &str,
+    ) -> Result<(), RepositoryError> {
+        let owned = sqlx::query_scalar!(
+            r#"WITH inserted AS (
+                INSERT INTO user_contexts (context_id, user_id, name, kind, created_at, updated_at)
+                VALUES ($1, $2, $3, $4, NOW(), NOW())
+                ON CONFLICT (context_id) DO NOTHING
+                RETURNING 1
+            )
+            SELECT (EXISTS (SELECT 1 FROM inserted)
+                    OR EXISTS (SELECT 1 FROM user_contexts
+                               WHERE context_id = $1 AND user_id = $2)) AS "owned!""#,
+            context_id as _,
+            user_id as _,
+            name,
+            ContextKind::Session as _,
+        )
+        .fetch_one(&mut *conn)
+        .await?;
+        if owned {
+            return Ok(());
+        }
+        Err(RepositoryError::not_found(
+            "context",
+            format!("{context_id} for user {user_id}"),
+        ))
+    }
+
+    /// Renames a session's context with its session, on the caller's
+    /// connection. Only a context of kind `session` its owner holds is
+    /// renamed; any other is left as it is.
+    pub async fn update_session_context_name(
+        conn: &mut PgConnection,
+        context_id: &ContextId,
+        user_id: &UserId,
+        name: &str,
+    ) -> Result<(), RepositoryError> {
+        sqlx::query!(
+            r#"UPDATE user_contexts SET name = $3, updated_at = NOW()
+               WHERE context_id = $1 AND user_id = $2 AND kind = $4 AND name <> $3"#,
+            context_id as _,
+            user_id as _,
+            name,
+            ContextKind::Session as _,
+        )
+        .execute(&mut *conn)
+        .await?;
+        Ok(())
     }
 
     async fn is_context_owned_by(
@@ -283,10 +345,12 @@ impl ContextRepository {
               )
               AND uc.created_at < NOW() - make_interval(hours => $2::int)
               AND (uc.kind != $3 OR uc.session_id IS NULL)
+              AND uc.kind != $4
             "#,
             context_ids as _,
             i32::try_from(older_than_hours).unwrap_or(i32::MAX),
-            excluded_kind as _
+            excluded_kind as _,
+            ContextKind::Session as _
         )
         .execute(&*self.write_pool)
         .await?;

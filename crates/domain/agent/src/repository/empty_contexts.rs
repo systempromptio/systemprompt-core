@@ -2,12 +2,13 @@
 //! with no task message, tool execution or governance decision, older than
 //! the window.
 //!
-//! The candidates (no message, old enough, not a session-bound CLI context)
-//! come from this crate's own tables. Contexts an audit row still references
-//! are then removed from the set through their owners: MCP tool executions
-//! through the [`DynToolExecutionLookup`] the mcp extension provides, and
-//! governance decisions through the governance crate. The delete runs in
-//! [`ContextRepository`], which owns `user_contexts`.
+//! The candidates (no message, old enough, not a session-bound CLI context
+//! and not a session's context, which holds its conversation in the session
+//! record and no task message) come from this crate's own tables. Contexts an
+//! audit row still references are then removed from the set through their
+//! owners: MCP tool executions through the [`DynToolExecutionLookup`] the mcp
+//! extension provides, and governance decisions through the governance crate.
+//! The delete runs in [`ContextRepository`], which owns `user_contexts`.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -88,9 +89,11 @@ impl EmptyContextRepository {
             WHERE tm.id IS NULL
             AND uc.created_at < NOW() - ($1 || ' hours')::interval
             AND (uc.kind != $2 OR uc.session_id IS NULL)
+            AND uc.kind != $3
             "#,
             hours_old.to_string(),
-            ContextKind::CliSession as _
+            ContextKind::CliSession as _,
+            ContextKind::Session as _
         )
         .fetch_all(&*self.write_pool)
         .await?;

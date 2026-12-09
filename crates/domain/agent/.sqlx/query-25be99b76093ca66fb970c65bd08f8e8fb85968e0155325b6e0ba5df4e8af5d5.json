@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE user_contexts SET name = $3, updated_at = NOW()\n               WHERE context_id = $1 AND user_id = $2 AND kind = $4 AND name <> $3",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "25be99b76093ca66fb970c65bd08f8e8fb85968e0155325b6e0ba5df4e8af5d5"
+}

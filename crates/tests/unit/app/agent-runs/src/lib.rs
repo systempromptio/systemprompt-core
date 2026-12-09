@@ -93,6 +93,8 @@ mod session_title;
 #[cfg(test)]
 mod sessions_child_records;
 #[cfg(test)]
+mod sessions_contexts;
+#[cfg(test)]
 mod sessions_device_steer_keys;
 #[cfg(test)]
 mod sessions_ingest;

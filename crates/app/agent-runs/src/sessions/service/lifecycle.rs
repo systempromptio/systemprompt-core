@@ -12,13 +12,15 @@
 //! an end each move the state only from the one it read, so exactly one of
 //! them wins for a record. A released session is not an end: its grants stay
 //! until the record reaches a terminal state. A sub-task's child session is
-//! opened as its own record under its parent (`open_child`), once; it is
+//! opened as its own record under its parent (`open_child`), once, with its
+//! context registered to the parent's owner in the same transaction; it is
 //! never claimed for a re-launch.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 use chrono::{DateTime, Utc};
+use systemprompt_agent::repository::ContextRepository;
 use systemprompt_identifiers::{ContextId, InstanceId, UserId};
 use systemprompt_models::sessions::{SessionState, TurnIndex};
 
@@ -45,8 +47,13 @@ pub(crate) enum ReleaseDecision {
 
 impl SessionService {
     pub async fn open_child(&self, parent: &ContextId, child: &ContextId) -> SessionsResult<bool> {
-        let mut conn = self.repo.pool().acquire().await?;
-        SessionRepository::insert_child_record(&mut conn, parent, child).await
+        let mut tx = self.repo.pool().begin().await?;
+        let opened = SessionRepository::insert_child_record(&mut tx, parent, child).await?;
+        if let Some((owner, agent)) = &opened {
+            ContextRepository::ensure_session_context(&mut tx, child, owner, agent).await?;
+        }
+        tx.commit().await?;
+        Ok(opened.is_some())
     }
 
     pub(crate) async fn release<F>(

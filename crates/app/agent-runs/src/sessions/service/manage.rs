@@ -1,13 +1,16 @@
 //! What an owner changes on a session's record: its title, whether it is
-//! archived, and deleting it once it is no longer live.
+//! archived, and deleting it once it is no longer live. A rename names the
+//! session's context with it, in one transaction.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+use systemprompt_agent::repository::ContextRepository;
 use systemprompt_identifiers::{ContextId, UserId};
 use systemprompt_models::sessions::SessionSummary;
 
 use super::super::error::{MAX_SESSION_TITLE_LEN, SessionsError, SessionsResult};
+use super::super::repository::SessionRepository;
 use super::SessionService;
 
 impl SessionService {
@@ -21,7 +24,13 @@ impl SessionService {
         if title.is_empty() || title.chars().count() > MAX_SESSION_TITLE_LEN {
             return Err(SessionsError::InvalidTitle);
         }
-        let changed = self.repo.update_title(context_id, owner, title).await?;
+        let mut tx = self.repo.pool().begin().await?;
+        let changed = SessionRepository::update_title(&mut tx, context_id, owner, title).await?;
+        if changed {
+            ContextRepository::update_session_context_name(&mut tx, context_id, owner, title)
+                .await?;
+        }
+        tx.commit().await?;
         self.changed(owner, context_id, changed).await
     }
 

@@ -1,0 +1,14 @@
+[root]
+section = "Fixed"
+area = "Sessions"
+text = "a session's context is registered to the session's owner when its record is created, in the same transaction (`user_contexts`, kind `session`, named for the start's title, a rename, or the agent). Before, a session the instance ran, a scheduled one, a device-reported one and a sub-task's child session had a record and no context row, so every surface that asks whose a context is (a document or artifact write attributed to the chat, a document list scoped to it, a comment) refused it as `unknown_context`. A start whose context another user already holds fails and records nothing. Sessions recorded earlier are registered by a migration. The empty-context sweep keeps a session's context, and the conversation list (`GET /contexts`, the context stream, `contexts list`) leaves session contexts out, since the sessions list already shows them."
+
+[[crate]]
+name = "systemprompt-agent"
+section = "Added"
+text = "`ContextRepository::ensure_session_context` and `update_session_context_name` register and rename a session's context on the caller's connection."
+
+[[crate]]
+name = "systemprompt-agent-runs"
+section = "Changed"
+text = "`SessionService::create`, `create_capped`, `ingest` and `open_child` register the session's context to its owner with the record; `rename` names the context with the session. Migration 027 registers the sessions already recorded."
