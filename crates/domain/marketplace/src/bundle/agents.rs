@@ -5,7 +5,10 @@
 //! front matter: `skills` (the bundle names of the plugin's resolved skills)
 //! and `mcpServers` (the plugin's enabled MCP servers), so a host scopes the
 //! agent to them. An empty list is left out, as is every key for an agent with
-//! no kit plugin: an absent key means unscoped.
+//! no kit plugin: an absent key means unscoped. The agent's own `tools` and
+//! `eager` filters are written whatever plugin delivers it, as `allow` and
+//! `deny` lists, so a bundled agent defers the same tools as one a host
+//! projects from the manifest.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -13,7 +16,7 @@
 use systemprompt_identifiers::{AgentId, ModelId};
 use systemprompt_manifest::services::PluginConfig;
 use systemprompt_models::bridge::manifest::AgentEntry;
-use systemprompt_models::plugin::ComponentSource;
+use systemprompt_models::plugin::{ComponentSource, ToolPatterns};
 
 use super::skills::{resolve_skill_ids, targets_bundle_hosts};
 use super::{BundleContent, BundleFile, PluginBundle};
@@ -108,6 +111,8 @@ fn agent_md(agent: &AgentEntry, kit: Option<&Kit>) -> String {
         push_list(&mut front, "skills", &kit.skills);
         push_list(&mut front, "mcpServers", &kit.mcp_servers);
     }
+    push_filter(&mut front, "tools", &agent.tools);
+    push_filter(&mut front, "eager", &agent.eager);
     format!("{front}---\n\n{body}\n")
 }
 
@@ -118,5 +123,21 @@ fn push_list(front: &mut String, key: &str, items: &[String]) {
     front.push_str(&format!("{key}:\n"));
     for item in items {
         front.push_str(&format!("  - \"{}\"\n", item.replace('"', "\\\"")));
+    }
+}
+
+fn push_filter(front: &mut String, key: &str, patterns: &ToolPatterns) {
+    if patterns.is_empty() {
+        return;
+    }
+    front.push_str(&format!("{key}:\n"));
+    for (side, items) in [("allow", &patterns.include), ("deny", &patterns.exclude)] {
+        if items.is_empty() {
+            continue;
+        }
+        front.push_str(&format!("  {side}:\n"));
+        for item in items {
+            front.push_str(&format!("    - \"{}\"\n", item.replace('"', "\\\"")));
+        }
     }
 }

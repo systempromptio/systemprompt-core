@@ -1,0 +1,9 @@
+[root]
+section = "Fixed"
+area = "Marketplace"
+text = "a plugin bundle's `agents/<id>.md` carries the agent's `tools` and `eager` filters. A server-run chat and any host that takes its agent from a plugin bundle received the definition without them, so every permitted tool was sent on every request and nothing was deferred."
+
+[[crate]]
+name = "systemprompt-marketplace"
+section = "Fixed"
+text = "`bundle::agents` writes `tools` and `eager` front matter (`allow` / `deny` lists) from `AgentEntry`, left out when empty."

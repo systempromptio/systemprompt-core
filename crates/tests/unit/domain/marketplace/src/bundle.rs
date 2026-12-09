@@ -1567,3 +1567,64 @@ fn agent_md_names_each_skill_as_the_bundle_names_its_directory() {
         .expect("utf8 skill md");
     assert!(skill.contains("name: Release-Notes\n"), "{skill}");
 }
+
+#[test]
+fn agent_md_carries_the_tool_and_eager_filters() {
+    let mut agent = agent_entry("lean", "an agent with an eager set", None);
+    agent.tools = systemprompt_models::plugin::ToolPatterns {
+        include: Vec::new(),
+        exclude: vec!["shell".to_owned()],
+    };
+    agent.eager = systemprompt_models::plugin::ToolPatterns {
+        include: vec!["read".to_owned(), "docs_*".to_owned()],
+        exclude: Vec::new(),
+    };
+    let agents = vec![agent];
+    let content = BundleContent {
+        skills: &[],
+        rules: &[],
+        agents: &agents,
+        mcp_servers: &[],
+        disabled_mcp_servers: &NO_DISABLED,
+        artifacts: &[],
+        plugins_root: Path::new("/nonexistent"),
+        managed_files: &BTreeMap::new(),
+        managed_plugin_files: &std::collections::BTreeMap::new(),
+    };
+    let config = plugin_config("p", PluginComponentRef::default(), explicit(&["lean"]));
+
+    let bundle = build_plugin_bundle(&config, &content).expect("build");
+    let md = String::from_utf8(bundle["agents/lean.md"].bytes.clone()).expect("utf8 agent md");
+    assert!(
+        md.contains("tools:\n  deny:\n    - \"shell\"\n"),
+        "the tools filter is written as allow and deny lists: {md}",
+    );
+    assert!(
+        md.contains("eager:\n  allow:\n    - \"read\"\n    - \"docs_*\"\n"),
+        "the eager filter reaches a bundled agent's front matter: {md}",
+    );
+}
+
+#[test]
+fn agent_without_filters_omits_both_keys() {
+    let agents = vec![agent_entry("plain", "no filters", None)];
+    let content = BundleContent {
+        skills: &[],
+        rules: &[],
+        agents: &agents,
+        mcp_servers: &[],
+        disabled_mcp_servers: &NO_DISABLED,
+        artifacts: &[],
+        plugins_root: Path::new("/nonexistent"),
+        managed_files: &BTreeMap::new(),
+        managed_plugin_files: &std::collections::BTreeMap::new(),
+    };
+    let config = plugin_config("p", PluginComponentRef::default(), explicit(&["plain"]));
+
+    let bundle = build_plugin_bundle(&config, &content).expect("build");
+    let md = String::from_utf8(bundle["agents/plain.md"].bytes.clone()).expect("utf8 agent md");
+    assert!(
+        !md.contains("tools:") && !md.contains("eager:"),
+        "an agent with no filter signs byte for byte as before: {md}",
+    );
+}
