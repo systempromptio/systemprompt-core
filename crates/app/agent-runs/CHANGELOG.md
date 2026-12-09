@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- `McpServerSpec::Http` gains `run_bearer` (default `false`): the server is mounted with the run's own MCP token as its `Authorization` header, bound by `RunRequest::bind_run_bearer` into the copy the host receives and never into the stored request. A run whose origin declares no purpose, or a spec that also sets `Authorization`, fails before the host starts as `connector_unavailable` (`AgentRunsError::{RunBearerUnavailable, RunBearerConflict}`). Migrate by adding `run_bearer: false` to struct literals of `McpServerSpec::Http` and `..` to exhaustive patterns.
+
 ## [0.84.0] - 2026-11-20
 
 ### Changed

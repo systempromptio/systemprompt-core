@@ -28,6 +28,7 @@ fn servers() -> BTreeMap<String, McpServerSpec> {
         McpServerSpec::Http {
             url: "https://mcp.example.test/mcp".to_owned(),
             headers: BTreeMap::from([("Authorization".to_owned(), "Bearer t".to_owned())]),
+            run_bearer: false,
         },
     );
     servers

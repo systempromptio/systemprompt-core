@@ -172,6 +172,7 @@ fn opencode_config_golden() {
         McpServerSpec::Http {
             url: "https://gw/mcp/odoo".into(),
             headers: BTreeMap::new(),
+            run_bearer: false,
         },
     );
     let json = serde_json::to_value(build(&req, &credentials(), "https://gw/")).expect("json");

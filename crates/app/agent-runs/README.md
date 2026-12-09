@@ -37,7 +37,7 @@ Stored as `agent_runs.request` (JSONB). The `host` column is taken from `request
 | `permission_prompts_none` | `bool` | never prompt for permission |
 | `workspace` | `PathBuf` | the working tree the host edits |
 | `add_dirs` | `Vec<PathBuf>` | extra readable directories |
-| `mcp_servers` | `BTreeMap<String, McpServerSpec>` | MCP servers handed to the host |
+| `mcp_servers` | `BTreeMap<String, McpServerSpec>` | MCP servers handed to the host; an `Http` spec with `run_bearer: true` is mounted with the run's own MCP token as `Authorization` (the origin must declare a purpose) |
 | `output_schema` | `Option<Value>` | JSON schema for a structured final answer |
 | `max_turns` | `Option<u32>` | turn ceiling |
 | `max_budget_usd` | `Option<f64>` | spend ceiling |

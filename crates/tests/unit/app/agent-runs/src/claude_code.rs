@@ -52,6 +52,7 @@ fn claude_args_golden() {
         McpServerSpec::Http {
             url: "http://m".into(),
             headers: BTreeMap::new(),
+            run_bearer: false,
         },
     );
     let files = HostFiles {

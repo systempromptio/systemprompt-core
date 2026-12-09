@@ -26,6 +26,7 @@ fn http_server() -> McpServerSpec {
     McpServerSpec::Http {
         url: "http://m".into(),
         headers: BTreeMap::new(),
+        run_bearer: false,
     }
 }
 

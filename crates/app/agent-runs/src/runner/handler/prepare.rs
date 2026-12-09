@@ -1,5 +1,7 @@
 //! Driving one claimed run: decode its request, prepare its directory, run
-//! `before_run`, issue its credentials and execute the host.
+//! `before_run`, issue its credentials and execute the host. The host receives
+//! the request with the run's MCP token bound into every HTTP server that asks
+//! for it; the stored row is never rewritten with it.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -119,6 +121,22 @@ impl AgentRunHandler {
         credentials: &RunCredentials,
     ) -> AgentRunsResult<()> {
         let id = &claimed.row.id;
+        let request = &match request.bind_run_bearer(credentials.mcp_token.as_deref()) {
+            Ok(bound) => bound,
+            Err(error) => {
+                tracing::warn!(run_id = %id, %error, "agent run MCP server not mounted");
+                let outcome = unexecuted(
+                    RunStatus::Failed,
+                    ErrorClass::ConnectorUnavailable,
+                    &error.to_string(),
+                );
+                return claimed
+                    .repo
+                    .finish(id, &claimed.lease, &outcome, None)
+                    .await?
+                    .applied(id);
+            },
+        };
         let started = RunStarted {
             run_dir: &layout.root,
             pid: None,

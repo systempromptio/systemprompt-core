@@ -96,7 +96,7 @@ fn mcp_server(spec: &McpServerSpec) -> McpServer {
                 .collect(),
             environment: env.clone(),
         },
-        McpServerSpec::Http { url, headers } => McpServer::Remote {
+        McpServerSpec::Http { url, headers, .. } => McpServer::Remote {
             url: url.clone(),
             headers: headers.clone(),
             codemode: None,

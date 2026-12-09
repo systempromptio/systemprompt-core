@@ -15,6 +15,12 @@
 //! config tree before spawn; [`RunRequest::traffic`] classes the run's
 //! gateway traffic (`production` unless the caller asks for `evaluation`).
 //!
+//! An HTTP [`McpServerSpec`] with `run_bearer` is mounted with the run's own
+//! MCP token (audience `mcp`, the run user's permissions, revoked when the run
+//! ends) as its `Authorization` header. The token exists only after the run's
+//! credentials are issued, so [`RunRequest::bind_run_bearer`] adds it to the
+//! copy the host receives; the stored request keeps the flag, never the token.
+//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
@@ -29,6 +35,7 @@ pub use systemprompt_models::attribution::TrafficClass;
 pub use systemprompt_models::bridge::host::HostKind;
 use systemprompt_models::managed::AssetDigest;
 
+use crate::error::{AgentRunsError, AgentRunsResult};
 use crate::macros::text_enum;
 
 text_enum!(
@@ -66,8 +73,12 @@ pub enum McpServerSpec {
         url: String,
         #[serde(default)]
         headers: BTreeMap<String, String>,
+        #[serde(default)]
+        run_bearer: bool,
     },
 }
+
+pub const RUN_BEARER_HEADER: &str = "Authorization";
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct RunRequest {
@@ -136,6 +147,35 @@ impl RunRequest {
             );
         }
         headers
+    }
+
+    pub fn bind_run_bearer(&self, mcp_token: Option<&str>) -> AgentRunsResult<Self> {
+        let mut bound = self.clone();
+        for (name, spec) in &mut bound.mcp_servers {
+            let McpServerSpec::Http {
+                headers,
+                run_bearer: true,
+                ..
+            } = spec
+            else {
+                continue;
+            };
+            if headers
+                .keys()
+                .any(|key| key.eq_ignore_ascii_case(RUN_BEARER_HEADER))
+            {
+                return Err(AgentRunsError::RunBearerConflict {
+                    server: name.clone(),
+                });
+            }
+            let Some(token) = mcp_token else {
+                return Err(AgentRunsError::RunBearerUnavailable {
+                    server: name.clone(),
+                });
+            };
+            headers.insert(RUN_BEARER_HEADER.to_owned(), format!("Bearer {token}"));
+        }
+        Ok(bound)
     }
 
     #[must_use]

@@ -55,7 +55,7 @@ pub fn mcp_config_json(request: &RunRequest) -> McpConfig<'_> {
                 McpServerSpec::Stdio { command, args, env } => {
                     McpEntry::Stdio { command, args, env }
                 },
-                McpServerSpec::Http { url, headers } => McpEntry::Http { url, headers },
+                McpServerSpec::Http { url, headers, .. } => McpEntry::Http { url, headers },
             };
             (name.as_str(), entry)
         })

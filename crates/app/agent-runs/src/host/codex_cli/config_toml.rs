@@ -75,7 +75,7 @@ pub fn render(
                     line(&mut out, "env", &table(env));
                 }
             },
-            McpServerSpec::Http { url, headers } => {
+            McpServerSpec::Http { url, headers, .. } => {
                 line(&mut out, "url", &quote(url));
                 if !headers.is_empty() {
                     line(&mut out, "http_headers", &table(headers));

@@ -172,6 +172,7 @@ fn codex_config_toml_golden() {
         McpServerSpec::Http {
             url: "http://m/mcp".into(),
             headers: BTreeMap::new(),
+            run_bearer: false,
         },
     );
     req.attribution_scopes = vec![ScopeBinding {
