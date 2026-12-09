@@ -7,7 +7,9 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use crate::llm::retry::{self, Retry};
-use crate::llm::{Event, EventStream, FinishReason, LlmError, ModelResponse, Request, Usage};
+use crate::llm::{
+    Event, EventStream, FinishReason, LlmError, ModelResponse, Request, Usage, WebSource,
+};
 use futures_util::StreamExt;
 use systemprompt_traits::CancellationToken;
 
@@ -143,6 +145,7 @@ pub(crate) async fn backoff(
 #[derive(Debug, Default)]
 pub(crate) struct Collected {
     pub(crate) text: String,
+    pub(crate) sources: Vec<WebSource>,
     pub(crate) usage: Usage,
     pub(crate) finish: Option<FinishReason>,
 }
@@ -170,6 +173,7 @@ pub(crate) async fn collect_text(
         while let Some(item) = events.next().await {
             match item {
                 Ok(Event::TextDelta(text)) => collected.text.push_str(&text),
+                Ok(Event::Sources(found)) => collected.sources.extend(found),
                 Ok(Event::Usage(usage)) => collected.usage = usage,
                 Ok(Event::Finish { reason }) => collected.finish = Some(reason),
                 Ok(_) => {},

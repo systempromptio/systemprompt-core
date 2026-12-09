@@ -155,7 +155,7 @@ impl Governor for Governance {
     }
 
     async fn step_finished(&self, call: &ModelCall, usage: &Usage) {
-        if call.purpose == Purpose::Step && self.current().is_some() {
+        if matches!(call.purpose, Purpose::Step | Purpose::Search) && self.current().is_some() {
             self.shared.usage.step(usage);
         }
     }

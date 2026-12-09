@@ -1,5 +1,5 @@
 use serde_json::json;
-use systemprompt_engine::llm::{Event, FinishReason, LlmError, Usage};
+use systemprompt_engine::llm::{Event, FinishReason, LlmError, Usage, WebSource};
 
 use crate::llm::support::{decode, messages};
 
@@ -136,4 +136,69 @@ async fn redacted_reasoning_and_unknown_stop_reason_pass_through() {
             },
         ]
     );
+}
+
+const SEARCH_STREAM: &str = concat!(
+    "event: message_start\n",
+    "data: {\"type\":\"message_start\",\"message\":{\"id\":\"msg_2\",\"type\":\"message\",\"role\":\"assistant\",\"content\":[],\"model\":\"claude-test\",\"usage\":{\"input_tokens\":40,\"output_tokens\":1}}}\n\n",
+    "event: content_block_start\n",
+    "data: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"server_tool_use\",\"id\":\"srvtoolu_01\",\"name\":\"web_search\",\"input\":{}}}\n\n",
+    "event: content_block_delta\n",
+    "data: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"input_json_delta\",\"partial_json\":\"{\\\"query\\\": \\\"rust 2024\\\"}\"}}\n\n",
+    "event: content_block_stop\n",
+    "data: {\"type\":\"content_block_stop\",\"index\":0}\n\n",
+    "event: content_block_start\n",
+    "data: {\"type\":\"content_block_start\",\"index\":1,\"content_block\":{\"type\":\"web_search_tool_result\",\"tool_use_id\":\"srvtoolu_01\",\"content\":[{\"type\":\"web_search_result\",\"url\":\"https://example.com/a\",\"title\":\"Page A\",\"encrypted_content\":\"x\"},{\"type\":\"web_search_result\",\"url\":\"\",\"title\":\"No address\"},{\"type\":\"web_search_result\",\"url\":\"https://example.com/b\"}]}}\n\n",
+    "event: content_block_stop\n",
+    "data: {\"type\":\"content_block_stop\",\"index\":1}\n\n",
+    "event: content_block_start\n",
+    "data: {\"type\":\"content_block_start\",\"index\":2,\"content_block\":{\"type\":\"text\",\"text\":\"\"}}\n\n",
+    "event: content_block_delta\n",
+    "data: {\"type\":\"content_block_delta\",\"index\":2,\"delta\":{\"type\":\"text_delta\",\"text\":\"Page A says so.\"}}\n\n",
+    "event: content_block_stop\n",
+    "data: {\"type\":\"content_block_stop\",\"index\":2}\n\n",
+    "event: message_delta\n",
+    "data: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"end_turn\",\"stop_sequence\":null},\"usage\":{\"output_tokens\":12}}\n\n",
+    "event: message_stop\n",
+    "data: {\"type\":\"message_stop\"}\n\n",
+);
+
+#[tokio::test]
+async fn a_provider_run_search_yields_its_pages_and_no_tool_call() {
+    let events = decode(messages(), SEARCH_STREAM, 64).await.unwrap();
+    let sources: Vec<&Event> = events
+        .iter()
+        .filter(|event| matches!(event, Event::Sources(_)))
+        .collect();
+    assert_eq!(
+        sources,
+        vec![&Event::Sources(vec![
+            WebSource {
+                title: "Page A".into(),
+                url: "https://example.com/a".into(),
+            },
+            WebSource {
+                title: String::new(),
+                url: "https://example.com/b".into(),
+            },
+        ])]
+    );
+    assert!(events.contains(&Event::TextDelta("Page A says so.".into())));
+    assert!(
+        !events
+            .iter()
+            .any(|event| matches!(event, Event::ToolCallStart { .. } | Event::ToolCallEnd { .. })),
+        "the provider ran the search; the engine has no call to run"
+    );
+}
+
+#[tokio::test]
+async fn a_failed_provider_search_yields_no_pages() {
+    let failed = SEARCH_STREAM.replace(
+        "\"content\":[{\"type\":\"web_search_result\",\"url\":\"https://example.com/a\",\"title\":\"Page A\",\"encrypted_content\":\"x\"},{\"type\":\"web_search_result\",\"url\":\"\",\"title\":\"No address\"},{\"type\":\"web_search_result\",\"url\":\"https://example.com/b\"}]",
+        "\"content\":{\"type\":\"web_search_tool_result_error\",\"error_code\":\"max_uses_exceeded\"}",
+    );
+    assert_ne!(failed, SEARCH_STREAM);
+    let events = decode(messages(), &failed, 64).await.unwrap();
+    assert!(!events.iter().any(|event| matches!(event, Event::Sources(_))));
 }

@@ -27,6 +27,9 @@ pub(crate) fn body(request: &Request) -> Value {
     if !request.tools.is_empty() && model.supports.tool_calls {
         insert_tools(request, &mut body);
     }
+    if let Some(max_uses) = request.web_search {
+        insert_web_search(max_uses, &mut body);
+    }
     let ceiling = if model.max_output == 0 {
         DEFAULT_MAX_OUTPUT
     } else {
@@ -64,6 +67,19 @@ fn system(request: &Request) -> Option<Vec<Value>> {
         mark_cache(system.last_mut());
     }
     Some(system)
+}
+
+const WEB_SEARCH_TOOL: &str = "web_search_20250305";
+
+// JSON: the Messages request body under construction; the provider-run web
+// search is a tool entry of the provider's own type, after the caller's tools.
+fn insert_web_search(max_uses: u32, body: &mut Map<String, Value>) {
+    let tool = json!({"type": WEB_SEARCH_TOOL, "name": "web_search", "max_uses": max_uses});
+    if let Some(Value::Array(tools)) = body.get_mut("tools") {
+        tools.push(tool);
+    } else {
+        body.insert("tools".into(), Value::Array(vec![tool]));
+    }
 }
 
 // JSON: the Messages request body under construction.

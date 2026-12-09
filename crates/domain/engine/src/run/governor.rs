@@ -96,13 +96,15 @@ impl fmt::Debug for McpSpec {
     }
 }
 
-/// Why a model call is made.
+/// Why a model call is made. `Search` is the `web_search` tool's one call
+/// with the provider's own web search switched on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Purpose {
     Step,
     Title,
     Compaction,
     Summary,
+    Search,
 }
 
 /// One model call, as the Governor sees it.

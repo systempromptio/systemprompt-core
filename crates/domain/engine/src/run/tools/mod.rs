@@ -16,6 +16,7 @@ pub(crate) mod mcp;
 pub(crate) mod outcome;
 pub(crate) mod progress;
 pub(crate) mod registry;
+pub(crate) mod search;
 pub(crate) mod skill;
 pub(crate) mod task;
 pub(crate) mod widen;

@@ -35,7 +35,17 @@ pub enum FinishReason {
     Other(String),
 }
 
+/// A page a provider-run web search returned.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WebSource {
+    pub title: String,
+    pub url: String,
+}
+
 /// One step of a streamed model answer.
+///
+/// `Sources` carries the pages of one provider-run web search, which only a
+/// request that switched that search on receives.
 ///
 /// `ReasoningDelta` with a `signature` closes a reasoning block: the signature
 /// must be stored with the block's text to send it back. A `ToolCallEnd` with
@@ -66,6 +76,7 @@ pub enum Event {
         input: Value,
         malformed: Option<String>,
     },
+    Sources(Vec<WebSource>),
     Usage(Usage),
     Finish {
         reason: FinishReason,

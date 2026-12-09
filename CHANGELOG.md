@@ -4,10 +4,12 @@
 
 ### Breaking
 
+- **Breaking:** **Engine:** `llm::Event` gains `Sources`, `run::Purpose` gains `Search` and `llm::Request` gains `web_search`. Migrate an exhaustive `match` by adding the arm, and a `Request` struct literal by adding `web_search: None` (`Request::new` sets it).
 - **Breaking:** **Extension:** `InstallConferral` gains `AgentInvocations` (`agent-invocations`). Migrate an exhaustive `match` by adding the arm.
 
 ### Added
 
+- **Engine:** a `web_search` tool. It makes one model call with the provider's own web search switched on (`Request::web_search`, the most searches the call may run) and returns what the result pages say with a numbered list of them. The call goes where every model call goes: the Governor authorises it (`Purpose::Search`), the instance's gateway carries and records it, and its usage is counted. The search is asked about by query under the `web_search` permission before anything is sent, so a rule or a person can hold or refuse it like any other call. It is offered only when the step's model speaks the Messages protocol, whose provider runs the search, and only to an agent whose tool filter admits `web_search`. The Messages decoder reads a `web_search_tool_result` block as `Event::Sources`.
 - **Agents:** the `agent-invocations` install conferral. A member that declares it (`Contributions::conferral(InstallConferral::AgentInvocations)`) reads an `AgentInvoker` through `Resolved::agent_invoker` and sends one turn to an agent as a named user: `invoke(AgentInvocation { user, agent, context, text })` returns the reply text. The user must be an active account, the agent configured and enabled (`UnknownAgent`), its OAuth scopes and the instance's authz hook must admit the user (`Denied`); the bearer carries the user's own permissions for the A2A and MCP audiences only, and every call is bounded by `AGENT_INVOCATION_TIMEOUT` (120 s). `agent-http` provides the issuer sealed, over the same A2A leg the Slack and Teams dispatcher now shares.
 
 ### Changed

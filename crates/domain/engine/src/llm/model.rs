@@ -182,6 +182,9 @@ pub struct Request {
     pub params: Params,
     // JSON: caller-owned key/values sent as the provider body's `metadata` object.
     pub metadata: Map<String, Value>,
+    // Why: the provider's own web search, switched on for this one call with
+    // the most searches it may run. Only the Messages protocol carries it.
+    pub web_search: Option<u32>,
 }
 
 impl Request {
@@ -193,6 +196,7 @@ impl Request {
             tools: Vec::new(),
             params: Params::default(),
             metadata: Map::new(),
+            web_search: None,
         }
     }
 

@@ -150,7 +150,9 @@ impl<'a> Collector<'a> {
                 self.reasoning = None;
                 self.tool_slot(&id, &name).await?;
             },
-            Event::ToolCallDelta { .. } => {},
+            // Why: a step never switches the provider's search on; the pages
+            // of one belong to the web_search tool's own call.
+            Event::ToolCallDelta { .. } | Event::Sources(_) => {},
             Event::ToolCallEnd {
                 id,
                 name,

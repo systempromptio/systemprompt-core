@@ -6,7 +6,9 @@
 //! never offered to a subagent's session. The file writers share the `edit`
 //! permission; every other tool is governed by its own name. The built-in file
 //! tools and the engine's own tools ask the gate themselves; any other tool is
-//! asked about by the engine before it runs. An agent with an `eager`
+//! asked about by the engine before it runs. `web_search` is offered only
+//! when the step's model speaks the Messages protocol, whose provider runs
+//! the search. An agent with an `eager`
 //! filter is sent only the tools it names, then `tool_search`, then the
 //! tools the session has loaded; every other permitted tool is deferred
 //! ([`super::deferred`]).
@@ -17,13 +19,14 @@
 use std::sync::Arc;
 
 use crate::config::permission;
-use crate::llm::ToolDef;
+use crate::llm::{MessagesCodec, ToolDef};
 use crate::prompt::tool_names;
 use crate::tools::{Tool, names};
 use systemprompt_models::session::rules::Action;
 
 use super::deferred::{self, Offered, Split, ToolSearchTool};
 use super::mcp::McpToolAdapter;
+use super::search::WebSearchTool;
 use super::skill::SkillTool;
 use super::task::TaskTool;
 use crate::prompt::deferred::ToolGroup;
@@ -132,13 +135,14 @@ pub(crate) fn asks_itself(tool: &str) -> bool {
             | tool_names::TASK
             | tool_names::SKILL
             | tool_names::TOOL_SEARCH
+            | tool_names::WEB_SEARCH
     )
 }
 
 fn is_engine_tool(name: &str) -> bool {
     matches!(
         name,
-        tool_names::TASK | tool_names::SKILL | tool_names::TOOL_SEARCH
+        tool_names::TASK | tool_names::SKILL | tool_names::TOOL_SEARCH | tool_names::WEB_SEARCH
     )
 }
 
@@ -229,6 +233,10 @@ fn permitted(ctx: &StepContext) -> (Vec<Offered>, Vec<String>) {
     if !skills.is_empty() {
         let tool = SkillTool::new(Arc::clone(&ctx.config), skills.clone());
         tools.push(Offered::core(Arc::new(tool)));
+    }
+    if ctx.model.protocol.as_str() == MessagesCodec::ID && visible(tool_names::WEB_SEARCH) {
+        let search = WebSearchTool::new(Arc::clone(&ctx.inner), ctx.model.clone());
+        tools.push(Offered::core(Arc::new(search)));
     }
     for tool in ctx.dir.mcp.tools() {
         if ctx.agent.mcp_servers.permits(&tool.server) && visible(&tool.qualified_name) {

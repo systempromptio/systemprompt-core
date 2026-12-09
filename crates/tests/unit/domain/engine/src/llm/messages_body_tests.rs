@@ -164,3 +164,29 @@ fn the_default_effort_sends_no_effort() {
     assert!(body.get("output_config").is_none());
     assert!(body.get("thinking").is_none());
 }
+
+#[test]
+fn a_web_search_call_carries_the_providers_search_tool_after_the_callers_tools() {
+    let mut request = sample_request();
+    request.web_search = Some(3);
+    let tools = body(&request)["tools"].as_array().cloned().unwrap();
+    assert_eq!(tools.len(), 2);
+    assert_eq!(tools[0]["name"], "read");
+    assert_eq!(
+        tools[1],
+        json!({"type": "web_search_20250305", "name": "web_search", "max_uses": 3})
+    );
+
+    let mut alone = Request::new(spec());
+    alone.messages = vec![Message::user_text("rust 2024 edition")];
+    alone.web_search = Some(1);
+    assert_eq!(
+        body(&alone)["tools"],
+        json!([{"type": "web_search_20250305", "name": "web_search", "max_uses": 1}])
+    );
+    assert!(body(&sample_request())["tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .all(|tool| tool.get("type").is_none()));
+}

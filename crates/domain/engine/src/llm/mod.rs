@@ -41,7 +41,7 @@ pub use codec::{ChatCodec, MessagesCodec, ProtocolCodec, ProtocolCodecs, StreamD
 pub use driver::events;
 pub use endpoint::Endpoint;
 pub use error::{LlmError, TransportError};
-pub use event::{Event, FinishReason, Usage};
+pub use event::{Event, FinishReason, Usage, WebSource};
 pub use model::{
     Attachment, Content, Message, Params, Reasoning, ReasoningEffort, Request, Role, ToolChoice,
     ToolDef,

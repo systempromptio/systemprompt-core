@@ -22,6 +22,7 @@ pub const TASK: &str = "task";
 pub const SKILL: &str = "skill";
 pub const QUESTION: &str = "question";
 pub const TOOL_SEARCH: &str = "tool_search";
+pub const WEB_SEARCH: &str = "web_search";
 
 pub const ALL: &str = "*";
 
