@@ -1,4 +1,5 @@
-//! Who keeps a session's record, the session list row, and the list filters.
+//! Who keeps a session's record, the session list row, the list filters, and
+//! the engine's changes the record carries.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -7,6 +8,7 @@ use std::path::PathBuf;
 
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 use systemprompt_identifiers::{AgentName, ContextId, DeviceId, ScheduledJobId};
 
 use super::event::{ClientEvent, SessionCursor};
@@ -183,4 +185,23 @@ pub struct SessionDetail {
     pub cursor: Option<SessionCursor>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub references: Vec<SessionReference>,
+}
+
+/// One committed change of the engine's session store, so the record can
+/// rebuild the session the engine holds.
+///
+/// `change` is one committed change. `baseline: true` marks the first change
+/// of a baseline, a whole restatement of the session (its project and session
+/// rows, every message and its parts, the todos, the artifacts): a reader
+/// drops what it holds for the session before applying it. `change` is
+/// absent only in what a client is served, which never carries the body.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct EngineChangedPayload {
+    // JSON: the engine's `store::Change` in its stored encoding; the models
+    // sessions module does not depend on the engine.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub change: Option<Value>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub baseline: bool,
 }

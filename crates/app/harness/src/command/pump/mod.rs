@@ -43,6 +43,7 @@ use tokio::sync::broadcast::{self};
 use tokio::time::Instant;
 
 use crate::command::control::{self, ControlError, ControlFeed};
+use crate::command::engine_record;
 use crate::command::event::{EventWriter, Feed, RunEvent};
 use crate::command::exit::ExitStatus;
 use crate::command::permission::{Decider, WaitingAsks};
@@ -216,6 +217,8 @@ impl<W: Write + Send> Pump<'_, W> {
     pub(crate) fn on_change(&mut self, change: Result<Change, RecvError>) -> Result<(), PumpError> {
         match change {
             Ok(change) => {
+                engine_record::write_change(self.out, self.engine.store(), &self.root, &change)
+                    .map_err(PumpError::Output)?;
                 if let Change::SessionCreated(session) | Change::SessionUpdated(session) = &change {
                     self.titled |= session.id == self.root && !session.title.is_empty();
                 }
@@ -226,6 +229,8 @@ impl<W: Write + Send> Pump<'_, W> {
                     feed: Feed::Store,
                     missed,
                 })?;
+                engine_record::write_baseline(self.out, self.engine.store(), &self.root)
+                    .map_err(PumpError::Output)?;
                 self.resync_text()
             },
             Err(RecvError::Closed) => Err(PumpError::Closed),

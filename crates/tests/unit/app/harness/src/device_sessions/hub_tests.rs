@@ -1,7 +1,9 @@
 //! A host's session is published only when the instance admits device
 //! sessions: not admitted, nothing is started, journaled or sent; admitted,
 //! an attached session's first upload opens its record with this device,
-//! its local mode and its agent.
+//! its local mode and its agent, followed by a baseline of the engine's
+//! session, and a recorded change is journaled before what is projected
+//! from it.
 
 use std::ffi::OsString;
 use std::path::Path;
@@ -24,6 +26,7 @@ use systemprompt_harness::device_sessions::{DeviceSessions, DeviceSessionsParts,
 use systemprompt_harness::governance::Governance;
 use systemprompt_identifiers::{AgentName, ContextId, DeviceId, HostId};
 use systemprompt_models::agui::AgUiEvent;
+use systemprompt_models::session::{Todo, TodoPriority, TodoStatus};
 use systemprompt_models::sessions::{
     ControlBatch, ExecutionMode, PublishAck, PublishBatch, SessionCursor,
 };
@@ -195,5 +198,96 @@ async fn an_admitted_session_opens_its_record_first() {
         "{text}"
     );
     assert!(!publishing.context_id().as_str().is_empty());
+    cancel.cancel();
+}
+
+fn custom_of(event: &AgUiEvent) -> Option<serde_json::Value> {
+    let AgUiEvent::Custom { payload, .. } = event else {
+        return None;
+    };
+    serde_json::to_value(payload).ok()
+}
+
+#[tokio::test]
+async fn a_baseline_follows_the_opening_and_a_change_precedes_its_projection() {
+    let root = tempfile::tempdir().unwrap();
+    let cancel = CancellationToken::new();
+    let parts = parts(root.path(), &cancel);
+    let engine = parts.engine.clone();
+    let ingest = Arc::new(RecordingIngest::default());
+    let published: DynIngest = Arc::<RecordingIngest>::clone(&ingest);
+    let sessions = DeviceSessions::over(
+        parts,
+        true,
+        published,
+        Arc::new(EmptyQueue),
+        DeviceId::try_new("device-1").expect("device id"),
+    )
+    .await
+    .unwrap()
+    .expect("admitted");
+    let project = root.path().join("project");
+    std::fs::create_dir_all(&project).unwrap();
+    let session = engine.create(&project).await.unwrap();
+    let _publishing = sessions
+        .attach(LocalSession {
+            session_id: session.id.clone(),
+            directory: project,
+            mode: ExecutionMode::Unrestricted,
+            agent: AgentName::new("developer"),
+        })
+        .await
+        .unwrap();
+    let todos = vec![Todo {
+        content: "write the record".into(),
+        status: TodoStatus::Pending,
+        priority: TodoPriority::High,
+    }];
+    let written = tokio::time::timeout(Duration::from_secs(10), async {
+        loop {
+            let customs: Vec<serde_json::Value> = ingest
+                .0
+                .lock()
+                .unwrap()
+                .iter()
+                .flat_map(|batch| batch.events.iter())
+                .filter_map(|event| custom_of(&event.event))
+                .collect();
+            let baselined = customs.iter().any(|custom| {
+                custom["name"] == "engine_changed" && custom["value"]["baseline"] == true
+            });
+            if baselined && engine.store().todos(&session.id).unwrap().is_empty() {
+                engine.store().replace_todos(&session.id, &todos).unwrap();
+            }
+            if customs
+                .iter()
+                .any(|custom| custom["name"] == "todos_updated")
+            {
+                return customs;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await
+    .expect("the baseline and the todos are uploaded");
+    assert_eq!(written[0]["name"], "session_opened");
+    assert_eq!(written[1]["name"], "engine_changed");
+    assert_eq!(written[1]["value"]["baseline"], true);
+    assert_eq!(written[1]["value"]["change"]["change"], "project_updated");
+    assert_eq!(written[2]["value"]["change"]["change"], "session_updated");
+    assert!(written[2]["value"].get("baseline").is_none());
+    let recorded = written
+        .iter()
+        .position(|custom| {
+            custom["name"] == "engine_changed"
+                && custom["value"]["change"]["change"] == "todos_updated"
+                && custom["value"]["change"]["row"]["todos"][0]["content"] == "write the record"
+        })
+        .expect("the todo change is recorded");
+    let projected = written
+        .iter()
+        .position(|custom| custom["name"] == "todos_updated")
+        .expect("the todo change is projected");
+    assert!(recorded < projected, "{written:?}");
     cancel.cancel();
 }

@@ -3,7 +3,10 @@
 //! until the session is idle again and its outcome read. A one-turn run
 //! writes `turn_ended` and returns once a turn leaves nothing waiting; the
 //! line counts every steer and prompt taken from the control feed, and the
-//! run reads nothing from the feed after it.
+//! run reads nothing from the feed after it. On the session projection a
+//! session this run opened is restated as a baseline after `started`; a
+//! resumed one is not, since its record already holds it and a role is
+//! launched again for every turn.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -24,6 +27,7 @@ use crate::command::exit::ExitStatus;
 use crate::command::permission::{Decider, WaitingAsks};
 use crate::command::pump::{Feeds, Limits, Pump, PumpError};
 use crate::command::stop::Stop;
+use crate::command::{engine_record, steered_agent};
 
 pub(super) async fn converse<W: Write + Send>(
     parts: &Parts<'_>,
@@ -72,6 +76,10 @@ pub(super) async fn converse<W: Write + Send>(
         version: parts.host.info.version.to_owned(),
     })
     .map_err(Stop::of_pump)?;
+    if request.resume.is_none() {
+        engine_record::write_baseline(pump.out, pump.engine.store(), &pump.root)
+            .map_err(|error| Stop::of_pump(PumpError::Output(error)))?;
+    }
     pump.report_connections().await.map_err(Stop::of_pump)?;
     pump.desk_pending().map_err(Stop::of_pump)?;
     for (index, text) in request.prompts.iter().enumerate() {

@@ -14,7 +14,7 @@ use super::approval::{ApprovalDecidedPayload, ApprovalRequestedPayload};
 use super::artifact::ArtifactUpdatedPayload;
 use super::control::DeviceControl;
 use super::mode::ExecutionMode;
-use super::record::SessionProvenance;
+use super::record::{EngineChangedPayload, SessionProvenance};
 use super::reference::ReferencesRecordedPayload;
 use super::reply::RemoteReply;
 use super::step::{StepFinishedPayload, SubtaskStartedPayload, ToolDeniedPayload};
@@ -51,6 +51,7 @@ pub enum SessionEventName {
     SubtaskStarted,
     ToolDenied,
     ReferencesRecorded,
+    EngineChanged,
 }
 
 const RESERVED_PREFIXES: [&str; 5] = ["session_", "approval_", "widening_", "control_", "device_"];
@@ -86,6 +87,7 @@ impl SessionEventName {
             Self::SubtaskStarted => "subtask_started",
             Self::ToolDenied => "tool_denied",
             Self::ReferencesRecorded => "references_recorded",
+            Self::EngineChanged => "engine_changed",
         }
     }
 }
@@ -225,6 +227,7 @@ pub enum SessionCustomEvent {
     SubtaskStarted(SubtaskStartedPayload),
     ToolDenied(ToolDeniedPayload),
     ReferencesRecorded(ReferencesRecordedPayload),
+    EngineChanged(EngineChangedPayload),
 }
 
 impl SessionCustomEvent {
@@ -250,7 +253,8 @@ impl SessionCustomEvent {
             | Self::StepFinished(_)
             | Self::SubtaskStarted(_)
             | Self::ToolDenied(_)
-            | Self::ReferencesRecorded(_) => None,
+            | Self::ReferencesRecorded(_)
+            | Self::EngineChanged(_) => None,
         }
     }
 
@@ -277,6 +281,7 @@ impl SessionCustomEvent {
             Self::SubtaskStarted(_) => SessionEventName::SubtaskStarted,
             Self::ToolDenied(_) => SessionEventName::ToolDenied,
             Self::ReferencesRecorded(_) => SessionEventName::ReferencesRecorded,
+            Self::EngineChanged(_) => SessionEventName::EngineChanged,
         }
     }
 }

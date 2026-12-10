@@ -65,8 +65,9 @@ pub use mode::{
 pub use path::{AbsolutePath, NotAbsolute};
 pub use publish::{PublishAck, PublishBatch};
 pub use record::{
-    RenameSessionRequest, SessionDetail, SessionIsolation, SessionListQuery, SessionOrigin,
-    SessionPage, SessionProvenance, SessionState, SessionSummary, SetSessionArchivedRequest,
+    EngineChangedPayload, RenameSessionRequest, SessionDetail, SessionIsolation, SessionListQuery,
+    SessionOrigin, SessionPage, SessionProvenance, SessionState, SessionSummary,
+    SetSessionArchivedRequest,
 };
 pub use reference::{
     ARTIFACT_REFERENCE_KIND, MAX_DECLARED_REFERENCES, MAX_REFERENCE_ID_LEN, MAX_REFERENCE_KIND_LEN,

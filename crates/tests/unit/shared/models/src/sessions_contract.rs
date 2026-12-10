@@ -5,12 +5,13 @@ use systemprompt_models::sessions::{
     AbsolutePath, ApprovalDecisionRequest, ApprovalDecisionResponse, ApprovalOutcome, ApprovalView,
     ArgumentRedaction, ClientControl, ClientSessionEvent, ControlAck, ControlEnvelope,
     ControlSendRequest, CreateScheduleRequest, DecisionRecording, DeviceControl, EmptyModePolicy,
-    ExecutionMode, InstanceModePolicy, ModeAvailability, ModeAvailabilityReport, ModeUnavailable,
-    PolicyWidening, PublishAck, PublishBatch, RecordedDecision, RemoteIsolation, RemoteRoleControl,
-    RemoteRoleLine, RenameSessionRequest, ScheduleDetail, ScheduleSummary, SessionCursor,
-    SessionCustomEvent, SessionEvent, SessionEventName, SessionListQuery, SessionProvenance,
-    SessionState, SessionSummary, SetSessionArchivedRequest, StartRemoteSessionRequest, TurnIndex,
-    WidenPolicyRequest, WorkspaceSource,
+    EngineChangedPayload, ExecutionMode, InstanceModePolicy, ModeAvailability,
+    ModeAvailabilityReport, ModeUnavailable, PolicyWidening, PublishAck, PublishBatch,
+    RecordedDecision, RemoteIsolation, RemoteRoleControl, RemoteRoleLine, RenameSessionRequest,
+    ScheduleDetail, ScheduleSummary, SessionCursor, SessionCustomEvent, SessionEvent,
+    SessionEventName, SessionListQuery, SessionProvenance, SessionState, SessionSummary,
+    SetSessionArchivedRequest, StartRemoteSessionRequest, TurnIndex, WidenPolicyRequest,
+    WorkspaceSource,
 };
 
 use systemprompt_identifiers::engine::{IdClock, SessionId as EngineSessionId};
@@ -562,4 +563,47 @@ fn a_turn_ended_line_names_its_engine_session_and_the_steers_taken() {
         .is_err(),
         "a turn end that does not count the steers taken is refused"
     );
+}
+
+#[test]
+fn an_engine_change_round_trips_and_reaches_a_client_without_its_body() {
+    let wire = json!({
+        "name": "engine_changed",
+        "value": {"change": {"change": "todos_updated", "row": {"session_id": "s1", "todos": []}}, "baseline": true}
+    });
+    assert_round_trip::<SessionCustomEvent>(wire.clone());
+    let event: SessionCustomEvent = serde_json::from_value(wire).expect("decodes");
+    assert_eq!(event.name(), SessionEventName::EngineChanged);
+    assert_eq!(event.name().as_str(), "engine_changed");
+    assert!(!SessionEventName::is_reserved("engine_changed"));
+    assert!(event.held_call().is_none());
+    assert_round_trip::<SessionCustomEvent>(json!({"name": "engine_changed", "value": {}}));
+    assert_eq!(
+        serde_json::to_value(EngineChangedPayload {
+            change: None,
+            baseline: false
+        })
+        .expect("encodes"),
+        json!({})
+    );
+
+    let raw: SessionEvent = serde_json::from_value(json!({
+        "seq": 7,
+        "turn": 2,
+        "event": {
+            "type": "CUSTOM",
+            "timestamp": "2026-11-28T10:00:00Z",
+            "name": "engine_changed",
+            "value": {"change": {"change": "todos_updated", "row": {"session_id": "s1", "todos": []}}}
+        }
+    }))
+    .expect("decodes");
+    let client = serde_json::to_value(ClientSessionEvent::project(raw, &Marker)).expect("encodes");
+    assert_eq!(client["seq"], json!(7));
+    assert_eq!(client["turn"], json!(2));
+    assert_eq!(client["event"]["name"], json!("engine_changed"));
+    assert_eq!(client["event"]["value"], json!({}));
+    let served: EngineChangedPayload =
+        serde_json::from_value(client["event"]["value"].clone()).expect("decodes");
+    assert!(served.change.is_none());
 }

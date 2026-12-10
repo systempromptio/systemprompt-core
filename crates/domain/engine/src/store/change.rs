@@ -7,6 +7,8 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+use serde::{Deserialize, Serialize};
+
 use crate::store::id::{MessageId, PartId, ProjectId, SessionId};
 use systemprompt_models::session::{Artifact, ArtifactId, Message, Part, Project, Session, Todo};
 
@@ -16,7 +18,12 @@ use systemprompt_models::session::{Artifact, ArtifactId, Message, Part, Project,
 /// Sessions are boxed to keep the enum small. Deleting a session removes its
 /// messages, parts, todos and artifacts with it; only one `SessionDeleted` per
 /// session is sent for that.
-#[derive(Debug, Clone)]
+///
+/// The serde encoding, adjacently tagged (`change` names the variant, `row`
+/// holds its body), is a stored format: the session record keeps it and later
+/// builds read it back, so a variant or field is never renamed or removed.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(tag = "change", content = "row", rename_all = "snake_case")]
 pub enum Change {
     ProjectUpdated(Project),
     ProjectDeleted {
@@ -59,6 +66,11 @@ pub enum Change {
 }
 
 impl Change {
+    #[must_use]
+    pub const fn is_recorded(&self) -> bool {
+        !matches!(self, Self::PartDelta { .. })
+    }
+
     pub fn session_id(&self) -> Option<&SessionId> {
         match self {
             Self::ProjectUpdated(_) | Self::ProjectDeleted { .. } => None,

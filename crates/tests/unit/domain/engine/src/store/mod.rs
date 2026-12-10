@@ -1,6 +1,7 @@
 //! Tests for `systemprompt_engine::store`, through its public API.
 
 mod artifact_tests;
+mod change_tests;
 mod id_tests;
 mod message_tests;
 mod part_tests;

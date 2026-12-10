@@ -35,6 +35,7 @@ mod args;
 mod compose;
 mod control;
 mod dispatch;
+pub(crate) mod engine_record;
 mod event;
 mod exit;
 mod host;

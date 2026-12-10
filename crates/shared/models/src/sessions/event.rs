@@ -7,6 +7,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use super::SessionEventName;
 use crate::agui::{AgUiEvent, CustomPayload, GenericCustomPayload, JsonPatchOperation};
 
 /// A position in one session's log.
@@ -81,7 +82,9 @@ pub trait ArgumentRedaction {
 ///
 /// Tool-call arguments, in a `TOOL_CALL_ARGS` delta or inside a
 /// `MESSAGES_SNAPSHOT`, are replaced by their redaction, and so are tool
-/// results, state snapshots and deltas and custom event values.
+/// results, state snapshots and deltas and custom event values. An
+/// `engine_changed` event keeps its position with its body withheld: its
+/// value is `{}`.
 ///
 /// The field is private, so the only way to hold one is
 /// [`ClientSessionEvent::project`] over a raw [`SessionEvent`].
@@ -190,6 +193,12 @@ fn redacted_custom(payload: &CustomPayload, redaction: &impl ArgumentRedaction) 
         .and_then(Value::as_str)
         .unwrap_or_default()
         .to_owned();
+    if name == SessionEventName::EngineChanged.as_str() {
+        return CustomPayload::Generic(GenericCustomPayload {
+            name,
+            value: Value::Object(serde_json::Map::new()),
+        });
+    }
     let value = redaction.redact_value(raw.get("value").unwrap_or(&Value::Null));
     CustomPayload::Generic(GenericCustomPayload { name, value })
 }

@@ -126,7 +126,8 @@ fn fold(state: &mut ConversationState, event: SessionCustomEvent) {
         | SessionCustomEvent::ControlApplied(_)
         | SessionCustomEvent::DeviceOffline(_)
         | SessionCustomEvent::DeviceOnline(_)
-        | SessionCustomEvent::PermissionReplied(_) => {},
+        | SessionCustomEvent::PermissionReplied(_)
+        | SessionCustomEvent::EngineChanged(_) => {},
     }
 }
 

@@ -27,6 +27,7 @@ use systemprompt_models::session::{Artifact, Message, MessageWithParts, Part, Se
 use systemprompt_models::sessions::RemoteRoleLine;
 use systemprompt_routines::model::{ChatRequest, ChatRequestId};
 
+use crate::command::engine_record::Streamed;
 use crate::command::exit::ExitStatus;
 use crate::command::permission::{AnswerSource, PermissionMode, QuestionAnswers, UnusedAnswers};
 use crate::command::session::SessionProjection;
@@ -214,11 +215,13 @@ impl RunEvent {
 ///
 /// A writer made with [`EventWriter::session`] writes the session
 /// projection of each event instead, the stream the `remote` role gives
-/// the instance.
+/// the instance, with the engine's committed changes of its session as
+/// `engine_changed` events (`engine_record`); a plain writer writes none.
 #[derive(Debug)]
 pub struct EventWriter<W: Write> {
     out: W,
     projection: Option<SessionProjection>,
+    pub(crate) streamed: Streamed,
 }
 
 impl<W: Write> EventWriter<W> {
@@ -226,6 +229,7 @@ impl<W: Write> EventWriter<W> {
         Self {
             out,
             projection: None,
+            streamed: Streamed::new(),
         }
     }
 
@@ -233,6 +237,7 @@ impl<W: Write> EventWriter<W> {
         Self {
             out,
             projection: Some(SessionProjection::new()),
+            streamed: Streamed::new(),
         }
     }
 

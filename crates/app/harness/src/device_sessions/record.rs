@@ -7,6 +7,13 @@
 //! event from a device for a call it does not hold. The turn counts the
 //! session's own prompts, so it carries on across a restart.
 //!
+//! The record also carries the engine's committed changes
+//! (`command::engine_record`): a baseline of the session when the forward
+//! starts, each recorded change of the session before the lines projected
+//! from it, and a fresh baseline when the change feed lagged, since changes
+//! were missed. A part a run of text deltas grew is recorded whole before
+//! the next change that is not one of its deltas.
+//!
 //! A feed that lags is recovered the way the run pump recovers it: a lagged
 //! change feed re-reads the session's unsettled text through
 //! [`SessionProjection::recover`], which emits only what the follower has not
@@ -25,7 +32,7 @@ use std::sync::Arc;
 use chrono::Utc;
 use systemprompt_engine::run::publish::{PublishError, Publisher};
 use systemprompt_engine::run::{Engine, EngineEvent, RunStatus};
-use systemprompt_engine::store::SessionId;
+use systemprompt_engine::store::{Change, SessionId};
 use systemprompt_models::agui::{AgUiEvent, CustomPayload, GenericCustomPayload};
 use systemprompt_models::session::{Message, MessageId, MessageWithParts};
 use systemprompt_models::sessions::{
@@ -34,6 +41,7 @@ use systemprompt_models::sessions::{
 use systemprompt_traits::CancellationToken;
 use tokio::sync::broadcast::error::RecvError;
 
+use crate::command::engine_record::{self, Streamed};
 use crate::command::{Feed, RunEvent, SessionProjection};
 
 pub(super) fn opened_event(opened: SessionOpenedPayload) -> Result<AgUiEvent, serde_json::Error> {
@@ -78,6 +86,17 @@ fn engine_session(event: &EngineEvent) -> Option<&SessionId> {
     }
 }
 
+struct Step {
+    change: Option<Change>,
+    run: Option<RunEvent>,
+}
+
+struct Following {
+    projection: SessionProjection,
+    counted: HashSet<MessageId>,
+    streamed: Streamed,
+}
+
 pub(super) struct Forward {
     pub(super) engine: Engine,
     pub(super) session: SessionId,
@@ -89,47 +108,106 @@ impl Forward {
     pub(super) async fn run(mut self, cancel: CancellationToken) {
         let mut changes = self.engine.store().subscribe();
         let mut events = self.engine.subscribe();
-        let mut projection = SessionProjection::new();
-        let mut counted = HashSet::new();
-        loop {
-            let run = tokio::select! {
+        let mut following = Following {
+            projection: SessionProjection::new(),
+            counted: HashSet::new(),
+            streamed: Streamed::new(),
+        };
+        let mut step = self.baseline().await;
+        while step.is_ok() {
+            let (change, run) = tokio::select! {
                 () = cancel.cancelled() => return,
                 change = changes.recv() => match change {
-                    Ok(change) if change.session_id() == Some(&self.session) => RunEvent::of_change(change),
-                    Ok(_) => None,
-                    Err(RecvError::Lagged(missed)) => Some(RunEvent::Lagged { feed: Feed::Store, missed }),
+                    Ok(change) if change.session_id() == Some(&self.session) => {
+                        (Some(change.clone()), RunEvent::of_change(change))
+                    },
+                    Ok(_) => (None, None),
+                    Err(RecvError::Lagged(missed)) => (None, Some(RunEvent::Lagged { feed: Feed::Store, missed })),
                     Err(RecvError::Closed) => return,
                 },
-                event = events.recv() => match event {
+                event = events.recv() => (None, match event {
                     Ok(event) if engine_session(&event) == Some(&self.session) => RunEvent::of_engine(event),
                     Ok(_) => None,
                     Err(RecvError::Lagged(missed)) => Some(RunEvent::Lagged { feed: Feed::Engine, missed }),
                     Err(RecvError::Closed) => return,
-                },
+                }),
             };
-            let Some(run) = run else {
-                continue;
-            };
-            if let RunEvent::Message { message } = &run
-                && is_prompt(message)
-                && counted.insert(message.id().clone())
-            {
-                self.turn = self.turn.saturating_add(1);
-            }
-            let lines = match run {
-                RunEvent::Lagged { feed, missed } => {
-                    self.recovered(&mut projection, &mut counted, feed, missed)
-                        .await
-                },
-                run => projection.project(&run),
-            };
-            for line in lines {
-                if let Err(error) = self.record(line).await {
-                    tracing::warn!(session = %self.session, %error, "the session journal failed; publishing stops");
-                    return;
-                }
-            }
+            step = self.forward(Step { change, run }, &mut following).await;
         }
+        if let Err(error) = step {
+            tracing::warn!(session = %self.session, %error, "the session journal failed; publishing stops");
+        }
+    }
+
+    async fn forward(&mut self, step: Step, following: &mut Following) -> Result<(), PublishError> {
+        if let Some(RunEvent::Message { message }) = &step.run
+            && is_prompt(message)
+            && following.counted.insert(message.id().clone())
+        {
+            self.turn = self.turn.saturating_add(1);
+        }
+        if let Some(change) = &step.change {
+            self.changed(change, &mut following.streamed).await?;
+        }
+        let lines = match step.run {
+            None => return Ok(()),
+            Some(RunEvent::Lagged { feed, missed }) => {
+                if matches!(feed, Feed::Store) {
+                    following.streamed = Streamed::new();
+                    self.baseline().await?;
+                }
+                self.recovered(
+                    &mut following.projection,
+                    &mut following.counted,
+                    feed,
+                    missed,
+                )
+                .await
+            },
+            Some(run) => following.projection.project(&run),
+        };
+        for line in lines {
+            self.record(line).await?;
+        }
+        Ok(())
+    }
+
+    async fn changed(&self, change: &Change, streamed: &mut Streamed) -> Result<(), PublishError> {
+        if let Some(part) = streamed.settles(change)
+            && let Some(whole) =
+                engine_record::settled_read(self.engine.store().clone(), part).await
+        {
+            self.journal_change(&whole).await?;
+        }
+        if change.is_recorded() {
+            self.journal_change(change).await?;
+        }
+        Ok(())
+    }
+
+    async fn baseline(&self) -> Result<(), PublishError> {
+        let store = self.engine.store().clone();
+        for event in engine_record::baseline_read(store, self.session.clone()).await {
+            self.journal(event).await?;
+        }
+        Ok(())
+    }
+
+    async fn journal_change(&self, change: &Change) -> Result<(), PublishError> {
+        match engine_record::changed_event(change, false) {
+            Ok(event) => self.journal(event).await,
+            Err(error) => {
+                tracing::warn!(session = %self.session, %error, "an engine change could not be encoded");
+                Ok(())
+            },
+        }
+    }
+
+    async fn journal(&self, event: AgUiEvent) -> Result<(), PublishError> {
+        self.publisher
+            .record(TurnIndex(self.turn), event)
+            .await
+            .map(|_| ())
     }
 
     async fn recovered(
@@ -203,11 +281,7 @@ impl Forward {
 
     async fn record(&self, line: RemoteRoleLine) -> Result<(), PublishError> {
         match line {
-            RemoteRoleLine::Event { event } => self
-                .publisher
-                .record(TurnIndex(self.turn), event)
-                .await
-                .map(|_| ()),
+            RemoteRoleLine::Event { event } => self.journal(event).await,
             RemoteRoleLine::ApprovalAsked { .. }
             | RemoteRoleLine::TurnEnded { .. }
             | RemoteRoleLine::Finished { .. }
