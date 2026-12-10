@@ -29,7 +29,7 @@ pub const CARRIER_HEADERS: [&str; 7] = [
     UPLOAD_TOKEN,
 ];
 
-const BEARER: &str = "bearer ";
+const BEARER: &str = "bearer";
 const SIGNED_TOKEN_START: &str = "eyJ";
 
 pub fn carried_credentials(headers: &HeaderMap, uri: &Uri) -> Vec<String> {
@@ -64,8 +64,9 @@ pub fn carried_credentials(headers: &HeaderMap, uri: &Uri) -> Vec<String> {
 
 fn without_scheme(raw: &str) -> &str {
     let raw = raw.trim();
-    match raw.get(..BEARER.len()) {
-        Some(scheme) if scheme.eq_ignore_ascii_case(BEARER) => raw[BEARER.len()..].trim(),
+    match raw.split_once(char::is_whitespace) {
+        Some((scheme, credential)) if scheme.eq_ignore_ascii_case(BEARER) => credential.trim(),
+        None if raw.eq_ignore_ascii_case(BEARER) => "",
         _ => raw,
     }
 }

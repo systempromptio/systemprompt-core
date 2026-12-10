@@ -31,7 +31,7 @@
 //! # Whom it judges
 //!
 //! Every credential the request carries
-//! ([`carried_credentials`](systemprompt_security::extraction::carried_credentials)),
+//! ([`carried_credentials`]),
 //! not the one the route will read: one that belongs to a confined account
 //! confines the request, whatever accompanies it. A signed token names its
 //! account by its subject, for whatever audience it was minted (a web session,
