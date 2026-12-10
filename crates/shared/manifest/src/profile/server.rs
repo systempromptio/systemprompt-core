@@ -14,7 +14,7 @@
 //! not its own listener: a `runner` container serves only probes, so the
 //! model gateway, the hook routes and a run's MCP servers are at the node
 //! that serves them. Stated, it replaces the internal URL derived from the
-//! bind address. `claim_agent_runs` is whether a node that starts runner
+//! bind address; the governance webhook URL is not moved by it. `claim_agent_runs` is whether a node that starts runner
 //! services claims queued agent runs; `false` on an `all` node leaves
 //! every run to a separate runner.
 //!

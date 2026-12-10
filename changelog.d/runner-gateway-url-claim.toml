@@ -1,12 +1,12 @@
 [root]
 section = "Added"
 area = "Agent runs"
-text = "a separate runner works beside a single `all` node. `server.gateway_url` states the base URL a node reaches the API at when that is not its own listener (a runner serves probes only): stated, it replaces the internal URL derived from the bind address, so a run's model gateway, hook routes and MCP servers are at the node that serves them. `server.claim_agent_runs: false` (default `true`) makes a node that starts runner services leave every queued agent run to another runner; its other runner services are unchanged."
+text = "a separate runner works beside a single `all` node. `server.gateway_url` states the base URL a node reaches the API at when that is not its own listener (a runner serves probes only): stated, it replaces the internal URL derived from the bind address, so a run's model gateway, hook routes and MCP servers are at the node that serves them; the governance webhook URL stays on the node's own bind address. `server.claim_agent_runs: false` (default `true`) makes a node that starts runner services leave every queued agent run to another runner; its other runner services are unchanged."
 
 [[crate]]
 name = "systemprompt-manifest"
 section = "Breaking"
-text = "`ServerConfig` gains `gateway_url: Option<String>` and `claim_agent_runs: bool`, and `Config` gains `claim_agent_runs: bool`: a struct literal of either names the new fields. `Profile::derive_fields` sets `api_internal_url` (and the governance webhook URL) from `server.gateway_url` when it is stated; validation refuses a value that is not an absolute http(s) URL."
+text = "`ServerConfig` gains `gateway_url: Option<String>` and `claim_agent_runs: bool`, and `Config` gains `claim_agent_runs: bool`: a struct literal of either names the new fields. `Profile::derive_fields` sets `api_internal_url` from `server.gateway_url` when it is stated; validation refuses a value that is not an absolute http(s) URL."
 
 [[crate]]
 name = "systemprompt-agent-runs"

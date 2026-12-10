@@ -166,7 +166,8 @@ fn a_stated_gateway_url_replaces_the_internal_url_derived_from_the_bind() {
     let hook = &profile.governance.unwrap().authz.unwrap().hook;
     assert_eq!(
         hook.url.as_deref(),
-        Some("http://app:8080/api/public/govern/authz")
+        Some("http://localhost:9000/api/public/govern/authz"),
+        "the governance webhook stays on the node's own bind address"
     );
 }
 
