@@ -16,6 +16,7 @@ Ten stages. Each is a set of **waves**; each wave is a set of **lanes** that run
 | **S7 Platforms, packaging, signing** | Platform modules with three implementations; desktop on Windows, macOS and Linux; signed artefacts and generated distribution manifests | core, template |
 | **S8 Fleet handover and bridge removal** | Installed bridges upgrade to the template-built binary; when every fleet has confirmed, the bridge build leaves core | core, template, installs |
 | **S9 Server half and orchestration** | The server `harness` capability, the headless adapter, the runner, the deferred features | core, template |
+| **S10 One runtime, one record** | The engine stops being a second stack: the instance's record is the only session store, the engine the only agent loop, one model codec, one MCP client, one permission decision (D56 to D61) | core, template |
 
 ## 2. The crates
 

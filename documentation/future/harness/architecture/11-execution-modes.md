@@ -123,6 +123,8 @@ Whatever the mode, a session exists on the instance: listed for its owner, reada
 
 **The stream.** One ordered event log per turn, published on a resumable stream in the AG-UI vocabulary core already defines (run and step lifecycle, text, reasoning, tool call start, arguments, end and result, state snapshot and delta, custom). Every client renders it. No client holds a second copy of a session.
 
+**The runtime's working copy (D56, D57, 2026-12-10).** The runtime holds a session in memory while it runs and nowhere else. What it commits (the session row, messages, parts, todos, artifacts) travels in the log as one custom event beside the events a client renders; the instance stores it raw and withholds its body from every client. A runtime that starts again is rebuilt from that: a `Remote` role from the statement its launcher hands it, a device from the instance plus the tail of its own journal. There is no database on a device and none in a role.
+
 **Approvals.** One mechanism in every mode: the governance approval table core already has, keyed by call id. In local modes the user at the machine usually answers; any of the owner's clients may.
 
 ## 6. Governance in each mode
