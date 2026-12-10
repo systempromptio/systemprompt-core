@@ -79,7 +79,10 @@ fn is_library(path: &Path) -> bool {
 }
 
 fn libraries(extracted: &Path) -> Vec<PathBuf> {
-    let Some(entries) = extracted.parent().and_then(|dir| std::fs::read_dir(dir).ok()) else {
+    let Some(entries) = extracted
+        .parent()
+        .and_then(|dir| std::fs::read_dir(dir).ok())
+    else {
         return Vec::new();
     };
     entries
