@@ -1,6 +1,7 @@
 //! The forward of one engine session to its publisher: the
 //! `session_opened` event a new record needs, then the session projection
-//! of the engine's changes and events for that session alone.
+//! of the engine's changes and events for that session alone, and the
+//! committed changes of that session and every session below it.
 //!
 //! Only the projection's AG-UI events are published. A held call is not:
 //! the instance records approvals itself and refuses an `approval_requested`
@@ -9,10 +10,11 @@
 //!
 //! The record also carries the engine's committed changes
 //! (`command::engine_record`): a baseline of the session when the forward
-//! starts, each recorded change of the session before the lines projected
-//! from it, and a fresh baseline when the change feed lagged, since changes
-//! were missed. A part a run of text deltas grew is recorded whole before
-//! the next change that is not one of its deltas.
+//! starts, each recorded change of the session or a descendant session
+//! (`command::engine_lineage`) before the lines projected from it, and a fresh
+//! baseline when the change feed lagged, since changes were missed. A part a
+//! run of text deltas grew is recorded whole before the next change that is not
+//! one of its deltas.
 //!
 //! A feed that lags is recovered the way the run pump recovers it: a lagged
 //! change feed re-reads the session's unsettled text through
@@ -29,11 +31,10 @@
 use std::collections::HashSet;
 use std::sync::Arc;
 
-use chrono::Utc;
 use systemprompt_engine::run::publish::{PublishError, Publisher};
 use systemprompt_engine::run::{Engine, EngineEvent, RunStatus};
 use systemprompt_engine::store::{Change, SessionId};
-use systemprompt_models::agui::{AgUiEvent, CustomPayload, GenericCustomPayload};
+use systemprompt_models::agui::AgUiEvent;
 use systemprompt_models::session::{Message, MessageId, MessageWithParts};
 use systemprompt_models::sessions::{
     RemoteRoleLine, SessionCustomEvent, SessionOpenedPayload, TurnIndex,
@@ -41,16 +42,12 @@ use systemprompt_models::sessions::{
 use systemprompt_traits::CancellationToken;
 use tokio::sync::broadcast::error::RecvError;
 
+use crate::command::engine_lineage::Lineage;
 use crate::command::engine_record::{self, Streamed};
 use crate::command::{Feed, RunEvent, SessionProjection};
 
 pub(super) fn opened_event(opened: SessionOpenedPayload) -> Result<AgUiEvent, serde_json::Error> {
-    let custom = SessionCustomEvent::SessionOpened(opened);
-    let payload: GenericCustomPayload = serde_json::from_value(serde_json::to_value(&custom)?)?;
-    Ok(AgUiEvent::Custom {
-        timestamp: Utc::now(),
-        payload: Box::new(CustomPayload::Generic(payload)),
-    })
+    engine_record::custom_event(&SessionCustomEvent::SessionOpened(opened))
 }
 
 pub(super) async fn prompts_of(engine: &Engine, session: &SessionId) -> u32 {
@@ -95,6 +92,7 @@ struct Following {
     projection: SessionProjection,
     counted: HashSet<MessageId>,
     streamed: Streamed,
+    lineage: Lineage,
 }
 
 pub(super) struct Forward {
@@ -112,8 +110,9 @@ impl Forward {
             projection: SessionProjection::new(),
             counted: HashSet::new(),
             streamed: Streamed::new(),
+            lineage: Lineage::new(),
         };
-        let mut step = self.baseline().await;
+        let mut step = self.baseline(&mut following.lineage).await;
         while step.is_ok() {
             let (change, run) = tokio::select! {
                 () = cancel.cancelled() => return,
@@ -121,7 +120,7 @@ impl Forward {
                     Ok(change) if change.session_id() == Some(&self.session) => {
                         (Some(change.clone()), RunEvent::of_change(change))
                     },
-                    Ok(_) => (None, None),
+                    Ok(change) => (Some(change), None),
                     Err(RecvError::Lagged(missed)) => (None, Some(RunEvent::Lagged { feed: Feed::Store, missed })),
                     Err(RecvError::Closed) => return,
                 },
@@ -146,7 +145,11 @@ impl Forward {
         {
             self.turn = self.turn.saturating_add(1);
         }
-        if let Some(change) = &step.change {
+        if let Some(change) = &step.change
+            && following
+                .lineage
+                .admits(self.engine.store(), &self.session, change)
+        {
             self.changed(change, &mut following.streamed).await?;
         }
         let lines = match step.run {
@@ -154,7 +157,7 @@ impl Forward {
             Some(RunEvent::Lagged { feed, missed }) => {
                 if matches!(feed, Feed::Store) {
                     following.streamed = Streamed::new();
-                    self.baseline().await?;
+                    self.baseline(&mut following.lineage).await?;
                 }
                 self.recovered(
                     &mut following.projection,
@@ -177,24 +180,26 @@ impl Forward {
             && let Some(whole) =
                 engine_record::settled_read(self.engine.store().clone(), part).await
         {
-            self.journal_change(&whole).await?;
+            self.journal_change(&whole, false).await?;
         }
         if change.is_recorded() {
-            self.journal_change(change).await?;
+            self.journal_change(change, false).await?;
         }
         Ok(())
     }
 
-    async fn baseline(&self) -> Result<(), PublishError> {
+    async fn baseline(&self, lineage: &mut Lineage) -> Result<(), PublishError> {
         let store = self.engine.store().clone();
-        for event in engine_record::baseline_read(store, self.session.clone()).await {
-            self.journal(event).await?;
+        let changes = engine_record::baseline_read(store, self.session.clone()).await;
+        *lineage = Lineage::of(&self.session, &changes);
+        for (index, change) in changes.iter().enumerate() {
+            self.journal_change(change, index == 0).await?;
         }
         Ok(())
     }
 
-    async fn journal_change(&self, change: &Change) -> Result<(), PublishError> {
-        match engine_record::changed_event(change, false) {
+    async fn journal_change(&self, change: &Change, baseline: bool) -> Result<(), PublishError> {
+        match engine_record::changed_event(change, baseline) {
             Ok(event) => self.journal(event).await,
             Err(error) => {
                 tracing::warn!(session = %self.session, %error, "an engine change could not be encoded");

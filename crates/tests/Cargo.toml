@@ -271,7 +271,6 @@ futures = "0.3"
 futures-util = "0.3"
 httpdate = "1"
 parking_lot = "0.13"
-rusqlite = { version = "0.39", features = ["bundled"] }
 tokio-stream = "0.1"
 bytes = "1.12"
 schemars = { version = "1.2", features = ["derive"] }

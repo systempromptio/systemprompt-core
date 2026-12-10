@@ -8,7 +8,9 @@ use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 use systemprompt_identifiers::ContextId;
-use systemprompt_models::sessions::{PublishAck, PublishBatch, SessionCursor};
+use systemprompt_models::sessions::{
+    DeviceEngineIndex, EngineChanges, PublishAck, PublishBatch, SessionCursor,
+};
 
 /// The upload of one batch of a session's log to the instance.
 ///
@@ -20,6 +22,12 @@ use systemprompt_models::sessions::{PublishAck, PublishBatch, SessionCursor};
 ///
 /// The publisher holds it as `dyn Ingest` ([`DynIngest`]) so the device and
 /// the tests each supply their own transport.
+///
+/// The same transport reads the record back: the engine changes of one
+/// session from its latest baseline on
+/// (`ApiPaths::BRIDGE_SESSION_ENGINE_ROUTE`) and the index of the device's own
+/// sessions (`ApiPaths::BRIDGE_SESSION_ENGINE_INDEX`). A transport that cannot
+/// read either answers [`IngestError::Unreachable`].
 #[async_trait::async_trait]
 pub trait Ingest: Send + Sync {
     async fn publish(
@@ -27,9 +35,23 @@ pub trait Ingest: Send + Sync {
         context_id: &ContextId,
         batch: &PublishBatch,
     ) -> Result<PublishAck, IngestError>;
+
+    async fn engine_changes(&self, _context_id: &ContextId) -> Result<EngineChanges, IngestError> {
+        Err(IngestError::Unreachable {
+            source: NOT_OFFERED.into(),
+        })
+    }
+
+    async fn engine_index(&self) -> Result<DeviceEngineIndex, IngestError> {
+        Err(IngestError::Unreachable {
+            source: NOT_OFFERED.into(),
+        })
+    }
 }
 
 pub type DynIngest = Arc<dyn Ingest>;
+
+const NOT_OFFERED: &str = "this transport does not read the record back";
 
 /// Why the instance would not take an upload.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, thiserror::Error)]

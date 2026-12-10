@@ -17,9 +17,10 @@
 //! session, or marks it refused when it cannot be discarded.
 //!
 //! A relaunched confined runtime resumes its session instead
-//! ([`resume`]): the session's mode and sandbox record are rewritten from
-//! the launcher's statement, so nothing the runtime wrote into its own store
-//! survives a relaunch.
+//! ([`resume`]): the mode and sandbox record of the session and of every
+//! session below it are rewritten from the launcher's statement, after the
+//! runtime restored the session from the changes its launcher handed it, so
+//! nothing the runtime wrote or reported survives a relaunch.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -29,7 +30,7 @@ mod fork;
 mod holder;
 mod isolate;
 pub(crate) mod persist;
-mod reconcile;
+pub(crate) mod reconcile;
 pub(crate) mod record;
 mod slots;
 
@@ -251,9 +252,9 @@ pub(crate) async fn remove_working_copy(
 }
 
 // Why: The session a relaunched confined runtime continues. Its mode and
-// sandbox record are rewritten from the launcher's statement in one store
-// update, whatever the runtime wrote there before, and it is then admitted as
-// any confined session is.
+// sandbox record, and those of every session below it, are rewritten from
+// the launcher's statement, whatever the runtime wrote or reported before,
+// and it is then admitted as any confined session is.
 pub(crate) async fn resume(inner: &Arc<Inner>, id: &SessionId) -> Result<Session, EngineError> {
     reconcile::once(inner).await;
     let mode = ExecutionMode::Sandboxed;
@@ -267,12 +268,7 @@ pub(crate) async fn resume(inner: &Arc<Inner>, id: &SessionId) -> Result<Session
     let key = id.clone();
     let session = inner
         .db
-        .run(move |store| {
-            store.update_session(&key, |session| {
-                session.metadata.insert(record::MODE.to_owned(), recorded);
-                session.metadata.insert(record::SANDBOX.to_owned(), copy);
-            })
-        })
+        .run(move |store| persist::restate_tree(store, &key, &recorded, &copy))
         .await?;
     admissible(inner, &session)?;
     Ok(session)

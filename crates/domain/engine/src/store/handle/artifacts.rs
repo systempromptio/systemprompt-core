@@ -1,24 +1,18 @@
 //! Artifacts: creation, versioned updates, listings and removal. A write that
 //! names a message also keeps that message's `artifact` part in step, so the
-//! transcript and the working pane change in one transaction. An update whose
-//! base version is not the stored one is refused with the current version.
+//! transcript and the working pane change in one write. An update whose base
+//! version is not the stored one is refused with the current version.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use rusqlite::{Connection, OptionalExtension, params};
-
 use crate::store::change::Change;
-use crate::store::error::{Result, StoreError, not_found};
+use crate::store::error::{Result, StoreError, dangling, not_found};
 use crate::store::handle::Store;
-use crate::store::id::{MessageId, PartId, SessionId, column, now_ms, param};
-use crate::store::rows::{
-    load_artifact, load_part, load_session, query_artifacts, write_artifact, write_part,
-};
+use crate::store::handle::parts::write_part;
+use crate::store::id::{MessageId, SessionId, now_ms};
+use crate::store::state::State;
 use systemprompt_models::session::{Artifact, ArtifactBody, ArtifactId, Part, PartBody};
-
-const ARTIFACT_PART: &str = "SELECT id FROM part WHERE message_id = ?1 AND kind = ?2 \
-     AND json_extract(payload, '$.artifact_id') = ?3 ORDER BY ordinal LIMIT 1";
 
 /// A versioned replacement of an artifact's body, and of its title when
 /// `title` is set.
@@ -41,10 +35,9 @@ impl Store {
         title: &str,
         body: ArtifactBody,
     ) -> Result<Artifact> {
-        self.write(|transaction, changes| {
-            if load_session(transaction, session_id)?.is_none() {
-                return Err(not_found("session", session_id));
-            }
+        self.write(|state, changes| {
+            state.require_session(session_id)?;
+            ensure_message(state, message_id)?;
             let now = now_ms();
             let artifact = Artifact {
                 id: ArtifactId::generate(),
@@ -56,19 +49,21 @@ impl Store {
                 created: now,
                 updated: now,
             };
-            write_artifact(transaction, &artifact)?;
+            state.put_artifact(artifact.clone());
             changes.push(Change::ArtifactUpdated(artifact.clone()));
             if let Some(message_id) = message_id {
-                self.show_artifact(transaction, changes, &artifact, message_id)?;
+                self.show_artifact(state, changes, &artifact, message_id)?;
             }
             Ok(artifact)
         })
     }
 
     pub fn update_artifact(&self, id: &ArtifactId, edit: ArtifactEdit) -> Result<Artifact> {
-        self.write(|transaction, changes| {
-            let current =
-                load_artifact(transaction, id)?.ok_or_else(|| not_found("artifact", id))?;
+        self.write(|state, changes| {
+            let current = state
+                .artifact(id)
+                .cloned()
+                .ok_or_else(|| not_found("artifact", id))?;
             if current.version != edit.base_version {
                 return Err(StoreError::StaleArtifact {
                     id: id.to_string(),
@@ -76,6 +71,7 @@ impl Store {
                     current_version: current.version,
                 });
             }
+            ensure_message(state, edit.message_id.as_ref())?;
             let artifact = Artifact {
                 title: edit.title.unwrap_or_else(|| current.title.clone()),
                 version: current.version.saturating_add(1),
@@ -83,35 +79,37 @@ impl Store {
                 updated: now_ms(),
                 ..current
             };
-            write_artifact(transaction, &artifact)?;
+            state.put_artifact(artifact.clone());
             changes.push(Change::ArtifactUpdated(artifact.clone()));
             if let Some(message_id) = &edit.message_id {
-                self.show_artifact(transaction, changes, &artifact, message_id)?;
+                self.show_artifact(state, changes, &artifact, message_id)?;
             }
             Ok(artifact)
         })
     }
 
     pub fn get_artifact(&self, id: &ArtifactId) -> Result<Option<Artifact>> {
-        self.read(|connection| load_artifact(connection, id))
+        self.read(|state| Ok(state.artifact(id).cloned()))
     }
 
     pub fn artifacts(&self, session_id: &SessionId) -> Result<Vec<Artifact>> {
-        self.read(|connection| {
-            query_artifacts(
-                connection,
-                "WHERE session_id = ?1 ORDER BY created_at, rowid",
-                params![param(session_id)],
-            )
+        self.read(|state| {
+            let mut held: Vec<Artifact> = state
+                .artifacts
+                .iter()
+                .filter(|artifact| &artifact.session_id == session_id)
+                .cloned()
+                .collect();
+            held.sort_by_key(|artifact| artifact.created);
+            Ok(held)
         })
     }
 
     pub fn delete_artifact(&self, id: &ArtifactId) -> Result<bool> {
-        self.write(|transaction, changes| {
-            let Some(artifact) = load_artifact(transaction, id)? else {
+        self.write(|state, changes| {
+            let Some(artifact) = state.remove_artifact(id) else {
                 return Ok(false);
             };
-            transaction.execute("DELETE FROM artifact WHERE id = ?1", params![id.as_str()])?;
             changes.push(Change::ArtifactRemoved {
                 session_id: artifact.session_id,
                 artifact_id: artifact.id,
@@ -122,7 +120,7 @@ impl Store {
 
     fn show_artifact(
         &self,
-        connection: &Connection,
+        state: &mut State,
         changes: &mut Vec<Change>,
         artifact: &Artifact,
         message_id: &MessageId,
@@ -133,7 +131,10 @@ impl Store {
             title: artifact.title.clone(),
             version: artifact.version,
         };
-        let part = match artifact_part(connection, message_id, &artifact.id)? {
+        let shown = state.message_parts(message_id).into_iter().find(|part| {
+            matches!(&part.body, PartBody::Artifact { artifact_id, .. } if artifact_id == &artifact.id)
+        });
+        let part = match shown.cloned() {
             Some(mut part) => {
                 part.body = body;
                 part
@@ -145,24 +146,15 @@ impl Store {
                 body,
             ),
         };
-        write_part(connection, &part, now_ms())?;
-        let stored = load_part(connection, &part.id)?.ok_or_else(|| not_found("part", &part.id))?;
+        let stored = write_part(state, part, now_ms())?;
         changes.push(Change::PartUpdated(stored));
         Ok(())
     }
 }
 
-fn artifact_part(
-    connection: &Connection,
-    message_id: &MessageId,
-    artifact_id: &ArtifactId,
-) -> Result<Option<Part>> {
-    let found: Option<PartId> = connection
-        .query_row(
-            ARTIFACT_PART,
-            params![param(message_id), PartBody::ARTIFACT, artifact_id.as_str()],
-            |row| column::<PartId>(row, 0),
-        )
-        .optional()?;
-    found.map_or_else(|| Ok(None), |id| load_part(connection, &id))
+fn ensure_message(state: &State, message_id: Option<&MessageId>) -> Result<()> {
+    match message_id {
+        Some(id) if !state.messages.contains_key(id) => Err(dangling("message", id)),
+        _ => Ok(()),
+    }
 }

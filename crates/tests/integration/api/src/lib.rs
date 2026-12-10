@@ -136,6 +136,8 @@ mod routes_bridge_sessions_device;
 #[cfg(test)]
 mod routes_bridge_sessions_engine;
 #[cfg(test)]
+mod routes_bridge_sessions_engine_index;
+#[cfg(test)]
 mod routes_remote_connections;
 #[cfg(test)]
 mod routes_remote_opt_in;

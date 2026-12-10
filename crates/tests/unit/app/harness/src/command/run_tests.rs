@@ -77,7 +77,7 @@ async fn a_run_with_no_account_ends_not_signed_in_with_one_finished_line() {
 }
 
 #[tokio::test]
-async fn a_run_opens_its_store_and_accounts_under_the_data_root_it_is_given() {
+async fn a_run_keeps_its_data_and_accounts_under_the_data_root_it_is_given() {
     let dir = tempfile::tempdir().unwrap();
     let host = host(dir.path());
     let chosen = dir.path().join("chosen");
@@ -90,7 +90,8 @@ async fn a_run_opens_its_store_and_accounts_under_the_data_root_it_is_given() {
     let report = run(&host, request, &CancellationToken::new(), &mut out).await;
 
     assert_eq!(report.status, ExitStatus::NotSignedIn);
-    assert!(chosen.join("data").join("sessions.db").is_file());
+    assert!(chosen.join("data").is_dir());
+    assert!(!chosen.join("data").join("sessions.db").exists());
     assert!(chosen.join("state").join("accounts.json").is_file());
     assert!(!host.data_root.exists());
 }

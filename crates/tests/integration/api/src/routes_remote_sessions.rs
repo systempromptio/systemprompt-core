@@ -48,8 +48,9 @@ use systemprompt_models::agui::{
 use systemprompt_models::ai::EffortLevel;
 use systemprompt_models::bridge::manifest::AgentEntry;
 use systemprompt_models::sessions::{
-    AGENT_NOT_AVAILABLE, ModeAvailability, ModeUnavailable, REMOTE_USER_AT_LIMIT, RemoteIsolation,
-    RemoteReply, RemoteRoleControl, RemoteRoleLine, RemoteRoleOutcome, role_purpose,
+    AGENT_NOT_AVAILABLE, EngineChangedPayload, ModeAvailability, ModeUnavailable,
+    REMOTE_USER_AT_LIMIT, RemoteIsolation, RemoteReply, RemoteRoleControl, RemoteRoleLine,
+    RemoteRoleOutcome, SessionCustomEvent, role_purpose,
 };
 use systemprompt_test_fixtures::{
     fixture_kernel, fixture_notification_sink, fixture_services_view, seed_admin_credential,
@@ -279,6 +280,23 @@ async fn script(
     emit(&mut out, &[last]).await;
 }
 
+// Why: a re-launch is handed the changes from the latest baseline and ends
+// the session as state lost without one, so a first launch writes one.
+fn baseline() -> RemoteRoleLine {
+    let custom = SessionCustomEvent::EngineChanged(EngineChangedPayload {
+        change: Some(json!({ "change": "project_deleted", "row": { "id": "project-scripted" } })),
+        baseline: true,
+    });
+    let generic: GenericCustomPayload =
+        serde_json::from_value(serde_json::to_value(&custom).expect("custom")).expect("generic");
+    RemoteRoleLine::Event {
+        event: AgUiEvent::Custom {
+            timestamp: Utc::now(),
+            payload: Box::new(CustomPayload::Generic(generic)),
+        },
+    }
+}
+
 fn finished() -> RemoteRoleLine {
     RemoteRoleLine::Finished {
         outcome: RemoteRoleOutcome::Completed,
@@ -309,7 +327,7 @@ impl RoleLauncher for ScriptedRole {
             std::fs::write(launch.workspace.join("written.bin"), vec![0u8; bytes])
                 .expect("the role writes into its workspace");
         }
-        let (role_out, instance_in) = tokio::io::duplex(64 * 1024);
+        let (mut role_out, instance_in) = tokio::io::duplex(64 * 1024);
         let (instance_out, role_in) = tokio::io::duplex(64 * 1024);
         let call_id = self
             .call_id
@@ -335,6 +353,9 @@ impl RoleLauncher for ScriptedRole {
             .resume
             .cloned()
             .unwrap_or_else(|| EngineSessionId::mint(&IdClock::new()));
+        if launch.resume.is_none() {
+            emit(&mut role_out, &[baseline()]).await;
+        }
         let replies = Arc::clone(&self.replies);
         let prelude = self.prelude.clone();
         let task = match self.script {

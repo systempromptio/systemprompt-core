@@ -13,6 +13,16 @@
 //! turn leaves nothing waiting it writes `turn_ended` with its engine
 //! session, which a relaunch re-opens with `--resume`.
 //!
+//! A relaunch starts on an empty store: before the composition starts it
+//! reads the changes its launcher handed it (`--engine-changes-file`), from
+//! the session's latest baseline on, and the session is rebuilt from them
+//! before it is re-opened. Changes that are absent, unreadable, undecodable
+//! or hold no baseline end the role with a `Failed` `finished` line saying
+//! the session's state could not be rebuilt. Rebuilt from more than
+//! [`RESTATE_AFTER`] changes, the role restates its baseline after
+//! `started`, so the next relaunch reads from it rather than over the
+//! instance's cap.
+//!
 //! The role's session is created holding [`role_rules`]: each Drive write
 //! (trash, rename, move, create, comment, propose an edit) asks, so the
 //! instance holds it for the owner and the write names its held call. The
@@ -39,13 +49,16 @@ use systemprompt_models::sessions::{
 use systemprompt_traits::CancellationToken;
 
 use crate::command::control::ControlFeed;
+use crate::command::engine_changes::{RebuildError, handed_recorded};
 use crate::command::event::EventWriter;
 use crate::command::exit::ExitStatus;
 use crate::command::host::HeadlessHost;
 use crate::command::login::{LoginRequest, login};
-use crate::command::opening::Opening;
+use crate::command::opening::{Opening, Reopening};
 use crate::command::role_hook::RoleHook;
 use crate::command::run::{RunRequest, conduct};
+
+pub const RESTATE_AFTER: usize = 2_000;
 
 #[must_use]
 pub fn role_rules() -> Ruleset {
@@ -101,23 +114,24 @@ pub async fn run_remote<W: Write + Send>(
     }
     let signed_in = login(host, sign_in).await;
     if !signed_in.status.is_success() {
-        let finished = RemoteRoleLine::Finished {
-            outcome: RemoteRoleOutcome::Failed,
-            message: Some("the remote role could not sign in to the instance".to_owned()),
-        };
-        if let Err(error) = out.emit_line(&finished) {
-            tracing::warn!(%error, "the remote sign-in failure could not be written");
-        }
+        failed(out, "the remote role could not sign in to the instance");
         return signed_in.status;
     }
     let request = RunRequest {
         release_on_idle: true,
         ..request
     };
-    let opening = request
-        .resume
-        .clone()
-        .map_or_else(|| Opening::CreateRuled(role_rules()), Opening::Reopen);
+    let opening = match opening(&request) {
+        Ok(opening) => opening,
+        Err(reason) => {
+            tracing::warn!(%reason, "a resumed remote session could not be rebuilt");
+            failed(
+                out,
+                "the session's state could not be rebuilt from its record",
+            );
+            return ExitStatus::Internal;
+        },
+    };
     let (cancel, controls) = control;
     let how = (true, &opening);
     Box::pin(conduct(
@@ -130,4 +144,26 @@ pub async fn run_remote<W: Write + Send>(
     ))
     .await
     .status
+}
+
+fn opening(request: &RunRequest) -> Result<Opening, RebuildError> {
+    let Some(session) = request.resume.clone() else {
+        return Ok(Opening::CreateRuled(role_rules()));
+    };
+    let recorded = handed_recorded(request.engine_changes.as_deref())?;
+    Ok(Opening::Reopen(Box::new(Reopening {
+        session,
+        restates: recorded.len() > RESTATE_AFTER,
+        recorded,
+    })))
+}
+
+fn failed<W: Write>(out: &mut EventWriter<W>, message: &str) {
+    let finished = RemoteRoleLine::Finished {
+        outcome: RemoteRoleOutcome::Failed,
+        message: Some(message.to_owned()),
+    };
+    if let Err(error) = out.emit_line(&finished) {
+        tracing::warn!(%error, "the remote role's failure could not be written");
+    }
 }

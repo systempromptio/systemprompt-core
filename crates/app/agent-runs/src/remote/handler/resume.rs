@@ -20,8 +20,12 @@
 //!
 //! The re-launched role is handed the session's engine changes from its
 //! latest baseline on, read from the record here, since a role never reads
-//! the record itself; a read that fails is logged and the role is handed
-//! none, so a re-launch never fails on it.
+//! the record itself, and rebuilds its session from them: its store starts
+//! empty. Changes that cannot be read, or that hold no baseline, rebuild
+//! nothing, so no role is launched: the call answers [`Unlaunched`] with
+//! `StateLost` and its caller ends the session as state lost. A session
+//! recorded before its record carried a baseline ends so on its next message;
+//! no earlier store is imported (D56).
 //!
 //! A re-launch that fails answers [`Unlaunched`], which says whether the log
 //! holds a message no role ran when it failed.
@@ -41,19 +45,18 @@ use systemprompt_identifiers::{AgentName, ContextId, ModelId, UserId};
 use systemprompt_models::agui::AgUiEvent;
 use systemprompt_models::ai::EffortLevel;
 use systemprompt_models::sessions::{
-    EngineChangedPayload, REMOTE_STATE_LOST, ResourceRef, SessionState, TurnIndex, WorkspaceSource,
+    EngineChangedPayload, ResourceRef, SessionState, TurnIndex, WorkspaceSource,
 };
 
 use super::super::error::RemoteStartError;
 use super::super::launcher::{RoleLaunch, RoleProcess};
 use super::super::owner::SessionOwner;
-use super::super::pump::{Waiting, prompt_events, record_unrun, run_error};
+use super::super::pump::{Waiting, prompt_events, record_unrun, state_lost};
 use super::super::workspace::{SessionDirs, leave_changes};
 use super::RemoteRunHandler;
 use crate::sessions::SessionsError;
 
 pub(super) const HOLD_WAIT: Duration = Duration::from_secs(5);
-const STATE_LOST: &str = "the node that ran this session no longer holds its state";
 
 pub(super) struct Kept {
     pub(super) dirs: SessionDirs,
@@ -78,6 +81,12 @@ pub(crate) struct Resumed<'a> {
 pub(crate) struct Unlaunched {
     pub(crate) error: RemoteStartError,
     pub(crate) recorded: bool,
+}
+
+impl Unlaunched {
+    pub(crate) const fn is_state_lost(&self) -> bool {
+        matches!(self.error, RemoteStartError::StateLost)
+    }
 }
 
 impl From<RemoteStartError> for Unlaunched {
@@ -178,7 +187,12 @@ impl RemoteRunHandler {
             .iter()
             .flat_map(|waiting| waiting.message.activate.iter().cloned())
             .collect();
-        let engine_changes = self.handed_changes(context_id).await;
+        let Some(engine_changes) = self.handed_changes(context_id).await else {
+            return Err(Unlaunched {
+                error: RemoteStartError::StateLost,
+                recorded: true,
+            });
+        };
         let process = launcher
             .start(RoleLaunch {
                 context_id,
@@ -200,7 +214,7 @@ impl RemoteRunHandler {
                 agent_override: agent_override.as_ref(),
                 activate: &activate,
                 hook_plugin: hook_plugin.as_ref(),
-                engine_changes: engine_changes.as_deref(),
+                engine_changes: Some(&engine_changes),
             })
             .await
             .map_err(|error| Unlaunched {
@@ -211,12 +225,18 @@ impl RemoteRunHandler {
     }
 
     async fn handed_changes(&self, context_id: &ContextId) -> Option<Vec<EngineChangedPayload>> {
-        self.parts
+        let changes = self
+            .parts
             .sessions
             .engine_changes(context_id)
             .await
-            .inspect_err(|error| tracing::warn!(%context_id, %error, "a re-launched role is handed no engine changes"))
-            .ok()
+            .inspect_err(|error| tracing::warn!(%context_id, %error, "a re-launched role's engine changes could not be read"))
+            .ok()?;
+        if !changes.first().is_some_and(|change| change.baseline) {
+            tracing::warn!(%context_id, "a re-launched role's engine changes hold no baseline");
+            return None;
+        }
+        Some(changes)
     }
 
     pub(super) async fn kept(&self, context_id: &ContextId) -> Option<Kept> {
@@ -248,7 +268,7 @@ impl RemoteRunHandler {
 
     pub(super) async fn lose(&self, context_id: &ContextId, workspace: Option<&WorkspaceSource>) {
         let sessions = &self.parts.sessions;
-        let lost = run_error(STATE_LOST, REMOTE_STATE_LOST);
+        let lost = state_lost();
         record_unrun(sessions, context_id, &[], Some(lost)).await;
         if let Err(error) = sessions
             .update_state(context_id, SessionState::Failed)

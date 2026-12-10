@@ -23,7 +23,7 @@ fn engine(root: &Path, cancel: &CancellationToken) -> Engine {
             tmp: root.join("tmp"),
         },
         layout: Layout::new(".harness", "harness.json"),
-        store: Store::open_in_memory().unwrap(),
+        store: Store::new(),
         governor,
         transport: Arc::new(HttpTransport::new().unwrap()),
         client_info: ClientInfo::new("harness-test", "0"),

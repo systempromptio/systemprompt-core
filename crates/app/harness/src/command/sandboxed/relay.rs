@@ -22,6 +22,7 @@ use systemprompt_traits::{CancellationToken, OwnedTask};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::process::ChildStdin;
 
+use super::kept::Kept;
 use super::{bind_widening, report};
 use crate::command::control::{ControlCommand, ControlFeed};
 use crate::command::event::{EventWriter, RunEvent};
@@ -44,6 +45,7 @@ pub(super) struct Relay<'a> {
     session: Option<SessionId>,
     open: bool,
     widenings: HashMap<PermissionId, WidenPolicyRequest>,
+    pub(super) kept: Kept,
 }
 
 #[derive(Default)]
@@ -84,6 +86,7 @@ impl<'a> Relay<'a> {
             session: None,
             open: true,
             widenings: HashMap::new(),
+            kept: Kept::default(),
         }
     }
 
@@ -181,6 +184,9 @@ impl<'a> Relay<'a> {
         let Ok(mut value) = serde_json::from_str::<Value>(line) else {
             return;
         };
+        if self.kept.take(&value) && !out.records_changes() {
+            return;
+        }
         match value.get("type").and_then(Value::as_str) {
             Some("finished") => {
                 state.finished = Some(value);

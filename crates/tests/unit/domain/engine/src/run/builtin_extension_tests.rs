@@ -38,7 +38,7 @@ fn offered(extension: &Arc<dyn EngineExtension>) -> Vec<(String, &'static str, b
 
 #[test]
 fn the_built_in_extensions_offer_their_tools_under_their_own_names() {
-    let store = Store::open_in_memory().unwrap();
+    let store = Store::new();
     let todos = todo::extension(Arc::new(StoreTodos::new(store.clone())));
     let artifacts = artifact::extension(Arc::new(StoreArtifacts::new(store)));
     let questions = question::extension();

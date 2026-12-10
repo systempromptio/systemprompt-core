@@ -69,7 +69,7 @@ fn every_change(store: &Store) -> TestResult<Vec<Change>> {
 
 #[test]
 fn every_change_round_trips_through_its_stored_encoding() -> TestResult {
-    let store = Store::open_in_memory()?;
+    let store = Store::new();
     let changes = every_change(&store)?;
     let mut seen = BTreeSet::new();
     for change in &changes {

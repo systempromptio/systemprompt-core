@@ -114,7 +114,7 @@ impl Vision {
             base,
             token: instance.pat().as_str().to_owned(),
         });
-        let store = Store::open_in_memory().unwrap();
+        let store = Store::new();
         let extensions = builtin_extensions(&store);
         let engine = Engine::new(EngineOptions {
             paths,

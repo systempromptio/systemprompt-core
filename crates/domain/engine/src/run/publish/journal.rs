@@ -3,7 +3,9 @@
 //!
 //! Two files per session in the journal directory, named by its context id:
 //! `<id>.jsonl`, one [`SessionEvent`] per line in log order, and `<id>.ack`,
-//! the last [`PublishAck`] the instance gave. Events at or below the
+//! the last [`PublishAck`] the instance gave. [`Journal::pending_in`] reads
+//! what is unacknowledged without opening the journal, for a device loading
+//! a session from its record and this tail. Events at or below the
 //! acknowledged cursor are trimmed, so the journal holds only what the
 //! instance has not confirmed. A line cut short by a crash mid-write is the
 //! last one and is dropped when the journal is opened; the acknowledgement is
@@ -39,39 +41,31 @@ pub struct Journal {
 impl Journal {
     pub async fn open(dir: &Path, context_id: ContextId) -> Result<Self, PublishError> {
         fs::create_dir_all(dir).await?;
-        let events_path = dir.join(format!("{}.{EVENTS_EXTENSION}", context_id.as_str()));
-        let ack_path = dir.join(format!("{}.{ACK_EXTENSION}", context_id.as_str()));
-        let acknowledged = read_ack(&ack_path).await?.acknowledged;
-        let (lines, torn) = read_lines(&events_path).await?;
-        let mut pending = Vec::with_capacity(lines.len());
-        let mut next = acknowledged.map_or(SessionCursor(0), SessionCursor::next);
-        for line in lines {
-            let event: SessionEvent = serde_json::from_str(&line)?;
-            if acknowledged.is_some_and(|ack| event.seq <= ack) {
-                continue;
-            }
-            if event.seq != next {
-                return Err(PublishError::OutOfOrder {
-                    path: events_path,
-                    expected: next.0,
-                    found: event.seq.0,
-                });
-            }
-            next = event.seq.next();
-            pending.push(event);
-        }
+        let (events_path, ack_path) = paths(dir, &context_id);
+        let read = read_pending(&events_path, &ack_path).await?;
         let journal = Self {
             context_id,
             events_path,
             ack_path,
-            pending,
-            acknowledged,
-            next,
+            pending: read.pending,
+            acknowledged: read.acknowledged,
+            next: read.next,
         };
-        if torn {
+        if read.torn {
             journal.rewrite().await?;
         }
         Ok(journal)
+    }
+
+    // Why: The events of a session's journal the instance has not acknowledged,
+    // read without opening it: nothing is written, so a publisher appending to
+    // it meanwhile is undisturbed, and a line it is still writing is left out.
+    pub async fn pending_in(
+        dir: &Path,
+        context_id: &ContextId,
+    ) -> Result<Vec<SessionEvent>, PublishError> {
+        let (events_path, ack_path) = paths(dir, context_id);
+        Ok(read_pending(&events_path, &ack_path).await?.pending)
     }
 
     #[must_use]
@@ -144,6 +138,48 @@ impl Journal {
         }
         write_atomically(&self.events_path, &body).await
     }
+}
+
+fn paths(dir: &Path, context_id: &ContextId) -> (PathBuf, PathBuf) {
+    (
+        dir.join(format!("{}.{EVENTS_EXTENSION}", context_id.as_str())),
+        dir.join(format!("{}.{ACK_EXTENSION}", context_id.as_str())),
+    )
+}
+
+struct Read {
+    pending: Vec<SessionEvent>,
+    acknowledged: Option<SessionCursor>,
+    next: SessionCursor,
+    torn: bool,
+}
+
+async fn read_pending(events_path: &Path, ack_path: &Path) -> Result<Read, PublishError> {
+    let acknowledged = read_ack(ack_path).await?.acknowledged;
+    let (lines, torn) = read_lines(events_path).await?;
+    let mut pending = Vec::with_capacity(lines.len());
+    let mut next = acknowledged.map_or(SessionCursor(0), SessionCursor::next);
+    for line in lines {
+        let event: SessionEvent = serde_json::from_str(&line)?;
+        if acknowledged.is_some_and(|ack| event.seq <= ack) {
+            continue;
+        }
+        if event.seq != next {
+            return Err(PublishError::OutOfOrder {
+                path: events_path.to_path_buf(),
+                expected: next.0,
+                found: event.seq.0,
+            });
+        }
+        next = event.seq.next();
+        pending.push(event);
+    }
+    Ok(Read {
+        pending,
+        acknowledged,
+        next,
+        torn,
+    })
 }
 
 async fn read_ack(path: &Path) -> Result<PublishAck, PublishError> {

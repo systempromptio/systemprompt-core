@@ -6,7 +6,8 @@
 //! run reads nothing from the feed after it. On the session projection a
 //! session this run opened is restated as a baseline after `started`; a
 //! resumed one is not, since its record already holds it and a role is
-//! launched again for every turn.
+//! launched again for every turn, unless it was rebuilt from more changes
+//! than the role restates after (`remote::RESTATE_AFTER`).
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -75,7 +76,7 @@ pub(super) async fn converse<W: Write + Send>(
         version: parts.host.info.version.to_owned(),
     })
     .map_err(Stop::of_pump)?;
-    if request.resume.is_none() {
+    if request.resume.is_none() || parts.opening.restates() {
         engine_record::write_baseline(pump.out, pump.engine.store(), &pump.root)
             .map_err(|error| Stop::of_pump(PumpError::Output(error)))?;
     }

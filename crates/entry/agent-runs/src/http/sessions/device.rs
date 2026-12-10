@@ -1,13 +1,13 @@
 //! `/v1/bridge/sessions`: a device's side of the local sessions it runs.
 //!
 //! The device uploads a session's log, reads back the engine changes of a
-//! session it publishes, reads the control queued for it after a cursor, and
-//! acknowledges what it applied. Each route answers only a
-//! principal whose request presented a device credential the gateway verifier
-//! checked against the same user; a bridge credential with no device is
-//! refused with 403. The session service decides the rest: a session another
-//! device or user runs is refused, and the queue read names only this
-//! device's commands.
+//! session it publishes and the index of the sessions it publishes, reads the
+//! control queued for it after a cursor, and acknowledges what it applied. Each
+//! route answers only a principal whose request presented a device credential
+//! the gateway verifier checked against the same user; a bridge credential with
+//! no device is refused with 403. The session service decides the rest: a
+//! session another device or user runs is refused, and the queue read names
+//! only this device's commands.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -20,7 +20,7 @@ use systemprompt_agent_runs::sessions::PublishingDevice;
 use systemprompt_extension::router::GatewayPrincipal;
 use systemprompt_identifiers::ContextId;
 use systemprompt_models::sessions::{
-    ControlAck, ControlBatch, EngineChanges, PublishAck, PublishBatch,
+    ControlAck, ControlBatch, DeviceEngineIndex, EngineChanges, PublishAck, PublishBatch,
 };
 
 use super::SessionsState;
@@ -66,6 +66,14 @@ pub(super) async fn engine_changes(
             .device_engine_changes(device, &context_id)
             .await?,
     ))
+}
+
+pub(super) async fn engine_index(
+    Extension(principal): Extension<GatewayPrincipal>,
+    State(state): State<SessionsState>,
+) -> Result<Json<DeviceEngineIndex>, SessionsHttpError> {
+    let device = publishing(&principal)?;
+    Ok(Json(state.sessions.device_engine_index(device).await?))
 }
 
 pub(super) async fn controls(

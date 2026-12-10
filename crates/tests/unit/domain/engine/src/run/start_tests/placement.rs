@@ -72,7 +72,7 @@ async fn writers_survive_a_restart() {
     let repo = repository();
     let root = systemprompt_engine::environment::host::settle(repo.path());
     let data = tempfile::tempdir().unwrap();
-    let store = Store::open_in_memory().unwrap();
+    let store = Store::new();
     let policies = policies();
     let linux = on(HostPlatform::Linux, &policies);
     let before = engine_over(&store, data.path(), Arc::new(Scripted::with(Vec::new())));

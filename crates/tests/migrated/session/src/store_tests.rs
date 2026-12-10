@@ -1,6 +1,5 @@
 //! The session store: session attributes and children, forks, archiving,
-//! listings, title search, message paging, schema bootstrap and file
-//! permissions.
+//! listings, title search, message paging.
 
 use std::path::Path;
 
@@ -55,7 +54,7 @@ fn reply(store: &Store, session: &SessionId, parent: &MessageId, done: bool) -> 
 
 #[test]
 fn a_session_keeps_its_attributes_and_rules() {
-    let store = Store::open_in_memory().unwrap();
+    let store = Store::new();
     let mut new = NewSession::new(project(&store), "/work/demo/sub");
     new.title = "Named".to_owned();
     new.agent = Some("plan".to_owned());
@@ -72,7 +71,7 @@ fn a_session_keeps_its_attributes_and_rules() {
 
 #[test]
 fn a_child_session_is_listed_under_its_parent_in_the_parents_project() {
-    let store = Store::open_in_memory().unwrap();
+    let store = Store::new();
     let parent = session(&store);
     let mut new = NewSession::new(parent.project_id.clone(), "/work/demo");
     new.parent_id = Some(parent.id.clone());
@@ -93,7 +92,7 @@ fn a_child_session_is_listed_under_its_parent_in_the_parents_project() {
 
 #[test]
 fn creating_a_child_of_an_unknown_session_fails() {
-    let store = Store::open_in_memory().unwrap();
+    let store = Store::new();
     let project = project(&store);
     let mut new = NewSession::new(project, "/work/demo");
     new.parent_id = Some(SessionId::mint(store.ids()));
@@ -102,7 +101,7 @@ fn creating_a_child_of_an_unknown_session_fails() {
 
 #[test]
 fn a_fork_copies_only_history_before_the_chosen_message() {
-    let store = Store::open_in_memory().unwrap();
+    let store = Store::new();
     let source = session(&store);
     let first = user(&store, &source.id, "first");
     reply(&store, &source.id, &first, true);
@@ -118,14 +117,14 @@ fn a_fork_copies_only_history_before_the_chosen_message() {
 #[test]
 #[ignore = "parity ledger: forking an empty session is allowed and makes an empty copy"]
 fn forking_an_empty_session_is_refused() {
-    let store = Store::open_in_memory().unwrap();
+    let store = Store::new();
     let source = session(&store);
     assert!(store.fork_session(&source.id, None).is_err());
 }
 
 #[test]
 fn archiving_and_unarchiving_each_record_one_change_and_filter_listings() {
-    let store = Store::open_in_memory().unwrap();
+    let store = Store::new();
     let kept = session(&store);
     let archived = session(&store);
     let mut changes = store.subscribe();
@@ -176,7 +175,7 @@ impl CountChanges for tokio::sync::broadcast::Receiver<Change> {
 
 #[test]
 fn archiving_an_unknown_session_fails() {
-    let store = Store::open_in_memory().unwrap();
+    let store = Store::new();
     let unknown = SessionId::mint(store.ids());
     assert!(matches!(
         store.set_archived(&unknown, true),
@@ -186,7 +185,7 @@ fn archiving_an_unknown_session_fails() {
 
 #[test]
 fn a_title_and_archived_state_can_be_changed_and_read_back() {
-    let store = Store::open_in_memory().unwrap();
+    let store = Store::new();
     let created = session(&store);
     store.set_title(&created.id, "Renamed").unwrap();
     store.set_archived(&created.id, true).unwrap();
@@ -198,7 +197,7 @@ fn a_title_and_archived_state_can_be_changed_and_read_back() {
 
 #[test]
 fn sessions_are_listed_most_recently_updated_first() {
-    let store = Store::open_in_memory().unwrap();
+    let store = Store::new();
     let older = session(&store);
     std::thread::sleep(std::time::Duration::from_millis(5));
     let newer = session(&store);
@@ -216,7 +215,7 @@ fn sessions_are_listed_most_recently_updated_first() {
 #[test]
 #[ignore = "parity ledger: title search folds letter case for ascii only"]
 fn titles_are_searched_without_regard_to_case_beyond_ascii() {
-    let store = Store::open_in_memory().unwrap();
+    let store = Store::new();
     let created = session(&store);
     store
         .set_title(&created.id, "Überprüfung der Ergebnisse")
@@ -231,7 +230,7 @@ fn titles_are_searched_without_regard_to_case_beyond_ascii() {
 
 #[test]
 fn messages_page_backwards_by_creation_order() {
-    let store = Store::open_in_memory().unwrap();
+    let store = Store::new();
     let created = session(&store);
     let ids: Vec<MessageId> = (0..5)
         .map(|i| user(&store, &created.id, &format!("m{i}")))
@@ -258,60 +257,10 @@ fn messages_page_backwards_by_creation_order() {
     );
 }
 
-#[test]
-fn opening_a_new_store_creates_and_records_the_current_schema() {
-    let dir = tempfile::tempdir().unwrap();
-    let path = dir.path().join("nested").join("sessions.db");
-    let store = Store::open(&path).unwrap();
-    let version = store.schema_version().unwrap();
-    assert!(version >= 1);
-    drop(store);
-    assert_eq!(
-        Store::open(&path).unwrap().schema_version().unwrap(),
-        version
-    );
-}
-
-#[test]
-fn concurrent_first_opens_of_one_file_all_succeed_with_one_schema() {
-    let dir = tempfile::tempdir().unwrap();
-    let path = dir.path().join("sessions.db");
-    let handles: Vec<_> = (0..4)
-        .map(|_| {
-            let path = path.clone();
-            std::thread::spawn(move || {
-                Store::open(&path).map(|store| store.schema_version().unwrap())
-            })
-        })
-        .collect();
-    let versions: Vec<i64> = handles
-        .into_iter()
-        .map(|h| {
-            h.join()
-                .unwrap()
-                .unwrap_or_else(|error| panic!("an open failed: {error}"))
-        })
-        .collect();
-    assert!(
-        versions.windows(2).all(|pair| pair[0] == pair[1]),
-        "{versions:?}"
-    );
-}
-
-#[cfg(unix)]
-#[test]
-fn the_database_file_is_readable_only_by_its_owner() {
-    use std::os::unix::fs::PermissionsExt;
-    let dir = tempfile::tempdir().unwrap();
-    let path = dir.path().join("sessions.db");
-    drop(Store::open(&path).unwrap());
-    let mode = std::fs::metadata(&path).unwrap().permissions().mode() & 0o777;
-    assert_eq!(mode & 0o077, 0, "mode {mode:o}");
-}
 
 #[test]
 fn deleting_a_session_whose_directory_is_gone_still_works() {
-    let store = Store::open_in_memory().unwrap();
+    let store = Store::new();
     let project = store
         .ensure_project(Path::new("/no/such/place"), "gone")
         .unwrap();
@@ -332,7 +281,7 @@ fn deleting_a_session_whose_directory_is_gone_still_works() {
 
 #[test]
 fn known_projects_are_listed_and_can_be_renamed() {
-    let store = Store::open_in_memory().unwrap();
+    let store = Store::new();
     let a = store.ensure_project(Path::new("/work/a"), "a").unwrap();
     let again = store.ensure_project(Path::new("/work/a"), "a").unwrap();
     assert_eq!(a.id, again.id, "one identity per worktree");

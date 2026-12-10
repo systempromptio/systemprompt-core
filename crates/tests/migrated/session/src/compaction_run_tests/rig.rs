@@ -161,7 +161,7 @@ impl Rig {
             model,
             purposes: Mutex::new(Vec::new()),
         });
-        let store = Store::open_in_memory().unwrap();
+        let store = Store::new();
         let extensions = builtin_extensions(&store);
         let engine = Engine::new(EngineOptions {
             paths,

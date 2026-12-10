@@ -20,7 +20,7 @@ fn drain(feed: &mut tokio::sync::broadcast::Receiver<Change>) -> Vec<Change> {
 
 #[test]
 fn changes_are_announced_after_commit_in_commit_order() {
-    let store = Store::open_in_memory().unwrap();
+    let store = Store::new();
     let mut feed = store.subscribe();
     let project = store.ensure_project(Path::new("/w"), "w").unwrap();
     let created = store
@@ -50,7 +50,7 @@ fn changes_are_announced_after_commit_in_commit_order() {
 
 #[test]
 fn a_failed_write_announces_nothing() {
-    let store = Store::open_in_memory().unwrap();
+    let store = Store::new();
     let mut feed = store.subscribe();
     let missing = SessionId::mint(store.ids());
     assert!(store.set_title(&missing, "x").is_err());
@@ -59,7 +59,7 @@ fn a_failed_write_announces_nothing() {
 
 #[test]
 fn every_subscriber_sees_every_change_and_a_late_subscriber_gets_no_replay() {
-    let store = Store::open_in_memory().unwrap();
+    let store = Store::new();
     let mut early = store.subscribe();
     let mut idle = store.subscribe();
     store.ensure_project(Path::new("/w"), "w").unwrap();
@@ -72,7 +72,7 @@ fn every_subscriber_sees_every_change_and_a_late_subscriber_gets_no_replay() {
 
 #[test]
 fn a_subscriber_that_falls_behind_does_not_stall_writes_or_other_subscribers() {
-    let store = Store::open_in_memory().unwrap();
+    let store = Store::new();
     let _stalled = store.subscribe();
     let mut live = store.subscribe();
     for index in 0..2_000 {

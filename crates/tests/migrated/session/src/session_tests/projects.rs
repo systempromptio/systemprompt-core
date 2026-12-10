@@ -137,7 +137,7 @@ async fn a_directory_given_with_a_trailing_separator_is_stored_without_it() {
 
 #[test]
 fn root_sessions_are_listed_apart_from_any_number_of_newer_children() {
-    let store = Store::open_in_memory().unwrap();
+    let store = Store::new();
     let project = store
         .ensure_project(Path::new("/work/demo"), "demo")
         .unwrap()
@@ -174,7 +174,7 @@ async fn listing_a_subdirectory_returns_only_the_sessions_started_there() {
 
 #[test]
 fn projects_are_listed_whole_with_the_most_recently_used_first() {
-    let store = Store::open_in_memory().unwrap();
+    let store = Store::new();
     let older = store
         .ensure_project(Path::new("/work/older"), "Older")
         .unwrap();

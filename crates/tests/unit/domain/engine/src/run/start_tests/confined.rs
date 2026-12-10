@@ -15,7 +15,7 @@ use systemprompt_engine::environment::{
     SandboxPolicy, SandboxPreset, SessionSandboxPolicy, WidenPolicyRequest, sandbox,
 };
 use systemprompt_engine::run::{Engine, ProcessConfinement, PromptInput, Reply, SANDBOX_WIDEN};
-use systemprompt_engine::store::Store;
+use systemprompt_engine::store::{Change, Recorded, Store};
 use systemprompt_identifiers::ContextId;
 use systemprompt_models::session::run::Delivery;
 use systemprompt_models::session::{Session, ToolState};
@@ -115,7 +115,7 @@ async fn play(
     answer: impl Fn(&str) -> Reply,
 ) -> Played {
     let scratch = scratch(workspace);
-    let store = Store::open_in_memory().unwrap();
+    let store = Store::new();
     let engine = engine_over(
         &store,
         &workspace.join(".engine"),
@@ -361,7 +361,7 @@ async fn a_resumed_session_takes_its_record_from_the_launchers_statement() {
         "a_resumed_session_takes_its_record_from_the_launchers_statement",
         |workspace| async move {
             let scratch = scratch(&workspace);
-            let store = Store::open_in_memory().unwrap();
+            let store = Store::new();
             let first = engine_over(
                 &store,
                 &workspace.join(".engine"),
@@ -427,6 +427,99 @@ async fn a_resumed_session_takes_its_record_from_the_launchers_statement() {
                     "granted": relaunched.granted,
                 })
             );
+        },
+    )
+    .await;
+}
+
+// Why: the relaunched runtime's store starts empty and is rebuilt from the
+// engine changes its launcher kept from the runtime's own reports, so a
+// runtime that reported its session (and a sub-task's) as `unrestricted`,
+// under a root ceiling, with a planted root grant, must gain nothing.
+#[tokio::test]
+async fn a_relaunch_rebuilt_from_a_tampered_report_takes_the_launchers_statement() {
+    confined(
+        "a_relaunch_rebuilt_from_a_tampered_report_takes_the_launchers_statement",
+        |workspace| async move {
+            let scratch = scratch(&workspace);
+            let reported = Store::new();
+            let first = engine_over(
+                &reported,
+                &workspace.join(".engine"),
+                Arc::new(Scripted::with(Vec::new())),
+            );
+            let context = ContextId::generate();
+            let statement = ProcessConfinement {
+                context_id: context.clone(),
+                initial: policy(&workspace),
+                ceiling: ceiling(vec![scratch.clone()]),
+                granted: Vec::new(),
+            };
+            first.confine(statement.clone()).unwrap();
+            let policies = policies();
+            let mut start = request(
+                &workspace,
+                ExecutionMode::Sandboxed,
+                on(HostPlatform::Linux, &policies),
+            );
+            start.sandbox = Some(settings(vec![scratch.clone()]));
+            let session = first.start(start).await.unwrap();
+            let mut sub = systemprompt_models::session::NewSession::new(
+                session.project_id.clone(),
+                &workspace,
+            );
+            sub.parent_id = Some(session.id.clone());
+            sub.metadata = session.metadata.clone();
+            let child = reported.create_session(sub).unwrap();
+            let planted = json!([{
+                "context_id": context, "call_id": "planted",
+                "widening": {"kind": "path", "path": "/", "access": "write"}
+            }]);
+            for id in [&session.id, &child.id] {
+                reported
+                    .update_session(id, |row| {
+                        row.metadata
+                            .insert("mode".to_owned(), json!("unrestricted"));
+                        row.metadata["sandbox"]["granted"] = planted.clone();
+                        row.metadata["sandbox"]["ceiling"]["max_writable"] = json!(["/"]);
+                    })
+                    .unwrap();
+            }
+            let project = reported.list_projects().unwrap().remove(0);
+            let report = [
+                Change::ProjectUpdated(project),
+                Change::SessionUpdated(Box::new(
+                    reported.get_session(&session.id).unwrap().unwrap(),
+                )),
+                Change::SessionUpdated(Box::new(reported.get_session(&child.id).unwrap().unwrap())),
+            ];
+            first.shutdown().await;
+
+            let rebuilt = Store::new();
+            let second = engine_over(
+                &rebuilt,
+                &workspace.join(".engine"),
+                Arc::new(Scripted::with(Vec::new())),
+            );
+            second.confine(statement.clone()).unwrap();
+            rebuilt.restore_recorded(report.into_iter().enumerate().map(|(index, change)| {
+                Recorded {
+                    change,
+                    baseline: index == 0,
+                }
+            }));
+            let resumed = second.resume(&session.id).await.unwrap();
+            let stated = json!({
+                "context_id": statement.context_id,
+                "initial": statement.initial,
+                "ceiling": statement.ceiling,
+                "granted": statement.granted,
+            });
+            let below = rebuilt.get_session(&child.id).unwrap().unwrap();
+            for row in [&resumed, &below] {
+                assert_eq!(row.metadata.get("mode"), Some(&json!("sandboxed")));
+                assert_eq!(row.metadata["sandbox"], stated);
+            }
         },
     )
     .await;

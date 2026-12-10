@@ -1,46 +1,39 @@
 //! Parts and todo lists: part upserts, streamed text deltas and whole-list todo
 //! replacement.
 //!
+//! A new part goes after the message's last one; a rewritten part keeps its
+//! place, its message, its session and its creation time.
+//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use rusqlite::{OptionalExtension, params};
-
 use crate::store::change::Change;
-use crate::store::error::{Result, StoreError, not_found};
+use crate::store::error::{Result, StoreError, dangling, not_found};
 use crate::store::handle::Store;
-use crate::store::id::{MessageId, PartId, SessionId, column, now_ms, param};
-use crate::store::rows::{load_part, load_session, query_parts, query_todos, write_part};
+use crate::store::id::{MessageId, PartId, SessionId, now_ms};
+use crate::store::state::State;
 use systemprompt_models::session::{Part, PartBody, Todo};
-
-const APPEND_TEXT: &str = "UPDATE part SET payload = json_set(payload, '$.text', \
-       COALESCE(json_extract(payload, '$.text'), '') || ?2), updated_at = ?3 \
-     WHERE id = ?1";
-const TEXT_LEN: &str =
-    "SELECT length(CAST(json_extract(payload, '$.text') AS BLOB)) FROM part WHERE id = ?1";
 
 impl Store {
     pub fn upsert_part(&self, part: &Part) -> Result<Part> {
-        self.write(|transaction, changes| {
-            write_part(transaction, part, now_ms())?;
-            let stored =
-                load_part(transaction, &part.id)?.ok_or_else(|| not_found("part", &part.id))?;
+        self.write(|state, changes| {
+            let stored = write_part(state, part.clone(), now_ms())?;
             changes.push(Change::PartUpdated(stored.clone()));
             Ok(stored)
         })
     }
 
     pub fn get_part(&self, id: &PartId) -> Result<Option<Part>> {
-        self.read(|connection| load_part(connection, id))
+        self.read(|state| Ok(state.parts.get(id).map(|placed| placed.part.clone())))
     }
 
     pub fn parts(&self, message_id: &MessageId) -> Result<Vec<Part>> {
-        self.read(|connection| {
-            query_parts(
-                connection,
-                "WHERE message_id = ?1 ORDER BY ordinal, id",
-                params![param(message_id)],
-            )
+        self.read(|state| {
+            Ok(state
+                .message_parts(message_id)
+                .into_iter()
+                .cloned()
+                .collect())
         })
     }
 
@@ -48,48 +41,37 @@ impl Store {
         if delta.is_empty() {
             return Ok(());
         }
-        self.write(|transaction, changes| {
-            let found: Option<(SessionId, MessageId, String)> = transaction
-                .query_row(
-                    "SELECT session_id, message_id, kind FROM part WHERE id = ?1",
-                    params![param(part_id)],
-                    |row| {
-                        Ok((
-                            column::<SessionId>(row, 0)?,
-                            column::<MessageId>(row, 1)?,
-                            row.get::<_, String>(2)?,
-                        ))
-                    },
-                )
-                .optional()?;
-            let Some((session_id, message_id, kind)) = found else {
-                return Err(not_found("part", part_id));
-            };
-            if kind != PartBody::TEXT && kind != PartBody::REASONING {
+        self.write(|state, changes| {
+            let placed = state
+                .parts
+                .get_mut(part_id)
+                .ok_or_else(|| not_found("part", part_id))?;
+            let part = &mut placed.part;
+            let (PartBody::Text { text, .. } | PartBody::Reasoning { text, .. }) = &mut part.body
+            else {
                 return Err(StoreError::NotText {
                     id: part_id.to_string(),
                 });
-            }
-            transaction.execute(APPEND_TEXT, params![param(part_id), delta, now_ms()])?;
-            let len: i64 =
-                transaction.query_row(TEXT_LEN, params![param(part_id)], |row| row.get(0))?;
+            };
+            text.push_str(delta);
+            let len = text.len();
+            part.updated_at = now_ms();
             changes.push(Change::PartDelta {
-                session_id,
-                message_id,
+                session_id: part.session_id.clone(),
+                message_id: part.message_id.clone(),
                 part_id: part_id.clone(),
                 delta: delta.to_owned(),
-                len: usize::try_from(len).unwrap_or(usize::MAX),
+                len,
             });
             Ok(())
         })
     }
 
     pub fn delete_part(&self, id: &PartId) -> Result<bool> {
-        self.write(|transaction, changes| {
-            let Some(part) = load_part(transaction, id)? else {
+        self.write(|state, changes| {
+            let Some(part) = state.remove_part(id) else {
                 return Ok(false);
             };
-            transaction.execute("DELETE FROM part WHERE id = ?1", params![param(id)])?;
             changes.push(Change::PartRemoved {
                 session_id: part.session_id,
                 message_id: part.message_id,
@@ -100,31 +82,13 @@ impl Store {
     }
 
     pub fn todos(&self, session_id: &SessionId) -> Result<Vec<Todo>> {
-        self.read(|connection| query_todos(connection, session_id))
+        self.read(|state| Ok(state.todos.get(session_id).cloned().unwrap_or_default()))
     }
 
     pub fn replace_todos(&self, session_id: &SessionId, todos: &[Todo]) -> Result<()> {
-        self.write(|transaction, changes| {
-            if load_session(transaction, session_id)?.is_none() {
-                return Err(not_found("session", session_id));
-            }
-            transaction.execute(
-                "DELETE FROM todo WHERE session_id = ?1",
-                params![param(session_id)],
-            )?;
-            for (ordinal, todo) in todos.iter().enumerate() {
-                transaction.execute(
-                    "INSERT INTO todo (session_id, ordinal, content, status, priority) \
-                     VALUES (?1, ?2, ?3, ?4, ?5)",
-                    params![
-                        param(session_id),
-                        i64::try_from(ordinal).unwrap_or(i64::MAX),
-                        todo.content,
-                        todo.status.as_str(),
-                        todo.priority.as_str(),
-                    ],
-                )?;
-            }
+        self.write(|state, changes| {
+            state.require_session(session_id)?;
+            state.set_todos(session_id, todos.to_vec());
             changes.push(Change::TodosUpdated {
                 session_id: session_id.clone(),
                 todos: todos.to_vec(),
@@ -132,4 +96,18 @@ impl Store {
             Ok(())
         })
     }
+}
+
+pub(super) fn write_part(state: &mut State, mut part: Part, updated_at: i64) -> Result<Part> {
+    if let Some(existing) = state.parts.get(&part.id) {
+        part.session_id = existing.part.session_id.clone();
+        part.message_id = existing.part.message_id.clone();
+        part.created_at = existing.part.created_at;
+    } else if !state.messages.contains_key(&part.message_id) {
+        return Err(dangling("message", &part.message_id));
+    } else if !state.sessions.contains_key(&part.session_id) {
+        return Err(dangling("session", &part.session_id));
+    }
+    part.updated_at = updated_at;
+    Ok(state.put_part(part))
 }

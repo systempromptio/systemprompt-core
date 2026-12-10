@@ -5,7 +5,7 @@ use crate::store::support::{TestResult, session};
 
 #[test]
 fn todos_are_replaced_whole_and_published() -> TestResult {
-    let store = Store::open_in_memory()?;
+    let store = Store::new();
     let created = session(&store)?;
     let first = vec![
         Todo {

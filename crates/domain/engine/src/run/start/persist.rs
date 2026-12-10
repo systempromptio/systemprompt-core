@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use crate::environment::{Exceeds, ExecutionMode, InstanceSandboxCeiling, WidenPolicyRequest};
-use crate::store::{SessionId, StoreError};
+use crate::store::{SessionId, Store, StoreError};
 use crate::workspace::isolation::{IsolationRefused, WorkspaceIsolation, required_isolation};
 use serde_json::Value;
 use systemprompt_models::session::Session;
@@ -19,7 +19,7 @@ use systemprompt_models::sessions::SessionIsolation;
 
 use super::confined::ConfinementRefused;
 use super::record::{
-    self, HOLDER, ISOLATION, REFUSED, RecordError, SANDBOX, SandboxRecord, WRITER,
+    self, HOLDER, ISOLATION, MODE, REFUSED, RecordError, SANDBOX, SandboxRecord, WRITER,
 };
 use super::{holder, isolate, slots};
 use crate::run::db::Db;
@@ -41,6 +41,37 @@ pub(super) async fn working_copy(
         })
     })
     .await
+}
+
+// Why: A resumed confined session and every session below it take their
+// mode and sandbox record from the launcher's statement, whatever the
+// rebuilt store held for them.
+pub(super) fn restate_tree(
+    store: &Store,
+    root: &SessionId,
+    mode: &Value,
+    sandbox: &Value,
+) -> crate::store::Result<Session> {
+    let mut tree = vec![root.clone()];
+    let mut next = 0;
+    while let Some(parent) = tree.get(next).cloned() {
+        next += 1;
+        for child in store.child_sessions(&parent)? {
+            if !tree.contains(&child.id) {
+                tree.push(child.id);
+            }
+        }
+    }
+    for below in tree.iter().skip(1) {
+        store.update_session(below, |session| {
+            session.metadata.insert(MODE.to_owned(), mode.clone());
+            session.metadata.insert(SANDBOX.to_owned(), sandbox.clone());
+        })?;
+    }
+    store.update_session(root, |session| {
+        session.metadata.insert(MODE.to_owned(), mode.clone());
+        session.metadata.insert(SANDBOX.to_owned(), sandbox.clone());
+    })
 }
 
 pub(super) async fn refuse(db: &Db, id: &SessionId, reason: &str) -> Result<(), EngineError> {

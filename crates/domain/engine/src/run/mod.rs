@@ -7,13 +7,13 @@
 //! [`ErrorKind::NotSignedIn`]. An [`extension`] adds tools, prompt sections,
 //! agents, commands and MCP servers and takes part in governed calls, only
 //! while the Governor's enablement admits it; the `question` tool is one
-//! ([`question::extension`]), as are the plan tool ([`plan::extension`]), the todo and artifact tools
-//! ([`todo::extension`], [`artifact::extension`]), which write through
-//! [`StoreTodos`] and [`StoreArtifacts`] over the engine's store. The
-//! engine meets every other engine crate here: configuration (agents, rules,
-//! skills, commands, instructions), the session store, the model clients, the
-//! tools, MCP servers, workspace snapshots, language servers and the prompt
-//! texts.
+//! ([`question::extension`]), as are the plan tool ([`plan::extension`]), the
+//! todo and artifact tools ([`todo::extension`], [`artifact::extension`]),
+//! which write through [`StoreTodos`] and [`StoreArtifacts`] over the engine's
+//! store. The engine meets every other engine crate here: configuration
+//! (agents, rules, skills, commands, instructions), the session store, the
+//! model clients, the tools, MCP servers, workspace snapshots, language servers
+//! and the prompt texts.
 //!
 //! [`Engine::start`] starts a session in an execution mode: refused with its
 //! reason where the mode is unavailable; `Sandboxed` only in a process its
@@ -37,6 +37,7 @@ mod db;
 mod denied;
 mod directory;
 mod engine;
+mod engine_load;
 mod error;
 mod events;
 /// The extension contract: what an extension adds to sessions and how a set
@@ -47,6 +48,7 @@ mod governed;
 mod governor;
 mod inner;
 pub mod launcher;
+mod load;
 mod options;
 pub mod plan;
 /// Publishing a local session's log to the instance: the journal that buffers
@@ -70,6 +72,7 @@ pub use governor::{
     Answer, GovernError, Governor, McpSpec, ModelCall, Purpose, ResponseAction, SessionEvent,
     ToolCall, ToolOutcome, UserPrompt, Verdict,
 };
+pub use load::{LoadFailed, SessionLoader};
 pub use options::EngineOptions;
 pub use session::meta::{
     approval as session_approval, effort as session_effort, resume_agent as session_resume_agent,

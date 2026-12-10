@@ -13,7 +13,10 @@
 //! the session is idle after a recorded widening, the launcher ends the
 //! runtime, writes a `relaunched` line and starts it again with the wider
 //! policy, resuming the same session. Nothing the runtime wrote to its own
-//! store decides that policy.
+//! store decides that policy. The runtime's store is in its memory, so the
+//! launcher keeps the engine changes the runtime reports and hands them to
+//! the relaunch, which rebuilds the session from them and then rewrites its
+//! mode and sandbox record from the launcher's statement (`kept`).
 //!
 //! Before anything is launched the workspace is settled (symlinks resolved)
 //! and the launcher takes the repository's writer slot, so a second
@@ -28,6 +31,7 @@
 //! See <https://systemprompt.io> for licensing details.
 
 mod bind;
+mod kept;
 mod relay;
 
 pub use bind::bind_widening;
@@ -190,9 +194,11 @@ pub async fn run_sandboxed<W: Write + Send>(
             Ok(confinement) => confinement,
             Err(error) => return failed(out, (&launcher, &context), ExitStatus::Refused, &error),
         };
+        let state = launcher.state(&context);
+        let handed = relay.session().and_then(|_| relay.kept.handed(&state));
         let runtime = runtime_launch(
             &request,
-            (workspace.clone(), launcher.state(&context)),
+            (workspace.clone(), state, handed),
             (confinement.clone(), settings.clone()),
             (relay.session().cloned(), std::mem::take(&mut prompts)),
         );
@@ -228,7 +234,7 @@ pub async fn run_sandboxed<W: Write + Send>(
 // Why: The launch line the runtime of `request` reads at each start.
 fn runtime_launch(
     request: &SandboxedRequest,
-    (workspace, state): (PathBuf, PathBuf),
+    (workspace, state, engine_changes): (PathBuf, PathBuf, Option<PathBuf>),
     (confinement, settings): (ProcessConfinement, SandboxSettings),
     (session, prompts): (Option<SessionId>, Vec<String>),
 ) -> RuntimeLaunch {
@@ -239,6 +245,7 @@ fn runtime_launch(
         confinement,
         settings,
         session,
+        engine_changes,
         prompts,
         model: request.run.model.clone(),
         agent: request.run.agent.clone(),

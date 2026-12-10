@@ -69,8 +69,8 @@ mod release;
 mod streams;
 mod turns;
 use control::send;
-pub(crate) use ending::run_error;
 use ending::{Ending, Forwarded, Stop, past_written_bound};
+pub(crate) use ending::{run_error, state_lost};
 use streams::Streams;
 pub(crate) use turns::{
     FIRST_TURN, OwnerMessage, Waiting, owner_events, prompt_events, record_unrun,

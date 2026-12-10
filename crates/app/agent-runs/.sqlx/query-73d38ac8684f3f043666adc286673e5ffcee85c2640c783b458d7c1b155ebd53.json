@@ -1,0 +1,56 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT DISTINCT ON (e.context_id, e.event -> 'value' -> 'change' -> 'row' ->> 'id')\n                   e.context_id AS \"context_id: ContextId\", e.seq, e.event\n            FROM session_events e\n            WHERE e.context_id IN (\n                    SELECT r.context_id FROM session_records r\n                    WHERE r.provenance = 'device' AND r.user_id = $1 AND r.device_id = $2\n                    ORDER BY r.updated_at DESC\n                    LIMIT $4\n                  )\n              AND e.custom_name = $3\n              AND e.event -> 'value' -> 'change' ->> 'change' IN (\n                  'project_updated', 'project_deleted',\n                  'session_created', 'session_updated', 'session_deleted'\n              )\n              AND e.seq >= COALESCE((\n                  SELECT MAX(b.seq) FROM session_events b\n                  WHERE b.context_id = e.context_id AND b.custom_name = $3\n                    AND b.event -> 'value' -> 'baseline' = 'true'::jsonb\n              ), 0)\n            ORDER BY e.context_id, e.event -> 'value' -> 'change' -> 'row' ->> 'id', e.seq DESC\n            LIMIT $5\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "context_id: ContextId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "session_events",
+            "name": "context_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "seq",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "session_events",
+            "name": "seq"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "event",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "session_events",
+            "name": "event"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "73d38ac8684f3f043666adc286673e5ffcee85c2640c783b458d7c1b155ebd53"
+}

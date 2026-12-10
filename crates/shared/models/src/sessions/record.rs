@@ -194,10 +194,15 @@ pub const ENGINE_CHANGES_FILE: &str = "engine-changes.jsonl";
 /// One committed change of the engine's session store, so the record can
 /// rebuild the session the engine holds.
 ///
-/// `change` is one committed change. `baseline: true` marks the first change
-/// of a baseline, a whole restatement of the session (its project and session
-/// rows, every message and its parts, the todos, the artifacts): a reader
-/// drops what it holds for the session before applying it. `change` is
+/// `change` is one committed change, of the root session or of a session
+/// below it (a sub-task's). `baseline: true` marks the first change of a
+/// baseline, a whole restatement of the root session and every session below
+/// it: the project row, then per session, root first and parents before
+/// children, its session row, every message and its parts, its todos and its
+/// artifacts. The root is the session of the first change after the flag
+/// that names one. A reader drops the root's contents and every session below
+/// the root, with their contents, before applying it, so a descendant the
+/// baseline does not restate is gone. `change` is
 /// absent only in what a client is served, which never carries the body.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]

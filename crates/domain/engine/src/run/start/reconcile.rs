@@ -4,7 +4,9 @@
 //! made is marked refused, and the copy it left is removed when it holds no
 //! work; a session whose holder stopped gives up its writer slot. Both run
 //! once per engine, before its first start or resume, so a crash in placement
-//! never leaves a `Pending` session or an orphaned working copy forever.
+//! never leaves a `Pending` session or an orphaned working copy forever, and
+//! again whenever sessions arrive from the record: after a host restores its
+//! session index (`Engine::reconcile`) and after a session is loaded.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -33,7 +35,7 @@ pub(crate) async fn once(inner: &Arc<Inner>) {
     inner.reconciled.get_or_init(|| sweep(inner)).await;
 }
 
-async fn sweep(inner: &Arc<Inner>) {
+pub(crate) async fn sweep(inner: &Arc<Inner>) {
     let found = inner
         .db
         .run(move |store| {

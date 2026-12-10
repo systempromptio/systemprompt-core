@@ -6,7 +6,7 @@ use crate::store::support::{TestResult, empty_reply, session};
 
 #[test]
 fn updating_a_part_keeps_its_place() -> TestResult {
-    let store = Store::open_in_memory()?;
+    let store = Store::new();
     let created = session(&store)?;
     let message_id = empty_reply(&store, &created.id)?;
 
@@ -61,7 +61,7 @@ fn updating_a_part_keeps_its_place() -> TestResult {
 
 #[test]
 fn text_deltas_append_and_are_published() -> TestResult {
-    let store = Store::open_in_memory()?;
+    let store = Store::new();
     let created = session(&store)?;
     let message_id = empty_reply(&store, &created.id)?;
     let part = store.upsert_part(&Part::new(
@@ -142,7 +142,7 @@ fn text_deltas_append_and_are_published() -> TestResult {
 
 #[test]
 fn a_failed_tool_keeps_its_metadata_and_older_rows_decode_without_it() -> TestResult {
-    let store = Store::open_in_memory()?;
+    let store = Store::new();
     let created = session(&store)?;
     let message_id = empty_reply(&store, &created.id)?;
     let mut metadata = JsonMap::new();

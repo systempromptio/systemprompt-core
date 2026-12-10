@@ -230,7 +230,7 @@ where
             Box::pin(sandboxed(host, (*args, given), streams, cancel)).await
         },
         Ok(Command::Runtime) => {
-            let mut out = EventWriter::new(output);
+            let mut out = EventWriter::recording(output);
             Box::pin(run_runtime(host, input, cancel, &mut out)).await
         },
         Ok(Command::Run(args)) => {

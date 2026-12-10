@@ -8,6 +8,7 @@ use std::path::PathBuf;
 use systemprompt_device::accounts::AccountsError;
 use systemprompt_device::client::ClientError;
 use systemprompt_device::control::ControlCursorError;
+use systemprompt_engine::run::EngineError;
 use systemprompt_engine::run::publish::PublishError;
 
 #[derive(Debug, thiserror::Error)]
@@ -28,4 +29,6 @@ pub enum DeviceSessionError {
     },
     #[error("the session's record could not be opened: {0}")]
     Opening(#[from] serde_json::Error),
+    #[error("the session could not be loaded from its record: {0}")]
+    Load(#[source] EngineError),
 }

@@ -19,8 +19,9 @@
 //!
 //! [`bridge_session_routes`] is the device's side at `/v1/bridge/sessions`,
 //! a gateway route set behind the bridge credential: the upload of a local
-//! session's log, the read of its engine changes, the control queued for the
-//! device, and its acknowledgement (`device`). Only a principal that names a
+//! session's log, the read of its engine changes, the index of the device's
+//! own sessions, the control queued for the device, and its acknowledgement
+//! (`device`). Only a principal that names a
 //! verified device reaches them.
 //!
 //! Both bases are reserved to this member ([`ApiBase::Sessions`],
@@ -213,6 +214,12 @@ pub fn bridge_session_routes() -> RouteSet {
             Method::GET,
             at(ApiPaths::BRIDGE_SESSION_ENGINE_ROUTE),
             device::engine_changes,
+            DEVICE,
+        )
+        .route(
+            Method::GET,
+            at(ApiPaths::BRIDGE_SESSION_ENGINE_INDEX),
+            device::engine_index,
             DEVICE,
         )
         .route(

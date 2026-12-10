@@ -2,7 +2,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use systemprompt_engine::run::{EngineError, ErrorKind};
-use systemprompt_engine::store::{SessionId, StoreError};
+use systemprompt_engine::store::SessionId;
 use systemprompt_models::session::NewSession;
 
 use crate::run::support::{Scripted, TestGovernor, harness};
@@ -31,13 +31,4 @@ async fn an_unknown_session_and_a_broken_constraint_are_not_storage_failures() {
         constraint.describe()
     );
     harness.engine.shutdown().await;
-}
-
-#[test]
-fn a_database_that_cannot_be_opened_is_a_storage_failure() {
-    let error = EngineError::from(StoreError::FutureSchema {
-        found: 99,
-        supported: 1,
-    });
-    assert_eq!(error.kind(), ErrorKind::Storage);
 }

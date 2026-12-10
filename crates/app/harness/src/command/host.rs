@@ -2,8 +2,9 @@
 //! under its data root.
 //!
 //! The directory names are the ones the window uses, so a sign-in made by
-//! either is the other's: the session store is `data/sessions.db` and the
-//! accounts are `state/accounts.json`.
+//! either is the other's: the accounts are `state/accounts.json`. No session
+//! is kept here: the engine holds its sessions in memory and the instance's
+//! record is their only durable copy.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -20,7 +21,6 @@ use systemprompt_identifiers::HostId;
 use crate::contract::{Dependencies, SpExtensionRegistration};
 use crate::extension::{HostInfo, SettingsAccess};
 
-const STORE_FILE: &str = "sessions.db";
 const ACCOUNTS_FILE: &str = "accounts.json";
 
 /// Every directory a headless command writes to, all under one root.
@@ -73,10 +73,6 @@ impl DataRoot {
             state: self.state.clone(),
             tmp: self.tmp.clone(),
         }
-    }
-
-    pub fn store_file(&self) -> PathBuf {
-        self.data.join(STORE_FILE)
     }
 
     pub fn accounts_file(&self) -> PathBuf {

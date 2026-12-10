@@ -63,7 +63,9 @@ pub use mode::{
     ModeAvailabilityReport, ModeOffer, ModeUnavailable,
 };
 pub use path::{AbsolutePath, NotAbsolute};
-pub use publish::{EngineChanges, PublishAck, PublishBatch};
+pub use publish::{
+    DeviceEngineIndex, DeviceEngineSession, EngineChanges, PublishAck, PublishBatch,
+};
 pub use record::{
     ENGINE_CHANGES_FILE, EngineChangedPayload, RenameSessionRequest, SessionDetail,
     SessionIsolation, SessionListQuery, SessionOrigin, SessionPage, SessionProvenance,

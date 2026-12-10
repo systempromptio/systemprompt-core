@@ -320,6 +320,7 @@ Base `/v1` (`crates/entry/api/src/routes/gateway/mod.rs`). The gateway mounts on
 | GET | `/v1/bridge/profile/usage` | Profile usage report. |
 | POST | `/v1/bridge/heartbeat` | Bridge heartbeat. |
 | GET | `/v1/bridge/sessions/{context_id}/engine` | The engine changes of one of the calling device's own sessions, from the latest baseline on (device credential). |
+| GET | `/v1/bridge/sessions/engine` | The index of the calling device's own sessions: per record, the latest project and session rows since its latest baseline (device credential). |
 
 ```bash
 curl http://127.0.0.1:8080/v1/models

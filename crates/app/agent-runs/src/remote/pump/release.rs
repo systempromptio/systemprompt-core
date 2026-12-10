@@ -24,7 +24,8 @@
 //! and the session returns to `released` with its directories kept, so the
 //! same message sent again, or the next one, runs them. A turn whose end
 //! cannot be decided ends the session `Failed`, with the messages no role
-//! ran recorded and why.
+//! ran recorded and why, and so does a re-launch with no engine changes to
+//! rebuild the session from (`remote_state_lost`).
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -39,7 +40,7 @@ use super::super::launcher::{RoleEnd, RoleGuard, RoleProcess};
 use super::super::runtime::ControlReceiver;
 use super::super::workspace::{forget_markers, leave_changes, retain_for_sweep};
 use super::Pump;
-use super::ending::{Forwarded, not_revoked, turn_unrecorded};
+use super::ending::{Forwarded, not_revoked, state_lost, turn_unrecorded};
 use super::turns::{OwnerMessage, Waiting, record_unrun};
 use crate::sessions::ReleaseDecision;
 
@@ -189,13 +190,8 @@ impl Pump {
         tracing::info!(context_id = %self.context_id, "a remote session's turn ended after the session left running");
         self.running.unregister(&self.context_id);
         pending.drain(&mut self.control, &self.context_id);
-        record_unrun(
-            &self.sessions,
-            &self.context_id,
-            &pending.unrecorded(),
-            None,
-        )
-        .await;
+        let unrun = pending.unrecorded();
+        record_unrun(&self.sessions, &self.context_id, &unrun, None).await;
         leave_changes(&self.dirs, &self.workspace, true).await;
     }
 
@@ -229,6 +225,10 @@ impl Pump {
             Ok(None) => {
                 tracing::info!(context_id = %self.context_id, "every message waiting at the turn's end was already run; the session is released");
                 self.keep_released(None).await;
+                None
+            },
+            Err(unlaunched) if unlaunched.is_state_lost() => {
+                self.abandon(Vec::new(), state_lost()).await;
                 None
             },
             Err(Unlaunched { error, recorded }) => {

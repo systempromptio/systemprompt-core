@@ -2,13 +2,13 @@
 //! root builds, without a window.
 //!
 //! Inside the tokio runtime, in this order: the directories, the session
-//! store, the instance HTTP client built for the host's id, the accounts,
-//! governance installed into the [`GovernorSlot`], the registered members
-//! assembled over the host's seeds, the governance and the session store
-//! (each member after the members it depends on), the
-//! engine built from their engine extensions, then the live sync with their
-//! manifest appliers. Shutdown runs in the reverse order of dependence: sync,
-//! governance cleared, engine, accounts.
+//! store (empty, in memory: the instance's record is its durable copy), the
+//! instance HTTP client built for the host's id, the accounts, governance
+//! installed into the [`GovernorSlot`], the registered members assembled over
+//! the host's seeds, the governance and the session store (each member after
+//! the members it depends on), the engine built from their engine extensions,
+//! then the live sync with their manifest appliers. Shutdown runs in the
+//! reverse order of dependence: sync, governance cleared, engine, accounts.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -25,7 +25,7 @@ use systemprompt_engine::llm::{HttpTransport, TransportError};
 use systemprompt_engine::mcp::ClientInfo;
 use systemprompt_engine::run::extension::ExtensionSet;
 use systemprompt_engine::run::{Engine, EngineError, EngineOptions, Governor};
-use systemprompt_engine::store::{Store, StoreError};
+use systemprompt_engine::store::Store;
 use systemprompt_provider_contracts::Dependencies;
 use systemprompt_traits::CancellationToken;
 use url::Url;
@@ -47,8 +47,6 @@ pub enum StartupError {
         #[source]
         source: std::io::Error,
     },
-    #[error("the session store could not be opened")]
-    Store(#[source] StoreError),
     #[error("the instance HTTP client could not be built")]
     InstanceClient(#[source] HttpClientError),
     #[error("the model HTTP client could not be built")]
@@ -196,7 +194,7 @@ impl Composition {
 
     pub fn start(host: &HeadlessHost, root: &DataRoot) -> Result<Self, StartupError> {
         ensure(root)?;
-        let store = Store::open(root.store_file()).map_err(StartupError::Store)?;
+        let store = Store::new();
         let http = instance_client(host)?;
         let accounts = accounts(host, root, &http)?;
         let cancel = CancellationToken::new();

@@ -5,15 +5,19 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use std::collections::HashMap;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use super::apply::{Target, apply};
 use super::command::control_command;
 use super::error::DeviceSessionError;
+use super::index::restore_index;
 use super::ingest::InstanceIngest;
+use super::loader::DeviceLoader;
 use super::publishing::SessionPublishing;
 use super::record::{Forward, opened_event, prompts_of};
+use super::records::record_id;
 use systemprompt_device::accounts::Accounts;
 use systemprompt_device::client::with_jwt;
 use systemprompt_device::control::{
@@ -77,6 +81,7 @@ pub struct DeviceSessions {
     targets: Targets,
     cancel: CancellationToken,
     link: watch::Receiver<ControlLink>,
+    indexed: AtomicBool,
     _controls: OwnedTask<()>,
 }
 
@@ -154,7 +159,7 @@ impl DeviceSessions {
             Arc::clone(&targets),
             parts.cancel.child_token(),
         );
-        Ok(Some(Self {
+        let hub = Self {
             engine: parts.engine,
             ingest,
             device_id,
@@ -162,8 +167,23 @@ impl DeviceSessions {
             targets,
             cancel: parts.cancel,
             link,
+            indexed: AtomicBool::new(false),
             _controls: OwnedTask::spawn("device session controls", task),
-        }))
+        };
+        hub.engine.set_loader(Some(Arc::new(DeviceLoader {
+            ingest: Arc::clone(&hub.ingest),
+            records: hub.dir.join(RECORDS_DIR),
+            journal: hub.dir.join(JOURNAL_DIR),
+        })));
+        hub.index().await;
+        Ok(Some(hub))
+    }
+
+    async fn index(&self) {
+        let records = self.dir.join(RECORDS_DIR);
+        if restore_index(&self.engine, &self.ingest, &records).await {
+            self.indexed.store(true, Ordering::Release);
+        }
     }
 
     #[must_use]
@@ -175,6 +195,13 @@ impl DeviceSessions {
         &self,
         session: LocalSession,
     ) -> Result<SessionPublishing, DeviceSessionError> {
+        if !self.indexed.load(Ordering::Acquire) {
+            self.index().await;
+        }
+        self.engine
+            .load(&session.session_id)
+            .await
+            .map_err(DeviceSessionError::Load)?;
         let context_id = record_id(&self.dir.join(RECORDS_DIR), &session.session_id).await?;
         let journal = Journal::open(&self.dir.join(JOURNAL_DIR), context_id.clone()).await?;
         let fresh = journal.next_cursor() == SessionCursor(0);
@@ -255,27 +282,4 @@ async fn consume(
             return;
         }
     }
-}
-
-async fn record_id(dir: &Path, session: &SessionId) -> Result<ContextId, DeviceSessionError> {
-    let path = dir.join(format!("{}.context", session.as_str()));
-    let io = |source| DeviceSessionError::RecordId {
-        path: path.clone(),
-        source,
-    };
-    match tokio::fs::read_to_string(&path).await {
-        Ok(held) => {
-            if let Ok(context_id) = ContextId::try_new(held.trim().to_owned()) {
-                return Ok(context_id);
-            }
-        },
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {},
-        Err(source) => return Err(io(source)),
-    }
-    let context_id = ContextId::generate();
-    tokio::fs::create_dir_all(dir).await.map_err(io)?;
-    tokio::fs::write(&path, context_id.as_str())
-        .await
-        .map_err(io)?;
-    Ok(context_id)
 }

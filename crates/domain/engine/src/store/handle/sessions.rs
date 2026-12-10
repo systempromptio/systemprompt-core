@@ -4,30 +4,19 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use rusqlite::{Connection, params};
+use std::cmp::Reverse;
 
 use crate::store::change::Change;
-use crate::store::error::{Result, not_found};
+use crate::store::error::{Result, dangling};
 use crate::store::handle::Store;
-use crate::store::id::{
-    ProjectId, SessionId, column, now_ms, optional_column, optional_param, param,
-};
-use crate::store::rows::{insert_session, load_session, query_sessions, update_session_row};
+use crate::store::id::{ProjectId, SessionId, now_ms};
+use crate::store::state::State;
 use systemprompt_models::session::{DiffSummary, NewSession, RevertMarker, Session};
-
-const SESSION_TREE: &str = "WITH RECURSIVE tree(id, depth) AS ( \
-       SELECT id, 0 FROM session WHERE id = ?1 \
-       UNION SELECT session.id, tree.depth + 1 FROM session \
-         JOIN tree ON session.parent_id = tree.id \
-     ) SELECT session.id, session.parent_id FROM tree JOIN session ON session.id = tree.id \
-     ORDER BY tree.depth DESC";
-
-const SEARCH_TAIL: &str = "WHERE (?1 IS NULL OR project_id = ?1) AND title LIKE ?2 ESCAPE '\\' \
-     AND archived_at IS NULL ORDER BY updated_at DESC, id DESC LIMIT ?3";
 
 impl Store {
     pub fn create_session(&self, new: NewSession) -> Result<Session> {
-        self.write(|transaction, changes| {
+        self.write(|state, changes| {
+            ensure_owners(state, &new.project_id, new.parent_id.as_ref())?;
             let now = now_ms();
             let session = Session {
                 id: SessionId::mint(self.ids()),
@@ -45,15 +34,15 @@ impl Store {
                 updated_at: now,
                 archived_at: None,
             };
-            insert_session(transaction, &session)?;
-            Self::touch_project(transaction, &session.project_id, now)?;
+            state.sessions.insert(session.id.clone(), session.clone());
+            state.touch_project(&session.project_id, now);
             changes.push(Change::SessionCreated(Box::new(session.clone())));
             Ok(session)
         })
     }
 
     pub fn get_session(&self, id: &SessionId) -> Result<Option<Session>> {
-        self.read(|connection| load_session(connection, id))
+        self.read(|state| Ok(state.sessions.get(id).cloned()))
     }
 
     pub fn update_session(
@@ -61,16 +50,11 @@ impl Store {
         id: &SessionId,
         edit: impl FnOnce(&mut Session),
     ) -> Result<Session> {
-        self.write(|transaction, changes| {
-            let current = load_session(transaction, id)?.ok_or_else(|| not_found("session", id))?;
+        self.write(|state, changes| {
+            let current = state.require_session(id)?.clone();
             let mut next = current.clone();
             edit(&mut next);
-            next.id = current.id;
-            next.project_id = current.project_id;
-            next.parent_id = current.parent_id;
-            next.created_at = current.created_at;
-            next.updated_at = now_ms();
-            update_session_row(transaction, &next)?;
+            let next = settle_edit(state, current, next);
             changes.push(Change::SessionUpdated(Box::new(next.clone())));
             Ok(next)
         })
@@ -107,23 +91,23 @@ impl Store {
         project_id: &ProjectId,
         include_archived: bool,
     ) -> Result<Vec<Session>> {
-        self.read(|connection| {
-            query_sessions(
-                connection,
-                "WHERE project_id = ?1 AND parent_id IS NULL AND (?2 OR archived_at IS NULL) \
-                 ORDER BY updated_at DESC, id DESC",
-                params![param(project_id), include_archived],
-            )
+        self.read(|state| {
+            let mut roots = state.sessions_where(|session| {
+                &session.project_id == project_id
+                    && session.parent_id.is_none()
+                    && (include_archived || session.archived_at.is_none())
+            });
+            newest_first(&mut roots);
+            Ok(roots)
         })
     }
 
     pub fn child_sessions(&self, parent_id: &SessionId) -> Result<Vec<Session>> {
-        self.read(|connection| {
-            query_sessions(
-                connection,
-                "WHERE parent_id = ?1 ORDER BY created_at, id",
-                params![param(parent_id)],
-            )
+        self.read(|state| {
+            let mut children =
+                state.sessions_where(|session| session.parent_id.as_ref() == Some(parent_id));
+            children.sort_by(|a, b| (a.created_at, &a.id).cmp(&(b.created_at, &b.id)));
+            Ok(children)
         })
     }
 
@@ -133,29 +117,25 @@ impl Store {
         query: &str,
         limit: usize,
     ) -> Result<Vec<Session>> {
-        let pattern = like_pattern(query.trim());
-        let limit = i64::try_from(limit).unwrap_or(i64::MAX);
-        self.read(|connection| {
-            query_sessions(
-                connection,
-                SEARCH_TAIL,
-                params![optional_param(project_id), pattern, limit],
-            )
+        let needle = query.trim().to_ascii_lowercase();
+        self.read(|state| {
+            let mut found = state.sessions_where(|session| {
+                project_id.is_none_or(|project| &session.project_id == project)
+                    && session.archived_at.is_none()
+                    && session.title.to_ascii_lowercase().contains(&needle)
+            });
+            newest_first(&mut found);
+            found.truncate(limit);
+            Ok(found)
         })
     }
 
     pub fn delete_session(&self, id: &SessionId) -> Result<bool> {
-        self.write(|transaction, changes| {
-            let Some(root) = load_session(transaction, id)? else {
+        self.write(|state, changes| {
+            let Some(root) = state.sessions.get(id).cloned() else {
                 return Ok(false);
             };
-            let tree = session_tree(transaction, id)?;
-            for (session_id, _) in &tree {
-                transaction.execute(
-                    "DELETE FROM session WHERE id = ?1",
-                    params![param(session_id)],
-                )?;
-            }
+            let tree = state.remove_tree(id);
             tracing::debug!(session = %id, removed = tree.len(), "session tree deleted");
             for (session_id, parent_id) in tree {
                 changes.push(Change::SessionDeleted {
@@ -169,31 +149,32 @@ impl Store {
     }
 }
 
-fn session_tree(
-    connection: &Connection,
-    id: &SessionId,
-) -> Result<Vec<(SessionId, Option<SessionId>)>> {
-    let mut statement = connection.prepare(SESSION_TREE)?;
-    let tree = statement
-        .query_map(params![param(id)], |row| {
-            Ok((
-                column::<SessionId>(row, 0)?,
-                optional_column::<SessionId>(row, 1)?,
-            ))
-        })?
-        .collect::<rusqlite::Result<Vec<_>>>()?;
-    Ok(tree)
+pub(super) fn ensure_owners(
+    state: &State,
+    project: &ProjectId,
+    parent: Option<&SessionId>,
+) -> Result<()> {
+    if !state.projects.contains_key(project) {
+        return Err(dangling("project", project));
+    }
+    match parent {
+        Some(parent) if !state.sessions.contains_key(parent) => Err(dangling("session", parent)),
+        _ => Ok(()),
+    }
 }
 
-fn like_pattern(query: &str) -> String {
-    let mut pattern = String::with_capacity(query.len() + 2);
-    pattern.push('%');
-    for character in query.chars() {
-        if matches!(character, '%' | '_' | '\\') {
-            pattern.push('\\');
-        }
-        pattern.push(character);
-    }
-    pattern.push('%');
-    pattern
+pub(super) fn settle_edit(state: &mut State, current: Session, mut next: Session) -> Session {
+    next.id = current.id;
+    next.project_id = current.project_id;
+    next.parent_id = current.parent_id;
+    next.created_at = current.created_at;
+    next.updated_at = now_ms();
+    state.sessions.insert(next.id.clone(), next.clone());
+    next
+}
+
+fn newest_first(sessions: &mut [Session]) {
+    sessions.sort_by(|a, b| {
+        (Reverse(a.updated_at), Reverse(&a.id)).cmp(&(Reverse(b.updated_at), Reverse(&b.id)))
+    });
 }

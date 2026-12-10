@@ -362,9 +362,6 @@ serde_jcs = "0.2"
 
 # Device crates (engine, device, harness, drive), lifted from the harness
 # repository at a214511 with the versions it resolved.
-# Why: rusqlite 0.39 is the release whose libsqlite3-sys is the 0.37 the
-# lockfile already holds through sqlx; a newer rusqlite links a second SQLite.
-rusqlite = { version = "0.39", features = ["bundled"] }
 parking_lot = "0.13"
 jsonc-parser = { version = "0.34", features = ["serde"] }
 httpdate = "1"

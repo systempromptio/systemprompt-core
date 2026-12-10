@@ -2,6 +2,7 @@ mod agent_override_tests;
 mod args_tests;
 mod control_tests;
 mod dispatch_tests;
+mod engine_changes_tests;
 mod event_tests;
 mod exit_tests;
 mod login_tests;

@@ -71,7 +71,7 @@ mod ingest;
 mod replay;
 pub use replay::{ARTIFACT_REPLAY_LIMIT, ARTIFACT_REPLAY_SCAN};
 mod engine;
-pub use engine::ENGINE_CHANGES_CAP;
+pub use engine::{DEVICE_INDEX_RECORDS, DEVICE_INDEX_ROWS, ENGINE_CHANGES_CAP};
 
 mod references;
 pub use references::REFERENCE_SCAN;

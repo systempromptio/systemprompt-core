@@ -201,7 +201,7 @@ impl Scripted {
             title_first: setup.title_first,
             title_done: std::sync::atomic::AtomicBool::new(false),
         });
-        let store = Store::open_in_memory().unwrap();
+        let store = Store::new();
         let extensions = builtin_extensions(&store);
         let engine = Engine::new(EngineOptions {
             paths,

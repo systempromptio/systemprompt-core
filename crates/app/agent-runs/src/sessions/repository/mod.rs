@@ -24,6 +24,7 @@ use systemprompt_database::DbPool;
 pub use control::{QueuedControl, StoredControl};
 pub use events::{SnapshotBounds, StoredEvent};
 pub use records::rows::{NewSessionRecord, SessionRow};
+pub use replay::{IndexBound, IndexedChange};
 
 #[derive(Debug, Clone)]
 pub struct SessionRepository {

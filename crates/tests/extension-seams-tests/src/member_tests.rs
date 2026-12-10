@@ -125,7 +125,7 @@ fn registrations(extra: &[SpExtensionRegistration]) -> Vec<SpExtensionRegistrati
 fn core_seeds(cancel: &CancellationToken) -> Dependencies {
     Dependencies::new()
         .with(Governance::new(cancel, host()))
-        .with(Store::open_in_memory().expect("store"))
+        .with(Store::new())
 }
 
 fn assembled(

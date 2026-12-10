@@ -26,7 +26,7 @@ async fn an_unconfined_start_beside_a_live_sandboxed_writer_is_isolated_or_refus
     let data = tempfile::tempdir().unwrap();
     let launcher = Launcher::open(&data.path().join("launcher")).unwrap();
     let _held = launcher.take_writer(&root).unwrap();
-    let engine = engine_over(&Store::open_in_memory().unwrap(), data.path(), idle());
+    let engine = engine_over(&Store::new(), data.path(), idle());
     let policies = policies();
 
     let started = engine
@@ -55,7 +55,7 @@ async fn an_unconfined_start_beside_a_live_sandboxed_writer_outside_a_repository
     let data = tempfile::tempdir().unwrap();
     let launcher = Launcher::open(&data.path().join("launcher")).unwrap();
     let _held = launcher.take_writer(&root).unwrap();
-    let engine = engine_over(&Store::open_in_memory().unwrap(), data.path(), idle());
+    let engine = engine_over(&Store::new(), data.path(), idle());
     let policies = policies();
 
     let error = engine
@@ -77,7 +77,7 @@ async fn a_sandboxed_run_beside_a_live_unconfined_writer_is_refused() {
     let repo = repository();
     let root = systemprompt_engine::environment::host::settle(repo.path());
     let data = tempfile::tempdir().unwrap();
-    let engine = engine_over(&Store::open_in_memory().unwrap(), data.path(), idle());
+    let engine = engine_over(&Store::new(), data.path(), idle());
     let policies = policies();
     let session = engine
         .start(writing(&root, on(HostPlatform::Linux, &policies)))

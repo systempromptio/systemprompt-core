@@ -90,7 +90,7 @@ pub(crate) fn harness_extended<T: Transport + 'static>(
     if let Some(settings) = settings {
         std::fs::write(project.join("harness.json"), settings).unwrap();
     }
-    let store = Store::open_in_memory().unwrap();
+    let store = Store::new();
     let extensions = ExtensionSet::resolve(builtins(&store).into_iter().chain(extensions)).unwrap();
     let engine = Engine::new(EngineOptions {
         paths,

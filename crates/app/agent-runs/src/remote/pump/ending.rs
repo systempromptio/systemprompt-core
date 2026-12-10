@@ -13,7 +13,9 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use systemprompt_models::agui::{AgUiEvent, RunErrorPayload};
-use systemprompt_models::sessions::{RemoteRoleOutcome, ResourceRef, SessionState};
+use systemprompt_models::sessions::{
+    REMOTE_STATE_LOST, RemoteRoleOutcome, ResourceRef, SessionState,
+};
 
 use systemprompt_identifiers::ContextId;
 use systemprompt_identifiers::engine::SessionId as EngineSessionId;
@@ -28,6 +30,7 @@ const ROLE_FAILED: &str = "role_failed";
 const ROLE_REFUSED: &str = "role_refused";
 const ROLE_TIMED_OUT: &str = "role_timed_out";
 const ROLE_NOT_REVOKED: &str = "role_not_revoked";
+const STATE_LOST: &str = "the node that ran this session no longer holds its state";
 const ROLE_TURN_END_WHILE_HELD: &str = "role_turn_end_while_held";
 const TURN_UNRECORDED: &str = "turn_end_unrecorded";
 
@@ -49,6 +52,10 @@ pub(crate) fn run_error(message: &str, code: &str) -> AgUiEvent {
             code: Some(code.to_owned()),
         },
     }
+}
+
+pub(crate) fn state_lost() -> AgUiEvent {
+    run_error(STATE_LOST, REMOTE_STATE_LOST)
 }
 
 pub(super) fn not_revoked() -> AgUiEvent {

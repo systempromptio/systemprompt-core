@@ -12,7 +12,14 @@
 //! [`DeviceSessions::attach`] publishes one engine session: its
 //! `session_opened` event first (this device, the local mode, the agent),
 //! then what the session projection makes of the engine's changes, through
-//! the engine's journal and publisher ([`InstanceIngest`]). A control the
+//! the engine's journal and publisher ([`InstanceIngest`]). The engine's
+//! store is a working copy, empty at start: `start` restores the rows of
+//! the device's earlier sessions from the instance (`index`) and sets the
+//! engine's loader, which loads a session's content from its record and the
+//! journal's unacknowledged tail when it is first used (`loader`); an
+//! attach loads its session before the forward starts, so the forward's
+//! baseline restates the whole session and the turn count carries on. A
+//! control the
 //! owner sent the session becomes a
 //! [`ControlCommand`](crate::command::ControlCommand) applied to the engine; an
 //! allow keeps the input hash it was recorded for, and one with
@@ -33,12 +40,16 @@ mod apply;
 mod command;
 mod error;
 mod hub;
+mod index;
 mod ingest;
+mod loader;
 mod publishing;
 mod record;
+mod records;
 
 pub use command::control_command;
 pub use error::DeviceSessionError;
 pub use hub::{DeviceSessions, DeviceSessionsParts, LocalSession};
 pub use ingest::{InstanceIngest, ingest_error, refusal_of};
+pub use loader::LoadError;
 pub use publishing::SessionPublishing;

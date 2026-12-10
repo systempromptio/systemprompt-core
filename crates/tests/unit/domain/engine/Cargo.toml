@@ -23,7 +23,6 @@ futures-util = { workspace = true }
 httpdate = { workspace = true }
 parking_lot = { workspace = true }
 reqwest = { workspace = true }
-rusqlite = { workspace = true }
 serde_json = { workspace = true }
 tempfile = { workspace = true }
 tokio = { workspace = true }

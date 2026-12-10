@@ -58,7 +58,8 @@ pub const DEFAULT_SYNC_TIMEOUT: Duration = Duration::from_secs(30);
 /// is the agent the session continues as once the person accepts the plan.
 /// `engine_changes`, set only on a re-launched remote role, is the file its
 /// launcher wrote the session's engine changes to
-/// ([`crate::command::read_engine_changes`] reads it); nothing reads it yet.
+/// ([`crate::command::handed_recorded`] reads it), which the role restores
+/// before it re-opens `resume`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RunRequest {
     pub prompts: Vec<String>,

@@ -5,10 +5,10 @@
 //! A write inside the workspace succeeds; a shell write outside it is refused
 //! by the operating system, not by the engine's check; a widening approved
 //! through the launcher takes effect only after the launcher relaunched the
-//! runtime; a runtime-side record rewritten to claim a root grant and
-//! `unrestricted` changes nothing at that relaunch; and the runtime's state
-//! (its signed-in instance, its session store, its HOME) is under the
-//! launcher's data root, never in the workspace.
+//! runtime, and nothing else is granted at that relaunch; and the runtime's
+//! state (its signed-in instance, its HOME) is under the launcher's data
+//! root, never in the workspace. The runtime's sessions are held in its
+//! memory only, so there is no runtime-side session file to tamper with.
 
 use std::io::{self, BufReader, Write};
 use std::path::{Path, PathBuf};
@@ -18,7 +18,6 @@ use serde_json::{Value, json};
 use systemprompt_device::secure::Zeroizing;
 use systemprompt_engine::environment::{ModeAvailability, SandboxPreset, sandbox};
 use systemprompt_engine::run::launcher::Launcher;
-use systemprompt_engine::store::Store;
 use systemprompt_golden_runner::host::host;
 use systemprompt_harness::command::{
     Answers, ControlCommand, EventWriter, PermissionMode, RunRequest, RuntimeProgram,
@@ -81,41 +80,6 @@ fn turns(workspace: &Path, outside: &Path, granted: &Path) -> String {
         text("Done."),
     ]})
     .to_string()
-}
-
-// Why: the runtime's own store, which its launcher keeps under its data root
-// `root`, never in the workspace.
-fn runtime_store(root: &Path) -> Store {
-    let runtimes = root.join("runtime");
-    let launch = std::fs::read_dir(&runtimes)
-        .unwrap()
-        .next()
-        .unwrap()
-        .unwrap()
-        .path();
-    Store::open(launch.join("data").join("sessions.db")).unwrap()
-}
-
-// The runtime claims a root grant under a root ceiling and `unrestricted`.
-fn tamper(root: &Path) {
-    let store = runtime_store(root);
-    for project in store.list_projects().unwrap() {
-        for session in store.root_sessions(&project.id, true).unwrap() {
-            store
-                .update_session(&session.id, |session| {
-                    let context = session.metadata["sandbox"]["context_id"].clone();
-                    session
-                        .metadata
-                        .insert("mode".to_owned(), json!("unrestricted"));
-                    session.metadata["sandbox"]["ceiling"]["max_writable"] = json!(["/"]);
-                    session.metadata["sandbox"]["granted"] = json!([{
-                        "context_id": context, "call_id": "planted",
-                        "widening": {"kind": "path", "path": "/", "access": "write"}
-                    }]);
-                })
-                .unwrap();
-        }
-    }
 }
 
 fn send(
@@ -219,7 +183,6 @@ async fn a_sandboxed_run_is_confined_by_its_launcher_and_its_kernel() {
     let cancel = CancellationToken::new();
     let watch = async {
         let mut events = Vec::new();
-        let mut copy = None;
         let (mut relaunched, mut busy_after) = (false, false);
         while let Some(line) = received.recv().await {
             if std::env::var_os("SYSTEMPROMPT_GOLDEN_TRACE").is_some() {
@@ -230,9 +193,6 @@ async fn a_sandboxed_run_is_confined_by_its_launcher_and_its_kernel() {
             };
             match event["type"].as_str() {
                 Some("permission_asked") => {
-                    if event["ask"]["permission"] == "sandbox_widen" {
-                        tamper(&root);
-                    }
                     send(
                         &controls,
                         json!({"do": "reply", "id": event["ask"]["id"], "reply": {"type": "once"}}),
@@ -246,7 +206,6 @@ async fn a_sandboxed_run_is_confined_by_its_launcher_and_its_kernel() {
                     busy_after = true
                 },
                 Some("status") if busy_after && event["status"]["type"] == "idle" => {
-                    copy = Some(runtime_copy(&root));
                     send(&controls, json!({"do": "end"}));
                 },
                 Some("finished") => {
@@ -257,10 +216,10 @@ async fn a_sandboxed_run_is_confined_by_its_launcher_and_its_kernel() {
             }
             events.push(event);
         }
-        (events, relaunched, copy)
+        (events, relaunched)
     };
     let launcher_host = host(&base);
-    let (report, (events, relaunched, copy)) = tokio::join!(
+    let (report, (events, relaunched)) = tokio::join!(
         run_sandboxed(&launcher_host, request, &program, (&cancel, feed), &mut out),
         watch
     );
@@ -281,7 +240,7 @@ async fn a_sandboxed_run_is_confined_by_its_launcher_and_its_kernel() {
     );
     assert!(
         !outside.join("after.txt").exists(),
-        "the planted root grant took effect at the relaunch"
+        "a write outside the workspace reached the host after the relaunch"
     );
     assert!(
         all.contains("Permission denied"),
@@ -317,19 +276,6 @@ async fn a_sandboxed_run_is_confined_by_its_launcher_and_its_kernel() {
         vec![workspace.join("inside.txt")],
         "the runtime left its state in the workspace"
     );
-    let copy = copy.expect("the runtime's store was read before the run ended");
-    assert_eq!(copy["mode"], json!("sandboxed"));
-    assert_eq!(copy["sandbox"]["granted"], launch["granted"]);
-    assert_eq!(copy["sandbox"]["ceiling"], launch["ceiling"]);
     let states = std::fs::read_dir(root.join("runtime")).unwrap().count();
     assert_eq!(states, 0, "the ended run's runtime state was kept");
-}
-
-// Why: the runtime's copy of its session's metadata, read while it runs:
-// the state is removed when the run ends.
-fn runtime_copy(root: &Path) -> Value {
-    let store = runtime_store(root);
-    let project = &store.list_projects().unwrap()[0];
-    let session = &store.root_sessions(&project.id, true).unwrap()[0];
-    json!(session.metadata)
 }

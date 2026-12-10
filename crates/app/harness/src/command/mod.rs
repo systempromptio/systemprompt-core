@@ -35,9 +35,11 @@ mod args;
 mod compose;
 mod control;
 mod dispatch;
-mod engine_changes;
+pub(crate) mod engine_changes;
+pub(crate) mod engine_lineage;
 pub(crate) mod engine_record;
 mod event;
+mod event_writer;
 mod exit;
 mod host;
 mod login;
@@ -67,7 +69,9 @@ pub use control::{
     steered_name, steered_resume_agent,
 };
 pub use dispatch::{Streams, execute};
-pub use engine_changes::{handed_engine_changes, read_engine_changes};
+pub use engine_changes::{
+    RebuildError, handed_engine_changes, handed_recorded, read_engine_changes,
+};
 pub use event::{EventWriter, Feed, RunEvent};
 pub use exit::ExitStatus;
 pub use host::{DataRoot, HeadlessHost};
@@ -76,7 +80,7 @@ pub use permission::{
     AnswerSource, Answers, Decider, PermissionMode, QuestionAnswers, UnusedAnswers, WaitingAsks,
 };
 pub use pump::{PUBLIC_ERROR_CHARS, TurnEnd, connection_status, public_error};
-pub use remote::{confinement, refuse, role_rules, run_remote};
+pub use remote::{RESTATE_AFTER, confinement, refuse, role_rules, run_remote};
 pub use run::{DEFAULT_SYNC_TIMEOUT, RunReport, RunRequest, run, run_controlled, run_replied};
 pub use runtime::{RuntimeLaunch, run_runtime};
 pub use sandboxed::{RuntimeProgram, SandboxedRequest, bind_widening, ceiling, run_sandboxed};

@@ -43,7 +43,7 @@ fn held_elsewhere(started: &Result<impl std::fmt::Debug, EngineError>, at: &Path
 async fn an_overlapping_slot_of_this_process_does_not_let_a_holder_of_both_start() {
     let (_dir, w) = tree();
     let data = tempfile::tempdir().unwrap();
-    let engine = engine_over(&Store::open_in_memory().unwrap(), data.path(), quiet());
+    let engine = engine_over(&Store::new(), data.path(), quiet());
     let policies = policies();
     let _first = engine
         .start(writing(&w.join("x"), on(HostPlatform::Linux, &policies)))
@@ -63,7 +63,7 @@ async fn an_overlapping_slot_of_this_process_does_not_let_a_holder_of_both_start
 async fn an_ancestor_or_a_descendant_held_by_another_refuses_the_start() {
     let (_dir, w) = tree();
     let data = tempfile::tempdir().unwrap();
-    let engine = engine_over(&Store::open_in_memory().unwrap(), data.path(), quiet());
+    let engine = engine_over(&Store::new(), data.path(), quiet());
     let policies = policies();
     let launcher = Launcher::open(&data.path().join("launcher")).unwrap();
 
@@ -86,7 +86,7 @@ async fn the_same_root_held_by_this_process_is_left_to_the_store_rule() {
     let repo = repository();
     let root = systemprompt_engine::environment::host::settle(repo.path());
     let data = tempfile::tempdir().unwrap();
-    let engine = engine_over(&Store::open_in_memory().unwrap(), data.path(), quiet());
+    let engine = engine_over(&Store::new(), data.path(), quiet());
     let policies = policies();
     let first = engine
         .start(writing(&root, on(HostPlatform::Linux, &policies)))

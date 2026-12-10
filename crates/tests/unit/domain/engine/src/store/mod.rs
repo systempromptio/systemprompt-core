@@ -3,9 +3,10 @@
 mod artifact_tests;
 mod change_tests;
 mod id_tests;
+mod index_tests;
 mod message_tests;
 mod part_tests;
-mod schema_tests;
+mod restore_tests;
 mod session_tests;
 mod support;
 mod todo_tests;

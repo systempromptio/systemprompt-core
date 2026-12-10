@@ -9,9 +9,10 @@
 //! `released` within the per-user cap, holds the session's directory and
 //! launches the role with the message as the next turn's prompt (`resume`).
 //! A message sent once the claim commits waits in the reserved channel for
-//! the new pump. A session whose directories or engine session are gone is
-//! ended `Failed` with a `RUN_ERROR` naming `remote_state_lost`; it is
-//! never started blank under its old context. A message on another node is
+//! the new pump. A session whose directories or engine session are gone, or
+//! whose record holds no engine changes to rebuild it from, is ended
+//! `Failed` with a `RUN_ERROR` naming `remote_state_lost`; it is never
+//! started blank under its old context. A message on another node is
 //! refused and the session stays released. A re-launch whose role does not
 //! start (`Relaunch::held` says the log held its message already, as for a
 //! retry of a message whose launch failed) records a `RUN_ERROR` and returns
@@ -206,6 +207,10 @@ impl RemoteRunHandler {
             Ok(None) => {
                 self.keep_released(context_id, &kept.dirs, None).await;
                 return Ok(Resume::Settled);
+            },
+            Err(unlaunched) if unlaunched.is_state_lost() => {
+                self.lose(context_id, Some(&workspace)).await;
+                return Err(RemoteStartError::StateLost.into());
             },
             Err(Unlaunched { error, recorded }) => {
                 let failed: Option<&[OwnerMessage]> = recorded.then_some(&[][..]);

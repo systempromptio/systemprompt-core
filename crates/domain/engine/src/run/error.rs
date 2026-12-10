@@ -119,6 +119,12 @@ pub enum EngineError {
     },
     #[error("{} is not this session's own working copy", .path.display())]
     UnexpectedWorkingCopy { path: PathBuf },
+    #[error("the content of session {id} could not be loaded from its record")]
+    NotLoaded {
+        id: SessionId,
+        #[source]
+        source: Box<dyn StdError + Send + Sync>,
+    },
 }
 
 impl EngineError {
@@ -142,9 +148,10 @@ impl EngineError {
             | Self::IsolationRefused(_)
             | Self::Isolation(_)
             | Self::UnexpectedWorkingCopy { .. } => ErrorKind::Workspace,
-            Self::Mcp(_) | Self::ModeUnavailable { .. } | Self::Unconfined { .. } => {
-                ErrorKind::Unavailable
-            },
+            Self::Mcp(_)
+            | Self::ModeUnavailable { .. }
+            | Self::Unconfined { .. }
+            | Self::NotLoaded { .. } => ErrorKind::Unavailable,
             Self::Governance(error) => governance_kind(error),
             Self::Refused { .. } => ErrorKind::Governance,
             Self::Model(error) => model_kind(error),
@@ -182,28 +189,10 @@ const fn store_kind(error: &StoreError) -> ErrorKind {
     match error {
         StoreError::NotFound { .. } => ErrorKind::NotFound,
         StoreError::StaleArtifact { .. } => ErrorKind::InvalidInput,
-        StoreError::Sqlite(error) => sqlite_kind(error),
-        StoreError::Json(_) | StoreError::Id(_) | StoreError::NotText { .. } => ErrorKind::Internal,
-        StoreError::CreateDir { .. }
-        | StoreError::CreateFile { .. }
-        | StoreError::Open { .. }
-        | StoreError::FutureSchema { .. }
-        | StoreError::Migration { .. }
-        | StoreError::Corrupt { .. }
-        | StoreError::OutOfRange { .. } => ErrorKind::Storage,
-    }
-}
-
-const fn sqlite_kind(error: &rusqlite::Error) -> ErrorKind {
-    match error {
-        rusqlite::Error::SqliteFailure(failure, _) => match failure.code {
-            rusqlite::ErrorCode::ConstraintViolation
-            | rusqlite::ErrorCode::TypeMismatch
-            | rusqlite::ErrorCode::ApiMisuse
-            | rusqlite::ErrorCode::ParameterOutOfRange => ErrorKind::Internal,
-            _ => ErrorKind::Storage,
-        },
-        _ => ErrorKind::Internal,
+        StoreError::Json(_)
+        | StoreError::Id(_)
+        | StoreError::NotText { .. }
+        | StoreError::Dangling { .. } => ErrorKind::Internal,
     }
 }
 

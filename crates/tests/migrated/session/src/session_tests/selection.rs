@@ -42,7 +42,7 @@ fn changing_the_agent_or_model_leaves_an_entry_in_the_transcript() {
         ),
     ];
     for (what, agent, model, pick) in cases {
-        let store = Store::open_in_memory().unwrap();
+        let store = Store::new();
         let project = store
             .ensure_project(Path::new("/work/demo"), "demo")
             .unwrap();

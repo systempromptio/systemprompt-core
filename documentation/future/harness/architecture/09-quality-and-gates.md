@@ -23,7 +23,7 @@ Scoped by path for the eight device crates:
 
 | Gate | Assumes | Reason it cannot apply |
 |---|---|---|
-| `lint-schema`, `lint-extensions`, `lint-migrations`, `lint-table-ownership` | Schema DDL and migrations owned by a server `Extension` and installed in Postgres | A device crate registers no server extension and owns no Postgres table. The engine's store is a local SQLite file with its own versioning |
+| `lint-schema`, `lint-extensions`, `lint-migrations`, `lint-table-ownership` | Schema DDL and migrations owned by a server `Extension` and installed in Postgres | A device crate registers no server extension and owns no Postgres table. The engine holds its sessions in memory and rebuilds them from the instance's record (D56); it has no database |
 | `lint-sqlx`, `sqlx-audit-caches`, `lint-typed-binds` | Compile-checked Postgres queries and their offline cache | Device crates do not link the Postgres driver; the closure gate proves it |
 | `lint-repo-construction`, `lint-ledger-reads` | Repositories built over the server's database pool; reads of the server's ledgers | Neither exists on a device |
 | `lint-domain-protocol-deps` | No domain crate depends non-optionally on an HTTP server or command-line framework | Scoped for `systemprompt-proxy` only, from S6: a loopback HTTP server is that crate's purpose. Every other device-domain crate meets it. If the engine's model transport turns out to need one of the banned crates non-optionally, that is reported, not scoped |

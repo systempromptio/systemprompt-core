@@ -105,7 +105,7 @@ async fn an_extension_tool_runs_through_the_engine_on_the_extension_codec() {
     let project = root.join("project");
     std::fs::create_dir_all(project.join(".git")).expect("project");
     let bodies = Arc::new(AtomicUsize::new(0));
-    let store = Store::open_in_memory().expect("store");
+    let store = Store::new();
     let fixture: Arc<dyn EngineExtension> = Arc::new(FixtureEngine {
         bodies: Arc::clone(&bodies),
     });

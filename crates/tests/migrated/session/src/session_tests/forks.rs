@@ -42,7 +42,7 @@ fn user(store: &Store, session: &SessionId, text: &str) -> MessageId {
 
 #[test]
 fn a_fork_takes_its_sources_title_and_stays_untitled_when_there_is_none() {
-    let store = Store::open_in_memory().unwrap();
+    let store = Store::new();
     let untitled = session(&store);
     user(&store, &untitled.id, "First");
     let fork = store.fork_session(&untitled.id, None).unwrap();
@@ -62,7 +62,7 @@ fn a_fork_takes_its_sources_title_and_stays_untitled_when_there_is_none() {
 
 #[test]
 fn a_reply_that_is_still_running_is_not_copied_into_a_fork() {
-    let store = Store::open_in_memory().unwrap();
+    let store = Store::new();
     let source = session(&store);
     let prompt = user(&store, &source.id, "Run both tools");
     let running = AssistantMessage::new(store.ids(), source.id.clone(), prompt, "build", "model-a");

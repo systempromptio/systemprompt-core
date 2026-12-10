@@ -11,7 +11,10 @@
 //!
 //! At most [`ENGINE_CHANGES_CAP`] changes are read. A session holding more
 //! since its latest baseline is refused `EngineChangesOverCap` rather than
-//! read in part, since a part of a restatement rebuilds a wrong session.
+//! read in part, since a part of a restatement rebuilds a wrong session. A
+//! `Remote` role rebuilt from more than its restate threshold (2,000) writes
+//! a fresh baseline in its next turn, so a session reaches the cap only by
+//! one turn writing more than 48,000 changes; there is no bound on bytes.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -25,8 +28,12 @@ use systemprompt_models::sessions::{
 use super::super::error::{SessionsError, SessionsResult};
 use super::{PublishingDevice, SessionService};
 
-pub const ENGINE_CHANGES_CAP: usize = 10_000;
-const ENGINE_CHANGES_FETCH: i64 = 10_001;
+mod index;
+
+pub use index::{DEVICE_INDEX_RECORDS, DEVICE_INDEX_ROWS};
+
+pub const ENGINE_CHANGES_CAP: usize = 50_000;
+const ENGINE_CHANGES_FETCH: i64 = 50_001;
 
 fn change_of(event: AgUiEvent) -> Option<EngineChangedPayload> {
     let AgUiEvent::Custom { payload, .. } = event else {

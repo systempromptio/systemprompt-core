@@ -17,13 +17,14 @@ use crate::workspace::FileDiff;
 use crate::workspace::isolation::Cleanup;
 use systemprompt_identifiers::engine::{PermissionId, QuestionId};
 use systemprompt_models::session::run::{CommandInfo, ModelSpec, QuestionAsk};
-use systemprompt_models::session::{MessagePage, MessageWithParts, Session};
+use systemprompt_models::session::Session;
 use tokio::sync::broadcast;
 
 use crate::run::error::EngineError;
 use crate::run::events::{EngineEvent, PermissionAsk, Reply, RunStatus};
 use crate::run::generation::poll_generation;
 use crate::run::inner::{Inner, project_name};
+use crate::run::load::Loading;
 use crate::run::options::EngineOptions;
 use crate::run::session::{self, Admitted, CommandInput, CommandOutcome, PromptInput};
 use crate::run::start::{self, ProcessConfinement, SessionStart};
@@ -35,7 +36,8 @@ const SHUTDOWN_GRACE: Duration = Duration::from_secs(5);
 /// runtime ends.
 #[derive(Clone)]
 pub struct Engine {
-    inner: Arc<Inner>,
+    pub(super) inner: Arc<Inner>,
+    pub(super) loading: Arc<Loading>,
 }
 
 impl fmt::Debug for Engine {
@@ -54,7 +56,10 @@ impl Engine {
         let poll = move |cancel| poll_generation(weak, cancel);
         inner.tasks.spawn_cancellable("model generation poll", poll);
         tracing::info!(models = inner.models().len(), "engine started");
-        Ok(Self { inner })
+        Ok(Self {
+            inner,
+            loading: Arc::default(),
+        })
     }
 
     pub fn store(&self) -> &Store {
@@ -109,6 +114,7 @@ impl Engine {
     // rewritten from the launcher's statement. What policy a relaunch gets is
     // the launcher's decision from its own store, never this engine's.
     pub async fn resume(&self, session: &SessionId) -> Result<Session, EngineError> {
+        self.load(session).await?;
         start::resume(&self.inner, session).await
     }
 
@@ -147,26 +153,17 @@ impl Engine {
         self.inner.db.run(move |store| store.get_session(&id)).await
     }
 
-    pub async fn messages(
-        &self,
-        session: &SessionId,
-    ) -> Result<Vec<MessageWithParts>, EngineError> {
-        let id = session.clone();
-        self.inner
-            .db
-            .run(move |store| store.messages(&id, &MessagePage::all()))
-            .await
-    }
-
     pub fn status(&self, session: &SessionId) -> RunStatus {
         self.inner.runs.status(session)
     }
 
     pub async fn prompt(&self, input: PromptInput) -> Result<Admitted, EngineError> {
+        self.load(&input.session_id).await?;
         session::admit::prompt(&self.inner, input).await
     }
 
     pub async fn command(&self, input: CommandInput) -> Result<CommandOutcome, EngineError> {
+        self.load(&input.session_id).await?;
         session::commands::run(&self.inner, input).await
     }
 
@@ -179,10 +176,12 @@ impl Engine {
         session: &SessionId,
         message: &MessageId,
     ) -> Result<Session, EngineError> {
+        self.load(session).await?;
         session::revert::revert(&self.inner, session, message).await
     }
 
     pub async fn unrevert(&self, session: &SessionId) -> Result<Session, EngineError> {
+        self.load(session).await?;
         session::revert::unrevert(&self.inner, session).await
     }
 
@@ -191,6 +190,7 @@ impl Engine {
         session: &SessionId,
         before: Option<&MessageId>,
     ) -> Result<Session, EngineError> {
+        self.load(session).await?;
         start::fork(&self.inner, session, before).await
     }
 
@@ -199,10 +199,12 @@ impl Engine {
     }
 
     pub async fn compact(&self, session: &SessionId) -> Result<(), EngineError> {
+        self.load(session).await?;
         session::run::start_compaction(&self.inner, session).await
     }
 
     pub async fn diff(&self, session: &SessionId) -> Result<Vec<FileDiff>, EngineError> {
+        self.load(session).await?;
         session::revert::diff(&self.inner, session).await
     }
 

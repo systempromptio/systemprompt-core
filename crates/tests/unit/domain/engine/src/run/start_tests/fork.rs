@@ -87,7 +87,7 @@ async fn a_fork_has_a_new_sandbox_context_and_none_of_the_grants() {
     let data = tempfile::tempdir().unwrap();
     let repo = repository();
     let root = systemprompt_engine::environment::host::settle(repo.path());
-    let store = Store::open_in_memory().unwrap();
+    let store = Store::new();
     let engine = engine_over(&store, data.path(), scripted());
     let project = store.ensure_project(&root, "repo").unwrap();
     let mut new = NewSession::new(project.id, &root);
@@ -127,7 +127,7 @@ async fn a_confined_fork_that_needs_its_own_copy_is_refused_and_makes_no_session
     let data = tempfile::tempdir().unwrap();
     let repo = repository();
     let root = systemprompt_engine::environment::host::settle(repo.path());
-    let store = Store::open_in_memory().unwrap();
+    let store = Store::new();
     let engine = engine_over(&store, data.path(), scripted());
     let policies = policies();
     engine

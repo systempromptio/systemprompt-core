@@ -2,8 +2,8 @@
 //! sessions: not admitted, nothing is started, journaled or sent; admitted,
 //! an attached session's first upload opens its record with this device,
 //! its local mode and its agent, followed by a baseline of the engine's
-//! session, and a recorded change is journaled before what is projected
-//! from it.
+//! session, and a recorded change, a sub-task session's included, is
+//! journaled before what is projected from it.
 
 use std::ffi::OsString;
 use std::path::Path;
@@ -26,7 +26,7 @@ use systemprompt_harness::device_sessions::{DeviceSessions, DeviceSessionsParts,
 use systemprompt_harness::governance::Governance;
 use systemprompt_identifiers::{AgentName, ContextId, DeviceId, HostId};
 use systemprompt_models::agui::AgUiEvent;
-use systemprompt_models::session::{Todo, TodoPriority, TodoStatus};
+use systemprompt_models::session::{NewSession, Todo, TodoPriority, TodoStatus};
 use systemprompt_models::sessions::{
     ControlBatch, ExecutionMode, PublishAck, PublishBatch, SessionCursor,
 };
@@ -59,7 +59,7 @@ impl Ingest for RecordingIngest {
     }
 }
 
-struct EmptyQueue;
+pub(super) struct EmptyQueue;
 
 #[async_trait::async_trait]
 impl ControlSource for EmptyQueue {
@@ -74,7 +74,7 @@ impl ControlSource for EmptyQueue {
     }
 }
 
-fn parts(root: &Path, cancel: &CancellationToken) -> DeviceSessionsParts {
+pub(super) fn parts(root: &Path, cancel: &CancellationToken) -> DeviceSessionsParts {
     let http = HttpClient::new(
         "harness-tests/0",
         systemprompt_identifiers::HostId::new("harness"),
@@ -101,7 +101,7 @@ fn parts(root: &Path, cancel: &CancellationToken) -> DeviceSessionsParts {
             tmp: root.join("tmp"),
         },
         layout: Layout::new(".harness", "harness.json"),
-        store: Store::open_in_memory().unwrap(),
+        store: Store::new(),
         governor,
         transport: Arc::new(HttpTransport::new().unwrap()),
         client_info: ClientInfo::new("harness-test", "0"),
@@ -257,6 +257,10 @@ async fn a_baseline_follows_the_opening_and_a_change_precedes_its_projection() {
                 custom["name"] == "engine_changed" && custom["value"]["baseline"] == true
             });
             if baselined && engine.store().todos(&session.id).unwrap().is_empty() {
+                let mut sub = NewSession::new(session.project_id.clone(), &session.directory);
+                sub.parent_id = Some(session.id.clone());
+                let child = engine.store().create_session(sub).unwrap();
+                engine.store().replace_todos(&child.id, &todos).unwrap();
                 engine.store().replace_todos(&session.id, &todos).unwrap();
             }
             if customs
@@ -281,9 +285,15 @@ async fn a_baseline_follows_the_opening_and_a_change_precedes_its_projection() {
         .position(|custom| {
             custom["name"] == "engine_changed"
                 && custom["value"]["change"]["change"] == "todos_updated"
+                && custom["value"]["change"]["row"]["session_id"] == session.id.as_str()
                 && custom["value"]["change"]["row"]["todos"][0]["content"] == "write the record"
         })
         .expect("the todo change is recorded");
+    let child = written.iter().position(|custom| {
+        custom["value"]["change"]["change"] == "todos_updated"
+            && custom["value"]["change"]["row"]["session_id"] != session.id.as_str()
+    });
+    assert!(child.is_some_and(|child| child < recorded), "{written:?}");
     let projected = written
         .iter()
         .position(|custom| custom["name"] == "todos_updated")

@@ -52,8 +52,8 @@ async fn two_engines_over_one_store_never_both_take_the_checkout() {
         let repo = repository();
         let root = systemprompt_engine::environment::host::settle(repo.path());
         let dir = tempfile::tempdir().unwrap();
-        let file = dir.path().join("sessions.db");
-        let (a, b) = (Store::open(&file).unwrap(), Store::open(&file).unwrap());
+        let a = Store::new();
+        let b = a.clone();
         let first = engine_over(&a, &dir.path().join("a"), replying(0));
         let second = engine_over(&b, &dir.path().join("b"), replying(0));
         let policies = policies();
@@ -77,7 +77,7 @@ async fn a_slot_whose_holder_stopped_is_released_at_start_up() {
     let repo = repository();
     let root = systemprompt_engine::environment::host::settle(repo.path());
     let data = tempfile::tempdir().unwrap();
-    let store = Store::open_in_memory().unwrap();
+    let store = Store::new();
     let engine = engine_over(&store, data.path(), replying(0));
     let policies = policies();
     let linux = on(HostPlatform::Linux, &policies);
@@ -108,7 +108,7 @@ async fn a_released_or_unarchived_writer_takes_its_slot_again_only_through_the_r
     let repo = repository();
     let root = systemprompt_engine::environment::host::settle(repo.path());
     let data = tempfile::tempdir().unwrap();
-    let store = Store::open_in_memory().unwrap();
+    let store = Store::new();
     let engine = engine_over(&store, data.path(), replying(0));
     let policies = policies();
     let linux = on(HostPlatform::Linux, &policies);
@@ -134,7 +134,7 @@ async fn a_prompt_that_moves_a_writer_moves_its_slot() {
     let first_repo = systemprompt_engine::environment::host::settle(one.path());
     let second_repo = systemprompt_engine::environment::host::settle(two.path());
     let data = tempfile::tempdir().unwrap();
-    let store = Store::open_in_memory().unwrap();
+    let store = Store::new();
     let engine: Engine = engine_over(&store, data.path(), replying(1));
     let policies = policies();
     let linux = on(HostPlatform::Linux, &policies);
@@ -170,7 +170,7 @@ async fn a_placement_a_stopped_process_left_unfinished_is_refused_and_its_copy_r
     let repo = repository();
     let root = systemprompt_engine::environment::host::settle(repo.path());
     let data = tempfile::tempdir().unwrap();
-    let store = Store::open_in_memory().unwrap();
+    let store = Store::new();
     let project = store.ensure_project(&root, "repo").unwrap();
     let mut new = NewSession::new(project.id, &root);
     new.metadata
@@ -217,7 +217,7 @@ async fn an_unreadable_placement_runs_no_turn() {
     let data = tempfile::tempdir().unwrap();
     let repo = repository();
     let root = systemprompt_engine::environment::host::settle(repo.path());
-    let store = Store::open_in_memory().unwrap();
+    let store = Store::new();
     let engine = engine_over(&store, data.path(), replying(1));
     let session = engine.create(&root).await.unwrap();
     store

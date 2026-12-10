@@ -270,6 +270,7 @@ pub(super) const OWNED: &[Row] = &[
     owned(APPROVAL, "POST", r#""/{call_id}/decision""#, Approvals, NotFound, Json(DECISION)),
     free(DEVICE_SESSION, "POST", "at(ApiPaths::BRIDGE_SESSION_EVENTS_ROUTE)", DEVICE_SCOPED),
     free(DEVICE_SESSION, "GET", "at(ApiPaths::BRIDGE_SESSION_ENGINE_ROUTE)", DEVICE_SCOPED),
+    free(DEVICE_SESSION, "GET", "at(ApiPaths::BRIDGE_SESSION_ENGINE_INDEX)", DEVICE_SCOPED),
     free(DEVICE_SESSION, "GET", "at(ApiPaths::BRIDGE_SESSION_CONTROL)", DEVICE_SCOPED),
     free(DEVICE_SESSION, "POST", "at(ApiPaths::BRIDGE_SESSION_CONTROL_ACK)", DEVICE_SCOPED),
 ];

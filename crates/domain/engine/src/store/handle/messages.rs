@@ -1,46 +1,39 @@
 //! Messages: upserts, paged history and deletion, including a committed revert.
 //! Reading the messages of a session that does not exist fails as not found.
 //!
+//! A rewrite of a message keeps the session and the creation time it was first
+//! written with; the cost of a reply is not kept.
+//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use std::collections::HashMap;
-
-use rusqlite::{Connection, params};
-
 use crate::store::change::Change;
-use crate::store::error::{Result, not_found};
+use crate::store::error::{Result, dangling, not_found};
 use crate::store::handle::Store;
-use crate::store::id::{MessageId, SessionId, column, now_ms, optional_param, param};
-use crate::store::rows::{load_message, load_session, query_messages, query_parts, write_message};
-use systemprompt_models::session::{Message, MessagePage, MessageWithParts, Part};
-
-const PAGE_TAIL: &str =
-    "WHERE session_id = ?1 AND (?2 IS NULL OR id < ?2) ORDER BY id DESC LIMIT ?3";
-
-const PAGE_PARTS_TAIL: &str = "WHERE session_id = ?1 AND message_id >= ?2 AND message_id <= ?3 \
-     ORDER BY message_id, ordinal, id";
+use crate::store::id::{MessageId, SessionId, now_ms};
+use crate::store::state::State;
+use systemprompt_models::session::{Message, MessagePage, MessageWithParts};
 
 impl Store {
     pub fn upsert_message(&self, message: &Message) -> Result<()> {
-        self.write(|transaction, changes| {
-            let inserted = write_message(transaction, message)?;
+        self.write(|state, changes| {
+            let stored = match state.messages.get(message.id()) {
+                Some(existing) => kept(existing, message.clone()),
+                None if state.sessions.contains_key(message.session_id()) => message.clone(),
+                None => return Err(dangling("session", message.session_id())),
+            };
+            let inserted = state.set_message(without_cost(stored));
             changes.push(Change::MessageUpdated(message.clone()));
-            if inserted {
-                transaction.execute(
-                    "UPDATE session SET updated_at = ?2 WHERE id = ?1",
-                    params![param(message.session_id()), now_ms()],
-                )?;
-                if let Some(session) = load_session(transaction, message.session_id())? {
-                    changes.push(Change::SessionUpdated(Box::new(session)));
-                }
+            if inserted && let Some(session) = state.sessions.get_mut(message.session_id()) {
+                session.updated_at = now_ms();
+                changes.push(Change::SessionUpdated(Box::new(session.clone())));
             }
             Ok(())
         })
     }
 
     pub fn get_message(&self, id: &MessageId) -> Result<Option<Message>> {
-        self.read(|connection| load_message(connection, id))
+        self.read(|state| Ok(state.messages.get(id).cloned()))
     }
 
     pub fn messages(
@@ -48,26 +41,20 @@ impl Store {
         session_id: &SessionId,
         page: &MessagePage,
     ) -> Result<Vec<MessageWithParts>> {
-        let limit = page
-            .limit
-            .map_or(-1, |limit| i64::try_from(limit).unwrap_or(i64::MAX));
-        self.read(|connection| {
-            let transaction = connection.transaction()?;
-            let (messages, parts) = read_page(&transaction, session_id, page, limit)?;
-            if messages.is_empty() && load_session(&transaction, session_id)?.is_none() {
+        self.read(|state| {
+            let page = read_page(state, session_id, page);
+            if page.is_empty() && !state.sessions.contains_key(session_id) {
                 return Err(not_found("session", session_id));
             }
-            transaction.commit()?;
-            Ok(attach_parts(messages, parts))
+            Ok(page)
         })
     }
 
     pub fn delete_message(&self, id: &MessageId) -> Result<bool> {
-        self.write(|transaction, changes| {
-            let Some(message) = load_message(transaction, id)? else {
+        self.write(|state, changes| {
+            let Some(message) = state.remove_message(id) else {
                 return Ok(false);
             };
-            transaction.execute("DELETE FROM message WHERE id = ?1", params![param(id)])?;
             changes.push(Change::MessageRemoved {
                 session_id: message.session_id().clone(),
                 message_id: id.clone(),
@@ -81,13 +68,15 @@ impl Store {
         session_id: &SessionId,
         from: &MessageId,
     ) -> Result<Vec<MessageId>> {
-        self.write(|transaction, changes| {
-            let removed = message_ids_from(transaction, session_id, from)?;
-            transaction.execute(
-                "DELETE FROM message WHERE session_id = ?1 AND id >= ?2",
-                params![param(session_id), param(from)],
-            )?;
+        self.write(|state, changes| {
+            let removed: Vec<MessageId> = state
+                .session_messages(session_id, None)
+                .into_iter()
+                .map(|message| message.id().clone())
+                .filter(|id| id >= from)
+                .collect();
             for message_id in &removed {
+                state.remove_message(message_id);
                 changes.push(Change::MessageRemoved {
                     session_id: session_id.clone(),
                     message_id: message_id.clone(),
@@ -98,61 +87,48 @@ impl Store {
     }
 }
 
-fn read_page(
-    connection: &Connection,
-    session_id: &SessionId,
-    page: &MessagePage,
-    limit: i64,
-) -> Result<(Vec<Message>, Vec<Part>)> {
-    let mut messages = query_messages(
-        connection,
-        PAGE_TAIL,
-        params![
-            param(session_id),
-            optional_param(page.before.as_ref()),
-            limit
-        ],
-    )?;
-    messages.reverse();
-    let (Some(first), Some(last)) = (messages.first(), messages.last()) else {
-        return Ok((Vec::new(), Vec::new()));
-    };
-    let parts = query_parts(
-        connection,
-        PAGE_PARTS_TAIL,
-        params![param(session_id), param(first.id()), param(last.id())],
-    )?;
-    Ok((messages, parts))
-}
-
-fn attach_parts(messages: Vec<Message>, parts: Vec<Part>) -> Vec<MessageWithParts> {
-    let mut grouped: HashMap<MessageId, Vec<Part>> = HashMap::new();
-    for part in parts {
-        grouped
-            .entry(part.message_id.clone())
-            .or_default()
-            .push(part);
-    }
+fn read_page(state: &State, session_id: &SessionId, page: &MessagePage) -> Vec<MessageWithParts> {
+    let messages = state.session_messages(session_id, page.before.as_ref());
+    let skip = page
+        .limit
+        .map_or(0, |limit| messages.len().saturating_sub(limit));
     messages
         .into_iter()
-        .map(|message| {
-            let parts = grouped.remove(message.id()).unwrap_or_default();
-            MessageWithParts { message, parts }
+        .skip(skip)
+        .map(|message| MessageWithParts {
+            message: message.clone(),
+            parts: state
+                .message_parts(message.id())
+                .into_iter()
+                .filter(|part| &part.session_id == session_id)
+                .cloned()
+                .collect(),
         })
         .collect()
 }
 
-fn message_ids_from(
-    connection: &Connection,
-    session_id: &SessionId,
-    from: &MessageId,
-) -> Result<Vec<MessageId>> {
-    let mut statement = connection
-        .prepare("SELECT id FROM message WHERE session_id = ?1 AND id >= ?2 ORDER BY id")?;
-    let ids = statement
-        .query_map(params![param(session_id), param(from)], |row| {
-            column::<MessageId>(row, 0)
-        })?
-        .collect::<rusqlite::Result<Vec<_>>>()?;
-    Ok(ids)
+fn kept(existing: &Message, next: Message) -> Message {
+    let (session_id, created_at) = (existing.session_id().clone(), existing.created_at());
+    match next {
+        Message::User(mut user) => {
+            user.session_id = session_id;
+            user.created_at = created_at;
+            Message::User(user)
+        },
+        Message::Assistant(mut assistant) => {
+            assistant.session_id = session_id;
+            assistant.created_at = created_at;
+            Message::Assistant(assistant)
+        },
+    }
+}
+
+fn without_cost(message: Message) -> Message {
+    match message {
+        Message::Assistant(mut assistant) => {
+            assistant.usage.cost_microdollars = None;
+            Message::Assistant(assistant)
+        },
+        user @ Message::User(_) => user,
+    }
 }

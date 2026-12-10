@@ -11,7 +11,7 @@ One top-level module per part, in dependency order (a module names only those be
 | Module | Holds |
 |---|---|
 | `config` | What the engine reads from disk about how to behave; every location is injected. |
-| `store` | The durable session model in one SQLite database: projects, sessions, messages, parts, todo lists. |
+| `store` | The session model kept in memory and rebuilt from the instance record: projects, sessions, messages, parts, todo lists, artifacts. |
 | `llm` | Streaming model clients for the Anthropic Messages and OpenAI Chat Completions protocols a gateway serves. |
 | `tools` | The tool contract and the built-in tools. |
 | `mcp` | The Model Context Protocol client: remote and stdio servers. |

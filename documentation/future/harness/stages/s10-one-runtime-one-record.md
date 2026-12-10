@@ -37,8 +37,18 @@ Each wave is a batch of commits on `future` and one pin move in the fork.
 | **4 One loop** | D58, one agent first, then the rest | An A2A contract suite; a Slack command to an agent, end to end, audited |
 | **5 Fork surface** | D61 | The fork's UI proof at its head |
 
+## Built
+
+- **1a** The engine's committed changes travel in the session log as `engine_changed` events (`harness/src/command/engine_record.rs`), a baseline restating a root session and every session below it, then each committed change; a device journals them, a `Remote` role writes them on its output, a confined runtime writes them to its launcher.
+- **1b** `SessionService::engine_changes` reads a session's changes from its latest baseline on; a device reads its own over `GET /v1/bridge/sessions/{context_id}/engine` and the rows of all its sessions over `GET /v1/bridge/sessions/engine` (`SessionService::device_engine_index`); a `Remote` relaunch is handed them as `--engine-changes-file`.
+- **1c** `Store` is an in-memory working copy, empty at process start. A `Remote` relaunch restores what its launcher handed it; a sandboxed relaunch restores what its launcher kept from the runtime's reports, then the engine rewrites the session's (and every sub-task's) mode and sandbox record from the launcher's statement; a device restores its session index at start (rows only, each root marked index-only, record files written), reconciles writer slots, and loads a session's content on first use through `Engine::set_loader` (the record, then the journal's unacknowledged tail).
+
 ## Open in this stage
 
 - Whether the instance should derive the client events from the engine's changes itself, so a device and a role publish one representation and not two. Wave 1a doubles what a part costs in the log; this would halve it again. Decide after 1c, with measured log sizes.
-- When a runtime restates its baseline. The raw read refuses a session holding more than 10,000 changes since its latest baseline (`ENGINE_CHANGES_CAP`), and a `Remote` role writes a baseline only for a session it opened, so a long session would outgrow the read. Before 1c makes the read load-bearing: a baseline when the changes since the last one pass a threshold, and a size bound as well as a count.
+- When a runtime restates its baseline. Built: the raw read refuses a session holding more than 50,000 changes since its latest baseline (`ENGINE_CHANGES_CAP`); a `Remote` role writes a baseline for a session it opens and, when it was rebuilt on a relaunch from more than 2,000 handed changes (`RESTATE_AFTER`), a fresh one right after `started`, so the changes since the latest baseline stay near one turn's. Open: a bound on bytes as well as on the count, since one change can be large (a whole part or artifact).
 - The retirement path for `systemprompt-agent`'s task and message tables (D58).
+- A device whose index could not be read at start reads it again only at its next attach; it has no retry on the publisher coming back online. With the instance unreachable it lists no earlier session (D56).
+- The device index reads at most 500 records and 20,000 row changes; past that a device lists the ones read and says nothing to its user.
+- The launcher of a sandboxed run keeps the runtime's changes since its latest baseline in memory with no bound beyond that baseline; the runtime restates one at every launch and after a lagged feed only.
+- Wave 1d: the two workspace manifests still declare `rusqlite` (no lockfile resolves it); the fork still opens `sessions.db` until it moves its pin.

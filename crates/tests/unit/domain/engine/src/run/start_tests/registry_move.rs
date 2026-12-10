@@ -40,7 +40,7 @@ async fn a_prompt_in_another_root_takes_that_roots_slot_and_frees_the_old_one() 
     std::fs::create_dir(&a).unwrap();
     std::fs::create_dir(&b).unwrap();
     let data = tempfile::tempdir().unwrap();
-    let store = Store::open_in_memory().unwrap();
+    let store = Store::new();
     let replies = Arc::new(Scripted::with(vec![(200, text_reply("ok"))]));
     let engine = engine_over(&store, data.path(), replies);
     let policies = policies();
@@ -69,7 +69,7 @@ async fn a_fork_that_takes_the_checkout_takes_its_slot() {
     let repo = repository();
     let root = std::fs::canonicalize(repo.path()).unwrap();
     let data = tempfile::tempdir().unwrap();
-    let store = Store::open_in_memory().unwrap();
+    let store = Store::new();
     let engine = engine_over(&store, data.path(), Arc::new(Scripted::with(Vec::new())));
     let policies = policies();
     let source = engine

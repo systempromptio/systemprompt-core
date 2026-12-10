@@ -14,7 +14,9 @@
 //! grants; the confined tree reaches no keyring, so the token is sealed under
 //! a key held only in this process's memory. The launch names the launcher's
 //! statement of this process's confinement, which the engine accepts only when
-//! the kernel confirms it, and the session to resume after a relaunch. Every
+//! the kernel confirms it, and the session to resume after a relaunch with
+//! the file of its data root holding the session's engine changes, which the
+//! runtime restores before it resumes. Every
 //! permission request waits for a reply over the control stream, which only the
 //! launcher writes.
 //!
@@ -28,10 +30,11 @@ use std::time::Duration;
 use serde::{Deserialize, Serialize};
 use systemprompt_engine::environment::sandbox;
 use systemprompt_engine::run::{ProcessConfinement, SandboxSettings};
-use systemprompt_engine::store::SessionId;
+use systemprompt_engine::store::{Recorded, SessionId};
 use systemprompt_traits::CancellationToken;
 
 use crate::command::control::read_controls;
+use crate::command::engine_changes::{RebuildError, handed_engine_changes, handed_recorded};
 use crate::command::event::{EventWriter, RunEvent};
 use crate::command::exit::ExitStatus;
 use crate::command::host::HeadlessHost;
@@ -50,6 +53,8 @@ pub struct RuntimeLaunch {
     pub confinement: ProcessConfinement,
     pub settings: SandboxSettings,
     pub session: Option<SessionId>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub engine_changes: Option<PathBuf>,
     pub prompts: Vec<String>,
     pub model: Option<String>,
     pub agent: Option<String>,
@@ -128,6 +133,17 @@ where
             "the confined runtime could not sign in to the instance",
         );
     }
+    let recorded = match handed(&launch) {
+        Ok(recorded) => recorded,
+        Err(reason) => {
+            tracing::warn!(%reason, "a relaunched runtime's session could not be rebuilt");
+            return finish(
+                out,
+                ExitStatus::Internal,
+                "the session's state could not be rebuilt from what the launcher handed",
+            );
+        },
+    };
     let (controls, _reader) = read_controls(input);
     let request = RunRequest {
         prompts: launch.prompts,
@@ -153,6 +169,7 @@ where
         confinement: launch.confinement,
         settings: launch.settings,
         session: launch.session,
+        recorded,
     }));
     let how = (true, &opening);
     Box::pin(conduct(
@@ -165,4 +182,19 @@ where
     ))
     .await
     .status
+}
+
+// Why: The changes a relaunch rebuilds its session from, taken only from the
+// file of its own data root; a first launch is handed none and needs none.
+fn handed(launch: &RuntimeLaunch) -> Result<Vec<Recorded>, RebuildError> {
+    if launch.session.is_none() {
+        return Ok(Vec::new());
+    }
+    let path = launch
+        .engine_changes
+        .as_deref()
+        .map(|path| handed_engine_changes(path, Some(&launch.state)))
+        .transpose()
+        .map_err(RebuildError::Unreadable)?;
+    handed_recorded(path.as_deref())
 }

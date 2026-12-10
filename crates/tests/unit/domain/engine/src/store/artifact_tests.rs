@@ -20,7 +20,7 @@ fn artifact_parts(store: &Store, message_id: &MessageId) -> TestResult<Vec<PartB
 
 #[test]
 fn create_then_update_bumps_the_version_and_keeps_one_part() -> TestResult {
-    let store = Store::open_in_memory()?;
+    let store = Store::new();
     let created = session(&store)?;
     let message_id = empty_reply(&store, &created.id)?;
 
@@ -57,7 +57,7 @@ fn create_then_update_bumps_the_version_and_keeps_one_part() -> TestResult {
 
 #[test]
 fn a_stale_update_names_the_current_version() -> TestResult {
-    let store = Store::open_in_memory()?;
+    let store = Store::new();
     let created = session(&store)?;
     let first = store.create_artifact(&created.id, None, "Plan", text("a"))?;
     let edit = |base_version| ArtifactEdit {
@@ -87,7 +87,7 @@ fn a_stale_update_names_the_current_version() -> TestResult {
 
 #[test]
 fn a_session_lists_its_artifacts_and_deleting_it_removes_them() -> TestResult {
-    let store = Store::open_in_memory()?;
+    let store = Store::new();
     let created = session(&store)?;
     let other = session(&store)?;
     let a = store.create_artifact(&created.id, None, "A", text("a"))?;
@@ -114,7 +114,7 @@ fn a_session_lists_its_artifacts_and_deleting_it_removes_them() -> TestResult {
 
 #[test]
 fn writes_publish_artifact_changes() -> TestResult {
-    let store = Store::open_in_memory()?;
+    let store = Store::new();
     let created = session(&store)?;
     let message_id = empty_reply(&store, &created.id)?;
     let mut feed = store.subscribe();

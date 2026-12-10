@@ -2,7 +2,9 @@
 //! `/v1/bridge/sessions/{context_id}/events`, with the account's JWT and the
 //! device credential its [`DeviceCredentialSource`] holds at each call, and
 //! the read back of a session's engine changes from
-//! `/v1/bridge/sessions/{context_id}/engine`, refused and failed the same way.
+//! `/v1/bridge/sessions/{context_id}/engine` and of the index of the device's
+//! own sessions from `/v1/bridge/sessions/engine`, refused and failed the
+//! same way.
 //!
 //! A refusal the instance names comes back as the engine's
 //! [`PublishRefusal`]: `publish_not_admitted`, `publish_not_owner`,
@@ -23,7 +25,7 @@ use systemprompt_device::client::{
 use systemprompt_device::control::DeviceCredentialSource;
 use systemprompt_engine::run::publish::{Ingest, IngestError, PublishRefusal};
 use systemprompt_identifiers::ContextId;
-use systemprompt_models::sessions::{EngineChanges, PublishAck, PublishBatch};
+use systemprompt_models::sessions::{DeviceEngineIndex, EngineChanges, PublishAck, PublishBatch};
 
 const NOT_ADMITTED: &str = "publish_not_admitted";
 const NOT_OWNER: &str = "publish_not_owner";
@@ -58,30 +60,6 @@ impl InstanceIngest {
             device,
         }
     }
-
-    pub async fn engine_changes(
-        &self,
-        context_id: &ContextId,
-    ) -> Result<EngineChanges, IngestError> {
-        let Some(device) = self.device.current().await else {
-            return Err(IngestError::Refused(PublishRefusal::Stalled));
-        };
-        let client = &self.client;
-        let device = &device;
-        let answer = with_jwt(&*self.credentials, move |jwt| async move {
-            client
-                .session_engine_changes(&jwt, device, context_id)
-                .await
-        })
-        .await;
-        match answer {
-            Ok(Ok(changes)) => Ok(changes),
-            Ok(Err(refusal)) => Err(IngestError::Refused(refusal_of(&refusal))),
-            Err(error) => Err(IngestError::Unreachable {
-                source: Box::new(error),
-            }),
-        }
-    }
 }
 
 #[async_trait::async_trait]
@@ -103,6 +81,44 @@ impl Ingest for InstanceIngest {
         })
         .await;
         ingest_error(answer)
+    }
+
+    async fn engine_changes(&self, context_id: &ContextId) -> Result<EngineChanges, IngestError> {
+        let Some(device) = self.device.current().await else {
+            return Err(IngestError::Refused(PublishRefusal::Stalled));
+        };
+        let client = &self.client;
+        let device = &device;
+        let answer = with_jwt(&*self.credentials, move |jwt| async move {
+            client
+                .session_engine_changes(&jwt, device, context_id)
+                .await
+        })
+        .await;
+        read_back(answer)
+    }
+
+    async fn engine_index(&self) -> Result<DeviceEngineIndex, IngestError> {
+        let Some(device) = self.device.current().await else {
+            return Err(IngestError::Refused(PublishRefusal::Stalled));
+        };
+        let client = &self.client;
+        let device = &device;
+        let answer = with_jwt(&*self.credentials, move |jwt| async move {
+            client.session_engine_index(&jwt, device).await
+        })
+        .await;
+        read_back(answer)
+    }
+}
+
+fn read_back<T>(answer: Result<SessionAnswer<T>, ClientError>) -> Result<T, IngestError> {
+    match answer {
+        Ok(Ok(read)) => Ok(read),
+        Ok(Err(refusal)) => Err(IngestError::Refused(refusal_of(&refusal))),
+        Err(error) => Err(IngestError::Unreachable {
+            source: Box::new(error),
+        }),
     }
 }
 

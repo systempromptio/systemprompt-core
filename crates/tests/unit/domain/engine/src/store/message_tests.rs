@@ -8,7 +8,7 @@ use crate::store::support::{TestResult, assistant, session, text_of, user};
 
 #[test]
 fn messages_and_parts_come_back_in_order_and_page_backwards() -> TestResult {
-    let store = Store::open_in_memory()?;
+    let store = Store::new();
     let created = session(&store)?;
     let mut expected = Vec::new();
     for turn in 0..6 {
@@ -44,7 +44,7 @@ fn messages_and_parts_come_back_in_order_and_page_backwards() -> TestResult {
 
 #[test]
 fn messages_round_trip_with_usage_and_errors() -> TestResult {
-    let store = Store::open_in_memory()?;
+    let store = Store::new();
     let created = session(&store)?;
     let user_id = user(&store, &created.id, "go")?;
     let mut message = AssistantMessage::new(store.ids(), created.id, user_id, "build", "model-a");
@@ -78,7 +78,7 @@ fn messages_round_trip_with_usage_and_errors() -> TestResult {
 
 #[test]
 fn an_unknown_session_has_no_messages_to_read_and_an_empty_one_reads_as_empty() -> TestResult {
-    let store = Store::open_in_memory()?;
+    let store = Store::new();
     let unknown = SessionId::mint(store.ids());
     let outcome = store.messages(&unknown, &MessagePage::all());
     assert!(

@@ -9,7 +9,7 @@ use crate::store::support::{TestResult, assistant, empty_reply, session, text_of
 
 #[test]
 fn fork_copies_history_before_the_cut_with_fresh_ids() -> TestResult {
-    let store = Store::open_in_memory()?;
+    let store = Store::new();
     let source = session(&store)?;
     let first = user(&store, &source.id, "one")?;
     assistant(&store, &source.id, &first, "reply one")?;
@@ -73,7 +73,7 @@ fn fork_copies_history_before_the_cut_with_fresh_ids() -> TestResult {
 
 #[test]
 fn deleting_a_session_removes_children_and_contents() -> TestResult {
-    let store = Store::open_in_memory()?;
+    let store = Store::new();
     let root = session(&store)?;
     let mut child_new = NewSession::new(root.project_id.clone(), "/work/demo");
     child_new.parent_id = Some(root.id.clone());
@@ -124,7 +124,7 @@ fn deleting_a_session_removes_children_and_contents() -> TestResult {
 
 #[test]
 fn revert_marker_sets_and_clears() -> TestResult {
-    let store = Store::open_in_memory()?;
+    let store = Store::new();
     let created = session(&store)?;
     let first = user(&store, &created.id, "one")?;
     let second = user(&store, &created.id, "two")?;
@@ -155,7 +155,7 @@ fn revert_marker_sets_and_clears() -> TestResult {
 
 #[test]
 fn sessions_are_found_by_title() -> TestResult {
-    let store = Store::open_in_memory()?;
+    let store = Store::new();
     let alpha = session(&store)?;
     let beta = session(&store)?;
     store.set_title(&alpha.id, "Fix 100% of the parser")?;
@@ -180,7 +180,7 @@ fn sessions_are_found_by_title() -> TestResult {
 #[test]
 fn a_fork_leaves_a_running_reply_behind_and_renames_the_message_ids_its_metadata_names()
 -> TestResult {
-    let store = Store::open_in_memory()?;
+    let store = Store::new();
     let source = session(&store)?;
     let first = user(&store, &source.id, "one")?;
     let settled = assistant(&store, &source.id, &first, "reply one")?;

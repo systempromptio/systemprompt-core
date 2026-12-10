@@ -1,10 +1,12 @@
 //! What a device uploads of a local session's log, the instance's
-//! acknowledgement, and the engine changes it reads back.
+//! acknowledgement, the engine changes it reads back, and the index of its
+//! own sessions.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 use serde::{Deserialize, Serialize};
+use systemprompt_identifiers::ContextId;
 
 use super::event::{SessionCursor, SessionEvent};
 use super::record::EngineChangedPayload;
@@ -40,6 +42,27 @@ pub struct PublishBatch {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct EngineChanges {
+    pub changes: Vec<EngineChangedPayload>,
+}
+
+/// `GET` [`crate::ApiPaths::BRIDGE_SESSION_ENGINE_INDEX`]: the rows of the
+/// calling device's own sessions, so it can list them before it loads any.
+/// Served only to the device that publishes them.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DeviceEngineIndex {
+    pub sessions: Vec<DeviceEngineSession>,
+}
+
+/// One session record in a [`DeviceEngineIndex`]: its context and, from its
+/// latest baseline on, the latest recorded change of each project and
+/// session row it holds (the root session's and those below it), each a
+/// `project_updated`, `session_created` or `session_updated`. A row
+/// deleted since is left out.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DeviceEngineSession {
+    pub context_id: ContextId,
     pub changes: Vec<EngineChangedPayload>,
 }
 

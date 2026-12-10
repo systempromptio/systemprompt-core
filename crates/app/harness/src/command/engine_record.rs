@@ -1,14 +1,20 @@
 //! The engine's committed changes as session log events: each change an
-//! `engine_changed` custom event, and a baseline, the whole session restated
-//! as changes with the first one flagged, so the record can rebuild the
-//! session the engine holds. A streamed text delta is not recorded: the part
+//! `engine_changed` custom event, and a baseline, the whole session and every
+//! session below it restated as changes with the first one flagged, so the
+//! record can rebuild what the engine holds. A change is recorded when its
+//! session is the root or one of its descendants ([`Lineage`]): a sub-task's
+//! session, messages and parts are in the record with the root's. A baseline
+//! restates the project, then each session root first, parents before
+//! children, each as its row, its messages and parts, its todos and its
+//! artifacts. A streamed text delta is not recorded: the part
 //! it grew is read from the store and recorded whole before the next change
 //! that is not one of its deltas ([`Streamed`]), so a run of deltas costs
 //! one event.
 //!
 //! The device's forward journals them; the `remote` role writes them as
-//! `event` lines through a session [`EventWriter`]; a plain writer, a headless
-//! `run`, writes none.
+//! `event` lines through a session [`EventWriter`], and a confined runtime
+//! through a recording one, which its launcher keeps; a plain writer, a
+//! headless `run`, writes none.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -21,15 +27,8 @@ use systemprompt_models::agui::{AgUiEvent, CustomPayload, GenericCustomPayload};
 use systemprompt_models::session::MessagePage;
 use systemprompt_models::sessions::{EngineChangedPayload, RemoteRoleLine, SessionCustomEvent};
 
+use crate::command::engine_lineage::{Lineage, lineage_of};
 use crate::command::event::EventWriter;
-
-#[derive(Debug, thiserror::Error)]
-pub(crate) enum RecordError {
-    #[error("the session could not be read from the store")]
-    Store(#[from] StoreError),
-    #[error("an engine change could not be encoded")]
-    Encode(#[from] serde_json::Error),
-}
 
 #[derive(Debug, Default)]
 pub(crate) struct Streamed {
@@ -74,9 +73,9 @@ pub(crate) async fn settled_read(store: Store, part: PartId) -> Option<Change> {
     }
 }
 
-pub(crate) async fn baseline_read(store: Store, session: SessionId) -> Vec<AgUiEvent> {
-    match tokio::task::spawn_blocking(move || baseline(&store, &session)).await {
-        Ok(Ok(events)) => events,
+pub(crate) async fn baseline_read(store: Store, session: SessionId) -> Vec<Change> {
+    match tokio::task::spawn_blocking(move || baseline_changes(&store, &session)).await {
+        Ok(Ok(changes)) => changes,
         Ok(Err(error)) => {
             tracing::warn!(%error, "the session baseline could not be read");
             Vec::new()
@@ -92,11 +91,14 @@ pub(crate) fn changed_event(
     change: &Change,
     baseline: bool,
 ) -> Result<AgUiEvent, serde_json::Error> {
-    let custom = SessionCustomEvent::EngineChanged(EngineChangedPayload {
+    custom_event(&SessionCustomEvent::EngineChanged(EngineChangedPayload {
         change: Some(serde_json::to_value(change)?),
         baseline,
-    });
-    let payload: GenericCustomPayload = serde_json::from_value(serde_json::to_value(&custom)?)?;
+    }))
+}
+
+pub(crate) fn custom_event(custom: &SessionCustomEvent) -> Result<AgUiEvent, serde_json::Error> {
+    let payload: GenericCustomPayload = serde_json::from_value(serde_json::to_value(custom)?)?;
     Ok(AgUiEvent::Custom {
         timestamp: Utc::now(),
         payload: Box::new(CustomPayload::Generic(payload)),
@@ -114,29 +116,32 @@ pub(crate) fn baseline_changes(
     if let Some(project) = store.get_project(&row.project_id)? {
         changes.push(Change::ProjectUpdated(project));
     }
-    changes.push(Change::SessionUpdated(Box::new(row)));
-    for entry in store.messages(session, &MessagePage::all())? {
-        changes.push(Change::MessageUpdated(entry.message));
-        changes.extend(entry.parts.into_iter().map(Change::PartUpdated));
+    for row in lineage_of(store, row)? {
+        let id = row.id.clone();
+        changes.push(Change::SessionUpdated(Box::new(row)));
+        for entry in store.messages(&id, &MessagePage::all())? {
+            changes.push(Change::MessageUpdated(entry.message));
+            changes.extend(entry.parts.into_iter().map(Change::PartUpdated));
+        }
+        changes.push(Change::TodosUpdated {
+            session_id: id.clone(),
+            todos: store.todos(&id)?,
+        });
+        changes.extend(
+            store
+                .artifacts(&id)?
+                .into_iter()
+                .map(Change::ArtifactUpdated),
+        );
     }
-    changes.push(Change::TodosUpdated {
-        session_id: session.clone(),
-        todos: store.todos(session)?,
-    });
-    changes.extend(
-        store
-            .artifacts(session)?
-            .into_iter()
-            .map(Change::ArtifactUpdated),
-    );
     Ok(changes)
 }
 
-pub(crate) fn baseline(store: &Store, session: &SessionId) -> Result<Vec<AgUiEvent>, RecordError> {
-    baseline_changes(store, session)?
+pub(crate) fn baseline_events(changes: &[Change]) -> Result<Vec<AgUiEvent>, serde_json::Error> {
+    changes
         .iter()
         .enumerate()
-        .map(|(index, change)| changed_event(change, index == 0).map_err(RecordError::from))
+        .map(|(index, change)| changed_event(change, index == 0))
         .collect()
 }
 
@@ -146,7 +151,7 @@ pub(crate) fn write_change<W: Write>(
     session: &SessionId,
     change: &Change,
 ) -> io::Result<()> {
-    if !out.is_session() || change.session_id() != Some(session) {
+    if !out.records_changes() || !out.lineage.admits(store, session, change) {
         return Ok(());
     }
     if let Some(part) = out.streamed.settles(change) {
@@ -174,16 +179,18 @@ pub(crate) fn write_baseline<W: Write>(
     store: &Store,
     session: &SessionId,
 ) -> io::Result<()> {
-    if !out.is_session() {
+    if !out.records_changes() {
         return Ok(());
     }
-    let events = match baseline(store, session) {
-        Ok(events) => events,
+    let changes = match baseline_changes(store, session) {
+        Ok(changes) => changes,
         Err(error) => {
             tracing::warn!(%session, %error, "the session baseline could not be read");
             return Ok(());
         },
     };
+    out.lineage = Lineage::of(session, &changes);
+    let events = baseline_events(&changes).map_err(io::Error::other)?;
     for event in events {
         out.emit_line(&RemoteRoleLine::Event { event })?;
     }
