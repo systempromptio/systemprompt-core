@@ -83,6 +83,52 @@ fn the_swap_strategy_replaces_the_destination_with_the_artifact() {
     assert_eq!(std::fs::read(&installed).expect("read"), b"new");
 }
 
+#[cfg(target_os = "linux")]
+#[test]
+fn a_tarball_installs_the_libraries_packed_beside_the_executable() {
+    let dir = tempfile::TempDir::new().expect("dir");
+    let packed = dir.path().join("pack").join("harness-2.0.0");
+    let home = dir.path().join("bin");
+    std::fs::create_dir_all(&packed).expect("pack");
+    std::fs::create_dir_all(&home).expect("bin");
+    for (name, bytes) in [
+        ("harness", b"new".as_slice()),
+        ("libpdfium.so", b"library"),
+        ("README.txt", b"read me"),
+    ] {
+        std::fs::write(packed.join(name), bytes).expect("packed file");
+    }
+    let artifact = dir.path().join("download");
+    let packing = std::process::Command::new("/usr/bin/tar")
+        .arg("-czf")
+        .arg(&artifact)
+        .arg("-C")
+        .arg(dir.path().join("pack"))
+        .arg("harness-2.0.0")
+        .status()
+        .expect("tar");
+    assert!(packing.success());
+    let installed = home.join("harness");
+    std::fs::write(&installed, b"old").expect("installed");
+    let target = UpdateTarget {
+        product: Product::Harness,
+        version: "1.0.0".to_owned(),
+        platform: "linux-x86_64".to_owned(),
+        base_url: "https://instance.example".to_owned(),
+        channel: None,
+        data_dir: PathBuf::from(dir.path()),
+        binary_name: "harness".to_owned(),
+        install: InstallStrategy::Tarball,
+    };
+    replace(&target, &artifact, installed.clone()).expect("tarball");
+    assert_eq!(std::fs::read(&installed).expect("read"), b"new");
+    assert_eq!(
+        std::fs::read(home.join("libpdfium.so")).expect("library"),
+        b"library"
+    );
+    assert!(!home.join("README.txt").exists());
+}
+
 #[test]
 fn relaunching_a_missing_program_is_a_relaunch_error() {
     let dir = tempfile::TempDir::new().expect("dir");
