@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            INSERT INTO api_key_sessions (api_key_id, session_id)\n            VALUES ($1, $2)\n            ON CONFLICT (api_key_id)\n            DO UPDATE SET session_id = EXCLUDED.session_id, bound_at = CURRENT_TIMESTAMP\n            WHERE api_key_sessions.session_id IS DISTINCT FROM EXCLUDED.session_id\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "f4dd96c629377bf38a3a342e989e7ecb0ff822baaab528a057670825d02b9774"
+}

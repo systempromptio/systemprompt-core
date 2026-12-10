@@ -114,25 +114,25 @@ impl UserRepository {
         Ok(row)
     }
 
-    pub async fn find_by_reference_any_status(&self, reference: &str) -> Result<Option<User>> {
-        let row = sqlx::query_as!(
+    pub async fn list_by_reference_any_status(&self, reference: &str) -> Result<Vec<User>> {
+        let archived_status = UserStatus::Deleted.as_str();
+        sqlx::query_as!(
             UserRow,
             r#"
             SELECT id, name, email, full_name, display_name, status AS "status: crate::models::UserStatus", email_verified,
                    roles, avatar_url, is_bot, is_scanner, created_at, updated_at, account_kind
             FROM users
             WHERE id = $1 OR email = $1 OR name = $1
-            ORDER BY (id = $1) DESC, (email = $1) DESC, created_at ASC
-            LIMIT 1
+            ORDER BY (id = $1) DESC, (status = $2) DESC, (email = $1) DESC, created_at ASC
             "#,
-            reference
+            reference,
+            archived_status
         )
-        .fetch_optional(&*self.pool)
+        .fetch_all(&*self.pool)
         .await?
+        .into_iter()
         .map(User::try_from)
-        .transpose()?;
-
-        Ok(row)
+        .collect()
     }
 
     pub async fn list_by_role(&self, role: UserRole) -> Result<Vec<User>> {

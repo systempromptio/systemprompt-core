@@ -12,7 +12,10 @@
 //! `x-session-id`, so revoking the key revokes that session and the token
 //! stops authenticating at once. A purpose-bound key keeps its session even
 //! once it has ended, so it ends when the key's issuer ends that session; a
-//! person's key whose session has ended is bound to a fresh one. A
+//! person's key whose session has ended is bound to a fresh one. Every bind
+//! holds the key row and refuses a revoked or expired key, and the exchange
+//! confirms the bind once the session row exists, so a revocation racing the
+//! exchange ends that session instead of leaving it live. A
 //! purpose-bound token provisions no OAuth client: the client's secret would
 //! mint tokens with no purpose that no revocation of the purpose reaches.
 //!
@@ -34,6 +37,7 @@ use systemprompt_oauth::services::{
 use systemprompt_oauth_issuance::surface::IdentityConfigView;
 use systemprompt_security::extraction::extract_credential;
 use systemprompt_security::http::{ClientIp, resolve_client_ip, resolve_request_base_url};
+use systemprompt_users::UserError;
 
 use super::{BridgeAuthState, credential_error, oauth_error, users_error};
 
@@ -115,10 +119,15 @@ pub async fn pat(
             ),
             &record,
         )
-        .with_session(Some(own_session)),
+        .with_session(Some(own_session.clone())),
     )
     .await
     .map_err(oauth_error)?;
+    state
+        .api_keys
+        .confirm_session(&record.id, &own_session)
+        .await
+        .map_err(pat_bind_error)?;
 
     Ok(Json(AuthResponse {
         person_until: record.expires_at,
@@ -134,7 +143,7 @@ async fn key_session(
         .api_keys
         .own_session(&record.id)
         .await
-        .map_err(users_error)?;
+        .map_err(pat_bind_error)?;
     if record.purpose.is_some() {
         return Ok(bound);
     }
@@ -154,7 +163,14 @@ async fn key_session(
         .api_keys
         .rebind_session(&record.id)
         .await
-        .map_err(users_error)
+        .map_err(pat_bind_error)
+}
+
+fn pat_bind_error(error: UserError) -> ApiHttpError {
+    match error {
+        UserError::ApiKeyNotLive(_) => ApiHttpError::unauthorized("Invalid PAT"),
+        other => users_error(other),
+    }
 }
 
 fn bridge_access_from_pat<'a>(

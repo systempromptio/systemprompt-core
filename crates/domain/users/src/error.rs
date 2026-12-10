@@ -46,6 +46,9 @@ domain_error! {
             max_days: u32,
         },
 
+        #[error("api key {0} is revoked or expired; no session is bound to it")]
+        ApiKeyNotLive(systemprompt_identifiers::ApiKeyId),
+
         #[error("user {0} holds the anonymous role and cannot own an api key")]
         AnonymousKeyOwner(UserId),
 
@@ -86,6 +89,7 @@ impl From<UserError> for systemprompt_models::api::ApiError {
         match err {
             UserError::Repository(inner) => Self::from(inner),
             e @ UserError::NotFound(_) => Self::not_found(e.to_string()),
+            e @ UserError::ApiKeyNotLive(_) => Self::unauthorized(e.to_string()),
             e @ (UserError::FederatedRefused(_) | UserError::AnonymousKeyOwner(_)) => {
                 Self::forbidden(e.to_string())
             },

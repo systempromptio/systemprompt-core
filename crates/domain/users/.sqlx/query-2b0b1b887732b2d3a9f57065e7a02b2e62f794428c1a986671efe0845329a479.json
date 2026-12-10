@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT (revoked_at IS NULL\n                    AND (expires_at IS NULL OR expires_at > CURRENT_TIMESTAMP)) AS \"live!\"\n            FROM user_api_keys\n            WHERE id = $1\n            FOR SHARE\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "live!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "2b0b1b887732b2d3a9f57065e7a02b2e62f794428c1a986671efe0845329a479"
+}

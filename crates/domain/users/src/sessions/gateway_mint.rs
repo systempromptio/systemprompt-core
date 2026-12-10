@@ -179,10 +179,14 @@ impl GatewaySessionMint for UsersGatewaySessionMint {
             }));
         }
         let minted = self.mint(&record, analytics).await?;
-        self.users
+        match self
+            .users
             .set_api_key_session(&record.id, &minted.session_id)
             .await
-            .map_err(store_error("api-key session bind"))?;
-        Ok(Some(minted))
+        {
+            Ok(()) => Ok(Some(minted)),
+            Err(UserError::ApiKeyNotLive(_)) => Ok(None),
+            Err(other) => Err(store_error("api-key session bind")(other)),
+        }
     }
 }

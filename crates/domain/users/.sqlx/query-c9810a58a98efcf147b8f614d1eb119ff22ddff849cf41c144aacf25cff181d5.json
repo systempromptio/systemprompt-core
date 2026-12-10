@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n            SELECT id, name, email, full_name, display_name, status AS \"status: crate::models::UserStatus\", email_verified,\n                   roles, avatar_url, is_bot, is_scanner, created_at, updated_at, account_kind\n            FROM users\n            WHERE id = $1 OR email = $1 OR name = $1\n            ORDER BY (id = $1) DESC, (email = $1) DESC, created_at ASC\n            LIMIT 1\n            ",
+  "query": "\n            SELECT id, name, email, full_name, display_name, status AS \"status: crate::models::UserStatus\", email_verified,\n                   roles, avatar_url, is_bot, is_scanner, created_at, updated_at, account_kind\n            FROM users\n            WHERE id = $1 OR email = $1 OR name = $1\n            ORDER BY (id = $1) DESC, (status = $2) DESC, (email = $1) DESC, created_at ASC\n            ",
   "describe": {
     "columns": [
       {
@@ -160,6 +160,7 @@
     ],
     "parameters": {
       "Left": [
+        "Text",
         "Text"
       ]
     },
@@ -180,5 +181,5 @@
       false
     ]
   },
-  "hash": "d5b9e50636a9303905902cfa539fd04b58bf87c1b8024881fd733a83d1d143d0"
+  "hash": "c9810a58a98efcf147b8f614d1eb119ff22ddff849cf41c144aacf25cff181d5"
 }

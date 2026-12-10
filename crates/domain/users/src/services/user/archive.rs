@@ -48,8 +48,17 @@ impl UserService {
     }
 
     pub async fn find_by_reference_any_status(&self, reference: &str) -> Result<Option<User>> {
+        Ok(self
+            .repository
+            .list_by_reference_any_status(reference)
+            .await?
+            .into_iter()
+            .next())
+    }
+
+    pub async fn list_by_reference_any_status(&self, reference: &str) -> Result<Vec<User>> {
         self.repository
-            .find_by_reference_any_status(reference)
+            .list_by_reference_any_status(reference)
             .await
     }
 

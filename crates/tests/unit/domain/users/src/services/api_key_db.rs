@@ -387,3 +387,116 @@ async fn an_anonymous_owner_is_refused_a_key() {
             .is_empty()
     );
 }
+
+async fn issue_key(ctx: &Ctx, name: &str) -> systemprompt_users::NewApiKey {
+    ctx.service
+        .issue(IssueApiKeyParams {
+            user_id: &ctx.user_id,
+            name,
+            expires_at: None,
+            limits: &systemprompt_users::ApiKeyLimits::default(),
+            scopes: &[],
+            purpose: None,
+            kind: systemprompt_users::ApiKeyKind::User,
+        })
+        .await
+        .expect("issue")
+}
+
+async fn assert_bind_refused(
+    ctx: &Ctx,
+    pool: &systemprompt_database::DbPool,
+    key_id: &systemprompt_identifiers::ApiKeyId,
+) {
+    let sessions = SessionRepository::new(pool);
+    let created = SessionId::new(format!("sess_{}", Uuid::new_v4()));
+    seed_user_session(pool, &ctx.user_id, &created)
+        .await
+        .expect("session");
+    let refused = ctx.service.confirm_session(key_id, &created).await;
+    assert!(
+        matches!(refused, Err(UserError::ApiKeyNotLive(ref id)) if id == key_id),
+        "{refused:?}"
+    );
+    assert!(
+        sessions
+            .find_active_by_id(&created)
+            .await
+            .expect("lookup")
+            .is_none(),
+        "a session created for a refused bind must not stay live"
+    );
+    let rebound = ctx.service.rebind_session(key_id).await;
+    assert!(
+        matches!(rebound, Err(UserError::ApiKeyNotLive(_))),
+        "{rebound:?}"
+    );
+    assert_ne!(
+        ctx.repo.find_api_key_session(key_id).await.expect("bound"),
+        Some(created),
+        "a refused bind writes no binding"
+    );
+}
+
+#[tokio::test]
+async fn binding_a_session_to_a_revoked_key_is_refused() {
+    let ctx = setup("bind-revoked").await;
+    let pool = test_db_pool().await;
+    let minted = issue_key(&ctx, "bind-revoked").await;
+    assert!(
+        ctx.service
+            .revoke(&minted.record.id, &ctx.user_id)
+            .await
+            .expect("revoke")
+    );
+    assert_bind_refused(&ctx, &pool, &minted.record.id).await;
+}
+
+#[tokio::test]
+async fn binding_a_session_to_an_expired_key_is_refused() {
+    let ctx = setup("bind-expired").await;
+    let pool = test_db_pool().await;
+    let minted = ctx
+        .service
+        .issue(IssueApiKeyParams {
+            user_id: &ctx.user_id,
+            name: "bind-expired",
+            expires_at: Some(Utc::now() - Duration::hours(1)),
+            limits: &systemprompt_users::ApiKeyLimits::default(),
+            scopes: &[],
+            purpose: None,
+            kind: systemprompt_users::ApiKeyKind::User,
+        })
+        .await
+        .expect("issue");
+    assert_bind_refused(&ctx, &pool, &minted.record.id).await;
+}
+
+#[tokio::test]
+async fn binding_a_session_to_a_live_key_keeps_it_live() {
+    let ctx = setup("bind-live").await;
+    let pool = test_db_pool().await;
+    let minted = issue_key(&ctx, "bind-live").await;
+    let created = SessionId::new(format!("sess_{}", Uuid::new_v4()));
+    seed_user_session(&pool, &ctx.user_id, &created)
+        .await
+        .expect("session");
+    ctx.service
+        .confirm_session(&minted.record.id, &created)
+        .await
+        .expect("bind");
+    assert_eq!(
+        ctx.repo
+            .find_api_key_session(&minted.record.id)
+            .await
+            .expect("bound"),
+        Some(created.clone())
+    );
+    assert!(
+        SessionRepository::new(&pool)
+            .find_active_by_id(&created)
+            .await
+            .expect("lookup")
+            .is_some()
+    );
+}

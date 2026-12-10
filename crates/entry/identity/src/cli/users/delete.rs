@@ -11,6 +11,8 @@
 //! that could not cover every table fails the command, carrying its output.
 //! The purge and the dry run find the user by id, email or name whatever its
 //! status, so an archived user is found; archiving finds only a live one.
+//! When a name or email matches more than one row (a live account reusing an
+//! archived user's name), they take the archived row and name the others.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -22,7 +24,8 @@ use systemprompt_extension::AdmittedPurge;
 use systemprompt_extension::cli::{CommandError, CommandOutput};
 use systemprompt_identifiers::UserId;
 use systemprompt_users::{
-    ArchiveParams, PurgeCount, PurgeOutcome, UserAdminService, UserRepository, UserService,
+    ArchiveParams, PurgeCount, PurgeOutcome, User, UserAdminService, UserRepository, UserService,
+    UserStatus,
 };
 
 use super::types::UserDeletedOutput;
@@ -69,12 +72,14 @@ pub(super) async fn execute(args: DeleteArgs, host: &dyn CommandHost) -> Result<
     let user_service = UserService::new(Arc::new(UserRepository::new(&pool)));
     let admin_service = UserAdminService::new(user_service.clone());
 
-    let existing = if args.purge || args.dry_run {
-        user_service
-            .find_by_reference_any_status(&args.user)
-            .await?
+    let (existing, ambiguity) = if args.purge || args.dry_run {
+        let matches = user_service
+            .list_by_reference_any_status(&args.user)
+            .await?;
+        let note = ambiguity_note(&args.user, &matches);
+        (matches.into_iter().next(), note)
     } else {
-        admin_service.find_user(&args.user).await?
+        (admin_service.find_user(&args.user).await?, String::new())
     };
     let Some(user) = existing else {
         return Err(anyhow!("User not found: {}", args.user));
@@ -87,10 +92,11 @@ pub(super) async fn execute(args: DeleteArgs, host: &dyn CommandHost) -> Result<
         return Ok(
             CommandOutput::table_of(vec!["owner", "table", "rows", "member"], &rows).with_title(
                 format!(
-                    "Purging '{}' ({}) would remove{}",
+                    "Purging '{}' ({}) would remove{}{}",
                     user.name,
                     user.id,
-                    coverage_note(&preview)
+                    coverage_note(&preview),
+                    ambiguity
                 ),
             ),
         );
@@ -103,8 +109,8 @@ pub(super) async fn execute(args: DeleteArgs, host: &dyn CommandHost) -> Result<
             "archive"
         };
         return Err(anyhow!(
-            "This will {action} user '{}' ({}). Use --yes to confirm, or --dry-run to see what a \
-             purge would remove.",
+            "This will {action} user '{}' ({}){ambiguity}. Use --yes to confirm, or --dry-run to \
+             see what a purge would remove.",
             user.name,
             user.id
         ));
@@ -166,6 +172,28 @@ pub fn purge_output(name: &str, id: &UserId, removed: &PurgeOutcome) -> Result<C
     ))
     .with_output(card)
     .into())
+}
+
+fn ambiguity_note(reference: &str, matches: &[User]) -> String {
+    let Some((chosen, others)) = matches.split_first() else {
+        return String::new();
+    };
+    if others.is_empty() || chosen.id.as_str() == reference {
+        return String::new();
+    }
+    let ids: Vec<&str> = others.iter().map(|user| user.id.as_str()).collect();
+    let kind = if chosen.status == UserStatus::Deleted {
+        "the archived account"
+    } else {
+        "the oldest account"
+    };
+    format!(
+        "; '{reference}' matches {} accounts: chose {kind} {}, not {} - pass a user id to choose \
+         another",
+        matches.len(),
+        chosen.id,
+        ids.join(", ")
+    )
 }
 
 fn coverage_note(outcome: &PurgeOutcome) -> String {

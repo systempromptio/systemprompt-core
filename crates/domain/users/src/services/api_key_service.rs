@@ -220,6 +220,10 @@ impl ApiKeyService {
         self.repository.set_api_key_session(id, &minted).await?;
         Ok(minted)
     }
+
+    pub async fn confirm_session(&self, id: &ApiKeyId, session_id: &SessionId) -> Result<()> {
+        self.repository.set_api_key_session(id, session_id).await
+    }
 }
 
 struct PreparedKey {

@@ -1,0 +1,24 @@
+[root]
+section = "Fixed"
+area = "Security"
+text = "A PAT exchange racing the key's revocation can no longer bind a fresh live session to the revoked key: binding a session to an API key now holds the key row and refuses a revoked or expired key, ending the session it was given, and `POST /v1/auth/bridge/pat` answers such a race with the same `Invalid PAT` a revoked key gets. `admin users delete --purge` and `--dry-run` prefer the archived account when a name or email matches more than one, and name the others."
+
+[[crate]]
+name = "systemprompt-users"
+section = "Changed"
+text = "`UserRepository::set_api_key_session` locks the key row (`FOR SHARE`) and returns `UserError::ApiKeyNotLive` for a revoked or expired key, revoking the given session; `ApiKeyService::rebind_session` inherits it."
+
+[[crate]]
+name = "systemprompt-users"
+section = "Added"
+text = "`UserError::ApiKeyNotLive`, `ApiKeyService::confirm_session`, and `list_by_reference_any_status` on `UserRepository` and `UserService`, archived rows first after an exact id."
+
+[[crate]]
+name = "systemprompt-users"
+section = "Removed"
+text = "`UserRepository::find_by_reference_any_status`; `UserService::find_by_reference_any_status` stays and now prefers the archived row."
+
+[[crate]]
+name = "systemprompt-identity-entry"
+section = "Fixed"
+text = "The PAT exchange confirms the key's session binding after recording the session, and the purge lookup reports an ambiguous reference."

@@ -162,3 +162,55 @@ async fn delete_refuses_a_user_under_legal_hold() {
         .await
         .expect("cleanup");
 }
+
+#[tokio::test]
+async fn a_reused_name_resolves_to_the_archived_account_first() {
+    let (_fixture, service) = setup().await;
+    let (name, archived_email) = unique("reuse");
+    let archived = service
+        .create(&name, &archived_email, None, None)
+        .await
+        .expect("create archived");
+    service
+        .archive(&archived.id, ArchiveParams::default())
+        .await
+        .expect("archive");
+    let (_, live_email) = unique("reuse-live");
+    let live = service
+        .create(&name, &live_email, None, None)
+        .await
+        .expect("create live");
+
+    let matches = service
+        .list_by_reference_any_status(&name)
+        .await
+        .expect("list");
+    assert_eq!(matches.len(), 2);
+    assert_eq!(matches[0].id, archived.id, "the archived row comes first");
+    assert_eq!(matches[0].status, UserStatus::Deleted);
+    assert_eq!(matches[1].id, live.id);
+    assert_eq!(
+        service
+            .find_by_reference_any_status(&name)
+            .await
+            .expect("find")
+            .map(|user| user.id),
+        Some(archived.id.clone())
+    );
+    assert_eq!(
+        service
+            .find_by_reference_any_status(live.id.as_str())
+            .await
+            .expect("find by id")
+            .map(|user| user.id),
+        Some(live.id.clone()),
+        "an id names exactly its own row"
+    );
+
+    for id in [&archived.id, &live.id] {
+        service
+            .delete(id, &crate::purge_plan::purge_plan())
+            .await
+            .expect("cleanup");
+    }
+}
