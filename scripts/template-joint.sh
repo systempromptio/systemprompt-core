@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Build and boot the template against this core tree. Fetches the template ref
+# Build and boot the consumer (systempromptio/systemprompt-web, the tree the
+# template grew into) against this core tree. Fetches the ref
 # named in scripts/template-ref.txt into a fresh clone (never a local
 # worktree, which can stand behind its own remote), switches its core
 # dependency onto this checkout with the template's scripts/core-patch.sh,
@@ -20,11 +21,12 @@
 #   scripts/template-joint.sh [--work DIR] [--ref-file FILE] [--repo URL]
 #     --work DIR       clone into DIR/template (default: a temporary directory)
 #     --ref-file FILE  read the ref from FILE (default scripts/template-ref.txt)
-#     --repo URL       the template repository (default its GitHub URL)
+#     --repo URL       the consumer repository (default systemprompt-web on GitHub;
+#                      private, so CI authenticates the fetch with a token)
 set -euo pipefail
 core="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 ref_file="$core/scripts/template-ref.txt"
-repo="https://github.com/systempromptio/systemprompt-template.git"
+repo="https://github.com/systempromptio/systemprompt-web.git"
 work=""
 while [ "$#" -gt 0 ]; do
     case "$1" in

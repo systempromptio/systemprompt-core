@@ -31,10 +31,10 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+mod config;
 mod handler;
 pub mod hooks;
 
-use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -42,7 +42,6 @@ use async_trait::async_trait;
 use systemprompt_config::paths::AppPaths;
 use systemprompt_database::DbPool;
 use systemprompt_extension::revision_bundles::DynRevisionBundleSource;
-use systemprompt_identifiers::{AgentRunId, UserId};
 use systemprompt_manifest::Config;
 use systemprompt_oauth::repository::OAuthRepositories;
 use systemprompt_provider_contracts::JobContext;
@@ -52,16 +51,14 @@ use systemprompt_traits::{OwnedTask, RunnerService};
 use systemprompt_users::ApiKeyLifetime;
 use tokio_util::sync::CancellationToken;
 
+pub use config::{AgentRunnerConfig, credential_request};
 pub use handler::AgentRunHandler;
 pub use hooks::HookFailure;
 pub use systemprompt_agent::services::a2a_server::AGENT_RUN_ORIGIN_KIND;
 
 use crate::contract::{OriginRuntime, RunOriginDecl};
-use crate::credentials::{IssueRunCredentials, RunCredentialLimits, RunCredentialService};
-use crate::governance::HookBases;
-use crate::layout::RunLayout;
+use crate::credentials::RunCredentialService;
 use crate::repository::{AgentRunRepositories, AgentRunRepository};
-use crate::request::RunRequest;
 use crate::service::{ClaimLoop, RunHandler, claimer_id};
 
 pub const A2A_RUNNER_MAX_CONCURRENT: usize = 2;
@@ -77,61 +74,6 @@ pub fn a2a_origin() -> RunOriginDecl {
     RunOriginDecl::new(AGENT_RUN_ORIGIN_KIND)
         .max_concurrent(A2A_RUNNER_MAX_CONCURRENT)
         .credential_name(A2A_CREDENTIAL_NAME)
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct AgentRunnerConfig {
-    pub gateway_base_url: String,
-    pub hooks: HookBases,
-    pub issuer: String,
-    pub runs_root: PathBuf,
-}
-
-impl AgentRunnerConfig {
-    #[must_use]
-    pub fn new(api_internal_url: &str, issuer: &str, data_root: &Path) -> Self {
-        let base = api_internal_url.trim_end_matches('/');
-        Self {
-            gateway_base_url: base.to_owned(),
-            hooks: HookBases {
-                govern_url: format!("{base}{GOVERN_PATH}"),
-                track_url: format!("{base}{TRACK_PATH}"),
-            },
-            issuer: issuer.to_owned(),
-            runs_root: Self::runs_root(data_root),
-        }
-    }
-
-    #[must_use]
-    pub fn runs_root(data_root: &Path) -> PathBuf {
-        data_root.join(RUNS_DIR)
-    }
-
-    #[must_use]
-    pub fn layout(&self, run_id: &AgentRunId) -> RunLayout {
-        RunLayout::new(self.runs_root.join(run_id.as_str()))
-    }
-}
-
-#[must_use]
-pub fn credential_request(
-    origin: &RunOriginDecl,
-    user_id: &UserId,
-    run_id: &AgentRunId,
-    request: &RunRequest,
-) -> IssueRunCredentials {
-    IssueRunCredentials {
-        user_id: user_id.clone(),
-        name: origin.credential_name_for(run_id),
-        ttl: request.wall_clock + CREDENTIAL_GRACE,
-        scopes: request.traffic_binding().into_iter().collect(),
-        plugin_id: request.plugin_id.clone(),
-        limits: RunCredentialLimits {
-            max_budget_usd: request.max_budget_usd,
-            max_requests: None,
-        },
-        purpose: origin.purpose_for(run_id),
-    }
 }
 
 /// The signing authority a runner mints run credentials with, the revision

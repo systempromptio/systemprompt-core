@@ -12,15 +12,19 @@
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use systemprompt_identifiers::{
-    AgentName, AiRequestId, BrainDisputeId, BrainFactId, BrainRecallId, FactKindId,
-    GatewayConversationId, SessionId, TopicId, UserId, WorkflowId,
+    AgentName, AiRequestId, BrainFactId, BrainRecallId, FactKindId, GatewayConversationId,
+    SessionId, UserId, WorkflowId,
 };
+
+mod declared;
+
+pub use declared::{DisputePage, DisputeState, DisputeView, KindFieldView, KindView, TopicView};
 
 pub use super::graph_views::{BrainGraph, GraphEdge, GraphNode, GraphRef};
 pub use super::usage_views::{
     BrainSources, BrainStats, SourceLanding, SourceView, SourceWeek, StatsBy, StatsCell, StatsRow,
 };
-use super::{BrainFact, FactStatus, FieldType, WithheldReason};
+use super::{BrainFact, FactStatus, WithheldReason};
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct StatusCounts {
@@ -186,7 +190,9 @@ pub struct SearchHit {
     pub can_govern: bool,
 }
 
-/// Where a fact came from, in words a person reads: the source row it counts
+/// Where a fact came from, in words a person reads.
+///
+/// It names the source row it counts
 /// under on the sources view (`source_id` and its `source_name`), the
 /// named origin within it (a document's title, an external system) and the
 /// person it came from (who entered it, whose session it was), each name
@@ -227,85 +233,4 @@ pub struct FactViewPage {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SearchResults {
     pub facts: Vec<SearchHit>,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum DisputeState {
-    Open,
-    Resolved,
-}
-
-impl DisputeState {
-    #[must_use]
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Open => "open",
-            Self::Resolved => "resolved",
-        }
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct DisputeView {
-    pub id: BrainDisputeId,
-    pub fact_id: BrainFactId,
-    pub fact_statement: String,
-    pub fact_kind: FactKindId,
-    pub reason: String,
-    // JSON: the conflicting candidate as the pipeline stored it.
-    #[serde(default)]
-    pub candidate: Option<serde_json::Value>,
-    #[serde(default)]
-    pub similarity: Option<f64>,
-    pub status: DisputeState,
-    #[serde(default)]
-    pub resolution: Option<String>,
-    pub opened_at: DateTime<Utc>,
-    #[serde(default)]
-    pub resolved_by: Option<UserId>,
-    #[serde(default)]
-    pub resolved_at: Option<DateTime<Utc>>,
-    #[serde(default)]
-    pub can_govern: bool,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct DisputePage {
-    pub disputes: Vec<DisputeView>,
-    #[serde(default)]
-    pub next: Option<String>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct KindFieldView {
-    pub name: String,
-    #[serde(rename = "type")]
-    pub field_type: FieldType,
-    pub required: bool,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct KindView {
-    pub kind: FactKindId,
-    pub subject: String,
-    #[serde(default)]
-    pub description: Option<String>,
-    pub fields: Vec<KindFieldView>,
-    pub topics: Vec<TopicId>,
-    #[serde(default)]
-    pub review_after_days: Option<u32>,
-    #[serde(default)]
-    pub weight: Option<f64>,
-    #[serde(default)]
-    pub quota: Option<u32>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct TopicView {
-    pub id: TopicId,
-    pub name: String,
-    #[serde(default)]
-    pub description: Option<String>,
-    pub audience: Vec<String>,
 }

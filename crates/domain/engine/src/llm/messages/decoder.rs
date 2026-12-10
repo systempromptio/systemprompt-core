@@ -11,54 +11,14 @@ use serde_json::Value;
 
 use crate::llm::codec::StreamDecoder;
 use crate::llm::error::{LlmError, stream_error};
-use crate::llm::event::{Event, FinishReason, Usage, WebSource};
+use crate::llm::event::Event;
 use crate::llm::repair::{ToolInput, repair_tool_input};
 use crate::llm::sse::SseFrame;
 
-// JSON: the `content` of a Messages `web_search_tool_result` block: a list of
-// results on success, an error object otherwise.
-fn web_sources(content: Option<&Value>) -> Vec<WebSource> {
-    let Some(Value::Array(results)) = content else {
-        return Vec::new();
-    };
-    results
-        .iter()
-        .filter_map(|result| {
-            let url = result
-                .get("url")
-                .and_then(Value::as_str)
-                .filter(|url| !url.is_empty())?;
-            let title = result
-                .get("title")
-                .and_then(Value::as_str)
-                .unwrap_or_default();
-            Some(WebSource {
-                title: title.to_owned(),
-                url: url.to_owned(),
-                cited: false,
-            })
-        })
-        .collect()
-}
+use sources::{cited_source, web_sources};
 
-// JSON: the `citation` of a Messages `citations_delta`; only a web search
-// result's location names a page.
-fn cited_source(citation: Option<&Value>) -> Option<WebSource> {
-    let citation = citation?;
-    let url = citation
-        .get("url")
-        .and_then(Value::as_str)
-        .filter(|url| !url.is_empty())?;
-    let title = citation
-        .get("title")
-        .and_then(Value::as_str)
-        .unwrap_or_default();
-    Some(WebSource {
-        title: title.to_owned(),
-        url: url.to_owned(),
-        cited: true,
-    })
-}
+mod finish;
+mod sources;
 
 enum Block {
     Text,
@@ -311,45 +271,5 @@ impl MessagesDecoder {
             },
             _ => {},
         }
-    }
-
-    // JSON: a Messages `usage` object, read field by field.
-    fn merge_usage(&mut self, usage: Option<&Value>) {
-        let Some(usage) = usage else { return };
-        let count = |key: &str| usage.get(key).and_then(Value::as_u64);
-        self.input = count("input_tokens").or(self.input);
-        self.output = count("output_tokens").or(self.output);
-        self.cache_read = count("cache_read_input_tokens").or(self.cache_read);
-        self.cache_write = count("cache_creation_input_tokens").or(self.cache_write);
-    }
-
-    fn final_events(&mut self) -> Vec<Event> {
-        self.complete = true;
-        let mut events = Vec::with_capacity(2);
-        if self.input.is_some() || self.output.is_some() {
-            let cache_read = self.cache_read.unwrap_or(0);
-            let cache_write = self.cache_write.unwrap_or(0);
-            events.push(Event::Usage(Usage {
-                input: self
-                    .input
-                    .unwrap_or(0)
-                    .saturating_add(cache_read)
-                    .saturating_add(cache_write),
-                output: self.output.unwrap_or(0),
-                reasoning: 0,
-                cache_read,
-                cache_write,
-            }));
-        }
-        let reason = match self.stop_reason.as_deref() {
-            Some("end_turn" | "stop_sequence" | "pause_turn") => FinishReason::Stop,
-            Some("tool_use") => FinishReason::ToolCalls,
-            Some("max_tokens" | "model_context_window_exceeded") => FinishReason::Length,
-            Some("refusal") => FinishReason::ContentFilter,
-            Some(other) => FinishReason::Other(other.to_owned()),
-            None => FinishReason::Other("unknown".to_owned()),
-        };
-        events.push(Event::Finish { reason });
-        events
     }
 }

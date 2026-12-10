@@ -23,7 +23,6 @@ fn person(source: &FactSource) -> Option<&UserId> {
     }
 }
 
-/// The subject keys whose display names a fact's provenance reads.
 #[must_use]
 pub fn provenance_keys(source: &FactSource) -> Vec<SubjectKey> {
     let document = source

@@ -89,7 +89,6 @@ pub struct GuideInput {
     pub topics: Vec<String>,
 }
 
-/// The reference kind every brain fact is declared under.
 pub const FACT_REFERENCE_KIND: &str = "fact";
 
 const FACT_TITLE_CHARS: usize = 120;

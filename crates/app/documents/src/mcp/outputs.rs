@@ -25,10 +25,8 @@ use systemprompt_models::documents::{
     AccessLevel, ActorKind, DocumentFormat, DocumentUri, ProposalStatus,
 };
 
-/// The reference kind every Drive document is declared under.
 pub const DOCUMENT_REFERENCE_KIND: &str = "document";
 
-/// One Drive document as a session reference.
 #[must_use]
 pub fn document_reference(
     id: &DocumentId,

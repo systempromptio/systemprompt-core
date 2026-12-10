@@ -17,8 +17,6 @@ pub use systemprompt_models::sessions::{
     MAX_DECLARED_REFERENCES, REFERENCES_META_KEY, ReferenceRelation, SessionReference,
 };
 
-/// One reference of `kind` to `id` under `title`. Core drops an entry that
-/// does not fit its limits when it records the result.
 #[must_use]
 pub fn reference(
     kind: &str,
@@ -34,7 +32,6 @@ pub fn reference(
     }
 }
 
-/// The first [`MAX_DECLARED_REFERENCES`] rows of a listing, each read.
 #[must_use]
 pub fn references_of<'a, T: 'a, I, F>(rows: I, kind: &str, entry: F) -> Vec<SessionReference>
 where

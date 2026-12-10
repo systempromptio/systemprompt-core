@@ -34,7 +34,9 @@ pub struct PublishBatch {
 }
 
 /// `GET` [`crate::ApiPaths::BRIDGE_SESSION_ENGINE_ROUTE`]: the engine changes
-/// of one of the device's own sessions, from the latest baseline on, in log
+/// of one of the device's own sessions.
+///
+/// They run from the latest baseline on, in log
 /// order, with their bodies. Served only to the device that publishes the
 /// session, so it can rebuild the session the engine held.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

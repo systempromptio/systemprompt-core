@@ -32,29 +32,26 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use std::time::Duration;
-
 use axum::Json;
 use axum::body::Body;
 use axum::extract::Request;
 use axum::http::Method;
 use axum::response::IntoResponse;
 use systemprompt_governance::authz::{Decision, PendingReason};
-use systemprompt_governance::policy::{ApprovalSettings, GovernanceEngine};
 use systemprompt_identifiers::headers::ASKS_OWNER;
-use systemprompt_identifiers::{CallId, McpServerId, McpToolName, ServiceName};
+use systemprompt_identifiers::{CallId, McpToolName, ServiceName};
 use systemprompt_models::RequestContext;
 use systemprompt_runtime::AppContext;
-use systemprompt_traits::{ASK_EVERY_TIME_RULE, ConfigWatch, HoldOutcome, HoldRequest};
+use systemprompt_traits::ASK_EVERY_TIME_RULE;
 
 use super::super::super::backend::ProxyError;
-use super::super::external_governance::{
-    Settled, decide, record_admission, record_invalid_name, record_refusal,
-};
+use super::super::external_governance::{Settled, decide, record_invalid_name, record_refusal};
 use super::frame::{RoleFrame, classify_any};
-use super::unidentified::UNIDENTIFIED;
 use super::verdict::pending;
 use super::{FRAME_POLICY, RoleGate, answer, forward_judged, read_posted, refuse_unreadable};
+use hold::hold;
+
+mod hold;
 
 const HELD_CALL_POLICY: &str = "held_call_approval";
 const GOVERNANCE_POLICY: &str = "governance_chain";
@@ -205,99 +202,4 @@ async fn governed(
             Some(answer(id, reason, &message))
         },
     }
-}
-
-async fn hold(
-    ctx: &AppContext,
-    caller: &RequestContext,
-    call: &CallerCall<'_>,
-    rule: &str,
-) -> Settlement {
-    if !super::approval::enabled_internal(ctx, call.service) {
-        return Settlement::Refuse(
-            "approval_server_disabled",
-            "the server is no longer an enabled internal server, so no approval admits a call to it"
-                .to_owned(),
-        );
-    }
-    let (Some(ledger), Ok(server)) = (
-        super::approval::ledger(ctx, call.service),
-        McpServerId::try_new(call.service.as_str()),
-    ) else {
-        return unavailable();
-    };
-    if caller.is_anonymous() {
-        return Settlement::Refuse(
-            UNIDENTIFIED,
-            "a governed tools/call needs an authenticated caller".to_owned(),
-        );
-    }
-    let Some(settings) = approval_settings(ctx) else {
-        return unavailable();
-    };
-    let request = HoldRequest {
-        owner: caller.user_id(),
-        server: &server,
-        tool: call.tool,
-        arguments: call.arguments,
-        rule,
-        wait: if call.asks_owner {
-            Duration::ZERO
-        } else {
-            Duration::from_secs(settings.hold_seconds)
-        },
-        expiry: Duration::from_secs(settings.expiry_seconds),
-    };
-    match ledger.hold(request).await {
-        Ok(HoldOutcome::Admitted(call_id)) => {
-            let record = Settled {
-                service: call.service,
-                tool: call.tool.as_str(),
-                policy: HELD_CALL_POLICY,
-                detail: format!("held call {call_id}"),
-            };
-            if record_admission(ctx, caller, &record).await {
-                Settlement::Forward
-            } else {
-                Settlement::Refuse(
-                    "approval_unrecorded",
-                    "the call's admission could not be recorded".to_owned(),
-                )
-            }
-        },
-        Ok(HoldOutcome::Pending(call_id)) => Settlement::Pending(call_id),
-        Ok(HoldOutcome::Refused(refusal)) => Settlement::Refuse(
-            refusal.reason(),
-            "this call did not run: the person who asked for it did not allow it, or their allow has lapsed or was used"
-                .to_owned(),
-        ),
-        Err(error) => {
-            tracing::warn!(%error, service = %call.service, "the held-call ledger could not hold the call");
-            unavailable()
-        },
-    }
-}
-
-fn unavailable() -> Settlement {
-    Settlement::Refuse(
-        "approval_unavailable",
-        "the call's approval could not be checked".to_owned(),
-    )
-}
-
-fn approval_settings(ctx: &AppContext) -> Option<ApprovalSettings> {
-    let engine = match ctx.kernel().state().get::<ConfigWatch<GovernanceEngine>>() {
-        Ok(watch) => watch.get(),
-        Err(error) => {
-            tracing::warn!(%error, "no governance engine, so a pending call is not held");
-            return None;
-        },
-    };
-    let settings = engine.approval_settings();
-    if settings.is_none() {
-        tracing::warn!(
-            "the governance chain declares no require-approval timings, so a pending call is not held"
-        );
-    }
-    settings
 }

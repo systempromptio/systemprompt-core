@@ -23,7 +23,6 @@ use crate::refusal::RefusalCode;
 
 const DEFAULT_LIMIT: u32 = 10;
 
-
 const MAX_LIMIT: u32 = 100;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, JsonSchema)]

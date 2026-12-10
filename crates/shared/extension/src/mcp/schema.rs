@@ -46,8 +46,6 @@ pub trait McpOutputSchema: JsonSchema {
         MODEL_TEXT_BUDGET
     }
 
-    /// The things this output read, changed or made, written under the
-    /// result's `_meta` so the session records them; none by default.
     fn references(&self) -> Vec<SessionReference> {
         Vec::new()
     }

@@ -86,7 +86,6 @@ const SOURCES: [SourceSpec; 6] = [
     },
 ];
 
-/// The sources-view row a fact's origin counts under, and that row's name.
 #[must_use]
 pub fn source_of(class: SourceClass) -> (&'static str, &'static str) {
     let id = match class {

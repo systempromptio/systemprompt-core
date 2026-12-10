@@ -38,8 +38,7 @@ use systemprompt_identifiers::{AgentName, ContextId, ModelId, PhoneFeatureId};
 use systemprompt_models::ai::{ApprovalStance, EffortLevel};
 use systemprompt_models::session::Todo;
 use systemprompt_models::sessions::{
-    ClientControl, DeskDecision, RemoteReply, ResourceRef, SessionCursor, SessionReferences,
-    WidenPolicyRequest,
+    DeskDecision, RemoteReply, ResourceRef, SessionCursor, SessionReferences, WidenPolicyRequest,
 };
 
 use crate::client::chat::composer::{AttachmentFile, Composer};
@@ -48,6 +47,7 @@ use crate::client::core::{
     features,
 };
 
+mod act;
 mod control;
 mod custom;
 mod events;
@@ -247,92 +247,5 @@ impl Conversation {
     #[must_use]
     pub fn cell(&self) -> &StateCell<ConversationState> {
         &self.inner.cell
-    }
-
-    pub async fn act(&self, action: ConversationAction) {
-        if self.inner.context.is_revoked() {
-            return self
-                .inner
-                .cell
-                .update(|state| state.phase = Phase::Error(Fault::CredentialRefused));
-        }
-        match action {
-            ConversationAction::Edit(text) => self.inner.cell.update(|state| {
-                if text.is_empty() {
-                    state.composer.dictated = false;
-                }
-                if state.composer.text != text {
-                    state.composer.message_id = None;
-                }
-                state.composer.text = text;
-            }),
-            ConversationAction::Dictated(text) => {
-                self.inner
-                    .cell
-                    .update(|state| state.composer.dictate(&text));
-            },
-            ConversationAction::Attach(file) => self.attach(file).await,
-            ConversationAction::Detach { index } => self.inner.cell.update(|state| {
-                if index < state.composer.attachments.len() {
-                    state.composer.attachments.remove(index);
-                }
-            }),
-            ConversationAction::Send => self.send().await,
-            ConversationAction::Stop => self.stop().await,
-            ConversationAction::Retry => self.retry().await,
-            ConversationAction::Context(context) => {
-                self.inner.cell.update(|state| state.context = context);
-            },
-            ConversationAction::Agent(agent) => {
-                self.inner.cell.update(|state| state.agent = agent);
-            },
-            ConversationAction::ResumeAgent(agent) => {
-                self.inner.cell.update(|state| state.resume_agent = agent);
-            },
-            ConversationAction::Model(model) => {
-                self.inner.cell.update(|state| state.model = model);
-            },
-            ConversationAction::Effort(effort) => {
-                self.inner.cell.update(|state| state.effort = effort);
-            },
-            ConversationAction::Approval(approval) => {
-                self.inner.cell.update(|state| state.approval = approval);
-            },
-            ConversationAction::Activate(tools) => {
-                self.inner.cell.update(|state| state.activate = tools);
-            },
-            ConversationAction::Answer {
-                question_id,
-                answers,
-            } => {
-                self.respond(ClientControl::Answer {
-                    question_id,
-                    answers,
-                })
-                .await;
-            },
-            ConversationAction::Permit {
-                permission_id,
-                reply,
-            } => {
-                self.respond(ClientControl::Permit {
-                    permission_id,
-                    reply,
-                })
-                .await;
-            },
-            ConversationAction::Desk {
-                request_id,
-                decision,
-                text,
-            } => {
-                self.respond(ClientControl::Desk {
-                    request_id,
-                    decision,
-                    text,
-                })
-                .await;
-            },
-        }
     }
 }

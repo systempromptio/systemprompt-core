@@ -185,16 +185,6 @@ impl InstallConferral {
         )
     }
 
-    /// Whether a child host (a process serving MCP or an agent) issues the
-    /// row as the API does.
-    ///
-    /// A child host holds no token authority, no encryption master key and no
-    /// agent runtime, so every row that needs one of them is withheld there.
-    /// `document-grants` needs none: its issuer runs the document store's own
-    /// sharing rules as the calling user, and a child host that seeds the
-    /// document store already serves that store's sharing tools to the same
-    /// caller, so a member's handle there reaches nothing the caller's own
-    /// call could not.
     #[must_use]
     pub const fn child_host_issued(self) -> bool {
         matches!(self, Self::DocumentGrants)

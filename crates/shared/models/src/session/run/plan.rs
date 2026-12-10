@@ -14,7 +14,6 @@ use serde::{Deserialize, Serialize};
 
 use super::{Question, QuestionOption};
 
-/// The tool a planning agent presents its plan with.
 pub const PLAN_TOOL: &str = "plan_present";
 
 const ACCEPT: &str = "Accept plan";

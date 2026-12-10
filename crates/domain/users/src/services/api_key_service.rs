@@ -21,8 +21,6 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use chrono::{DateTime, Utc};
-use rand::Rng;
-use sha2::{Digest, Sha256};
 use std::sync::Arc;
 use subtle::ConstantTimeEq;
 use systemprompt_identifiers::{ApiKeyId, SessionId, UserId};
@@ -31,12 +29,13 @@ use systemprompt_models::auth::API_KEY_PREFIX;
 
 use crate::error::{Result, UserError};
 use crate::models::{ApiKeyKind, ApiKeyLimits, NewApiKey, UserApiKey, UserRole};
-use crate::repository::{CreateApiKeyParams, EnsuredApiKeyRecord, UserRepository};
+use crate::repository::{EnsuredApiKeyRecord, UserRepository};
 use crate::services::api_key_lifetime::ApiKeyLifetime;
 use crate::services::api_key_validation::{validate_limits, validate_scopes};
+use secret::{PreparedKey, generate_secret, hash_secret};
 
-const SECRET_BYTES: usize = 32;
-const PREFIX_ID_BYTES: usize = 6;
+mod secret;
+
 const USAGE_TOUCH_INTERVAL: chrono::TimeDelta = chrono::TimeDelta::seconds(60);
 
 #[derive(Debug, Clone)]
@@ -224,53 +223,6 @@ impl ApiKeyService {
     pub async fn confirm_session(&self, id: &ApiKeyId, session_id: &SessionId) -> Result<()> {
         self.repository.set_api_key_session(id, session_id).await
     }
-}
-
-struct PreparedKey {
-    id: ApiKeyId,
-    name: String,
-    secret: String,
-    key_prefix: String,
-    key_hash: String,
-    expires_at: Option<DateTime<Utc>>,
-}
-
-impl PreparedKey {
-    fn create_params<'a>(
-        &'a self,
-        params: &IssueApiKeyParams<'a>,
-        issued_by: Option<&'a UserId>,
-    ) -> CreateApiKeyParams<'a> {
-        CreateApiKeyParams {
-            id: &self.id,
-            user_id: params.user_id,
-            name: &self.name,
-            key_prefix: &self.key_prefix,
-            key_hash: &self.key_hash,
-            expires_at: self.expires_at,
-            limits: params.limits,
-            scopes: params.scopes,
-            purpose: params.purpose,
-            kind: params.kind,
-            issued_by,
-        }
-    }
-}
-
-fn generate_secret() -> (String, String, String) {
-    let mut raw = [0u8; SECRET_BYTES];
-    rand::rng().fill_bytes(&mut raw);
-    let encoded = hex::encode(raw);
-    let key_prefix = format!("{API_KEY_PREFIX}{}", &encoded[..PREFIX_ID_BYTES * 2]);
-    let secret = format!("{key_prefix}.{}", &encoded[PREFIX_ID_BYTES * 2..]);
-    let key_hash = hash_secret(&secret);
-    (secret, key_prefix, key_hash)
-}
-
-fn hash_secret(secret: &str) -> String {
-    let mut hasher = Sha256::new();
-    hasher.update(secret.as_bytes());
-    hex::encode(hasher.finalize())
 }
 
 pub(crate) fn presents_device_key(

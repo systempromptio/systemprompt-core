@@ -104,7 +104,7 @@ class TemplateJoint(unittest.TestCase):
     def test_the_committed_ref_file_names_one_ref(self):
         lines = [l.strip() for l in (ROOT / "scripts" / "template-ref.txt").read_text().splitlines()
                  if l.strip() and not l.lstrip().startswith("#")]
-        self.assertEqual(lines, ["future"])
+        self.assertEqual(lines, ["next"])
 
 
 if __name__ == "__main__":

@@ -22,11 +22,16 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use std::net::IpAddr;
+mod parse;
 
 use ipnet::IpNet;
-use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use serde::{Deserialize, Serialize};
 use systemprompt_identifiers::InstanceId;
+
+use parse::{
+    deserialize_instance_id, deserialize_route_body_ceiling, deserialize_trusted_proxies,
+    serialize_trusted_proxies,
+};
 
 pub use systemprompt_provider_contracts::FrameOptions;
 
@@ -209,70 +214,6 @@ pub const MAX_ROUTE_BODY_BYTES_LIMIT: usize = 1024 * 1024 * 1024;
 
 const fn default_max_route_body_bytes() -> usize {
     DEFAULT_MAX_ROUTE_BODY_BYTES
-}
-
-#[derive(Debug, thiserror::Error)]
-#[error(
-    "server.max_route_body_bytes is {0}; it must be between 1 and {MAX_ROUTE_BODY_BYTES_LIMIT}"
-)]
-struct InvalidRouteBodyCeiling(usize);
-
-fn deserialize_route_body_ceiling<'de, D>(deserializer: D) -> Result<usize, D::Error>
-where
-    D: Deserializer<'de>,
-{
-    let ceiling = usize::deserialize(deserializer)?;
-    if ceiling == 0 || ceiling > MAX_ROUTE_BODY_BYTES_LIMIT {
-        return Err(serde::de::Error::custom(InvalidRouteBodyCeiling(ceiling)));
-    }
-    Ok(ceiling)
-}
-
-#[derive(Debug, thiserror::Error)]
-#[error("'{0}' is not a valid CIDR range or IP address")]
-struct InvalidTrustedProxy(String);
-
-fn parse_trusted_proxy(entry: &str) -> Result<IpNet, InvalidTrustedProxy> {
-    let trimmed = entry.trim();
-    if let Ok(net) = trimmed.parse::<IpNet>() {
-        return Ok(net);
-    }
-    match trimmed.parse::<IpAddr>() {
-        Ok(IpAddr::V4(v4)) => Ok(IpNet::from(ipnet::Ipv4Net::from(v4))),
-        Ok(IpAddr::V6(v6)) => Ok(IpNet::from(ipnet::Ipv6Net::from(v6))),
-        Err(_) => Err(InvalidTrustedProxy(trimmed.to_owned())),
-    }
-}
-
-fn deserialize_trusted_proxies<'de, D>(deserializer: D) -> Result<Vec<IpNet>, D::Error>
-where
-    D: Deserializer<'de>,
-{
-    let raw = Vec::<String>::deserialize(deserializer)?;
-    raw.iter()
-        .map(|s| s.trim())
-        .filter(|s| !s.is_empty())
-        .map(|s| parse_trusted_proxy(s).map_err(serde::de::Error::custom))
-        .collect()
-}
-
-fn deserialize_instance_id<'de, D>(deserializer: D) -> Result<Option<InstanceId>, D::Error>
-where
-    D: Deserializer<'de>,
-{
-    Option::<String>::deserialize(deserializer)?
-        .as_deref()
-        .map(str::trim)
-        .filter(|id| !id.is_empty())
-        .map(|id| InstanceId::try_new(id).map_err(serde::de::Error::custom))
-        .transpose()
-}
-
-fn serialize_trusted_proxies<S>(nets: &[IpNet], serializer: S) -> Result<S::Ok, S::Error>
-where
-    S: Serializer,
-{
-    serializer.collect_seq(nets.iter().map(ToString::to_string))
 }
 
 const fn default_max_concurrent_streams() -> usize {

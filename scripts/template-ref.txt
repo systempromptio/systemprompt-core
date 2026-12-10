@@ -1,4 +1,7 @@
-# The systemprompt-template ref the joint build-and-boot checks this core
-# tree against (scripts/template-joint.sh, .github/workflows/template-joint.yml).
-# One line: a branch, tag or commit of the template repository.
-future
+# The consumer ref the joint build-and-boot checks this core tree against
+# (scripts/template-joint.sh, .github/workflows/template-joint.yml). The
+# consumer is systempromptio/systemprompt-web: the template's `future` branch
+# stopped moving on 2026-12-08 (8633be236a) and the tree continues as web's
+# `next`, which pins core by rev and builds against it daily.
+# One line: a branch, tag or commit of the consumer repository.
+next

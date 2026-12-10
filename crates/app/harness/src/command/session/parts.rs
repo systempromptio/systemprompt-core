@@ -9,36 +9,25 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use chrono::Utc;
-use systemprompt_engine::store::{CallId as EngineCallId, PartId};
-use systemprompt_identifiers::{AiToolCallId, MessageId};
+use systemprompt_engine::store::PartId;
+use systemprompt_identifiers::AiToolCallId;
 use systemprompt_models::agui::{
     AgUiEvent, MessageRole, TextMessageContentPayload, TextMessageEndPayload,
-    TextMessageStartPayload, ToolCallArgsPayload, ToolCallEndPayload, ToolCallResultPayload,
-    ToolCallStartPayload,
+    TextMessageStartPayload,
 };
 use systemprompt_models::session::{
-    Artifact, ArtifactId, Message, MessageWithParts, Part, PartBody, Role, ToolState,
+    Artifact, ArtifactId, Message, MessageWithParts, Part, PartBody, Role,
 };
 use systemprompt_models::sessions::{
-    ARTIFACT_REFERENCE_KIND, ArtifactUpdatedPayload, REFERENCES_STEP_KEY, ReasoningPayload,
-    ReferenceRelation, ReferencesRecordedPayload, RemoteRoleLine, SessionCustomEvent,
-    SessionReference, ToolOutputPayload,
+    ARTIFACT_REFERENCE_KIND, ArtifactUpdatedPayload, ReasoningPayload, ReferenceRelation,
+    RemoteRoleLine, SessionCustomEvent, SessionReference,
 };
 
 use super::calls::denial;
 use super::{SessionProjection, custom, event, message_id};
 
-fn recorded(references: Vec<SessionReference>, call: Option<AiToolCallId>) -> Vec<RemoteRoleLine> {
-    if references.is_empty() {
-        return Vec::new();
-    }
-    custom(&SessionCustomEvent::ReferencesRecorded(
-        ReferencesRecordedPayload {
-            references,
-            tool_call_id: call,
-        },
-    ))
-}
+mod tool;
+use tool::recorded;
 
 fn artifact_reference(id: &ArtifactId, title: &str, version: u32) -> Vec<RemoteRoleLine> {
     let reference = SessionReference {
@@ -255,72 +244,5 @@ impl SessionProjection {
                 })
             })
             .collect()
-    }
-
-    fn tool(
-        &mut self,
-        part: &PartId,
-        call_id: &EngineCallId,
-        tool: &str,
-        state: &ToolState,
-    ) -> Vec<RemoteRoleLine> {
-        let (input, result, failed) = match state {
-            ToolState::Completed { input, output, .. } => (input, output, false),
-            ToolState::Error { input, error, .. } => (input, error, true),
-            ToolState::Pending { .. } | ToolState::Running { .. } => return Vec::new(),
-        };
-        let declared = match state {
-            ToolState::Completed { metadata, .. } => {
-                SessionReference::declared(metadata.get(REFERENCES_STEP_KEY))
-            },
-            _ => Vec::new(),
-        };
-        if !self.tools.insert(part.clone()) {
-            return Vec::new();
-        }
-        let tool_call_id = AiToolCallId::new(call_id.as_str());
-        let references = recorded(declared, Some(tool_call_id.clone()));
-        let now = Utc::now();
-        let output = custom(&SessionCustomEvent::ToolOutput(ToolOutputPayload {
-            tool_call_id: tool_call_id.clone(),
-            tool: tool.to_owned(),
-            output: result.clone(),
-            failed,
-        }));
-        let mut lines = vec![
-            event(AgUiEvent::ToolCallStart {
-                timestamp: now,
-                payload: ToolCallStartPayload {
-                    tool_call_id: tool_call_id.clone(),
-                    tool_call_name: tool.to_owned(),
-                    parent_message_id: None,
-                },
-            }),
-            event(AgUiEvent::ToolCallArgs {
-                timestamp: now,
-                payload: ToolCallArgsPayload {
-                    tool_call_id: tool_call_id.clone(),
-                    delta: input.to_string(),
-                },
-            }),
-            event(AgUiEvent::ToolCallEnd {
-                timestamp: now,
-                payload: ToolCallEndPayload {
-                    tool_call_id: tool_call_id.clone(),
-                },
-            }),
-            event(AgUiEvent::ToolCallResult {
-                timestamp: now,
-                payload: ToolCallResultPayload {
-                    message_id: MessageId::new(format!("{}-result", part.as_str())),
-                    tool_call_id,
-                    content: serde_json::Value::String(result.clone()),
-                    role: MessageRole::Tool,
-                },
-            }),
-        ];
-        lines.extend(output);
-        lines.extend(references);
-        lines
     }
 }

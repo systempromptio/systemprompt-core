@@ -1,7 +1,9 @@
 name: Template joint
 
-# Builds and boots systemprompt-template, at the ref in
-# scripts/template-ref.txt, against the pushed core tree
+# Builds and boots the consumer, systempromptio/systemprompt-web (the tree
+# systemprompt-template grew into; the template's `future` branch stopped at
+# 8633be236a on 2026-12-08), at the ref in scripts/template-ref.txt, against
+# the pushed core tree
 # (scripts/template-joint.sh): the template's core dependency is switched onto
 # this checkout with its scripts/core-patch.sh, no template type duplicates a
 # core type, the full flavour and the desktop and phone workspaces compile, and
@@ -57,7 +59,24 @@ jobs:
       - uses: ./.github/actions/sccache
       # The template pins its own toolchain (its rust-toolchain.toml); rustup
       # installs it on the first cargo call inside the template clone.
-      - name: Build and boot the template against this core
+      # systemprompt-web is private: GITHUB_TOKEN cannot read it, so the fetch
+      # needs CONSUMER_REPO_TOKEN (a fine-grained token with contents:read on
+      # systempromptio/systemprompt-web). Without it the job says so in a
+      # warning annotation and builds nothing, rather than failing on access.
+      - name: Authenticate the consumer fetch
+        id: consumer
+        env:
+          CONSUMER_REPO_TOKEN: ${{ secrets.CONSUMER_REPO_TOKEN }}
+        run: |
+          if [ -z "$CONSUMER_REPO_TOKEN" ]; then
+            echo "::warning title=Template joint skipped::secret CONSUMER_REPO_TOKEN is not set, so the private consumer systempromptio/systemprompt-web cannot be fetched; nothing was built"
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git config --global url."https://x-access-token:${CONSUMER_REPO_TOKEN}@github.com/systempromptio/systemprompt-web".insteadOf "https://github.com/systempromptio/systemprompt-web"
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+      - name: Build and boot the consumer against this core
+        if: steps.consumer.outputs.ready == 'true'
         run: bash scripts/template-joint.sh --work "$RUNNER_TEMP/joint"
       - if: always() && env.RUSTC_WRAPPER == 'sccache'
         run: sccache --show-stats

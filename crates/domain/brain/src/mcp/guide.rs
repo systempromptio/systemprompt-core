@@ -91,7 +91,6 @@ pub fn guide_text(topics: &[String]) -> String {
 #[derive(Debug, Clone, Copy)]
 pub struct GuideHandler;
 
-// A guide is read by a model only: its text and structured copy share this.
 const GUIDE_BUDGET: usize = 11_000;
 
 impl McpToolHandler for GuideHandler {
