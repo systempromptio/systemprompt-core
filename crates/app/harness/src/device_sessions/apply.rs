@@ -1,7 +1,8 @@
 //! A [`ControlCommand`] from the instance carried out on the host's engine.
 //!
 //! A steer reaches the running turn at its next step and a prompt queues
-//! behind it, in the session's directory with its agent; an abort stops the
+//! behind it, in the session's directory with its agent (a steer that names
+//! an agent runs as that one); an abort stops the
 //! run; a reply answers the held permission bound to its input hash, and an
 //! allow that names none is dropped, as the Remote role's bound control
 //! reader drops it (a reject needs no hash). `revert` and `end` belong to a
@@ -15,6 +16,7 @@ use std::path::PathBuf;
 
 use systemprompt_engine::run::{Engine, PromptInput};
 use systemprompt_engine::store::SessionId;
+use systemprompt_identifiers::AgentName;
 use systemprompt_models::session::run::Delivery;
 
 use crate::command::ControlCommand;
@@ -33,11 +35,13 @@ pub(super) async fn apply(engine: &Engine, target: &Target, command: ControlComm
     }
     match command {
         ControlCommand::Prompt { text } => {
-            prompt(engine, target, (text, Vec::new()), Delivery::Queue).await
+            prompt(engine, target, (text, Vec::new(), None), Delivery::Queue).await
         },
-        ControlCommand::Steer { text, activate } => {
-            prompt(engine, target, (text, activate), Delivery::Steer).await
-        },
+        ControlCommand::Steer {
+            text,
+            activate,
+            agent,
+        } => prompt(engine, target, (text, activate, agent), Delivery::Steer).await,
         ControlCommand::Abort {} => engine.abort(&target.session),
         ControlCommand::Reply {
             id,
@@ -64,7 +68,7 @@ pub(super) async fn apply(engine: &Engine, target: &Target, command: ControlComm
 async fn prompt(
     engine: &Engine,
     target: &Target,
-    (text, activate): (String, Vec<String>),
+    (text, activate, agent): (String, Vec<String>, Option<AgentName>),
     delivery: Delivery,
 ) -> bool {
     let input = PromptInput {
@@ -72,7 +76,7 @@ async fn prompt(
         directory: target.directory.clone(),
         text,
         attachments: Vec::new(),
-        agent: Some(target.agent.clone()),
+        agent: Some(agent.map_or_else(|| target.agent.clone(), |agent| agent.as_str().to_owned())),
         model: None,
         delivery,
         form: None,

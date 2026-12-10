@@ -177,6 +177,40 @@ async fn retry_with_no_fault_after_a_finished_stream_does_nothing() {
     assert_eq!(conversation.state().send_fault, None);
 }
 
+fn steer_agents(instance: &ScriptedInstance) -> Vec<Option<AgentName>> {
+    instance
+        .controls()
+        .into_iter()
+        .filter_map(|control| match control.command {
+            ClientControl::Steer { agent, .. } => Some(agent),
+            _ => None,
+        })
+        .collect()
+}
+
+#[tokio::test]
+async fn a_steer_names_the_agent_set_and_none_once_it_is_cleared() {
+    let (instance, context_id) = idle_session().await;
+    let (_phone, conversation) = opened(&instance, context_id).await;
+    conversation
+        .act(ConversationAction::Agent(Some(AgentName::new("plan"))))
+        .await;
+    conversation
+        .act(ConversationAction::Edit(ASKED.to_owned()))
+        .await;
+    conversation.act(ConversationAction::Send).await;
+    conversation.act(ConversationAction::Agent(None)).await;
+    conversation
+        .act(ConversationAction::Edit("Now build it".to_owned()))
+        .await;
+    conversation.act(ConversationAction::Send).await;
+
+    assert_eq!(
+        steer_agents(&instance),
+        vec![Some(AgentName::new("plan")), None]
+    );
+}
+
 #[tokio::test]
 async fn a_steer_carries_the_conversations_activation_list() {
     let (instance, context_id) = idle_session().await;

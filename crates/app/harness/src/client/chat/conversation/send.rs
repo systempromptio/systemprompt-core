@@ -4,7 +4,8 @@
 //!
 //! A start and a steer carry the conversation's activation list (the deferred
 //! tools the session loads, such as the section the chat was moved to) and
-//! the composer's message id, so a send repeated
+//! the composer's message id, and the conversation's agent while one is set,
+//! so a send repeated
 //! after it failed is the same start or message to the instance. A re-send
 //! delivers the text of the last sent message once, under that message's id,
 //! without adding it to `sent` again; the run's fault is cleared when the
@@ -85,6 +86,7 @@ impl Conversation {
                         text: composer.text.clone(),
                         context: state.context.clone(),
                         activate: state.activate.clone(),
+                        agent: state.agent.clone(),
                     },
                 )
                 .await

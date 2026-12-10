@@ -127,6 +127,7 @@ impl Run {
                     text,
                     context: Vec::new(),
                     activate: Vec::new(),
+                    agent: None,
                 })
                 .await;
             },

@@ -15,7 +15,7 @@
 
 use chrono::Utc;
 use serde_json::{Map, Value};
-use systemprompt_identifiers::{ContextId, MessageId, TaskId};
+use systemprompt_identifiers::{AgentName, ContextId, MessageId, TaskId};
 use systemprompt_models::agui::{
     AgUiEvent, MessageRole, RunFinishedPayload, TextMessageContentPayload, TextMessageEndPayload,
     TextMessageStartPayload,
@@ -34,6 +34,7 @@ pub(crate) struct OwnerMessage {
     pub(crate) id: MessageId,
     pub(crate) text: String,
     pub(crate) activate: Vec<String>,
+    pub(crate) agent: Option<AgentName>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

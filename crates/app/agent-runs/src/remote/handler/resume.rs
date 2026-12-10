@@ -6,7 +6,8 @@
 //! A message a re-launch claimed and the messages waiting when a turn ended
 //! both start their role here, on the model and effort level the session's
 //! start chose (kept on its record), never on a default the start did not
-//! ask for. The caller's messages the log does not hold
+//! ask for, and as the session's agent unless the latest waiting message
+//! names another. The caller's messages the log does not hold
 //! yet are appended as the next turn's, and the prompt is then every message
 //! the log reads as waiting (`SessionService::waiting_messages`), in log
 //! order: a steer the role ended its turn without taking, a message whose
@@ -151,9 +152,15 @@ impl RemoteRunHandler {
             .map(|message| message.text.as_str())
             .collect();
         let prompt = ResourceRef::fold_into(&texts.join("\n\n"), resumed.context);
-        let agent_prompt = self.agent_prompt(resumed.owner, resumed.agent).await;
-        let agent_override = self.agent_override(resumed.owner, resumed.agent).await;
-        let hook_plugin = parts.targets.hook_plugin(resumed.agent);
+        let agent = resumed
+            .waiting
+            .iter()
+            .rev()
+            .find_map(|waiting| waiting.message.agent.as_ref())
+            .unwrap_or(resumed.agent);
+        let agent_prompt = self.agent_prompt(resumed.owner, agent).await;
+        let agent_override = self.agent_override(resumed.owner, agent).await;
+        let hook_plugin = parts.targets.hook_plugin(agent);
         let activate: Vec<String> = resumed
             .waiting
             .iter()
@@ -163,7 +170,7 @@ impl RemoteRunHandler {
             .start(RoleLaunch {
                 context_id,
                 owner: resumed.owner,
-                agent: resumed.agent,
+                agent,
                 prompt: &prompt,
                 model: resumed.model,
                 effort: resumed.effort,

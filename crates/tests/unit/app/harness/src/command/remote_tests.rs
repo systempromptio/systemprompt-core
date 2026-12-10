@@ -2,6 +2,7 @@ use std::io::Cursor;
 
 use serde_json::Value;
 use systemprompt_harness::command::{ControlCommand, ExitStatus, Streams, confinement, execute};
+use systemprompt_identifiers::AgentName;
 use systemprompt_identifiers::engine::{IdClock, PermissionId};
 use systemprompt_models::sessions::{ModeUnavailable, RemoteReply, RemoteRoleControl};
 use systemprompt_traits::CancellationToken;
@@ -16,10 +17,24 @@ fn every_instance_command_reads_as_the_control_stream_command_of_the_same_name()
             RemoteRoleControl::Steer {
                 text: "faster".to_owned(),
                 activate: Vec::new(),
+                agent: None,
             },
             ControlCommand::Steer {
                 text: "faster".to_owned(),
                 activate: Vec::new(),
+                agent: None,
+            },
+        ),
+        (
+            RemoteRoleControl::Steer {
+                text: "plan it".to_owned(),
+                activate: Vec::new(),
+                agent: Some(AgentName::new("plan")),
+            },
+            ControlCommand::Steer {
+                text: "plan it".to_owned(),
+                activate: Vec::new(),
+                agent: Some(AgentName::new("plan")),
             },
         ),
         (RemoteRoleControl::Abort {}, ControlCommand::Abort {}),

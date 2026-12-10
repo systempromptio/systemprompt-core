@@ -1,0 +1,29 @@
+[root]
+section = "Breaking"
+area = "Sessions"
+text = "a steer names the agent its message runs as: `ClientControl::Steer`, `DeviceControl::Steer`, `RemoteRoleControl::Steer` and the headless `steer` control command take an optional `agent` (omitted when none, so older clients and servers interoperate), carried into the engine prompt, so a remote client enters the engine's `plan` agent, leaves it or hands over to another agent mid-session. A steer naming an agent the caller's catalogue does not offer is refused 403 `agent_not_available`, as a start is. Migrate a `Steer` struct literal by adding `agent: None`."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Breaking"
+text = "`ClientControl::Steer`, `DeviceControl::Steer` and `RemoteRoleControl::Steer` gain `agent: Option<AgentName>` (serde default, skipped when none). Migrate a struct literal by adding `agent: None`."
+
+[[crate]]
+name = "systemprompt-harness"
+section = "Breaking"
+text = "`ControlCommand::Steer` gains `agent: Option<AgentName>`, which wins over the run's agent for that prompt (`command::steered_agent`); `ConversationAction::Agent(Option<AgentName>)` sets the conversation's agent, sent on the start and on every steer while set. Migrate a struct literal by adding `agent: None` and an exhaustive `match` on `ConversationAction` by adding the arm."
+
+[[crate]]
+name = "systemprompt-agent-runs"
+section = "Breaking"
+text = "`remote::Relaunch` gains `agent: Option<AgentName>`; a steer's agent reaches the role's control line, and a re-launch runs as the latest waiting message's agent when it names one."
+
+[[crate]]
+name = "systemprompt-agent-runs-entry"
+section = "Changed"
+text = "`POST /api/v1/sessions/{id}/control` holds a steer's `agent` to the caller's agent catalogue as the remote start does."
+
+[[crate]]
+name = "systemprompt-mobile"
+section = "Added"
+text = "`ChatConversation::set_agent` names the agent the conversation's next message runs as (`None` stops naming one)."

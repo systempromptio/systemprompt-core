@@ -28,6 +28,7 @@ use std::io::{self, BufRead};
 
 use serde::{Deserialize, Serialize};
 use systemprompt_engine::run::Reply;
+use systemprompt_identifiers::AgentName;
 use systemprompt_identifiers::engine::{PermissionId, QuestionId};
 use systemprompt_models::sessions::DeskDecision;
 use systemprompt_traits::OwnedTask;
@@ -36,6 +37,7 @@ use tokio::sync::mpsc;
 use crate::command::exit::ExitStatus;
 
 pub(crate) use carry::next;
+pub use carry::steered_agent;
 
 const READER: &str = "headless control";
 
@@ -51,7 +53,8 @@ pub type ControlFeed = mpsc::UnboundedReceiver<Result<ControlCommand, ControlErr
 /// message and everything after it are removed. `reply` carries the engine's
 /// own reply (`{"type":"once"}`, `{"type":"always"}`,
 /// `{"type":"reject","feedback":"..."}`) and, optionally, the `input_hash`
-/// of the input the reply was given for.
+/// of the input the reply was given for. A `steer` that names an `agent`
+/// runs that message as it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "do", rename_all = "snake_case", deny_unknown_fields)]
 pub enum ControlCommand {
@@ -62,6 +65,8 @@ pub enum ControlCommand {
         text: String,
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         activate: Vec<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        agent: Option<AgentName>,
     },
     Abort {},
     Revert {

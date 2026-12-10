@@ -29,10 +29,12 @@ pub fn control_command(
             text,
             context,
             activate,
+            agent,
             ..
         } => Some(ControlCommand::Steer {
             text: ResourceRef::fold_into(text, context),
             activate: activate.clone(),
+            agent: agent.clone(),
         }),
         DeviceControl::Cancel => Some(ControlCommand::Abort {}),
         DeviceControl::Decided(decision) => decided(decision, session, pending),

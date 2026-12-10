@@ -224,6 +224,7 @@ impl<'a> Watcher<'a> {
                     ControlCommand::Steer {
                         text,
                         activate: Vec::new(),
+                        agent: None,
                     },
                 ),
                 "prompt" => (MarkKind::Prompt, ControlCommand::Prompt { text }),

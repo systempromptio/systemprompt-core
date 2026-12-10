@@ -7,7 +7,7 @@
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use systemprompt_identifiers::engine::{PermissionId, QuestionId};
-use systemprompt_identifiers::{CallId, ContextId, DeviceId, MessageId, UserId};
+use systemprompt_identifiers::{AgentName, CallId, ContextId, DeviceId, MessageId, UserId};
 
 use super::approval::{ApprovalDecisionResponse, ApprovalOutcome, DecisionRecording};
 use super::reply::RemoteReply;
@@ -63,7 +63,9 @@ pub enum DeskDecision {
 /// and the same on every retry of it: it is the message's id in the session's
 /// log, and a steer whose id the log already holds is answered as accepted
 /// and neither recorded nor run again. A steer's `activate` names deferred
-/// tools (wildcard patterns) the session loads from that message on.
+/// tools (wildcard patterns) the session loads from that message on, and its
+/// `agent`, when named, is the agent that message runs as (the session keeps
+/// it); a steer that names none runs as the session's agent.
 ///
 /// A held call is decided only on
 /// `POST` [`crate::ApiPaths::APPROVAL_DECISION_ROUTE`], the one path that
@@ -78,6 +80,8 @@ pub enum ClientControl {
         context: Vec<ResourceRef>,
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         activate: Vec<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        agent: Option<AgentName>,
     },
     Cancel,
     Answer {
@@ -174,6 +178,8 @@ pub enum DeviceControl {
         context: Vec<ResourceRef>,
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         activate: Vec<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        agent: Option<AgentName>,
     },
     Cancel,
     Decided(RecordedDecision),

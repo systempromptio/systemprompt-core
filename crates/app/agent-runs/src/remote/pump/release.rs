@@ -87,11 +87,13 @@ impl Pending {
                     text,
                     context,
                     activate,
+                    agent,
                 } => self.wait(
                     OwnerMessage {
                         id: message_id,
                         text,
                         activate,
+                        agent,
                     },
                     context,
                     false,

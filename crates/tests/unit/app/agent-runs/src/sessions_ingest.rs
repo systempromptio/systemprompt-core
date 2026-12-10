@@ -298,6 +298,7 @@ async fn control_is_listed_after_the_cursor_and_acknowledged_once() {
                 text: "look at the tests".into(),
                 context: Vec::new(),
                 activate: Vec::new(),
+                agent: None,
             },
         )
         .await

@@ -22,11 +22,11 @@ use axum::response::IntoResponse;
 use axum::{Extension, Json};
 use systemprompt_agent_runs::RemoteStartError;
 use systemprompt_agent_runs::remote::{PLAN_AGENT, SessionGrants, StartOrigin, mode_report};
-use systemprompt_identifiers::AgentName;
+use systemprompt_identifiers::{AgentName, UserId};
 use systemprompt_models::RequestContext;
 use systemprompt_models::bridge::manifest::AgentEntry;
 use systemprompt_models::sessions::{
-    InstanceModePolicy, ModeAvailability, ModeUnavailable, StartRemoteSessionRequest,
+    ClientControl, InstanceModePolicy, ModeAvailability, ModeUnavailable, StartRemoteSessionRequest,
 };
 
 use super::SessionsState;
@@ -60,6 +60,25 @@ pub(super) async fn start_remote(
         )
         .await?;
     Ok((StatusCode::CREATED, Json(started)))
+}
+
+pub(super) async fn vet_steer_agent(
+    state: &SessionsState,
+    owner: &UserId,
+    command: &mut ClientControl,
+) -> Result<(), SessionsHttpError> {
+    let (Some(agents), ClientControl::Steer { agent, .. }) = (&state.agents, command) else {
+        return Ok(());
+    };
+    if agent.is_none() {
+        return Ok(());
+    }
+    let offered = match agents.offered_agents(owner).await {
+        Ok(offered) => offered,
+        Err(source) => return Err(SessionsHttpError::AgentCatalog(source)),
+    };
+    *agent = admitted_agent(&offered, agent.take())?;
+    Ok(())
 }
 
 fn admitted_agent(

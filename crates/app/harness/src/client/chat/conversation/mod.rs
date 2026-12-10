@@ -17,6 +17,9 @@
 //! (`Allow` lets the session's tool calls go ahead without asking; none
 //! leaves the session's, which asks). A conversation started with no agent
 //! ([`Conversation::start_default`]) runs the instance's default agent;
+//! the agent set with [`ConversationAction::Agent`] goes on the start and
+//! on every later message while it is set, so a running session changes
+//! agent (into the engine's `plan` agent and back) from its next message;
 //! a question, a permission request and a desk request are each answered
 //! with their own action.
 //!
@@ -101,6 +104,7 @@ pub enum ConversationAction {
     Stop,
     Retry,
     Context(Vec<ResourceRef>),
+    Agent(Option<AgentName>),
     Model(Option<ModelId>),
     Effort(Option<EffortLevel>),
     Approval(Option<ApprovalStance>),
@@ -269,6 +273,9 @@ impl Conversation {
             ConversationAction::Retry => self.retry().await,
             ConversationAction::Context(context) => {
                 self.inner.cell.update(|state| state.context = context);
+            },
+            ConversationAction::Agent(agent) => {
+                self.inner.cell.update(|state| state.agent = agent);
             },
             ConversationAction::Model(model) => {
                 self.inner.cell.update(|state| state.model = model);

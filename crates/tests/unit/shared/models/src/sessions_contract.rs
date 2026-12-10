@@ -3,18 +3,18 @@ use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use systemprompt_models::sessions::{
     AbsolutePath, ApprovalDecisionRequest, ApprovalDecisionResponse, ApprovalOutcome, ApprovalView,
-    ArgumentRedaction, ClientSessionEvent, ControlAck, ControlEnvelope, ControlSendRequest,
-    CreateScheduleRequest, DecisionRecording, DeviceControl, EmptyModePolicy, ExecutionMode,
-    InstanceModePolicy, ModeAvailability, ModeAvailabilityReport, ModeUnavailable, PolicyWidening,
-    PublishAck, PublishBatch, RecordedDecision, RemoteIsolation, RemoteRoleLine,
-    RenameSessionRequest, ScheduleDetail, ScheduleSummary, SessionCursor, SessionCustomEvent,
-    SessionEvent, SessionEventName, SessionListQuery, SessionProvenance, SessionState,
-    SessionSummary, SetSessionArchivedRequest, StartRemoteSessionRequest, TurnIndex,
+    ArgumentRedaction, ClientControl, ClientSessionEvent, ControlAck, ControlEnvelope,
+    ControlSendRequest, CreateScheduleRequest, DecisionRecording, DeviceControl, EmptyModePolicy,
+    ExecutionMode, InstanceModePolicy, ModeAvailability, ModeAvailabilityReport, ModeUnavailable,
+    PolicyWidening, PublishAck, PublishBatch, RecordedDecision, RemoteIsolation, RemoteRoleControl,
+    RemoteRoleLine, RenameSessionRequest, ScheduleDetail, ScheduleSummary, SessionCursor,
+    SessionCustomEvent, SessionEvent, SessionEventName, SessionListQuery, SessionProvenance,
+    SessionState, SessionSummary, SetSessionArchivedRequest, StartRemoteSessionRequest, TurnIndex,
     WidenPolicyRequest, WorkspaceSource,
 };
 
-use systemprompt_identifiers::ScheduledJobId;
 use systemprompt_identifiers::engine::{IdClock, SessionId as EngineSessionId};
+use systemprompt_identifiers::{AgentName, MessageId, ScheduledJobId};
 
 const CONTEXT: &str = "6f1c2d3e-4b5a-4c6d-8e7f-0a1b2c3d4e5f";
 
@@ -113,9 +113,43 @@ fn publish_batches_and_acks_round_trip() {
 }
 
 #[test]
+fn a_steers_agent_is_optional_and_carried_to_the_device() {
+    let old: ControlSendRequest = serde_json::from_value(
+        json!({"command": {"kind": "steer", "message_id": "msg-1", "text": "go on"}}),
+    )
+    .expect("a steer written before the agent field reads");
+    let ClientControl::Steer { agent, .. } = &old.command else {
+        panic!("a steer");
+    };
+    assert_eq!(agent, &None);
+    let device = DeviceControl::from(old.command.clone());
+    assert!(matches!(device, DeviceControl::Steer { agent: None, .. }));
+    assert_eq!(
+        serde_json::to_value(&device).unwrap(),
+        json!({"kind": "steer", "message_id": "msg-1", "text": "go on"}),
+        "a steer that names no agent writes no agent field"
+    );
+    let named = ClientControl::Steer {
+        message_id: MessageId::new("msg-2"),
+        text: "plan it".to_owned(),
+        context: Vec::new(),
+        activate: Vec::new(),
+        agent: Some(AgentName::new("plan")),
+    };
+    assert!(matches!(
+        DeviceControl::from(named),
+        DeviceControl::Steer { agent: Some(agent), .. } if agent.as_str() == "plan"
+    ));
+    let role: RemoteRoleControl =
+        serde_json::from_value(json!({"do": "steer", "text": "go on"})).expect("an old role steer");
+    assert!(matches!(role, RemoteRoleControl::Steer { agent: None, .. }));
+}
+
+#[test]
 fn control_commands_round_trip() {
     for command in [
         json!({"kind": "steer", "message_id": "msg-1", "text": "stop and summarise"}),
+        json!({"kind": "steer", "message_id": "msg-2", "text": "plan it", "agent": "plan"}),
         json!({"kind": "cancel"}),
     ] {
         assert_round_trip::<ControlSendRequest>(json!({"command": command}));

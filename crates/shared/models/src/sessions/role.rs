@@ -33,7 +33,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use systemprompt_identifiers::engine::{PermissionId, QuestionId, SessionId};
 use systemprompt_identifiers::{
-    CallId, DocumentFolderId, DocumentId, DocumentRevisionId, McpServerId, McpToolName,
+    AgentName, CallId, DocumentFolderId, DocumentId, DocumentRevisionId, McpServerId, McpToolName,
 };
 
 use super::connection::ConnectionStatus;
@@ -267,6 +267,8 @@ pub enum RemoteRoleControl {
         text: String,
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         activate: Vec<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        agent: Option<AgentName>,
     },
     Abort {},
     Reply {

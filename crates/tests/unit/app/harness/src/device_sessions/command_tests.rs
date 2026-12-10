@@ -1,14 +1,16 @@
 //! A control the owner sent a device's session becomes the run's control
 //! command: an allow keeps its input hash, and one with none is refused.
 
+use std::path::PathBuf;
+
 use chrono::Utc;
 use serde_json::Value;
-use systemprompt_engine::run::{PermissionAsk, Reply};
+use systemprompt_engine::run::{PermissionAsk, PromptInput, Reply};
 use systemprompt_engine::store::{CallId as EngineCallId, SessionId};
-use systemprompt_harness::command::ControlCommand;
+use systemprompt_harness::command::{ControlCommand, steered_agent};
 use systemprompt_harness::device_sessions::control_command;
 use systemprompt_identifiers::engine::PermissionId;
-use systemprompt_identifiers::{CallId, MessageId};
+use systemprompt_identifiers::{AgentName, CallId, MessageId};
 use systemprompt_models::sessions::{
     ApprovalDecisionResponse, ApprovalOutcome, DecisionRecording, DeviceControl, RecordedDecision,
 };
@@ -49,6 +51,55 @@ fn decided(outcome: ApprovalOutcome) -> RecordedDecision {
     .unwrap()
 }
 
+fn template(agent: Option<&str>) -> PromptInput {
+    PromptInput {
+        session_id: session(),
+        directory: PathBuf::from("/work"),
+        text: String::new(),
+        attachments: Vec::new(),
+        agent: agent.map(str::to_owned),
+        model: None,
+        delivery: systemprompt_models::session::run::Delivery::Steer,
+        form: None,
+        effort: None,
+        approval: None,
+        activate: Vec::new(),
+    }
+}
+
+#[test]
+fn a_steer_naming_an_agent_carries_it_to_the_run() {
+    assert_eq!(
+        control_command(
+            &DeviceControl::Steer {
+                message_id: MessageId::generate(),
+                text: "plan first".to_owned(),
+                context: Vec::new(),
+                activate: Vec::new(),
+                agent: Some(AgentName::new("plan")),
+            },
+            &session(),
+            &[]
+        ),
+        Some(ControlCommand::Steer {
+            text: "plan first".to_owned(),
+            activate: Vec::new(),
+            agent: Some(AgentName::new("plan")),
+        })
+    );
+}
+
+#[test]
+fn a_steers_agent_wins_over_the_runs_and_none_keeps_the_runs() {
+    let run = template(Some("developer"));
+    assert_eq!(
+        steered_agent(&run, Some(AgentName::new("plan"))).as_deref(),
+        Some("plan")
+    );
+    assert_eq!(steered_agent(&run, None).as_deref(), Some("developer"));
+    assert_eq!(steered_agent(&template(None), None), None);
+}
+
 #[test]
 fn a_steer_and_a_cancel_pass_through() {
     assert_eq!(
@@ -58,6 +109,7 @@ fn a_steer_and_a_cancel_pass_through() {
                 text: "also".to_owned(),
                 context: Vec::new(),
                 activate: Vec::new(),
+                agent: None,
             },
             &session(),
             &[]
@@ -65,6 +117,7 @@ fn a_steer_and_a_cancel_pass_through() {
         Some(ControlCommand::Steer {
             text: "also".to_owned(),
             activate: Vec::new(),
+            agent: None,
         })
     );
     assert_eq!(

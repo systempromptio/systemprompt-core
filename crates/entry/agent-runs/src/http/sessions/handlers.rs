@@ -16,7 +16,9 @@
 //! the answer is `202` and nothing else happens; when its launch failed
 //! before a role took it, the session is re-launched for that recorded
 //! message under the re-launch gate and the answer is `202`. Every accepted
-//! steer is answered with its id.
+//! steer is answered with its id. A steer that names an agent is held to
+//! the caller's agent catalogue as a start is, and refused 403
+//! `agent_not_available` when the catalogue does not offer it.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -39,6 +41,7 @@ use super::SessionsState;
 use super::caller::{a_person, not_a_role};
 use super::error::SessionsHttpError;
 use super::query::list_query;
+use super::remote::vet_steer_agent;
 
 const CONTROL_ATTEMPTS: usize = 3;
 
@@ -71,9 +74,10 @@ pub(super) async fn send_control(
     Extension(req_ctx): Extension<RequestContext>,
     State(state): State<SessionsState>,
     Path(context_id): Path<String>,
-    Json(body): Json<ControlSendRequest>,
+    Json(mut body): Json<ControlSendRequest>,
 ) -> Result<impl IntoResponse, SessionsHttpError> {
     a_person(&req_ctx, "send a control command")?;
+    vet_steer_agent(&state, req_ctx.user_id(), &mut body.command).await?;
     let context_id = ContextId::try_new(context_id)?;
     let owner = req_ctx.user_id();
     let accepted = Json(ControlAccepted {
@@ -86,6 +90,7 @@ pub(super) async fn send_control(
         message_id,
         context,
         activate,
+        agent,
         ..
     } = &body.command
     {
@@ -102,6 +107,7 @@ pub(super) async fn send_control(
                     text,
                     context: context.clone(),
                     activate: activate.clone(),
+                    agent: agent.clone(),
                     grants: SessionGrants::Checked(state.decider.clone()),
                     held: true,
                 };
@@ -139,12 +145,14 @@ async fn released_control(
             text,
             context,
             activate,
+            agent,
         } => {
             let message = Relaunch {
                 message_id,
                 text,
                 context,
                 activate,
+                agent,
                 grants: SessionGrants::Checked(state.decider.clone()),
                 held: false,
             };

@@ -4,6 +4,7 @@ use systemprompt_engine::run::Reply;
 use systemprompt_harness::command::{
     ControlCommand, ControlError, ExitStatus, read_bound_controls, read_controls,
 };
+use systemprompt_identifiers::AgentName;
 use systemprompt_identifiers::engine::PermissionId;
 
 const PERMISSION: &str = "per_00000000000010000000000003";
@@ -25,6 +26,15 @@ fn each_command_is_one_json_object_named_by_do() {
         ControlCommand::Steer {
             text: text("also the tests"),
             activate: Vec::new(),
+            agent: None,
+        }
+    );
+    assert_eq!(
+        ControlCommand::parse(r#"{"do":"steer","text":"plan it","agent":"plan"}"#).unwrap(),
+        ControlCommand::Steer {
+            text: text("plan it"),
+            activate: Vec::new(),
+            agent: Some(AgentName::new("plan")),
         }
     );
     assert_eq!(
@@ -195,6 +205,7 @@ async fn the_reader_feeds_the_commands_in_order_and_skips_blank_lines() {
         ControlCommand::Steer {
             text: text("one"),
             activate: Vec::new(),
+            agent: None,
         }
     );
     assert_eq!(

@@ -43,6 +43,7 @@ impl Device {
                     text: "look at the tests".into(),
                     context: Vec::new(),
                     activate: Vec::new(),
+                    agent: None,
                 },
             )
             .await

@@ -32,7 +32,7 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use systemprompt_identifiers::{ContextId, MessageId, UserId};
+use systemprompt_identifiers::{AgentName, ContextId, MessageId, UserId};
 use systemprompt_models::sessions::{ResourceRef, SessionState, WorkspaceSource};
 use tokio::sync::OwnedSemaphorePermit;
 
@@ -54,6 +54,7 @@ pub struct Relaunch {
     pub text: String,
     pub context: Vec<ResourceRef>,
     pub activate: Vec<String>,
+    pub agent: Option<AgentName>,
     pub grants: SessionGrants,
     pub held: bool,
 }
@@ -181,6 +182,7 @@ impl RemoteRunHandler {
                 id: message.message_id.clone(),
                 text: message.text.clone(),
                 activate: message.activate.clone(),
+                agent: message.agent.clone(),
             },
             recorded: message.held,
         }];
