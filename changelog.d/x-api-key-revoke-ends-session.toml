@@ -1,0 +1,19 @@
+[root]
+section = "Fixed"
+area = "Security"
+text = "Revoking an API key revokes the gateway session bound to it in the same transaction, so a bridge token exchanged from the key stops authenticating at once. Every PAT exchange at `/v1/auth/bridge/pat` is now bound to the key's own session, a person's key included; a person's key whose session has ended is bound to a fresh one."
+
+[[crate]]
+name = "systemprompt-users"
+section = "Fixed"
+text = "`UserRepository::revoke_api_key` revokes the `user_sessions` linked through `api_key_sessions` in the same transaction."
+
+[[crate]]
+name = "systemprompt-users"
+section = "Added"
+text = "`ApiKeyService::rebind_session`: binds a fresh gateway session id to a key."
+
+[[crate]]
+name = "systemprompt-identity-entry"
+section = "Changed"
+text = "The bridge PAT exchange binds every key's token to the key's own session, never the caller's `x-session-id`."

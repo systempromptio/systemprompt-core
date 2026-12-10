@@ -1,0 +1,9 @@
+[root]
+section = "Fixed"
+area = "CLI"
+text = "`admin users delete --purge` and `--dry-run` find an archived user by id, email or name."
+
+[[crate]]
+name = "systemprompt-identity-entry"
+section = "Fixed"
+text = "`admin users delete --purge` and `--dry-run` resolve the user across every status."

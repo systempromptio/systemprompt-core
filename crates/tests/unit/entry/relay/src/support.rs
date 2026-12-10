@@ -6,6 +6,7 @@ use std::sync::{Arc, LazyLock, Mutex};
 use axum::Router;
 use axum::body::Body;
 use axum::http::{HeaderMap, Method, Request, StatusCode, header};
+use axum::routing::{delete, get, post};
 use chrono::{DateTime, Utc};
 use serde_json::Value;
 use systemprompt_identifiers::{AccessTokenId, SessionId, UserId};
@@ -14,8 +15,12 @@ use systemprompt_models::auth::{
 };
 use systemprompt_relay::clock::RelayClock;
 use systemprompt_relay::ids::PeerId;
-use systemprompt_relay_entry::paths::RELAY_BASE;
-use systemprompt_relay_entry::{RelayHttpState, relay_router};
+use systemprompt_relay_entry::paths::{
+    DESKTOP_SOCKET, DEVICE, DEVICE_SOCKET, DEVICES, MOBILE_AUTHORIZE, MOBILE_DECISION,
+    MOBILE_DISCOVERY, MOBILE_REFRESH, MOBILE_REVOKE, MOBILE_SESSION, MOBILE_TOKEN, PAIRING_CLAIM,
+    PAIRINGS, RELAY_BASE,
+};
+use systemprompt_relay_entry::{RelayHttpState, http, mobile, ws};
 use systemprompt_security::jwt::DeploymentTokenAuthority;
 use systemprompt_security::keys::{SigningKeys, TokenSigningKey};
 use systemprompt_traits::BackgroundTasks;
@@ -95,6 +100,25 @@ pub(crate) fn relay_with(users: &[&str], limits: systemprompt_relay::RelayLimits
         clock,
         state,
     }
+}
+
+pub(crate) fn relay_router(state: RelayHttpState) -> Router {
+    let routes = Router::new()
+        .route(DESKTOP_SOCKET, get(ws::desktop_socket))
+        .route(DEVICE_SOCKET, get(ws::device_socket))
+        .route(PAIRINGS, post(http::pairings::create))
+        .route(PAIRING_CLAIM, post(http::pairings::claim))
+        .route(DEVICES, get(http::devices::list))
+        .route(DEVICE, delete(http::devices::revoke))
+        .route(MOBILE_DISCOVERY, get(mobile::token::discovery))
+        .route(MOBILE_AUTHORIZE, get(mobile::authorize::show))
+        .route(MOBILE_DECISION, post(mobile::authorize::decide))
+        .route(MOBILE_TOKEN, post(mobile::token::exchange))
+        .route(MOBILE_REFRESH, post(mobile::session::refresh))
+        .route(MOBILE_SESSION, get(mobile::session::current))
+        .route(MOBILE_REVOKE, post(mobile::session::revoke))
+        .with_state(state);
+    Router::new().nest(RELAY_BASE, routes)
 }
 
 pub(crate) fn person_token(name: &str, audience: Vec<JwtAudience>, browser: bool) -> String {

@@ -13,14 +13,13 @@ use systemprompt_relay::ids::PeerId;
 use systemprompt_relay_entry::paths::{
     DESKTOP_SOCKET, DEVICE_SOCKET, PAIRING_CLAIM, PAIRINGS, PEER_HEADER, full,
 };
-use systemprompt_relay_entry::relay_router;
 use tokio::net::TcpStream;
 use tokio_tungstenite::tungstenite::client::IntoClientRequest;
 use tokio_tungstenite::tungstenite::protocol::CloseFrame;
 use tokio_tungstenite::tungstenite::{Error as WsError, Message};
 use tokio_tungstenite::{MaybeTlsStream, WebSocketStream};
 
-use crate::support::{Relay, desktop_token, relay_with, send, with_bearer};
+use crate::support::{Relay, desktop_token, relay_router, relay_with, send, with_bearer};
 
 pub(crate) type Socket = WebSocketStream<MaybeTlsStream<TcpStream>>;
 

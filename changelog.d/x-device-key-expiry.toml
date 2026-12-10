@@ -1,0 +1,9 @@
+[root]
+section = "Changed"
+area = "Security"
+text = "A device-link key (`POST /v1/auth/bridge/session-pat`) always expires: after `security.api_keys.max_lifetime_days` when set, otherwise after 90 days."
+
+[[crate]]
+name = "systemprompt-identity-entry"
+section = "Added"
+text = "`http::bridge::device_link::device_key_expiry` and `DEFAULT_DEVICE_KEY_DAYS` (90)."

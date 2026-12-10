@@ -9,6 +9,8 @@
 //! and the purge cover the tables of members the profile disables too, from
 //! their recorded declarations, and name what they could not cover; a purge
 //! that could not cover every table fails the command, carrying its output.
+//! The purge and the dry run find the user by id, email or name whatever its
+//! status, so an archived user is found; archiving finds only a live one.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -67,7 +69,13 @@ pub(super) async fn execute(args: DeleteArgs, host: &dyn CommandHost) -> Result<
     let user_service = UserService::new(Arc::new(UserRepository::new(&pool)));
     let admin_service = UserAdminService::new(user_service.clone());
 
-    let existing = admin_service.find_user(&args.user).await?;
+    let existing = if args.purge || args.dry_run {
+        user_service
+            .find_by_reference_any_status(&args.user)
+            .await?
+    } else {
+        admin_service.find_user(&args.user).await?
+    };
     let Some(user) = existing else {
         return Err(anyhow!("User not found: {}", args.user));
     };

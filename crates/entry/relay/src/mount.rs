@@ -1,5 +1,4 @@
-//! The relay route set at [`RELAY_BASE`], and the same routes as a plain
-//! router for tests.
+//! The relay route set at [`RELAY_BASE`](crate::paths::RELAY_BASE).
 //!
 //! The host gate knows none of the relay's credentials, so each credentialed
 //! route is handler-verified, naming the one credential its handler checks
@@ -10,14 +9,15 @@
 //! one-time pairing token (the claim). Only the phone's sign-in steps are
 //! public: discovery, the consent page and its decision (each behind the
 //! instance's browser sign-in and a one-time consent request token) and the
-//! code exchange (a one-time code and its PKCE verifier).
+//! code exchange (a one-time code and its PKCE verifier). Those public steps
+//! draw on their own `relay_sign_in` budget, far tighter than the
+//! credentialed routes' and keyed per client address, since nothing on them
+//! names a verified caller.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use axum::Router;
 use axum::http::Method;
-use axum::routing::{delete, get, post};
 use systemprompt_extension::router::{
     ApiBase, BasePath, BodyLimit, RouteLimits, RouteSet, RouteSpec,
 };
@@ -29,7 +29,7 @@ use systemprompt_extension::{
 use crate::paths::{
     DESKTOP_SOCKET, DEVICE, DEVICE_SOCKET, DEVICES, MOBILE_AUTHORIZE, MOBILE_DECISION,
     MOBILE_DISCOVERY, MOBILE_REFRESH, MOBILE_REVOKE, MOBILE_SESSION, MOBILE_TOKEN, PAIRING_CLAIM,
-    PAIRINGS, RELAY_BASE,
+    PAIRINGS,
 };
 use crate::state::RelayHttpState;
 use crate::{http, mobile, ws};
@@ -38,6 +38,11 @@ pub const RELAY_BASE_PATH: BasePath = BasePath::Api(ApiBase::Relay);
 
 const RELAY_LIMITS: RouteLimits = RouteLimits {
     rate: RateLimit::new("relay", RateBudget::PerSecond(50)),
+    body: BodyLimit::Default,
+};
+
+const SIGN_IN_LIMITS: RouteLimits = RouteLimits {
+    rate: RateLimit::new("relay_sign_in", RateBudget::PerSecond(2)),
     body: BodyLimit::Default,
 };
 
@@ -54,7 +59,8 @@ const DEVICE_CREDENTIAL: RouteSpec = verified(HandlerVerifier::RelayDeviceCreden
 const MOBILE_CREDENTIAL: RouteSpec = verified(HandlerVerifier::RelayMobileCredential);
 const MOBILE_SESSION_TOKEN: RouteSpec = verified(HandlerVerifier::RelayMobileToken);
 const PAIRING_TOKEN: RouteSpec = verified(HandlerVerifier::RelayPairingToken);
-const SIGN_IN: RouteSpec = RouteSpec::new(AuthzPolicy::public(), ContextKind::Public, RELAY_LIMITS);
+const SIGN_IN: RouteSpec =
+    RouteSpec::new(AuthzPolicy::public(), ContextKind::Public, SIGN_IN_LIMITS);
 
 impl FromState for RelayHttpState {
     fn from_state(r: &Resolved<'_>) -> Result<Self, MissingDependency> {
@@ -119,23 +125,4 @@ pub fn relay_routes() -> RouteSet {
             MOBILE_CREDENTIAL,
         )
         .build()
-}
-
-pub fn relay_router(state: RelayHttpState) -> Router {
-    let routes = Router::new()
-        .route(DESKTOP_SOCKET, get(ws::desktop_socket))
-        .route(DEVICE_SOCKET, get(ws::device_socket))
-        .route(PAIRINGS, post(http::pairings::create))
-        .route(PAIRING_CLAIM, post(http::pairings::claim))
-        .route(DEVICES, get(http::devices::list))
-        .route(DEVICE, delete(http::devices::revoke))
-        .route(MOBILE_DISCOVERY, get(mobile::token::discovery))
-        .route(MOBILE_AUTHORIZE, get(mobile::authorize::show))
-        .route(MOBILE_DECISION, post(mobile::authorize::decide))
-        .route(MOBILE_TOKEN, post(mobile::token::exchange))
-        .route(MOBILE_REFRESH, post(mobile::session::refresh))
-        .route(MOBILE_SESSION, get(mobile::session::current))
-        .route(MOBILE_REVOKE, post(mobile::session::revoke))
-        .with_state(state);
-    Router::new().nest(RELAY_BASE, routes)
 }

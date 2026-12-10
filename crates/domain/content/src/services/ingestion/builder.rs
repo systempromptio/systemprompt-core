@@ -4,9 +4,9 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+use super::version::{self, VersionFields};
 use crate::error::ContentError;
 use crate::models::{Content, ContentMetadata};
-use sha2::{Digest, Sha256};
 use systemprompt_identifiers::{CategoryId, ContentId, LocaleCode, SourceId};
 
 pub(super) fn create_content_from_metadata(
@@ -51,12 +51,17 @@ pub(super) fn create_content_from_metadata(
 }
 
 pub(super) fn compute_version_hash(content: &Content) -> String {
-    let mut hasher = Sha256::new();
-    hasher.update(content.title.as_bytes());
-    hasher.update(content.body.as_bytes());
-    hasher.update(content.description.as_bytes());
-    hasher.update(content.author.as_bytes());
-    hasher.update(content.published_at.to_string().as_bytes());
-    hasher.update(content.public.to_string().as_bytes());
-    hex::encode(hasher.finalize())
+    version::compute_version_hash(&VersionFields {
+        title: &content.title,
+        description: &content.description,
+        body: &content.body,
+        author: &content.author,
+        published_at: &content.published_at,
+        public: content.public,
+        keywords: &content.keywords,
+        kind: &content.kind,
+        image: content.image.as_deref(),
+        category_id: content.category_id.as_ref(),
+        links: &content.links.0,
+    })
 }

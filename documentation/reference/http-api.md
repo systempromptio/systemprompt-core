@@ -310,6 +310,7 @@ Base `/v1` (`crates/entry/api/src/routes/gateway/mod.rs`). The gateway mounts on
 | POST | `/v1/otel/{rest}` | OTLP telemetry ingest (sub-path; same credential rule). |
 | POST | `/v1/auth/bridge/pat` | Exchange a personal access token. |
 | POST | `/v1/auth/bridge/session` | Exchange a session credential. |
+| POST | `/v1/auth/bridge/session-pat` | Redeem a device-link exchange code for the device's key. The key expires at `security.api_keys.max_lifetime_days`, or after 90 days when that is unset. |
 | POST | `/v1/auth/bridge/oauth-client` | Provision a bridge OAuth client. |
 | GET | `/v1/auth/bridge/capabilities` | List supported bridge auth methods. |
 | GET | `/v1/bridge/pubkey` | Server signing public key. |
@@ -320,6 +321,10 @@ Base `/v1` (`crates/entry/api/src/routes/gateway/mod.rs`). The gateway mounts on
 | GET | `/v1/bridge/profile/usage` | Profile usage report. |
 | POST | `/v1/bridge/heartbeat` | Bridge heartbeat. |
 | GET | `/v1/bridge/sessions/{context_id}/engine` | The engine changes of one of the calling device's own sessions, from the latest baseline on (device credential). |
+
+A token from `/v1/auth/bridge/pat` is bound to the presented key's own gateway session (one per key), never to the caller's `x-session-id`. Revoking the key revokes that session in the same transaction, and every authenticated request checks the session, so the token stops working at once. A purpose-bound key keeps its session once it has ended; a person's key whose session has ended is bound to a fresh one on its next exchange. A key is never issued to an account holding the `anonymous` role (`403`).
+
+The relay's phone sign-in routes under `/api/v1/relay/mobile/` (discovery, the consent page and its decision, and the token exchange) are public and limited by their own `relay_sign_in` budget, 2 requests per second per client address times `rate_limits.burst_multiplier`; the credentialed relay routes are limited at 50 per second.
 
 ```bash
 curl http://127.0.0.1:8080/v1/models

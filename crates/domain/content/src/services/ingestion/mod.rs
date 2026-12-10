@@ -7,6 +7,7 @@
 mod builder;
 mod processors;
 mod scanner;
+pub(crate) mod version;
 
 pub(crate) use scanner::{ParsedFrontmatter, parse_frontmatter};
 

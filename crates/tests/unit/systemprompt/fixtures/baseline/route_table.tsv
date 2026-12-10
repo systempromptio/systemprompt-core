@@ -172,8 +172,8 @@ GET	/api/v1/notifications/{notification_id}/target	notifications-http	ContentAnd
 GET	/api/v1/relay/desktop	relay-http	ContentAndMisc	-	RelayPersonToken	-	HandlerResolved	relay	PerSecond(50)	-	Default	-	admitted
 GET	/api/v1/relay/device	relay-http	ContentAndMisc	-	RelayDeviceCredential	-	HandlerResolved	relay	PerSecond(50)	-	Default	-	admitted
 GET	/api/v1/relay/devices	relay-http	ContentAndMisc	-	RelayPersonToken	-	HandlerResolved	relay	PerSecond(50)	-	Default	-	admitted
-GET	/api/v1/relay/mobile/authorize	relay-http	ContentAndMisc	A2a,Admin,Anon,Mcp,Service,User	-	public	Public	relay	PerSecond(50)	-	Default	-	admitted
-GET	/api/v1/relay/mobile/discovery	relay-http	ContentAndMisc	A2a,Admin,Anon,Mcp,Service,User	-	public	Public	relay	PerSecond(50)	-	Default	-	admitted
+GET	/api/v1/relay/mobile/authorize	relay-http	ContentAndMisc	A2a,Admin,Anon,Mcp,Service,User	-	public	Public	relay_sign_in	PerSecond(2)	-	Default	-	admitted
+GET	/api/v1/relay/mobile/discovery	relay-http	ContentAndMisc	A2a,Admin,Anon,Mcp,Service,User	-	public	Public	relay_sign_in	PerSecond(2)	-	Default	-	admitted
 GET	/api/v1/relay/mobile/session	relay-http	ContentAndMisc	-	RelayMobileToken	-	HandlerResolved	relay	PerSecond(50)	-	Default	-	admitted
 GET	/api/v1/sessions	agent_runs_api	Agent	Admin,User	-	-	User	agent_runs	Tasks	-	Default	-	admitted
 GET	/api/v1/sessions/modes	agent_runs_api	Agent	Admin,User	-	-	User	agent_runs	Tasks	-	Default	-	admitted
@@ -325,10 +325,10 @@ POST	/api/v1/notifications/seen	notifications-http	ContentAndMisc	Admin,User	-	-
 POST	/api/v1/notifications/streams/{id}/publish	notifications-http	ContentAndMisc	Admin,User	-	-	User	notifications	Notifications	-	Default	-	admitted
 POST	/api/v1/notifications/subscriptions	notifications-http	ContentAndMisc	Admin,User	-	-	User	notifications	Notifications	-	Default	-	admitted
 POST	/api/v1/notifications/{id}/escalate	notifications-http	ContentAndMisc	Admin,User	-	-	User	notifications	Notifications	-	Default	-	admitted
-POST	/api/v1/relay/mobile/authorize/decision	relay-http	ContentAndMisc	A2a,Admin,Anon,Mcp,Service,User	-	public	Public	relay	PerSecond(50)	-	Default	-	admitted
+POST	/api/v1/relay/mobile/authorize/decision	relay-http	ContentAndMisc	A2a,Admin,Anon,Mcp,Service,User	-	public	Public	relay_sign_in	PerSecond(2)	-	Default	-	admitted
 POST	/api/v1/relay/mobile/refresh	relay-http	ContentAndMisc	-	RelayMobileCredential	-	HandlerResolved	relay	PerSecond(50)	-	Default	-	admitted
 POST	/api/v1/relay/mobile/revoke	relay-http	ContentAndMisc	-	RelayMobileCredential	-	HandlerResolved	relay	PerSecond(50)	-	Default	-	admitted
-POST	/api/v1/relay/mobile/token	relay-http	ContentAndMisc	A2a,Admin,Anon,Mcp,Service,User	-	public	Public	relay	PerSecond(50)	-	Default	-	admitted
+POST	/api/v1/relay/mobile/token	relay-http	ContentAndMisc	A2a,Admin,Anon,Mcp,Service,User	-	public	Public	relay_sign_in	PerSecond(2)	-	Default	-	admitted
 POST	/api/v1/relay/pairings	relay-http	ContentAndMisc	-	RelayPersonToken	-	HandlerResolved	relay	PerSecond(50)	-	Default	-	admitted
 POST	/api/v1/relay/pairings/claim	relay-http	ContentAndMisc	-	RelayPairingToken	-	HandlerResolved	relay	PerSecond(50)	-	Default	-	admitted
 POST	/api/v1/sessions/remote	agent_runs_api	Agent	Admin,User	-	-	User	agent_runs	Tasks	-	Default	-	admitted

@@ -173,6 +173,46 @@ async fn links_frontmatter_is_persisted_on_the_content_row() {
     ctx.cleanup().await;
 }
 
+fn write_md_with_meta(dir: &std::path::Path, slug: &str, image: &str, keywords: &str) {
+    let md = format!(
+        "---\ntitle: \"Meta\"\nslug: \"{slug}\"\nauthor: \"A\"\npublished_at: \"2024-01-15\"\nkind: \"article\"\ndescription: \"d\"\nimage: \"{image}\"\nkeywords: \"{keywords}\"\n---\n\nsame body\n"
+    );
+    std::fs::write(dir.join(format!("{slug}.md")), md).expect("write md");
+}
+
+#[tokio::test]
+async fn an_image_or_keywords_only_edit_reaches_the_stored_row() {
+    let ctx = setup().await;
+    let slug = format!("meta-{}", Uuid::new_v4().simple());
+    let override_on = IngestionOptions::default().with_override(true);
+    write_md_with_meta(ctx.dir.path(), &slug, "/img/one.png", "alpha, beta");
+    ctx.service_ingest(override_on).await;
+
+    write_md_with_meta(ctx.dir.path(), &slug, "/img/two.png", "alpha, beta");
+    let report = ctx.service_ingest(override_on).await;
+    assert_eq!(report.unchanged_count, 0, "{report:?}");
+
+    write_md_with_meta(ctx.dir.path(), &slug, "/img/two.png", "alpha, gamma");
+    let report = ctx.service_ingest(IngestionOptions::default()).await;
+    assert_eq!(report.skipped_count, 1, "{report:?}");
+    let report = ctx.service_ingest(override_on).await;
+    assert_eq!(report.unchanged_count, 0, "{report:?}");
+
+    let repo = ContentRepository::new(&ctx.pool);
+    let stored = repo
+        .find_by_source_and_slug(&ctx.source_id, &slug, &LocaleCode::english())
+        .await
+        .expect("query")
+        .expect("row");
+    assert_eq!(stored.image.as_deref(), Some("/img/two.png"));
+    assert_eq!(stored.keywords, "alpha, gamma");
+
+    let report = ctx.service_ingest(override_on).await;
+    assert_eq!(report.unchanged_count, 1, "{report:?}");
+
+    ctx.cleanup().await;
+}
+
 #[tokio::test]
 async fn scanner_skips_non_markdown_and_nested_dirs_and_warns() {
     let ctx = setup().await;

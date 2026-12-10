@@ -26,5 +26,5 @@ pub mod ws;
 
 pub use error::RelayHttpError;
 pub use extension::RelayHttpExtension;
-pub use mount::{relay_router, relay_routes};
+pub use mount::relay_routes;
 pub use state::{RelayHttpState, RelayHttpStateBuilder};

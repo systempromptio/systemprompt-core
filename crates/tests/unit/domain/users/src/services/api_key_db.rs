@@ -2,10 +2,14 @@
 
 use chrono::{Duration, Utc};
 use std::sync::Arc;
-use systemprompt_identifiers::UserId;
+use systemprompt_identifiers::{SessionId, UserId};
 use systemprompt_models::auth::API_KEY_PREFIX;
-use systemprompt_test_fixtures::{ensure_test_bootstrap, seed_user_row, test_db_pool};
-use systemprompt_users::{ApiKeyService, IssueApiKeyParams, UserError, UserRepository};
+use systemprompt_test_fixtures::{
+    ensure_test_bootstrap, seed_user_row, seed_user_row_with_roles, seed_user_session, test_db_pool,
+};
+use systemprompt_users::{
+    ApiKeyService, IssueApiKeyParams, SessionRepository, UserError, UserRepository,
+};
 use uuid::Uuid;
 
 struct Ctx {
@@ -247,4 +251,139 @@ async fn revoke_disables_key_and_is_idempotent() {
         .await
         .expect("revoked ids");
     assert_eq!(revoked_ids, vec![minted.record.id.to_string()]);
+}
+
+#[tokio::test]
+async fn revoking_a_key_revokes_its_bound_session() {
+    let ctx = setup("revoke-session").await;
+    let pool = test_db_pool().await;
+    let minted = ctx
+        .service
+        .issue(IssueApiKeyParams {
+            user_id: &ctx.user_id,
+            name: "bridge",
+            expires_at: None,
+            limits: &systemprompt_users::ApiKeyLimits::default(),
+            scopes: &[],
+            purpose: None,
+            kind: systemprompt_users::ApiKeyKind::User,
+        })
+        .await
+        .expect("issue");
+    let bound = ctx
+        .service
+        .own_session(&minted.record.id)
+        .await
+        .expect("bind");
+    seed_user_session(&pool, &ctx.user_id, &bound)
+        .await
+        .expect("session");
+    let unrelated = SessionId::new(format!("sess_{}", Uuid::new_v4()));
+    seed_user_session(&pool, &ctx.user_id, &unrelated)
+        .await
+        .expect("unrelated session");
+    let sessions = SessionRepository::new(&pool);
+    assert!(
+        sessions
+            .find_active_by_id(&bound)
+            .await
+            .expect("lookup")
+            .is_some()
+    );
+
+    assert!(
+        ctx.service
+            .revoke(&minted.record.id, &ctx.user_id)
+            .await
+            .expect("revoke")
+    );
+    assert!(
+        sessions
+            .find_active_by_id(&bound)
+            .await
+            .expect("lookup")
+            .is_none(),
+        "the key's bound session must end with the key"
+    );
+    assert!(
+        sessions
+            .find_active_by_id(&unrelated)
+            .await
+            .expect("lookup")
+            .is_some(),
+        "a session not bound to the key stays"
+    );
+}
+
+#[tokio::test]
+async fn rebinding_replaces_the_bound_session() {
+    let ctx = setup("rebind").await;
+    let minted = ctx
+        .service
+        .issue(IssueApiKeyParams {
+            user_id: &ctx.user_id,
+            name: "rebind",
+            expires_at: None,
+            limits: &systemprompt_users::ApiKeyLimits::default(),
+            scopes: &[],
+            purpose: None,
+            kind: systemprompt_users::ApiKeyKind::User,
+        })
+        .await
+        .expect("issue");
+    let first = ctx
+        .service
+        .own_session(&minted.record.id)
+        .await
+        .expect("bind");
+    let fresh = ctx
+        .service
+        .rebind_session(&minted.record.id)
+        .await
+        .expect("rebind");
+    assert_ne!(first, fresh);
+    assert_eq!(
+        ctx.service
+            .own_session(&minted.record.id)
+            .await
+            .expect("bound"),
+        fresh
+    );
+}
+
+#[tokio::test]
+async fn an_anonymous_owner_is_refused_a_key() {
+    ensure_test_bootstrap();
+    let pool = test_db_pool().await;
+    let user_id = UserId::new(Uuid::new_v4().to_string());
+    let email = format!("anon-{}@key.invalid", Uuid::new_v4().simple());
+    seed_user_row_with_roles(&pool, &user_id, &email, &["anonymous".to_owned()])
+        .await
+        .expect("anonymous user");
+    let service = ApiKeyService::new(
+        Arc::new(UserRepository::new(&pool)),
+        systemprompt_users::ApiKeyLifetime::unbounded(),
+    );
+    let result = service
+        .issue(IssueApiKeyParams {
+            user_id: &user_id,
+            name: "anon",
+            expires_at: None,
+            limits: &systemprompt_users::ApiKeyLimits::default(),
+            scopes: &[],
+            purpose: None,
+            kind: systemprompt_users::ApiKeyKind::Device,
+        })
+        .await;
+    assert!(
+        matches!(result, Err(UserError::AnonymousKeyOwner(ref id)) if *id == user_id),
+        "{result:?}"
+    );
+    assert!(
+        service
+            .list_for_user(&user_id)
+            .await
+            .expect("list")
+            .is_empty()
+    );
 }

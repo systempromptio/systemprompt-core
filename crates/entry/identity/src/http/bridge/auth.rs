@@ -7,11 +7,14 @@
 //! wiring an `oauth → users` edge into either domain crate. Both handlers that
 //! take a credential read it with `extract_credential`, the reading the
 //! gateway's role gate judges, so the gate and the handler never disagree on
-//! which credential a request presents. A purpose-bound key's token is bound
-//! to the key's own gateway session, never the caller's `x-session-id`, so it
-//! ends when the key's issuer ends that session. A purpose-bound token
-//! provisions no OAuth client: the client's secret would mint tokens with no
-//! purpose that no revocation of the purpose reaches.
+//! which credential a request presents. Every key's token is bound to the
+//! key's own gateway session (`api_key_sessions`), never the caller's
+//! `x-session-id`, so revoking the key revokes that session and the token
+//! stops authenticating at once. A purpose-bound key keeps its session even
+//! once it has ended, so it ends when the key's issuer ends that session; a
+//! person's key whose session has ended is bound to a fresh one. A
+//! purpose-bound token provisions no OAuth client: the client's secret would
+//! mint tokens with no purpose that no revocation of the purpose reaches.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -23,7 +26,7 @@ use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use systemprompt_extension::router::ApiHttpError;
-use systemprompt_identifiers::JwtToken;
+use systemprompt_identifiers::{JwtToken, SessionId};
 use systemprompt_oauth::services::{
     BridgeAccessRequest, BridgeAuthResult, BridgeExchangeRequest, BridgeOAuthClient,
     exchange_bridge_session_code, issue_bridge_access, provision_bridge_oauth_client,
@@ -90,16 +93,7 @@ pub async fn pat(
         .map_err(users_error)?
         .ok_or_else(|| ApiHttpError::unauthorized("Invalid PAT"))?;
 
-    let own_session = match record.purpose {
-        Some(_) => Some(
-            state
-                .api_keys
-                .own_session(&record.id)
-                .await
-                .map_err(users_error)?,
-        ),
-        None => None,
-    };
+    let own_session = key_session(&state, &record).await?;
     let caller_ip = resolve_client_ip(
         request.headers(),
         request
@@ -121,7 +115,7 @@ pub async fn pat(
             ),
             &record,
         )
-        .with_session(own_session),
+        .with_session(Some(own_session)),
     )
     .await
     .map_err(oauth_error)?;
@@ -130,6 +124,37 @@ pub async fn pat(
         person_until: record.expires_at,
         ..result.into()
     }))
+}
+
+async fn key_session(
+    state: &BridgeAuthState,
+    record: &systemprompt_users::UserApiKey,
+) -> Result<SessionId, ApiHttpError> {
+    let bound = state
+        .api_keys
+        .own_session(&record.id)
+        .await
+        .map_err(users_error)?;
+    if record.purpose.is_some() {
+        return Ok(bound);
+    }
+    let live = state
+        .sessions
+        .find_active_session_by_id(&bound)
+        .await
+        .map_err(|error| ApiHttpError::internal("session lookup failed", error))?;
+    if live.is_some_and(|session| {
+        session
+            .user_id
+            .is_some_and(|owner| owner.as_str() == record.user_id.as_str())
+    }) {
+        return Ok(bound);
+    }
+    state
+        .api_keys
+        .rebind_session(&record.id)
+        .await
+        .map_err(users_error)
 }
 
 fn bridge_access_from_pat<'a>(

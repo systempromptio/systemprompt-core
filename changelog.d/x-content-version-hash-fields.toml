@@ -1,0 +1,9 @@
+[root]
+section = "Fixed"
+area = "Content"
+text = "An edit to a content file's image, keywords, kind, category or links alone now reaches the stored row: the ingestion version hash covers every field it writes (links in their stored order). The first ingestion after upgrading rewrites every row once with `override_existing` on; with it off every changed file is reported skipped, as before."
+
+[[crate]]
+name = "systemprompt-content"
+section = "Fixed"
+text = "The ingestion version hash, and `ParsedContent::version_hash`, cover title, body, description, author, published date, visibility, keywords, kind, image, category and links, each field length-prefixed."

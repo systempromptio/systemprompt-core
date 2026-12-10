@@ -1,6 +1,7 @@
-//! `admin users restore` and `admin users legal-hold` against an archived
-//! account. An archive sets the row's status to deleted, which every listing
-//! lookup skips, so these commands resolve the reference across every status.
+//! `admin users restore`, `admin users legal-hold` and `admin users delete
+//! --dry-run` / `--purge` against an archived account. An archive sets the
+//! row's status to deleted, which every listing lookup skips, so these commands
+//! resolve the reference across every status.
 
 #![allow(clippy::all, clippy::pedantic, clippy::nursery, clippy::cargo)]
 
@@ -114,6 +115,42 @@ async fn legal_hold_is_placed_and_released_on_an_archived_account() {
     .expect("the hold is released");
     let released = service.find_archive_state(&user.id).await.unwrap().unwrap();
     assert!(!released.legal_hold);
+}
+
+#[tokio::test]
+async fn delete_previews_and_purges_an_archived_account_by_email_and_name() {
+    let pool = test_db_pool().await;
+    let (service, user) = archived_user(&pool, "purge").await;
+
+    users::execute(
+        parse(&["delete", user.email.as_str(), "--dry-run"]),
+        &crate::boot_ctx::identity(&ctx().await),
+    )
+    .await
+    .expect("an archived account is previewed by email");
+    assert!(
+        service
+            .find_archive_state(&user.id)
+            .await
+            .unwrap()
+            .is_some(),
+        "a dry run changes nothing"
+    );
+
+    users::execute(
+        parse(&["delete", user.name.as_str(), "--purge", "--yes"]),
+        &crate::boot_ctx::identity(&ctx().await),
+    )
+    .await
+    .expect("an archived account is purged by name");
+    assert!(
+        service
+            .find_archive_state(&user.id)
+            .await
+            .unwrap()
+            .is_none(),
+        "the purge removes the row"
+    );
 }
 
 #[tokio::test]

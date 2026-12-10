@@ -1,0 +1,14 @@
+[root]
+section = "Fixed"
+area = "Security"
+text = "No API key is issued to an account holding the `anonymous` role, on any issuance path (`403`)."
+
+[[crate]]
+name = "systemprompt-users"
+section = "Added"
+text = "`UserError::AnonymousKeyOwner`, returned by `ApiKeyService::issue`, `ensure` and the admin issue paths for an owner holding the anonymous role; it maps to `403`."
+
+[[crate]]
+name = "systemprompt-files-entry"
+section = "Changed"
+text = "`UserError::AnonymousKeyOwner` answers `403`."

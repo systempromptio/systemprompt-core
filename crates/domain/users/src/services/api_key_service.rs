@@ -4,7 +4,12 @@
 //! is `None` for a person's own key. [`ApiKeyService::own_session`] is the
 //! gateway session bound to a key, bound to a fresh id when it has none.
 //!
+//! [`ApiKeyService::rebind_session`] binds a fresh id when the bound session
+//! has ended, and revoking a key revokes the session bound to it in the same
+//! transaction.
+//!
 //! A reused key ([`ApiKeyService::ensure`]) is one bound to the same purpose.
+//! No key is issued to an owner holding the anonymous role.
 //!
 //! Every key passes through [`ApiKeyLifetime`]: with a ceiling configured, an
 //! omitted expiry becomes `now + max` and an expiry beyond it is refused with
@@ -25,7 +30,7 @@ use systemprompt_models::attribution::ScopeBinding;
 use systemprompt_models::auth::API_KEY_PREFIX;
 
 use crate::error::{Result, UserError};
-use crate::models::{ApiKeyKind, ApiKeyLimits, NewApiKey, UserApiKey};
+use crate::models::{ApiKeyKind, ApiKeyLimits, NewApiKey, UserApiKey, UserRole};
 use crate::repository::{CreateApiKeyParams, EnsuredApiKeyRecord, UserRepository};
 use crate::services::api_key_lifetime::ApiKeyLifetime;
 use crate::services::api_key_validation::{validate_limits, validate_scopes};
@@ -84,6 +89,7 @@ impl ApiKeyService {
         params: IssueApiKeyParams<'_>,
         issued_by: Option<&UserId>,
     ) -> Result<NewApiKey> {
+        self.refuse_anonymous_owner(params.user_id).await?;
         let prepared = self.prepare(&params)?;
         let record = self
             .repository
@@ -101,6 +107,7 @@ impl ApiKeyService {
         issued_by: Option<&UserId>,
         renew_before: chrono::TimeDelta,
     ) -> Result<EnsuredApiKey> {
+        self.refuse_anonymous_owner(params.user_id).await?;
         let prepared = self.prepare(&params)?;
         let now = Utc::now();
         let renew_at = now + renew_before;
@@ -122,6 +129,14 @@ impl ApiKeyService {
                 secret: prepared.secret,
             }),
         })
+    }
+
+    async fn refuse_anonymous_owner(&self, user_id: &UserId) -> Result<()> {
+        let owner = self.repository.find_by_id(user_id).await?;
+        if owner.is_some_and(|user| user.has_role(UserRole::Anonymous)) {
+            return Err(UserError::AnonymousKeyOwner(user_id.clone()));
+        }
+        Ok(())
     }
 
     fn prepare(&self, params: &IssueApiKeyParams<'_>) -> Result<PreparedKey> {
@@ -197,6 +212,10 @@ impl ApiKeyService {
         if let Some(bound) = self.repository.find_api_key_session(id).await? {
             return Ok(bound);
         }
+        self.rebind_session(id).await
+    }
+
+    pub async fn rebind_session(&self, id: &ApiKeyId) -> Result<SessionId> {
         let minted = SessionId::generate();
         self.repository.set_api_key_session(id, &minted).await?;
         Ok(minted)

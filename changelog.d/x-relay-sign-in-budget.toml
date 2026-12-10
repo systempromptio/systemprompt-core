@@ -1,0 +1,14 @@
+[root]
+section = "Fixed"
+area = "Relay"
+text = "The relay's public phone sign-in routes (discovery, the consent page and decision, the token exchange) draw on their own `relay_sign_in` budget, 2 requests per second per client address times `rate_limits.burst_multiplier`, instead of the 50 per second the credentialed relay routes share."
+
+[[crate]]
+name = "systemprompt-relay-entry"
+section = "Fixed"
+text = "The sign-in routes carry `RateLimit::new(\"relay_sign_in\", RateBudget::PerSecond(2))`."
+
+[[crate]]
+name = "systemprompt-relay-entry"
+section = "Removed"
+text = "`relay_router`, an unlimited plain router of the same handlers; `relay_routes` is the served set."

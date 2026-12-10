@@ -9,7 +9,6 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use chrono::{DateTime, Utc};
-use sha2::{Digest, Sha256};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use systemprompt_identifiers::{CategoryId, SourceId};
@@ -17,6 +16,7 @@ use systemprompt_models::ContentRouting;
 use walkdir::WalkDir;
 
 use crate::ContentError;
+use crate::services::ingestion::version::{VersionFields, compute_version_hash};
 use crate::services::ingestion::{ParsedFrontmatter, parse_frontmatter};
 
 use super::validated::{ContentConfigValidated, ContentSourceConfigValidated};
@@ -187,7 +187,19 @@ fn parse_content_file(
         |c| CategoryId::new(c.clone()),
     );
 
-    let version_hash = compute_version_hash(&metadata.title, &body, &metadata.description);
+    let version_hash = compute_version_hash(&VersionFields {
+        title: &metadata.title,
+        description: &metadata.description,
+        body: &body,
+        author: &metadata.author,
+        published_at: &published_at,
+        public: metadata.public.unwrap_or(true),
+        keywords: &metadata.keywords,
+        kind: &metadata.kind,
+        image: metadata.image.as_deref(),
+        category_id: Some(&category_id),
+        links: &metadata.links,
+    });
 
     Ok(ParsedContent {
         slug: metadata.slug,
@@ -217,12 +229,4 @@ fn parse_date(date_str: &str) -> Result<DateTime<Utc>, ContentError> {
         .and_local_timezone(Utc)
         .single()
         .ok_or_else(|| ContentError::Parse(crate::error::ContentParseError::AmbiguousTimezone))
-}
-
-fn compute_version_hash(title: &str, body: &str, description: &str) -> String {
-    let mut hasher = Sha256::new();
-    hasher.update(title.as_bytes());
-    hasher.update(body.as_bytes());
-    hasher.update(description.as_bytes());
-    hex::encode(hasher.finalize())
 }

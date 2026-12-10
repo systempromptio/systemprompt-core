@@ -9,6 +9,10 @@
 //! revoked. A device key whose UI code cannot be minted is revoked and the
 //! request fails; no key is handed out without the session the link asked for.
 //!
+//! The device key expires at the `security.api_keys.max_lifetime_days`
+//! ceiling, or after [`DEFAULT_DEVICE_KEY_DAYS`] when no ceiling is set, so a
+//! linked device signs in again rather than holding a key that never lapses.
+//!
 //! A code that redeems nothing is refused with an `error_key`:
 //! `exchange_code_expired` when the instance issued it (it has expired or
 //! was already redeemed), `exchange_code_unknown` when it never did.
@@ -18,6 +22,7 @@
 
 use axum::Json;
 use axum::extract::State;
+use chrono::{DateTime, TimeDelta, Utc};
 use serde::Deserialize;
 use systemprompt_extension::router::ApiHttpError;
 use systemprompt_identifiers::{ApiKeyId, UserId};
@@ -33,6 +38,7 @@ use super::{BridgeAuthState, oauth_error, users_error};
 
 const DEFAULT_DEVICE_NAME: &str = "bridge device-link";
 const S256: &str = "S256";
+pub const DEFAULT_DEVICE_KEY_DAYS: u32 = 90;
 
 #[derive(Debug, Deserialize)]
 pub struct SessionPatBody {
@@ -81,7 +87,7 @@ pub async fn session_pat(
         .issue(IssueApiKeyParams {
             user_id: &link.user_id,
             name: device_name,
-            expires_at: None,
+            expires_at: Some(device_key_expiry(state.config.api_key_max_lifetime_days)),
             limits: &ApiKeyLimits::default(),
             scopes: &[],
             purpose: None,
@@ -111,6 +117,12 @@ pub async fn session_pat(
         pat: issued.secret,
         ui_code,
     }))
+}
+
+#[must_use]
+pub fn device_key_expiry(max_lifetime_days: Option<u32>) -> DateTime<Utc> {
+    let days = max_lifetime_days.unwrap_or(DEFAULT_DEVICE_KEY_DAYS);
+    Utc::now() + TimeDelta::days(i64::from(days))
 }
 
 async fn refused_code(repo: &OAuthRepository, code_hash: &str) -> ApiHttpError {

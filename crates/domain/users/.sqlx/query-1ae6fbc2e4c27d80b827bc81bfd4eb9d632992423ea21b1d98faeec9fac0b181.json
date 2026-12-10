@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n                UPDATE user_sessions\n                SET revoked_at = CURRENT_TIMESTAMP\n                WHERE revoked_at IS NULL\n                  AND session_id IN (\n                      SELECT session_id FROM api_key_sessions WHERE api_key_id = $1\n                  )\n                ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "1ae6fbc2e4c27d80b827bc81bfd4eb9d632992423ea21b1d98faeec9fac0b181"
+}

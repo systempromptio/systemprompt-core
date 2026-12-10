@@ -46,6 +46,9 @@ domain_error! {
             max_days: u32,
         },
 
+        #[error("user {0} holds the anonymous role and cannot own an api key")]
+        AnonymousKeyOwner(UserId),
+
         #[error("federated sign-in refused: {0}")]
         FederatedRefused(systemprompt_traits::FederatedRefusal),
 
@@ -83,7 +86,9 @@ impl From<UserError> for systemprompt_models::api::ApiError {
         match err {
             UserError::Repository(inner) => Self::from(inner),
             e @ UserError::NotFound(_) => Self::not_found(e.to_string()),
-            e @ UserError::FederatedRefused(_) => Self::forbidden(e.to_string()),
+            e @ (UserError::FederatedRefused(_) | UserError::AnonymousKeyOwner(_)) => {
+                Self::forbidden(e.to_string())
+            },
             e @ (UserError::EmailAlreadyExists { .. }
             | UserError::AccountKindMismatch { .. }
             | UserError::LegalHold(_)
