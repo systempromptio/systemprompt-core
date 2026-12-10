@@ -29,6 +29,7 @@ const RELAY_AUTH_ROUTES: &[RoutePin] = &[
 
 const RELAY_BASE: BaseRef = BaseRef::Path(BasePath::Api(ApiBase::Relay));
 const RELAY_RATE: RateLimit = RateLimit::new("relay", RateBudget::PerSecond(50));
+const RELAY_SIGN_IN_RATE: RateLimit = RateLimit::new("relay_sign_in", RateBudget::PerSecond(2));
 
 const fn verified(verifier: HandlerVerifier) -> PrivilegedShape {
     PrivilegedShape {
@@ -54,7 +55,7 @@ pub(super) const SHAPES: &[PrivilegedShape] = &[
         shape: shape(
             AuthzPolicy::public(),
             ContextKind::Public,
-            limits(RELAY_RATE),
+            limits(RELAY_SIGN_IN_RATE),
         ),
         routes: Some(RELAY_AUTH_ROUTES),
     },
