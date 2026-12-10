@@ -2,7 +2,8 @@
 //! of a managed server names that server and its own tool name when a call
 //! to it is held for the user. A completed step carries the step metadata the
 //! server declared for the tool beside the engine's own keys, which it never
-//! replaces. A call its server refuses until the owner allows it
+//! replaces, and what the result declared it references (the list under
+//! `REFERENCES_META_KEY` of its `_meta`) under `REFERENCES_STEP_KEY`. A call its server refuses until the owner allows it
 //! ([`APPROVAL_REQUIRED`]) is put to the owner and, once allowed, sent again
 //! naming the held call. A call its server answers pending, held at the
 //! instance for the signed-in person, is put to them the same way: the request
@@ -22,7 +23,9 @@ use async_trait::async_trait;
 use serde_json::{Value, json};
 use systemprompt_identifiers::McpToolName;
 use systemprompt_models::session::permission::PermissionRequest;
-use systemprompt_models::sessions::{APPROVAL_REQUIRED, HELD_CALL_META_KEY, HeldTarget};
+use systemprompt_models::sessions::{
+    APPROVAL_REQUIRED, HELD_CALL_META_KEY, HeldTarget, REFERENCES_STEP_KEY,
+};
 
 const APPROVAL_PENDING: &str = "approval_pending";
 const APPROVAL_PREFIX: &str = "approval_";
@@ -46,7 +49,10 @@ impl McpToolAdapter {
     fn owner_request(&self, input: &Value, instance_call: Option<&str>) -> PermissionRequest {
         let mut metadata = input.clone();
         if let (Value::Object(fields), Some(call)) = (&mut metadata, instance_call) {
-            fields.insert(HELD_CALL_META_KEY.to_owned(), Value::String(call.to_owned()));
+            fields.insert(
+                HELD_CALL_META_KEY.to_owned(),
+                Value::String(call.to_owned()),
+            );
         }
         PermissionRequest {
             permission: self.tool.qualified_name.clone(),
@@ -195,6 +201,9 @@ impl Tool for McpToolAdapter {
             "structured": result.structured,
         });
         if let Value::Object(fields) = &mut metadata {
+            if let Some(references) = result.references {
+                fields.insert(REFERENCES_STEP_KEY.to_owned(), references);
+            }
             for (key, value) in &self.tool.step_metadata {
                 fields.entry(key.clone()).or_insert_with(|| value.clone());
             }

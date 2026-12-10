@@ -6,8 +6,10 @@
 //! `STATE_SNAPSHOT` of [`SessionDetail`], each with the snapshot's cursor as
 //! its event id, then one `artifact_updated` per artifact the log holds up
 //! to that cursor (`SessionService::artifact_replay`, at most
-//! `ARTIFACT_REPLAY_LIMIT`, at the same id), then every event after that
-//! cursor. Resumed, it sends every event after the position named, so a
+//! `ARTIFACT_REPLAY_LIMIT`, at the same id), then one `references_recorded`
+//! holding what the session references up to that cursor when it references
+//! anything (`SessionService::reference_replay`, at the same id), then every
+//! event after that cursor. Resumed, it sends every event after the position named, so a
 //! client that reconnects with the last id it saw sees no gap and no
 //! duplicate. Between reads it waits for this
 //! session's commit notification, with [`BACKSTOP`] as the re-read bound.
@@ -111,6 +113,8 @@ async fn opening(
         }
         let replayed = state.sessions.artifact_replay(context_id, cursor).await?;
         opening.extend(replayed.iter().filter_map(|event| sse(cursor, event)));
+        let references = state.sessions.reference_replay(context_id, cursor).await?;
+        opening.extend(references.iter().filter_map(|event| sse(cursor, event)));
     }
     Ok((opening, detail.cursor))
 }

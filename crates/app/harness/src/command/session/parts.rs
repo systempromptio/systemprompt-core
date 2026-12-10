@@ -2,6 +2,8 @@
 //! assistant text as a start, deltas and an end, a finished tool call whole
 //! with its output, reasoning as it grows, a step's end, and each artifact
 //! version once from its part and once, with its body, from the store's write.
+//! What a finished tool call declared it references, and each artifact
+//! version the first time it is seen, is written as `references_recorded`.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -15,14 +17,42 @@ use systemprompt_models::agui::{
     ToolCallStartPayload,
 };
 use systemprompt_models::session::{
-    Artifact, Message, MessageWithParts, Part, PartBody, Role, ToolState,
+    Artifact, ArtifactId, Message, MessageWithParts, Part, PartBody, Role, ToolState,
 };
 use systemprompt_models::sessions::{
-    ArtifactUpdatedPayload, ReasoningPayload, RemoteRoleLine, SessionCustomEvent, ToolOutputPayload,
+    ARTIFACT_REFERENCE_KIND, ArtifactUpdatedPayload, REFERENCES_STEP_KEY, ReasoningPayload,
+    ReferenceRelation, ReferencesRecordedPayload, RemoteRoleLine, SessionCustomEvent,
+    SessionReference, ToolOutputPayload,
 };
 
 use super::calls::denial;
 use super::{SessionProjection, custom, event, message_id};
+
+fn recorded(references: Vec<SessionReference>, call: Option<AiToolCallId>) -> Vec<RemoteRoleLine> {
+    if references.is_empty() {
+        return Vec::new();
+    }
+    custom(&SessionCustomEvent::ReferencesRecorded(
+        ReferencesRecordedPayload {
+            references,
+            tool_call_id: call,
+        },
+    ))
+}
+
+fn artifact_reference(id: &ArtifactId, title: &str, version: u32) -> Vec<RemoteRoleLine> {
+    let reference = SessionReference {
+        kind: ARTIFACT_REFERENCE_KIND.to_owned(),
+        id: id.as_str().to_owned(),
+        title: title.to_owned(),
+        relation: if version <= 1 {
+            ReferenceRelation::Made
+        } else {
+            ReferenceRelation::Changed
+        },
+    };
+    recorded(reference.admitted().into_iter().collect(), None)
+}
 
 fn content(part: &PartId, delta: &str) -> RemoteRoleLine {
     event(AgUiEvent::TextMessageContent {
@@ -68,7 +98,7 @@ impl SessionProjection {
                 if !self.artifacts.insert((artifact_id.clone(), *version)) {
                     return Vec::new();
                 }
-                custom(&SessionCustomEvent::ArtifactUpdated(
+                let mut lines = custom(&SessionCustomEvent::ArtifactUpdated(
                     ArtifactUpdatedPayload {
                         artifact_id: artifact_id.clone(),
                         kind: kind.as_str().to_owned(),
@@ -76,7 +106,9 @@ impl SessionProjection {
                         version: *version,
                         body: None,
                     },
-                ))
+                ));
+                lines.extend(artifact_reference(artifact_id, title, *version));
+                lines
             },
             _ => Vec::new(),
         }
@@ -87,8 +119,8 @@ impl SessionProjection {
         if !self.bodies.insert(key.clone()) {
             return Vec::new();
         }
-        self.artifacts.insert(key);
-        custom(&SessionCustomEvent::ArtifactUpdated(
+        let first = self.artifacts.insert(key);
+        let mut lines = custom(&SessionCustomEvent::ArtifactUpdated(
             ArtifactUpdatedPayload {
                 artifact_id: artifact.id.clone(),
                 kind: artifact.kind().as_str().to_owned(),
@@ -96,7 +128,15 @@ impl SessionProjection {
                 version: artifact.version,
                 body: ArtifactUpdatedPayload::capped_body(&artifact.body),
             },
-        ))
+        ));
+        if first {
+            lines.extend(artifact_reference(
+                &artifact.id,
+                &artifact.title,
+                artifact.version,
+            ));
+        }
+        lines
     }
 
     fn text(&mut self, part: &PartId, text: &str) -> Vec<RemoteRoleLine> {
@@ -229,10 +269,17 @@ impl SessionProjection {
             ToolState::Error { input, error, .. } => (input, error, true),
             ToolState::Pending { .. } | ToolState::Running { .. } => return Vec::new(),
         };
+        let declared = match state {
+            ToolState::Completed { metadata, .. } => {
+                SessionReference::declared(metadata.get(REFERENCES_STEP_KEY))
+            },
+            _ => Vec::new(),
+        };
         if !self.tools.insert(part.clone()) {
             return Vec::new();
         }
         let tool_call_id = AiToolCallId::new(call_id.as_str());
+        let references = recorded(declared, Some(tool_call_id.clone()));
         let now = Utc::now();
         let output = custom(&SessionCustomEvent::ToolOutput(ToolOutputPayload {
             tool_call_id: tool_call_id.clone(),
@@ -273,6 +320,7 @@ impl SessionProjection {
             }),
         ];
         lines.extend(output);
+        lines.extend(references);
         lines
     }
 }

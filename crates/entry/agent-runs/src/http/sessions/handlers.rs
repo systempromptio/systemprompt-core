@@ -70,6 +70,20 @@ pub(super) async fn get_session(
     Ok(Json(detail))
 }
 
+pub(super) async fn get_references(
+    Extension(req_ctx): Extension<RequestContext>,
+    State(state): State<SessionsState>,
+    Path(context_id): Path<String>,
+) -> Result<impl IntoResponse, SessionsHttpError> {
+    not_a_role(&req_ctx)?;
+    let context_id = ContextId::try_new(context_id)?;
+    let references = state
+        .sessions
+        .references(req_ctx.user_id(), &context_id)
+        .await?;
+    Ok(Json(references))
+}
+
 pub(super) async fn send_control(
     Extension(req_ctx): Extension<RequestContext>,
     State(state): State<SessionsState>,

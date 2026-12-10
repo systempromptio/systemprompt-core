@@ -27,8 +27,9 @@ pub use history::{
 };
 pub use snapshot::{
     AttachmentProgress, ChatArtifact, ChatContextRef, ChatDeskRequest, ChatQuestion,
-    ChatQuestionItem, ChatQuestionOption, ChatReasoning, ChatSendFault, ChatTodo, ChatToolOutput,
-    ChatWidening, ComposerAttachment, ComposerSnapshot, ConversationSnapshot, TranscriptItem,
+    ChatQuestionItem, ChatQuestionOption, ChatReasoning, ChatReference, ChatSendFault, ChatTodo,
+    ChatToolOutput, ChatWidening, ComposerAttachment, ComposerSnapshot, ConversationSnapshot,
+    TranscriptItem,
 };
 use systemprompt_harness::client::core::features::CHAT;
 

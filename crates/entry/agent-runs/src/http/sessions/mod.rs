@@ -180,6 +180,12 @@ fn record_routes(set: SessionsBuilder) -> SessionsBuilder {
         )
         .route(
             Method::GET,
+            "/{context_id}/references",
+            handlers::get_references,
+            USER,
+        )
+        .route(
+            Method::GET,
             "/{context_id}/connections",
             connections::get_connections,
             USER,

@@ -351,8 +351,9 @@ fn a_stored_artifact_is_projected_once_with_its_body() {
         artifact: Box::new(artifact("# Plan")),
     };
     let first = lines(&mut projection, &written);
-    assert_eq!(first.len(), 1);
+    assert_eq!(first.len(), 2);
     assert!(first[0].contains("artifact_updated"));
+    assert!(first[1].contains("references_recorded"));
     assert!(first[0].contains("\"body\""));
     assert!(first[0].contains("# Plan"));
     assert!(lines(&mut projection, &written).is_empty());
@@ -363,7 +364,8 @@ fn a_stored_artifact_is_projected_once_with_its_body() {
 fn a_body_follows_a_reference_already_projected_from_its_part() {
     let mut projection = SessionProjection::new();
     let reference = lines(&mut projection, &artifact_part());
-    assert_eq!(reference.len(), 1);
+    assert_eq!(reference.len(), 2);
+    assert!(reference[1].contains("references_recorded"));
     assert!(!reference[0].contains("\"body\""));
     let written = lines(
         &mut projection,
@@ -385,7 +387,7 @@ fn a_body_over_the_cap_is_left_out() {
             artifact: Box::new(artifact(&large)),
         },
     );
-    assert_eq!(written.len(), 1);
+    assert_eq!(written.len(), 2);
     assert!(written[0].contains("artifact_updated"));
     assert!(!written[0].contains("\"body\""));
 }
@@ -421,4 +423,92 @@ fn an_artifact_payload_reads_past_a_field_it_does_not_know() {
     .unwrap();
     assert_eq!(later.version, 3);
     assert!(later.body.is_some());
+}
+
+fn recorded(events: &[serde_json::Value]) -> Vec<serde_json::Value> {
+    events
+        .iter()
+        .filter(|event| event["name"] == "references_recorded")
+        .map(|event| event["value"].clone())
+        .collect()
+}
+
+#[test]
+fn an_artifact_version_is_recorded_as_a_reference_the_first_time_it_is_seen() {
+    let mut projection = SessionProjection::new();
+    let seen = recorded(&events(&mut projection, &artifact_part()));
+    assert_eq!(seen.len(), 1);
+    assert_eq!(
+        seen[0]["references"],
+        serde_json::json!([{
+            "kind": "artifact",
+            "id": "art-1",
+            "title": "Notes",
+            "relation": "changed",
+        }])
+    );
+    let written = RunEvent::Artifact {
+        artifact: Box::new(artifact("# Plan")),
+    };
+    assert!(recorded(&events(&mut projection, &written)).is_empty());
+}
+
+fn finished_tool(metadata: serde_json::Value) -> RunEvent {
+    let serde_json::Value::Object(metadata) = metadata else {
+        panic!("step metadata is an object");
+    };
+    RunEvent::Part {
+        part: Box::new(Part {
+            id: part_id(),
+            session_id: session_id(),
+            message_id: message_id(),
+            created_at: 1_700_000_000_001,
+            updated_at: 1_700_000_000_002,
+            body: PartBody::Tool {
+                call_id: systemprompt_engine::store::CallId::try_new("call-1").unwrap(),
+                tool: "crm_contact_update".to_owned(),
+                state: Box::new(systemprompt_models::session::ToolState::Completed {
+                    input: serde_json::json!({}),
+                    output: "done".to_owned(),
+                    title: "Update".to_owned(),
+                    metadata,
+                    attachments: Vec::new(),
+                    started: 1,
+                    ended: 2,
+                }),
+            },
+        }),
+    }
+}
+
+#[test]
+fn what_a_finished_tool_declared_is_recorded_once_under_its_call() {
+    let mut projection = SessionProjection::new();
+    let tool = finished_tool(serde_json::json!({
+        "references": [
+            {"kind": "crm_contact", "id": "c-1", "title": "Ada", "relation": "changed"},
+            {"kind": "Not A Kind", "id": "x"},
+            {"kind": "document", "id": "d-1"},
+        ],
+    }));
+    let seen = recorded(&events(&mut projection, &tool));
+    assert_eq!(seen.len(), 1);
+    assert_eq!(seen[0]["tool_call_id"], "call-1");
+    assert_eq!(
+        seen[0]["references"],
+        serde_json::json!([
+            {"kind": "crm_contact", "id": "c-1", "title": "Ada", "relation": "changed"},
+            {"kind": "document", "id": "d-1", "title": "", "relation": "read"},
+        ])
+    );
+    assert!(events(&mut projection, &tool).is_empty());
+}
+
+#[test]
+fn a_tool_that_declares_nothing_records_no_references() {
+    let mut projection = SessionProjection::new();
+    let tool = finished_tool(
+        serde_json::json!({"structured": {"references": [{"kind": "document", "id": "d-1"}]}}),
+    );
+    assert!(recorded(&events(&mut projection, &tool)).is_empty());
 }

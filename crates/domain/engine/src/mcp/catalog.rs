@@ -116,7 +116,7 @@ fn normalize_schema(schema: &Value) -> Value {
     }
 }
 
-const ENGINE_STEP_KEYS: [&str; 12] = [
+const ENGINE_STEP_KEYS: [&str; 13] = [
     step::SKILL,
     denied::KEY,
     denied::REASON,
@@ -129,6 +129,7 @@ const ENGINE_STEP_KEYS: [&str; 12] = [
     "title",
     "truncated",
     "structured",
+    "references",
 ];
 
 // JSON: a tool's open `_meta` object; only the scalar entries of the object

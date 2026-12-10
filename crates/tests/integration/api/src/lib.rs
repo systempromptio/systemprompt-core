@@ -98,6 +98,8 @@ mod routes_agent_tasks;
 mod routes_sessions;
 #[cfg(test)]
 mod routes_sessions_artifacts;
+#[cfg(test)]
+mod routes_sessions_references;
 
 #[cfg(test)]
 mod approval_integrity;

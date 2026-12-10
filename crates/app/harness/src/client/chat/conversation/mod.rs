@@ -35,7 +35,8 @@ use systemprompt_identifiers::{AgentName, ContextId, ModelId, PhoneFeatureId};
 use systemprompt_models::ai::{ApprovalStance, EffortLevel};
 use systemprompt_models::session::Todo;
 use systemprompt_models::sessions::{
-    ClientControl, DeskDecision, RemoteReply, ResourceRef, SessionCursor, WidenPolicyRequest,
+    ClientControl, DeskDecision, RemoteReply, ResourceRef, SessionCursor, SessionReferences,
+    WidenPolicyRequest,
 };
 
 use crate::client::chat::composer::{AttachmentFile, Composer};
@@ -77,6 +78,7 @@ pub struct ConversationState {
     pub reasoning: Vec<Reasoning>,
     pub outputs: Vec<ToolOutput>,
     pub artifacts: Vec<ArtifactRef>,
+    pub references: SessionReferences,
     pub context: Vec<ResourceRef>,
     pub model: Option<ModelId>,
     pub effort: Option<EffortLevel>,
@@ -149,6 +151,7 @@ impl ConversationState {
             reasoning: Vec::new(),
             outputs: Vec::new(),
             artifacts: Vec::new(),
+            references: SessionReferences::default(),
             context: Vec::new(),
             model: None,
             effort: None,

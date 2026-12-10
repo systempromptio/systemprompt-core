@@ -5,6 +5,7 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use serde_json::Value;
+use systemprompt_models::sessions::REFERENCES_META_KEY;
 
 /// Binary content returned by a server, base64 encoded as received.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -21,6 +22,9 @@ pub struct CallResult {
     pub attachments: Vec<Attachment>,
     // JSON: the tool's `structuredContent`, shaped by its own output schema.
     pub structured: Option<Value>,
+    // JSON: what the result declares it references, the list under
+    // `REFERENCES_META_KEY` of its `_meta`, kept as the server sent it.
+    pub references: Option<Value>,
 }
 
 impl CallResult {
@@ -49,6 +53,11 @@ impl CallResult {
                 .unwrap_or(false),
             attachments,
             structured,
+            references: result
+                .get("_meta")
+                .and_then(|meta| meta.get(REFERENCES_META_KEY))
+                .filter(|value| !value.is_null())
+                .cloned(),
         }
     }
 }

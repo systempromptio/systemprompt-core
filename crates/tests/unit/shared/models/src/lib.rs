@@ -510,6 +510,9 @@ mod keyset_page;
 mod session_artifact;
 
 #[cfg(test)]
+mod session_references;
+
+#[cfg(test)]
 mod session_diff;
 
 #[cfg(test)]

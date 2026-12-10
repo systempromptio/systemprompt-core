@@ -16,7 +16,7 @@ use systemprompt_models::sessions::{
     ArgumentRedaction, ClientControl, ClientEvent, ClientSessionEvent, ClientSurface,
     ConnectionStatus, ControlSendRequest, ModeAvailabilityReport, RenameSessionRequest,
     SessionConnections, SessionCursor, SessionDetail, SessionEvent, SessionListQuery, SessionPage,
-    SessionSummary, SetSessionArchivedRequest, StartRemoteSessionRequest,
+    SessionReference, SessionSummary, SetSessionArchivedRequest, StartRemoteSessionRequest,
     StartRemoteSessionResponse, TurnIndex,
 };
 
@@ -54,6 +54,8 @@ struct DetailWire {
     state: Option<AgUiEvent>,
     #[serde(default)]
     cursor: Option<SessionCursor>,
+    #[serde(default)]
+    references: Vec<SessionReference>,
 }
 
 fn wire_name(value: &impl Serialize) -> PhoneResult<String> {
@@ -108,6 +110,7 @@ impl PhoneClient {
             messages: served_event(wire.messages),
             state: wire.state.map(served_event),
             cursor: wire.cursor,
+            references: wire.references,
         })
     }
 

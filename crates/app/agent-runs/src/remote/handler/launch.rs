@@ -24,7 +24,7 @@ use super::super::error::RemoteStartError;
 use super::super::grants::SessionGrants;
 use super::super::launcher::{DynRoleLauncher, RoleLaunch, RoleProcess};
 use super::super::owner::SessionOwner;
-use super::super::pump::{FIRST_TURN, Pump, prompt_events, record_unrun, run_error};
+use super::super::pump::{FIRST_TURN, Pump, owner_events, record_unrun, run_error};
 use super::super::runtime::ControlReceiver;
 use super::super::workspace::{SessionDirs, discard, provision};
 use super::{RemoteRunHandler, StartOrigin};
@@ -98,7 +98,11 @@ impl RemoteRunHandler {
                 Opening {
                     key: &request.message_id,
                     turn: FIRST_TURN,
-                    events: prompt_events(request.message_id.clone(), &request.prompt),
+                    events: owner_events(
+                        request.message_id.clone(),
+                        &request.prompt,
+                        &request.context,
+                    ),
                     title: opening_title(&request.prompt),
                 },
             )

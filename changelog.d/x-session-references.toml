@@ -1,0 +1,29 @@
+[root]
+section = "Added"
+area = "Sessions"
+text = "a session records what it references. A reference names a thing by an open `kind` and that kind's own `id`, with a title and how the session touched it (`attached`, `read`, `changed`, `made`). Three writers record them as `references_recorded` custom events, none from free text: an MCP tool result that declares a list under `io.systemprompt/references` of its `_meta` (`REFERENCES_META_KEY`; the engine carries it as the `references` step metadata key), each artifact version the session builds, and the `ResourceRef`s a person sends beside a prompt or a steer. The list is the fold of those events in log order (`SessionReferences`: one entry per kind and id, first seen first, the strongest relation and the latest stated title). It is served on `SessionDetail.references`, on `GET /api/v1/sessions/{context_id}/references`, and whole as one `references_recorded` event after the open snapshot of a stream opened fresh. The harness conversation state holds it (`ConversationState.references`) and the mobile snapshot serves it as `ChatReference` records."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Added"
+text = "`sessions::{SessionReference, ReferenceRelation, SessionReferences, ReferencesRecordedPayload}`, `SessionCustomEvent::ReferencesRecorded`, `SessionEventName::ReferencesRecorded`, `SessionDetail.references`, `ApiPaths::SESSION_REFERENCES_ROUTE`, `REFERENCES_META_KEY` and `REFERENCES_STEP_KEY`. An exhaustive match on `SessionCustomEvent` or `SessionEventName` gains an arm, and a `SessionDetail` literal gains `references`."
+
+[[crate]]
+name = "systemprompt-engine"
+section = "Added"
+text = "an MCP tool result's `_meta` list under `io.systemprompt/references` is kept on the completed step's metadata under `references`; a tool's declared step metadata cannot set that key."
+
+[[crate]]
+name = "systemprompt-agent-runs"
+section = "Added"
+text = "`SessionService::references` and `reference_replay`; a prompt's or steer's context is recorded as `references_recorded` after the message."
+
+[[crate]]
+name = "systemprompt-harness"
+section = "Added"
+text = "the session projection writes `references_recorded` for what a finished tool declared and for each artifact version first seen; `ConversationState.references` folds them."
+
+[[crate]]
+name = "systemprompt-mobile"
+section = "Added"
+text = "`ConversationSnapshot.references`, a list of `ChatReference`."

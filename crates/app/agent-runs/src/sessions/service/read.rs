@@ -96,6 +96,7 @@ impl SessionService {
                 messages: self.messages_snapshot(Vec::new(), SessionCursor(0), TurnIndex(0)),
                 state: None,
                 cursor: None,
+                references: Vec::new(),
             });
         };
         let through_open = bounds
@@ -123,6 +124,7 @@ impl SessionService {
                 messages: self.messages_snapshot(Vec::new(), SessionCursor(0), TurnIndex(0)),
                 state: None,
                 cursor: None,
+                references: Vec::new(),
             });
         }
         let completing: Vec<String> = COMPLETING.iter().map(|t| (*t).to_owned()).collect();
@@ -143,11 +145,13 @@ impl SessionService {
                 Ok(ClientSessionEvent::project(raw, &self.redaction).event)
             })
             .transpose()?;
+        let references = self.references_through(context_id, through).await?;
         Ok(SessionDetail {
             summary: session.summary,
             messages: self.messages_snapshot(parts, cursor, turn_of(turn)),
             state,
             cursor: Some(cursor),
+            references,
         })
     }
 

@@ -71,6 +71,9 @@ mod ingest;
 mod replay;
 pub use replay::{ARTIFACT_REPLAY_LIMIT, ARTIFACT_REPLAY_SCAN};
 
+mod references;
+pub use references::REFERENCE_SCAN;
+
 pub const SESSION_EVENT_PAGE: i64 = 500;
 const DEFAULT_LIST_LIMIT: u32 = 50;
 const MAX_LIST_LIMIT: u32 = 200;

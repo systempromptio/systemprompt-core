@@ -15,6 +15,7 @@ use super::artifact::ArtifactUpdatedPayload;
 use super::control::DeviceControl;
 use super::mode::ExecutionMode;
 use super::record::SessionProvenance;
+use super::reference::ReferencesRecordedPayload;
 use super::reply::RemoteReply;
 use super::step::{StepFinishedPayload, SubtaskStartedPayload, ToolDeniedPayload};
 use super::widen::WidenPolicyRequest;
@@ -49,6 +50,7 @@ pub enum SessionEventName {
     StepFinished,
     SubtaskStarted,
     ToolDenied,
+    ReferencesRecorded,
 }
 
 const RESERVED_PREFIXES: [&str; 5] = ["session_", "approval_", "widening_", "control_", "device_"];
@@ -83,6 +85,7 @@ impl SessionEventName {
             Self::StepFinished => "step_finished",
             Self::SubtaskStarted => "subtask_started",
             Self::ToolDenied => "tool_denied",
+            Self::ReferencesRecorded => "references_recorded",
         }
     }
 }
@@ -221,6 +224,7 @@ pub enum SessionCustomEvent {
     StepFinished(StepFinishedPayload),
     SubtaskStarted(SubtaskStartedPayload),
     ToolDenied(ToolDeniedPayload),
+    ReferencesRecorded(ReferencesRecordedPayload),
 }
 
 impl SessionCustomEvent {
@@ -245,7 +249,8 @@ impl SessionCustomEvent {
             | Self::DeskWithdrawn(_)
             | Self::StepFinished(_)
             | Self::SubtaskStarted(_)
-            | Self::ToolDenied(_) => None,
+            | Self::ToolDenied(_)
+            | Self::ReferencesRecorded(_) => None,
         }
     }
 
@@ -271,6 +276,7 @@ impl SessionCustomEvent {
             Self::StepFinished(_) => SessionEventName::StepFinished,
             Self::SubtaskStarted(_) => SessionEventName::SubtaskStarted,
             Self::ToolDenied(_) => SessionEventName::ToolDenied,
+            Self::ReferencesRecorded(_) => SessionEventName::ReferencesRecorded,
         }
     }
 }

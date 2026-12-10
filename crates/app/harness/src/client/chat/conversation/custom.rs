@@ -106,6 +106,9 @@ fn fold(state: &mut ConversationState, event: SessionCustomEvent) {
         SessionCustomEvent::DeskRequested(requested) => request_desk(state, requested),
         SessionCustomEvent::StepFinished(step) => finish(state, &step),
         SessionCustomEvent::SubtaskStarted(started) => subtask(state, started),
+        SessionCustomEvent::ReferencesRecorded(recorded) => {
+            state.references.record_all(recorded.references);
+        },
         SessionCustomEvent::ToolDenied(refused) => {
             if let Some(activity) = tool(state, &refused.tool_call_id) {
                 activity.denied = Some(true);

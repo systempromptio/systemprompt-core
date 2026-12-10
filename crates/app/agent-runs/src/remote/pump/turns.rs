@@ -6,6 +6,9 @@
 //! no role ran, recorded with why under the next turn when the session ends
 //! instead.
 //!
+//! What the owner sent beside a prompt or a steer (its `ResourceRef`s) is
+//! recorded after the message as one `references_recorded` event.
+//!
 //! An owner message is recorded under the id its client gave it, and only
 //! once: a steer whose id the log already holds is not sent to the role
 //! again.
@@ -20,11 +23,14 @@ use systemprompt_models::agui::{
     AgUiEvent, MessageRole, RunFinishedPayload, TextMessageContentPayload, TextMessageEndPayload,
     TextMessageStartPayload,
 };
-use systemprompt_models::sessions::{ResourceRef, TurnIndex};
+use systemprompt_models::sessions::{
+    ReferencesRecordedPayload, ResourceRef, SessionCustomEvent, SessionReference, TurnIndex,
+};
 
 use super::Pump;
 use crate::remote::error::RemoteRunError;
 use crate::sessions::SessionService;
+use crate::sessions::service::custom_event;
 
 pub(crate) const FIRST_TURN: TurnIndex = TurnIndex(1);
 const STEERS_UNTAKEN: &str = "steers_untaken";
@@ -65,6 +71,29 @@ pub(crate) fn prompt_events(message_id: MessageId, prompt: &str) -> Vec<AgUiEven
             payload: TextMessageEndPayload { message_id },
         },
     ]
+}
+
+pub(crate) fn owner_events(
+    message_id: MessageId,
+    prompt: &str,
+    context: &[ResourceRef],
+) -> Vec<AgUiEvent> {
+    let mut events = prompt_events(message_id, prompt);
+    let references = SessionReference::attached_all(context);
+    if references.is_empty() {
+        return events;
+    }
+    let recorded = SessionCustomEvent::ReferencesRecorded(ReferencesRecordedPayload {
+        references,
+        tool_call_id: None,
+    });
+    match custom_event(&recorded) {
+        Ok(event) => events.push(event),
+        Err(error) => {
+            tracing::warn!(%error, "what a message was sent with could not be recorded as references");
+        },
+    }
+    events
 }
 
 pub(super) fn turn_finished(
@@ -129,7 +158,7 @@ impl Pump {
             .append_next(
                 &self.context_id,
                 self.turn,
-                prompt_events(message.id.clone(), &message.text),
+                owner_events(message.id.clone(), &message.text, context),
             )
             .await?;
         if recorded.is_empty() {

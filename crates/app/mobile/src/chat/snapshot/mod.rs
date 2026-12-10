@@ -15,11 +15,13 @@ use systemprompt_harness::client::chat::{
 };
 use systemprompt_identifiers::{AgentName, ContextId, DocumentUploadId, ModelId};
 use systemprompt_models::ai::EffortLevel;
-use systemprompt_models::sessions::{ARTIFACT_BODY_CAP_BYTES, WidenPolicyRequest};
+use systemprompt_models::sessions::{
+    ARTIFACT_BODY_CAP_BYTES, ReferenceRelation, SessionReference, WidenPolicyRequest,
+};
 
 pub use records::{
     ChatArtifact, ChatContextRef, ChatDeskRequest, ChatQuestion, ChatQuestionItem,
-    ChatQuestionOption, ChatReasoning, ChatTodo, ChatToolOutput, ChatWidening,
+    ChatQuestionOption, ChatReasoning, ChatReference, ChatTodo, ChatToolOutput, ChatWidening,
 };
 pub use send_fault::ChatSendFault;
 
@@ -96,6 +98,7 @@ pub struct ConversationSnapshot {
     pub reasoning: Vec<ChatReasoning>,
     pub outputs: Vec<ChatToolOutput>,
     pub artifacts: Vec<ChatArtifact>,
+    pub references: Vec<ChatReference>,
     pub context: Vec<ChatContextRef>,
     pub model: Option<ModelId>,
     pub effort: Option<EffortLevel>,
@@ -142,6 +145,7 @@ pub(super) fn snapshot(state: &ConversationState) -> ConversationSnapshot {
             .collect(),
         outputs: state.outputs.iter().map(output).collect(),
         artifacts: state.artifacts.iter().map(artifact).collect(),
+        references: state.references.as_slice().iter().map(reference).collect(),
         context: state.context.iter().map(ChatContextRef::from).collect(),
         model: state.model.clone(),
         effort: state.effort.clone(),
@@ -207,6 +211,21 @@ fn output(output: &ToolOutput) -> ChatToolOutput {
         tool: output.tool.clone(),
         output: output.output.clone(),
         failed: output.failed,
+    }
+}
+
+fn reference(reference: &SessionReference) -> ChatReference {
+    let relation = match reference.relation {
+        ReferenceRelation::Attached => "attached",
+        ReferenceRelation::Read => "read",
+        ReferenceRelation::Changed => "changed",
+        ReferenceRelation::Made => "made",
+    };
+    ChatReference {
+        kind: reference.kind.clone(),
+        id: reference.id.clone(),
+        title: reference.title.clone(),
+        relation: relation.to_owned(),
     }
 }
 

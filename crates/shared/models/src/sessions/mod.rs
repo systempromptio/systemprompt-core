@@ -24,6 +24,7 @@ mod mode;
 mod path;
 mod publish;
 mod record;
+mod reference;
 mod remote;
 mod reply;
 mod role;
@@ -66,6 +67,11 @@ pub use publish::{PublishAck, PublishBatch};
 pub use record::{
     RenameSessionRequest, SessionDetail, SessionIsolation, SessionListQuery, SessionOrigin,
     SessionPage, SessionProvenance, SessionState, SessionSummary, SetSessionArchivedRequest,
+};
+pub use reference::{
+    ARTIFACT_REFERENCE_KIND, MAX_DECLARED_REFERENCES, MAX_REFERENCE_ID_LEN, MAX_REFERENCE_KIND_LEN,
+    MAX_REFERENCE_TITLE_LEN, REFERENCES_META_KEY, REFERENCES_STEP_KEY, ReferenceRelation,
+    ReferencesRecordedPayload, SessionReference, SessionReferences,
 };
 pub use remote::{
     AGENT_NOT_AVAILABLE, REMOTE_NODE_AT_LIMIT, REMOTE_NOT_RUNNING, REMOTE_OTHER_NODE,

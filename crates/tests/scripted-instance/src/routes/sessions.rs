@@ -167,6 +167,7 @@ fn detail(script: &SessionScript) -> SessionDetail {
         messages: ClientSessionEvent::project(messages, &ScriptedRedaction).event,
         state: state.map(|event| ClientSessionEvent::project(event, &ScriptedRedaction).event),
         cursor,
+        references: Vec::new(),
     }
 }
 

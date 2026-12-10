@@ -120,3 +120,15 @@ pub struct ChatArtifact {
     pub version: u32,
     pub body_json: Option<String>,
 }
+
+/// One thing the session references, in the order first recorded.
+///
+/// `kind` is open and `id` is that kind's own; `relation` is `attached`,
+/// `read`, `changed` or `made`, the strongest the session recorded.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct ChatReference {
+    pub kind: String,
+    pub id: String,
+    pub title: String,
+    pub relation: String,
+}

@@ -11,6 +11,7 @@ use systemprompt_identifiers::{AgentName, ContextId, DeviceId, ScheduledJobId};
 
 use super::event::{ClientEvent, SessionCursor};
 use super::mode::ExecutionMode;
+use super::reference::SessionReference;
 
 /// Who wrote a session's record.
 ///
@@ -169,7 +170,9 @@ pub struct SessionPage {
 /// ([`ClientEvent`]), never the raw log, so no tool-call argument is
 /// served. `cursor` is the last log position the snapshot covers; the
 /// client resumes the stream after it. A client deserialises it only from
-/// what the instance served, the already-redacted projection.
+/// what the instance served, the already-redacted projection. `references`
+/// is what the session references up to `cursor`, in the order first
+/// recorded.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SessionDetail {
     pub summary: SessionSummary,
@@ -178,4 +181,6 @@ pub struct SessionDetail {
     pub state: Option<ClientEvent>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cursor: Option<SessionCursor>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub references: Vec<SessionReference>,
 }
