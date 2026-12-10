@@ -1,5 +1,5 @@
-//! What a device uploads of a local session's log, and the instance's
-//! acknowledgement.
+//! What a device uploads of a local session's log, the instance's
+//! acknowledgement, and the engine changes it reads back.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -7,6 +7,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::event::{SessionCursor, SessionEvent};
+use super::record::EngineChangedPayload;
 
 /// A run of consecutive events of one local session.
 ///
@@ -30,6 +31,16 @@ use super::event::{SessionCursor, SessionEvent};
 #[serde(deny_unknown_fields)]
 pub struct PublishBatch {
     pub events: Vec<SessionEvent>,
+}
+
+/// `GET` [`crate::ApiPaths::BRIDGE_SESSION_ENGINE_ROUTE`]: the engine changes
+/// of one of the device's own sessions, from the latest baseline on, in log
+/// order, with their bodies. Served only to the device that publishes the
+/// session, so it can rebuild the session the engine held.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct EngineChanges {
+    pub changes: Vec<EngineChangedPayload>,
 }
 
 /// The instance's answer to a [`PublishBatch`]: the highest cursor it holds

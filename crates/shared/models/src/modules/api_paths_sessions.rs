@@ -34,11 +34,17 @@ impl ApiPaths {
 
     pub const BRIDGE_SESSIONS: &'static str = "/v1/bridge/sessions";
     pub const BRIDGE_SESSION_EVENTS_ROUTE: &'static str = "/v1/bridge/sessions/{context_id}/events";
+    pub const BRIDGE_SESSION_ENGINE_ROUTE: &'static str = "/v1/bridge/sessions/{context_id}/engine";
     pub const BRIDGE_SESSION_CONTROL: &'static str = "/v1/bridge/sessions/control";
     pub const BRIDGE_SESSION_CONTROL_ACK: &'static str = "/v1/bridge/sessions/control/ack";
 
     #[must_use]
     pub fn bridge_session_events(context_id: &ContextId) -> String {
         format!("{}/{context_id}/events", Self::BRIDGE_SESSIONS)
+    }
+
+    #[must_use]
+    pub fn bridge_session_engine(context_id: &ContextId) -> String {
+        format!("{}/{context_id}/engine", Self::BRIDGE_SESSIONS)
     }
 }

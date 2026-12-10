@@ -193,6 +193,7 @@ async fn a_sandboxed_run_is_confined_by_its_launcher_and_its_kernel() {
             release_on_idle: false,
             agent_prompt: None,
             agent_override: None,
+            engine_changes: None,
         },
         instance: instance.base_url().to_owned(),
         token: Zeroizing::new(instance.pat().as_str().to_owned()),

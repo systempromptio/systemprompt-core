@@ -22,6 +22,7 @@ usage:
       [--model <id>] [--agent <name>] [--resume-agent <name>]
       [--agent-prompt-file <path>] [--data-root <dir>]
       [--agent-override-file <data-root>/agent-override.json]
+      [--engine-changes-file <data-root>/engine-changes.jsonl]
       [--sync-timeout <seconds>] [--timeout <seconds>]
   serve [--data-root <dir>] [--sync-timeout <seconds>]
   login --stdin --instance <url> [--fingerprint sha256:<hex>] [--data-root <dir>]";

@@ -39,12 +39,12 @@ use tracing_subscriber::prelude::*;
 
 use super::common::edge_view;
 
-struct Enrolled {
-    device_id: DeviceId,
+pub(super) struct Enrolled {
+    pub(super) device_id: DeviceId,
     credential: String,
 }
 
-async fn mounted() -> Result<(
+pub(super) async fn mounted() -> Result<(
     Router,
     systemprompt_database::DbPool,
     std::sync::Arc<AppContext>,
@@ -64,7 +64,7 @@ async fn mounted() -> Result<(
     ))
 }
 
-async fn send(
+pub(super) async fn send(
     app: &Router,
     method: Method,
     path: &str,
@@ -87,7 +87,7 @@ async fn send(
     ))
 }
 
-async fn enrol(app: &Router, jwt: &str, label: &str) -> Result<Enrolled> {
+pub(super) async fn enrol(app: &Router, jwt: &str, label: &str) -> Result<Enrolled> {
     let fingerprint = systemprompt_models::feedback::ContentDigest::of(
         format!("device-{}", uuid::Uuid::new_v4()).as_bytes(),
     )
@@ -113,14 +113,14 @@ async fn enrol(app: &Router, jwt: &str, label: &str) -> Result<Enrolled> {
     })
 }
 
-fn as_device(jwt: &str, device: &Enrolled) -> Vec<(&'static str, String)> {
+pub(super) fn as_device(jwt: &str, device: &Enrolled) -> Vec<(&'static str, String)> {
     vec![
         ("authorization", format!("Bearer {jwt}")),
         (DEVICE_CREDENTIAL, device.credential.clone()),
     ]
 }
 
-fn events_path(context_id: &ContextId) -> String {
+pub(super) fn events_path(context_id: &ContextId) -> String {
     ApiPaths::BRIDGE_SESSION_EVENTS_ROUTE.replace("{context_id}", context_id.as_str())
 }
 

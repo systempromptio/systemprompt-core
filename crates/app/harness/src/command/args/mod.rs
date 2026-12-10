@@ -10,7 +10,9 @@
 //! `remote` takes `run`'s arguments but the permission ones, and is always
 //! controlled; its `--resume` names the engine session a relaunch re-opens and
 //! its `--agent-prompt-file` the text the run's agent takes as its own prompt,
-//! and its `--agent-override-file` the owner's override of that agent.
+//! and its `--agent-override-file` the owner's override of that agent, and
+//! its `--engine-changes-file` the session's engine changes a re-launch is
+//! handed.
 //! `--effort` names the reasoning effort level every prompt of the run takes,
 //! and `--approval` (`ask` or `allow`) the approval stance its session takes.
 //! `--resume-agent` names the agent the session continues as once the person
@@ -69,6 +71,7 @@ const FINGERPRINT: &str = "--fingerprint";
 const RESUME: &str = "--resume";
 const AGENT_PROMPT_FILE: &str = "--agent-prompt-file";
 const AGENT_OVERRIDE_FILE: &str = "--agent-override-file";
+const ENGINE_CHANGES_FILE: &str = "--engine-changes-file";
 
 const RUN_VALUED: [&str; 18] = [
     MODE,
@@ -91,11 +94,12 @@ const RUN_VALUED: [&str; 18] = [
     TIMEOUT,
 ];
 const RUN_SWITCHES: [&str; 1] = [CONTROL];
-const REMOTE_VALUED: [&str; 16] = [
+const REMOTE_VALUED: [&str; 17] = [
     INSTANCE,
     RESUME,
     AGENT_PROMPT_FILE,
     AGENT_OVERRIDE_FILE,
+    ENGINE_CHANGES_FILE,
     PROMPT,
     PROMPT_FILE,
     WORKSPACE,
@@ -145,8 +149,10 @@ pub struct RunArgs {
 /// A controlled `run` and the instance it signs in to with the token the first
 /// line of standard input carries, the engine session it re-opens when the
 /// instance relaunches it, the file holding the prompt its agent runs in
-/// place of its own, and the file holding the owner's override of its agent
-/// (read only when it is the override file of the run's data root).
+/// place of its own, the file holding the owner's override of its agent
+/// (read only when it is the override file of the run's data root), and the
+/// file holding the session's engine changes a re-launch is handed (taken
+/// only when it is the engine changes file of the run's data root).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RemoteArgs {
     pub run: RunArgs,
@@ -154,6 +160,7 @@ pub struct RemoteArgs {
     pub resume: Option<SessionId>,
     pub agent_prompt: Option<PathBuf>,
     pub agent_override: Option<PathBuf>,
+    pub engine_changes: Option<PathBuf>,
 }
 
 /// The arguments of `login`. The token is never an argument: it is read from

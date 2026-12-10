@@ -1,6 +1,7 @@
 //! A device's side of the local sessions it runs, on the instance's
-//! `/v1/bridge/sessions` routes: the upload of a session's log, the control
-//! queued for the device after a cursor, and its acknowledgement.
+//! `/v1/bridge/sessions` routes: the upload of a session's log, the read of
+//! its engine changes, the control queued for the device after a cursor, and
+//! its acknowledgement.
 //!
 //! Each call presents the user's JWT and the enrolled device credential
 //! together; the instance answers only when both name the same user. An
@@ -17,7 +18,9 @@ use std::time::Duration;
 use systemprompt_identifiers::ContextId;
 use systemprompt_identifiers::headers::DEVICE_CREDENTIAL;
 use systemprompt_models::ApiPaths;
-use systemprompt_models::sessions::{ControlAck, ControlBatch, PublishAck, PublishBatch};
+use systemprompt_models::sessions::{
+    ControlAck, ControlBatch, EngineChanges, PublishAck, PublishBatch,
+};
 
 use crate::client::error::ClientError;
 use crate::client::http::{Answer, SMALL_BODY, decode, exchange, failure, rejection_key};
@@ -25,11 +28,13 @@ use crate::client::instance::SpClient;
 use crate::protocol::{DeviceCredential, Jwt};
 
 const EVENTS_ENDPOINT: &str = "POST /v1/bridge/sessions/{context_id}/events";
+const ENGINE_ENDPOINT: &str = "GET /v1/bridge/sessions/{context_id}/engine";
 const CONTROL_ENDPOINT: &str = "GET /v1/bridge/sessions/control";
 const ACK_ENDPOINT: &str = "POST /v1/bridge/sessions/control/ack";
 
 const SESSIONS_TIMEOUT: Duration = Duration::from_secs(20);
 const CONTROL_BODY: usize = 4 * 1024 * 1024;
+const ENGINE_BODY: usize = 256 * 1024 * 1024;
 const REFUSED: [u16; 5] = [400, 403, 404, 409, 422];
 const DEVICE_REFUSED_KEY: &str = "invalid_device_credential";
 
@@ -69,6 +74,24 @@ impl SpClient {
         let answer = exchange(EVENTS_ENDPOINT, request, SESSIONS_TIMEOUT, SMALL_BODY).await?;
         match settled(EVENTS_ENDPOINT, &answer, 200)? {
             Ok(()) => decode(EVENTS_ENDPOINT, &answer).map(Ok),
+            Err(refusal) => Ok(Err(refusal)),
+        }
+    }
+
+    pub async fn session_engine_changes(
+        &self,
+        jwt: &Jwt,
+        device: &DeviceCredential,
+        context_id: &ContextId,
+    ) -> Result<SessionAnswer<EngineChanges>, ClientError> {
+        let path = ApiPaths::bridge_session_engine(context_id);
+        let request = self
+            .get(self.at(&path)?)
+            .bearer_auth(jwt.expose())
+            .header(DEVICE_CREDENTIAL, device.expose());
+        let answer = exchange(ENGINE_ENDPOINT, request, SESSIONS_TIMEOUT, ENGINE_BODY).await?;
+        match settled(ENGINE_ENDPOINT, &answer, 200)? {
+            Ok(()) => decode(ENGINE_ENDPOINT, &answer).map(Ok),
             Err(refusal) => Ok(Err(refusal)),
         }
     }

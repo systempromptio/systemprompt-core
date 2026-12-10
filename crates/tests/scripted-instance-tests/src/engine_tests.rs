@@ -45,6 +45,7 @@ async fn one_prompt_is_answered_through_the_governed_engine() {
         release_on_idle: false,
         agent_prompt: None,
         agent_override: None,
+        engine_changes: None,
     };
     let report = run(&signed.host, request, &CancellationToken::new(), &mut out).await;
     assert_eq!(report.status, ExitStatus::Completed, "{report:?}");

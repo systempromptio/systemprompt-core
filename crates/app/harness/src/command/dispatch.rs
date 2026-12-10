@@ -7,7 +7,9 @@
 //! the session projection, its agent running the prompt `--agent-prompt-file`
 //! names in place of its own when one is given and taking the owner's
 //! override `--agent-override-file` names, read only when that is the
-//! override file of the run's data root; `serve` writes its `serving` and
+//! override file of the run's data root, and handed the engine changes file
+//! `--engine-changes-file` names, taken only when that is the engine changes
+//! file of the run's data root; `serve` writes its `serving` and
 //! `stopped` lines; `login` reads the token from the input and
 //! writes one JSON line. A usage error is written to the error
 //! stream with the usage text. `run --mode sandboxed` reads the instance token
@@ -25,6 +27,7 @@ use systemprompt_traits::CancellationToken;
 use crate::command::agent_override::read_agent_override;
 use crate::command::args::{Command, LoginArgs, RemoteArgs, SandboxedArgs, parse};
 use crate::command::control::{read_bound_controls, read_controls};
+use crate::command::engine_changes::handed_engine_changes;
 use crate::command::event::EventWriter;
 use crate::command::exit::ExitStatus;
 use crate::command::host::HeadlessHost;
@@ -59,6 +62,38 @@ fn agent_prompt_text(path: &Path) -> Result<String, UsageError> {
     })
 }
 
+fn remote_request(args: RemoteArgs) -> Result<(RunRequest, String), UsageError> {
+    let RemoteArgs {
+        run,
+        instance,
+        resume,
+        agent_prompt,
+        agent_override,
+        engine_changes,
+    } = args;
+    let data_root = run.data_root.clone();
+    let agent_prompt = agent_prompt.as_deref().map(agent_prompt_text).transpose()?;
+    let agent_override = agent_override
+        .as_deref()
+        .map(|path| read_agent_override(path, data_root.as_deref()))
+        .transpose()?;
+    let engine_changes = engine_changes
+        .as_deref()
+        .map(|path| handed_engine_changes(path, data_root.as_deref()))
+        .transpose()?;
+    let request = run.load()?;
+    Ok((
+        RunRequest {
+            resume,
+            agent_prompt,
+            agent_override,
+            engine_changes,
+            ..request
+        },
+        instance,
+    ))
+}
+
 async fn remote_role<R, W, E>(
     host: &HeadlessHost,
     args: RemoteArgs,
@@ -75,35 +110,11 @@ where
         output,
         mut errors,
     } = streams;
-    let RemoteArgs {
-        run,
-        instance,
-        resume,
-        agent_prompt,
-        agent_override,
-    } = args;
-    let data_root = run.data_root.clone();
-    let agent_prompt = match agent_prompt.as_deref().map(agent_prompt_text).transpose() {
-        Ok(text) => text,
+    let (request, instance) = match remote_request(args) {
+        Ok(handed) => handed,
         Err(error) => return usage(&mut errors, &error),
     };
-    let agent_override = match agent_override
-        .as_deref()
-        .map(|path| read_agent_override(path, data_root.as_deref()))
-        .transpose()
-    {
-        Ok(spec) => spec,
-        Err(error) => return usage(&mut errors, &error),
-    };
-    let request = match run.load() {
-        Ok(request) => RunRequest {
-            resume,
-            agent_prompt,
-            agent_override,
-            ..request
-        },
-        Err(error) => return usage(&mut errors, &error),
-    };
+    let data_root = request.data_root.clone();
     let mut out = EventWriter::session(output);
     if let Err(reason) = confinement(&request.workspace) {
         return refuse(&mut out, reason);

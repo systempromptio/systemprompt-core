@@ -20,14 +20,13 @@ use systemprompt_models::sessions::RemoteRoleLine;
 use tokio::time::Instant;
 
 use super::Parts;
-use crate::command::Steered;
 use crate::command::control::{ControlCommand, Idle};
 use crate::command::event::{EventWriter, RunEvent};
 use crate::command::exit::ExitStatus;
 use crate::command::permission::{Decider, WaitingAsks};
 use crate::command::pump::{Feeds, Limits, Pump, PumpError};
 use crate::command::stop::Stop;
-use crate::command::{engine_record, steered_agent};
+use crate::command::{Steered, engine_record};
 
 pub(super) async fn converse<W: Write + Send>(
     parts: &Parts<'_>,

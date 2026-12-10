@@ -19,8 +19,9 @@
 //!
 //! [`bridge_session_routes`] is the device's side at `/v1/bridge/sessions`,
 //! a gateway route set behind the bridge credential: the upload of a local
-//! session's log, the control queued for the device, and its acknowledgement
-//! (`device`). Only a principal that names a verified device reaches them.
+//! session's log, the read of its engine changes, the control queued for the
+//! device, and its acknowledgement (`device`). Only a principal that names a
+//! verified device reaches them.
 //!
 //! Both bases are reserved to this member ([`ApiBase::Sessions`],
 //! [`ApiBase::Approvals`]). `/api/v1/sessions` is one mount:
@@ -206,6 +207,12 @@ pub fn bridge_session_routes() -> RouteSet {
             Method::POST,
             at(ApiPaths::BRIDGE_SESSION_EVENTS_ROUTE),
             device::ingest,
+            DEVICE,
+        )
+        .route(
+            Method::GET,
+            at(ApiPaths::BRIDGE_SESSION_ENGINE_ROUTE),
+            device::engine_changes,
             DEVICE,
         )
         .route(

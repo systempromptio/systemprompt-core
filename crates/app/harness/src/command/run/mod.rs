@@ -56,6 +56,9 @@ pub const DEFAULT_SYNC_TIMEOUT: Duration = Duration::from_secs(30);
 /// winning over `agent_prompt`), applied above every settings layer.
 /// `resume_agent` matters only when `agent` is the engine's `plan` agent: it
 /// is the agent the session continues as once the person accepts the plan.
+/// `engine_changes`, set only on a re-launched remote role, is the file its
+/// launcher wrote the session's engine changes to
+/// ([`crate::command::read_engine_changes`] reads it); nothing reads it yet.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RunRequest {
     pub prompts: Vec<String>,
@@ -75,6 +78,7 @@ pub struct RunRequest {
     pub release_on_idle: bool,
     pub agent_prompt: Option<String>,
     pub agent_override: Option<AgentOverrideSpec>,
+    pub engine_changes: Option<PathBuf>,
 }
 
 /// How a run ended: the same status, session and message as its `finished`

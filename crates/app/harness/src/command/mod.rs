@@ -35,6 +35,7 @@ mod args;
 mod compose;
 mod control;
 mod dispatch;
+mod engine_changes;
 pub(crate) mod engine_record;
 mod event;
 mod exit;
@@ -66,6 +67,7 @@ pub use control::{
     steered_name, steered_resume_agent,
 };
 pub use dispatch::{Streams, execute};
+pub use engine_changes::{handed_engine_changes, read_engine_changes};
 pub use event::{EventWriter, Feed, RunEvent};
 pub use exit::ExitStatus;
 pub use host::{DataRoot, HeadlessHost};

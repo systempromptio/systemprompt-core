@@ -21,7 +21,9 @@ use async_trait::async_trait;
 use systemprompt_identifiers::engine::SessionId as EngineSessionId;
 use systemprompt_identifiers::{AgentName, ContextId, ModelId, PluginId, UserId};
 use systemprompt_models::ai::{ApprovalStance, EffortLevel};
-use systemprompt_models::sessions::{AgentOverrideSpec, ModeAvailability, RemoteIsolation};
+use systemprompt_models::sessions::{
+    AgentOverrideSpec, EngineChangedPayload, ModeAvailability, RemoteIsolation,
+};
 use tokio::io::{AsyncBufRead, AsyncWrite};
 
 use super::config::RoleLimits;
@@ -33,11 +35,11 @@ use super::error::{RemoteStartError, RoleNotRevoked};
 /// the engine's `plan` agent, the agent the session continues as once the
 /// person accepts the plan (`resume_agent`, absent for the engine's own
 /// choice: the session's last other agent, then the default), what it is
-/// asked, the session's own directories and bounds, the model the start chose (`model`, absent
-/// for the agent's own), the effort level it chose (`effort`, absent for the
-/// session's), the approval stance its session takes (`approval`, absent on a
-/// re-launch and for the session's own: the engine session keeps it), the
-/// engine session a re-launched role re-opens
+/// asked, the session's own directories and bounds, the model the start chose
+/// (`model`, absent for the agent's own), the effort level it chose (`effort`,
+/// absent for the session's), the approval stance its session takes
+/// (`approval`, absent on a re-launch and for the session's own: the engine
+/// session keeps it), the engine session a re-launched role re-opens
 /// (`resume`, absent for a first start), and the text that replaces the
 /// agent's own prompt for this owner (`agent_prompt`, absent when no
 /// [`AgentPromptSource`] is registered or it has none), and the owner's
@@ -46,7 +48,11 @@ use super::error::{RemoteStartError, RoleNotRevoked};
 /// tools (wildcard patterns) its session loads from the first prompt on
 /// (`activate`, empty on a re-launch: the session keeps what it loaded), and
 /// the plugin the role's governance hook token is minted for (`hook_plugin`,
-/// absent when the instance names no governance plugin).
+/// absent when the instance names no governance plugin), and the session's
+/// engine changes from its latest baseline on, read from its record, that a
+/// re-launched role is handed so it never reads the record itself
+/// (`engine_changes`, absent for a first start and when they could not be
+/// read).
 #[derive(Debug, Clone, Copy)]
 pub struct RoleLaunch<'a> {
     pub context_id: &'a ContextId,
@@ -68,6 +74,7 @@ pub struct RoleLaunch<'a> {
     pub agent_override: Option<&'a AgentOverrideSpec>,
     pub activate: &'a [String],
     pub hook_plugin: Option<&'a PluginId>,
+    pub engine_changes: Option<&'a [EngineChangedPayload]>,
 }
 
 /// How the pump finishes a started role: `Exit` waits for a role that ended

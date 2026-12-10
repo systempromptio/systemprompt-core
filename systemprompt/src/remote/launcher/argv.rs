@@ -45,6 +45,9 @@ pub(super) fn role(instance_url: &str, launch: &RoleLaunch<'_>, files: RoleFiles
     if let Some(path) = files.agent_override {
         role.extend(["--agent-override-file".into(), path.into_os_string()]);
     }
+    if let Some(path) = files.engine_changes {
+        role.extend(["--engine-changes-file".into(), path.into_os_string()]);
+    }
     for pattern in launch.activate {
         role.extend(["--activate".into(), pattern.into()]);
     }

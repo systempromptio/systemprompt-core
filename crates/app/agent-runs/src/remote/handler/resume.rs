@@ -8,14 +8,20 @@
 //! start chose (kept on its record), never on a default the start did not
 //! ask for, and as the session's agent unless the latest waiting message
 //! names another; the latest waiting message that names a `resume_agent`
-//! gives the role the agent it continues as once a plan is accepted. The caller's messages the log does not hold
-//! yet are appended as the next turn's, and the prompt is then every message
-//! the log reads as waiting (`SessionService::waiting_messages`), in log
-//! order: a steer the role ended its turn without taking, a message whose
-//! launch failed, one a failed re-launch recorded, and the ones this append
-//! recorded. A message a role already ran (a retry that raced its first copy)
-//! is left out, so a message enters a prompt once. With nothing waiting the
-//! call answers `None` and launches nothing.
+//! gives the role the agent it continues as once a plan is accepted. The
+//! caller's messages the log does not hold yet are appended as the next turn's,
+//! and the prompt is then every message the log reads as waiting
+//! (`SessionService::waiting_messages`), in log order: a steer the role ended
+//! its turn without taking, a message whose launch failed, one a failed
+//! re-launch recorded, and the ones this append recorded. A message a role
+//! already ran (a retry that raced its first copy) is left out, so a message
+//! enters a prompt once. With nothing waiting the call answers `None` and
+//! launches nothing.
+//!
+//! The re-launched role is handed the session's engine changes from its
+//! latest baseline on, read from the record here, since a role never reads
+//! the record itself; a read that fails is logged and the role is handed
+//! none, so a re-launch never fails on it.
 //!
 //! A re-launch that fails answers [`Unlaunched`], which says whether the log
 //! holds a message no role ran when it failed.
@@ -35,7 +41,7 @@ use systemprompt_identifiers::{AgentName, ContextId, ModelId, UserId};
 use systemprompt_models::agui::AgUiEvent;
 use systemprompt_models::ai::EffortLevel;
 use systemprompt_models::sessions::{
-    REMOTE_STATE_LOST, ResourceRef, SessionState, TurnIndex, WorkspaceSource,
+    EngineChangedPayload, REMOTE_STATE_LOST, ResourceRef, SessionState, TurnIndex, WorkspaceSource,
 };
 
 use super::super::error::RemoteStartError;
@@ -172,6 +178,7 @@ impl RemoteRunHandler {
             .iter()
             .flat_map(|waiting| waiting.message.activate.iter().cloned())
             .collect();
+        let engine_changes = self.handed_changes(context_id).await;
         let process = launcher
             .start(RoleLaunch {
                 context_id,
@@ -193,6 +200,7 @@ impl RemoteRunHandler {
                 agent_override: agent_override.as_ref(),
                 activate: &activate,
                 hook_plugin: hook_plugin.as_ref(),
+                engine_changes: engine_changes.as_deref(),
             })
             .await
             .map_err(|error| Unlaunched {
@@ -200,6 +208,15 @@ impl RemoteRunHandler {
                 recorded: true,
             })?;
         Ok(Some((turn, process)))
+    }
+
+    async fn handed_changes(&self, context_id: &ContextId) -> Option<Vec<EngineChangedPayload>> {
+        self.parts
+            .sessions
+            .engine_changes(context_id)
+            .await
+            .inspect_err(|error| tracing::warn!(%context_id, %error, "a re-launched role is handed no engine changes"))
+            .ok()
     }
 
     pub(super) async fn kept(&self, context_id: &ContextId) -> Option<Kept> {

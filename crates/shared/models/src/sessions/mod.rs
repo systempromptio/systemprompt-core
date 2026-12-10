@@ -63,11 +63,11 @@ pub use mode::{
     ModeAvailabilityReport, ModeOffer, ModeUnavailable,
 };
 pub use path::{AbsolutePath, NotAbsolute};
-pub use publish::{PublishAck, PublishBatch};
+pub use publish::{EngineChanges, PublishAck, PublishBatch};
 pub use record::{
-    EngineChangedPayload, RenameSessionRequest, SessionDetail, SessionIsolation, SessionListQuery,
-    SessionOrigin, SessionPage, SessionProvenance, SessionState, SessionSummary,
-    SetSessionArchivedRequest,
+    ENGINE_CHANGES_FILE, EngineChangedPayload, RenameSessionRequest, SessionDetail,
+    SessionIsolation, SessionListQuery, SessionOrigin, SessionPage, SessionProvenance,
+    SessionState, SessionSummary, SetSessionArchivedRequest,
 };
 pub use reference::{
     ARTIFACT_REFERENCE_KIND, MAX_DECLARED_REFERENCES, MAX_REFERENCE_ID_LEN, MAX_REFERENCE_KIND_LEN,

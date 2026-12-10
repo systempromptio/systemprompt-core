@@ -198,6 +198,7 @@ impl RemoteRunHandler {
                     process: parts.config.process,
                     wall_clock: parts.config.wall_clock,
                     resume: None,
+                    engine_changes: None,
                     agent_prompt: agent_prompt.as_deref(),
                     agent_override: agent_override.as_ref(),
                     activate: &request.activate,

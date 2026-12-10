@@ -29,6 +29,7 @@ fn request(workspace: &Path) -> RunRequest {
         release_on_idle: false,
         agent_prompt: None,
         agent_override: None,
+        engine_changes: None,
     }
 }
 

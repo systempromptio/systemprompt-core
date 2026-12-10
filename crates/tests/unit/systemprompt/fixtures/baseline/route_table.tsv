@@ -215,6 +215,7 @@ GET	/v1/bridge/profile	kernel	Gateway	-	GatewayCredential	-	HandlerResolved	shar
 GET	/v1/bridge/profile/usage	kernel	Gateway	-	GatewayCredential	-	HandlerResolved	shared:gateway	Gateway	bearer	Default	gateway-operations	hand:crates/entry/gateway/src/http/sets/bridge.rs:49
 GET	/v1/bridge/pubkey	kernel	Gateway	-	GatewayCredential	-	HandlerResolved	shared:gateway	Gateway	bearer	Default	gateway-operations	hand:crates/entry/gateway/src/http/sets/bridge.rs:49
 GET	/v1/bridge/sessions/control	agent_runs_api	Gateway	-	GatewayCredential	-	HandlerResolved	bridge_sessions	Tasks	bearer	Default	-	admitted
+GET	/v1/bridge/sessions/{context_id}/engine	agent_runs_api	Gateway	-	GatewayCredential	-	HandlerResolved	bridge_sessions	Tasks	bearer	Default	-	admitted
 GET	/v1/bridge/stream	kernel	Gateway	-	GatewayCredential	-	HandlerResolved	shared:gateway	Gateway	bearer	Default	gateway-operations	hand:crates/entry/gateway/src/http/sets/bridge.rs:49
 GET	/v1/bridge/whoami	kernel	Gateway	-	GatewayCredential	-	HandlerResolved	shared:gateway	Gateway	bearer	Default	gateway-operations	hand:crates/entry/gateway/src/http/sets/bridge.rs:49
 GET	/v1/harness/download/{platform}	kernel	Gateway	-	GatewayCredential	-	HandlerResolved	shared:bridge_release	PerSecond(5)	bearer	Default	gateway-operations	hand:crates/entry/gateway/src/http/sets/release.rs:58

@@ -14,10 +14,10 @@ use systemprompt_models::ai::{ApprovalStance, EffortLevel};
 
 use super::{
     ACTIVATE, AGENT, AGENT_OVERRIDE_FILE, AGENT_PROMPT_FILE, ANSWERS, APPROVAL, CEILING_WRITE,
-    CONTROL, CONTROL_EXCLUDES, Command, DATA_ROOT, EFFORT, FINGERPRINT, Given, INSTANCE, LOGIN,
-    LoginArgs, MODE, MODEL, PERMISSION_MODE, PRESET, PROMPT, PROMPT_FILE, PromptSource, REMOTE,
-    RESUME, RESUME_AGENT, RUN, RemoteArgs, RunArgs, STDIN, SYNC_TIMEOUT, SandboxedArgs, ServeArgs,
-    TIMEOUT, WORKSPACE, has, required, seconds, single,
+    CONTROL, CONTROL_EXCLUDES, Command, DATA_ROOT, EFFORT, ENGINE_CHANGES_FILE, FINGERPRINT, Given,
+    INSTANCE, LOGIN, LoginArgs, MODE, MODEL, PERMISSION_MODE, PRESET, PROMPT, PROMPT_FILE,
+    PromptSource, REMOTE, RESUME, RESUME_AGENT, RUN, RemoteArgs, RunArgs, STDIN, SYNC_TIMEOUT,
+    SandboxedArgs, ServeArgs, TIMEOUT, WORKSPACE, has, required, seconds, single,
 };
 use crate::command::permission::{Answers, PermissionMode};
 use crate::command::run::{DEFAULT_SYNC_TIMEOUT, RunRequest};
@@ -177,10 +177,18 @@ pub(super) fn parse_remote(given: Vec<Given>) -> Result<Command, UsageError> {
     };
     let agent_prompt = single(&given, AGENT_PROMPT_FILE)?.map(PathBuf::from);
     let agent_override = single(&given, AGENT_OVERRIDE_FILE)?.map(PathBuf::from);
+    let engine_changes = single(&given, ENGINE_CHANGES_FILE)?.map(PathBuf::from);
     let run = given
         .into_iter()
         .filter(|entry| {
-            ![INSTANCE, RESUME, AGENT_PROMPT_FILE, AGENT_OVERRIDE_FILE].contains(&entry.flag)
+            ![
+                INSTANCE,
+                RESUME,
+                AGENT_PROMPT_FILE,
+                AGENT_OVERRIDE_FILE,
+                ENGINE_CHANGES_FILE,
+            ]
+            .contains(&entry.flag)
         })
         .collect();
     match parse_run(run)? {
@@ -192,6 +200,7 @@ pub(super) fn parse_remote(given: Vec<Given>) -> Result<Command, UsageError> {
                 resume,
                 agent_prompt,
                 agent_override,
+                engine_changes,
             })))
         },
         other => Ok(other),
@@ -271,6 +280,7 @@ impl RunArgs {
             release_on_idle: false,
             agent_prompt: None,
             agent_override: None,
+            engine_changes: None,
         })
     }
 }

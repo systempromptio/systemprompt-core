@@ -79,7 +79,7 @@ impl SessionService {
             .await
     }
 
-    const fn admitted(&self) -> SessionsResult<()> {
+    pub(super) const fn admitted(&self) -> SessionsResult<()> {
         if self.admits_device_sessions {
             Ok(())
         } else {

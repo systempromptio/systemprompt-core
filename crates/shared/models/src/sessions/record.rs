@@ -1,5 +1,7 @@
 //! Who keeps a session's record, the session list row, the list filters, and
-//! the engine's changes the record carries.
+//! the engine's changes the record carries. A re-launched Remote role is
+//! handed them as JSON lines, one change per line, in the file
+//! [`ENGINE_CHANGES_FILE`] of its data root.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -187,6 +189,8 @@ pub struct SessionDetail {
     pub references: Vec<SessionReference>,
 }
 
+pub const ENGINE_CHANGES_FILE: &str = "engine-changes.jsonl";
+
 /// One committed change of the engine's session store, so the record can
 /// rebuild the session the engine holds.
 ///
@@ -204,4 +208,22 @@ pub struct EngineChangedPayload {
     pub change: Option<Value>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub baseline: bool,
+}
+
+impl EngineChangedPayload {
+    pub fn encode_lines(changes: &[Self]) -> serde_json::Result<Vec<u8>> {
+        let mut encoded = Vec::new();
+        for change in changes {
+            serde_json::to_writer(&mut encoded, change)?;
+            encoded.push(b'\n');
+        }
+        Ok(encoded)
+    }
+
+    pub fn decode_lines(text: &str) -> serde_json::Result<Vec<Self>> {
+        text.lines()
+            .filter(|line| !line.trim().is_empty())
+            .map(serde_json::from_str)
+            .collect()
+    }
 }

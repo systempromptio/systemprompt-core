@@ -1,7 +1,8 @@
 //! `/v1/bridge/sessions`: a device's side of the local sessions it runs.
 //!
-//! The device uploads a session's log, reads the control queued for it after
-//! a cursor, and acknowledges what it applied. Each route answers only a
+//! The device uploads a session's log, reads back the engine changes of a
+//! session it publishes, reads the control queued for it after a cursor, and
+//! acknowledges what it applied. Each route answers only a
 //! principal whose request presented a device credential the gateway verifier
 //! checked against the same user; a bridge credential with no device is
 //! refused with 403. The session service decides the rest: a session another
@@ -18,7 +19,9 @@ use serde::Deserialize;
 use systemprompt_agent_runs::sessions::PublishingDevice;
 use systemprompt_extension::router::GatewayPrincipal;
 use systemprompt_identifiers::ContextId;
-use systemprompt_models::sessions::{ControlAck, ControlBatch, PublishAck, PublishBatch};
+use systemprompt_models::sessions::{
+    ControlAck, ControlBatch, EngineChanges, PublishAck, PublishBatch,
+};
 
 use super::SessionsState;
 use super::error::SessionsHttpError;
@@ -47,6 +50,21 @@ pub(super) async fn ingest(
     let context_id = ContextId::try_new(context_id)?;
     Ok(Json(
         state.sessions.ingest(device, &context_id, &batch).await?,
+    ))
+}
+
+pub(super) async fn engine_changes(
+    Extension(principal): Extension<GatewayPrincipal>,
+    State(state): State<SessionsState>,
+    Path(context_id): Path<String>,
+) -> Result<Json<EngineChanges>, SessionsHttpError> {
+    let device = publishing(&principal)?;
+    let context_id = ContextId::try_new(context_id)?;
+    Ok(Json(
+        state
+            .sessions
+            .device_engine_changes(device, &context_id)
+            .await?,
     ))
 }
 

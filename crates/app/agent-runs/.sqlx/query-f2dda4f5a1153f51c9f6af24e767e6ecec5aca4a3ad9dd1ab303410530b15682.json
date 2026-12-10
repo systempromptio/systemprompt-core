@@ -1,0 +1,54 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT seq, turn, event FROM session_events\n            WHERE context_id = $1 AND custom_name = $2\n              AND seq >= COALESCE((\n                  SELECT MAX(b.seq) FROM session_events b\n                  WHERE b.context_id = $1 AND b.custom_name = $2\n                    AND b.event -> 'value' -> 'baseline' = 'true'::jsonb\n              ), 0)\n            ORDER BY seq\n            LIMIT $3\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "seq",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "session_events",
+            "name": "seq"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "turn",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "session_events",
+            "name": "turn"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "event",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "session_events",
+            "name": "event"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "f2dda4f5a1153f51c9f6af24e767e6ecec5aca4a3ad9dd1ab303410530b15682"
+}

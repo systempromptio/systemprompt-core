@@ -183,6 +183,7 @@ fn sessions_error(error: SessionsError) -> ApiError {
         | SessionsError::UnknownFilter { .. } => ApiError::bad_request(error.to_string()),
         SessionsError::ApprovalHeldElsewhere(_)
         | SessionsError::SeqConflict { .. }
+        | SessionsError::EngineChangesOverCap { .. }
         | SessionsError::DeviceReported(_)
         | SessionsError::MessageHeld(_) => ApiError::conflict(error.to_string()),
         SessionsError::Runtime(SessionRuntimeError::NotRunning(_)) => {

@@ -40,4 +40,5 @@ Each wave is a batch of commits on `future` and one pin move in the fork.
 ## Open in this stage
 
 - Whether the instance should derive the client events from the engine's changes itself, so a device and a role publish one representation and not two. Wave 1a doubles what a part costs in the log; this would halve it again. Decide after 1c, with measured log sizes.
+- When a runtime restates its baseline. The raw read refuses a session holding more than 10,000 changes since its latest baseline (`ENGINE_CHANGES_CAP`), and a `Remote` role writes a baseline only for a session it opened, so a long session would outgrow the read. Before 1c makes the read load-bearing: a baseline when the changes since the last one pass a threshold, and a size bound as well as a count.
 - The retirement path for `systemprompt-agent`'s task and message tables (D58).

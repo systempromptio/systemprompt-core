@@ -9,9 +9,9 @@
 //! `ARTIFACT_REPLAY_LIMIT`, at the same id), then one `references_recorded`
 //! holding what the session references up to that cursor when it references
 //! anything (`SessionService::reference_replay`, at the same id), then every
-//! event after that cursor. Resumed, it sends every event after the position named, so a
-//! client that reconnects with the last id it saw sees no gap and no
-//! duplicate. Between reads it waits for this
+//! event after that cursor. Resumed, it sends every event after the position
+//! named, so a client that reconnects with the last id it saw sees no gap and
+//! no duplicate. Between reads it waits for this
 //! session's commit notification, with [`BACKSTOP`] as the re-read bound.
 //! A turn's `RUN_FINISHED` does not end it: it reads on into the session's
 //! next turn. Once the session is finished or released, the log is drained

@@ -84,6 +84,9 @@ pub enum SessionsError {
     )]
     PublishUnopened(ContextId),
 
+    #[error("session {context_id} holds more than {cap} engine changes since its latest baseline")]
+    EngineChangesOverCap { context_id: ContextId, cap: usize },
+
     #[error("session {context_id} already holds a different event at seq {seq}")]
     SeqConflict { context_id: ContextId, seq: u64 },
 

@@ -70,6 +70,8 @@ mod ingest;
 
 mod replay;
 pub use replay::{ARTIFACT_REPLAY_LIMIT, ARTIFACT_REPLAY_SCAN};
+mod engine;
+pub use engine::ENGINE_CHANGES_CAP;
 
 mod references;
 pub use references::REFERENCE_SCAN;

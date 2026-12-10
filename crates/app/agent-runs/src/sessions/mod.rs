@@ -53,8 +53,8 @@ pub use repository::{NewSessionRecord, SessionRepository, SessionRow};
 pub use runtime::{DynSessionRuntime, SessionRuntime, SessionRuntimeError};
 pub use service::{
     ARTIFACT_REPLAY_LIMIT, ARTIFACT_REPLAY_SCAN, CONTROL_TTL, CappedStart, ControlDelivery,
-    MessageStanding, NewSession, Opening, PublishingDevice, REFERENCE_SCAN, SESSION_EVENT_PAGE,
-    SessionOwner, SessionService, WaitingMessage, instance_only,
+    ENGINE_CHANGES_CAP, MessageStanding, NewSession, Opening, PublishingDevice, REFERENCE_SCAN,
+    SESSION_EVENT_PAGE, SessionOwner, SessionService, WaitingMessage, instance_only,
 };
 pub(crate) use service::{RelaunchClaim, ReleaseDecision};
 pub use title::{OPENING_TITLE_LEN, opening_title};
