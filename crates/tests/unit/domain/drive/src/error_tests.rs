@@ -115,7 +115,7 @@ async fn client_statuses_keep_the_client_mapping() {
     let refused = answer_json(401, json!({})).await;
     assert!(matches!(
         refused,
-        DriveError::Client(ClientError::Unauthorized { .. })
+        DriveError::Client(ClientError::RouteRefused { .. })
     ));
     let mismatch = answer_json(401, json!({ "error_key": "session_mismatch" })).await;
     assert!(matches!(

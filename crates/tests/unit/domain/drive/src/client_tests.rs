@@ -81,7 +81,7 @@ async fn a_refused_token_is_minted_again_once() {
         .unwrap_err();
     assert!(matches!(
         refused,
-        DriveError::Client(ClientError::Unauthorized { .. })
+        DriveError::Client(ClientError::RouteRefused { .. })
     ));
     assert_eq!(fake.requests().len(), 2);
 }

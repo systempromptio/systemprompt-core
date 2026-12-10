@@ -114,8 +114,8 @@ impl Profile {
             .and_then(|governance| governance.authz.as_mut())
             .map(|authz| &mut authz.hook)
         {
-            hook.url = (hook.mode == AuthzMode::Webhook)
-                .then(|| format!("{bind}{AUTHZ_WEBHOOK_PATH}"));
+            hook.url =
+                (hook.mode == AuthzMode::Webhook).then(|| format!("{bind}{AUTHZ_WEBHOOK_PATH}"));
         }
         self.server.api_internal_url = internal;
         Ok(())

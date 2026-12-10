@@ -1,13 +1,13 @@
 //! The caller's own default agent: read it, set it, clear it.
 //!
-//! `GET` answers `{"agent": "<name>" | null}`; `PUT` takes `{"agent": "<name>"}`
-//! and answers the same; `DELETE` clears it and answers `{"agent": null}`.
-//! The subject is always the authenticated caller. An agent is written only
-//! when it is one the caller may use: known to the agent registry, enabled,
-//! and, when it requires OAuth, admitting the permissions the caller's roles
-//! carry. A stored agent that no longer passes that check reads as `null`.
-//! An unknown, disabled or malformed name is refused with 400, an agent the
-//! caller may not use with 403, and a composition without an agent registry
+//! `GET` answers `{"agent": "<name>" | null}`; `PUT` takes `{"agent":
+//! "<name>"}` and answers the same; `DELETE` clears it and answers `{"agent":
+//! null}`. The subject is always the authenticated caller. An agent is written
+//! only when it is one the caller may use: known to the agent registry,
+//! enabled, and, when it requires OAuth, admitting the permissions the caller's
+//! roles carry. A stored agent that no longer passes that check reads as
+//! `null`. An unknown, disabled or malformed name is refused with 400, an agent
+//! the caller may not use with 403, and a composition without an agent registry
 //! answers 503 to a write.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.

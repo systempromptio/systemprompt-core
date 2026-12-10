@@ -257,6 +257,7 @@ pub(super) const OWNED: &[Row] = &[
     owned(SESSION, "PUT", r#""/{context_id}/archive""#, Sessions, NotFound, Json(SESSION_ARCHIVED)),
     owned(SESSION, "GET", r#""/{context_id}/stream""#, Sessions, NotFound, Empty),
     owned(SESSION, "GET", r#""/{context_id}/connections""#, Sessions, NotFound, Empty),
+    owned(SESSION, "GET", r#""/{context_id}/references""#, Sessions, NotFound, Empty),
     owned(SESSION, "POST", r#""/{context_id}/control""#, Sessions, NotFound, Json(CONTROL)),
     owned(SCHEDULE, "GET", r#""/schedules""#, Schedules, Listing, Empty),
     owned(SCHEDULE, "POST", r#""/schedules""#, Schedules, Create, Json(SCHEDULE_BODY)),

@@ -48,6 +48,8 @@ const BRAIN_USAGE_ADDED: &str = "the brain's usage and subscription views: recal
      counts, audiences and topic subscriptions, read and set per caller (the brain six-tab pass)";
 const CONNECTIONS_ADDED: &str = "the owner reads the MCP connection state a Remote session's role \
      last reported (the Remote runtime)";
+const REFERENCES_ADDED: &str = "the owner reads what a session references, folded from its \
+     references_recorded events (the session references)";
 const CLASSIFIERS_ADDED: &str = "the users member runs every member-contributed session classifier \
      (SessionClassifierSlot)";
 const APPROVAL_TIMEOUT_ADDED: &str = "a held call no one answers in time is denied by the approval \
@@ -118,6 +120,11 @@ const ROUTE_DELTA: &[(&str, Side, &str)] = &[
         "GET /api/v1/sessions/{context_id}/connections",
         Side::OnlyAdmitted,
         CONNECTIONS_ADDED,
+    ),
+    (
+        "GET /api/v1/sessions/{context_id}/references",
+        Side::OnlyAdmitted,
+        REFERENCES_ADDED,
     ),
     (
         "GET /api/v1/brain/disputes",

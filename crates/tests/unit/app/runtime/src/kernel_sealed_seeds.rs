@@ -494,6 +494,10 @@ async fn no_open_value_carries_a_member_sealed_capability() {
             carrier::<systemprompt_gateway_entry::http::bridge::BridgeConsumerCatalog>(),
         ),
         (
+            type_name::<systemprompt_extension::router::DynAgentCatalog>(),
+            carrier::<systemprompt_gateway_entry::http::bridge::BridgeConsumerCatalog>(),
+        ),
+        (
             type_name::<Arc<systemprompt_documents::live_pages::LivePages>>(),
             carrier::<systemprompt_documents::live_pages::LivePages>(),
         ),

@@ -1,5 +1,6 @@
 //! `/v1/bridge/notifications*` — the bridge's view of the user's inbox:
-//! feed, mark seen, mark read, mark unread, escalate, streams and subscriptions.
+//! feed, mark seen, mark read, mark unread, escalate, streams and
+//! subscriptions.
 //!
 //! The set is the member's one gateway route: the gateway verifies the
 //! bridge credential under the `bridge_notifications` scope, the

@@ -8,11 +8,11 @@
 //! service runs one [`ClaimLoop`] per declared origin, with that origin's
 //! concurrency, on every `all` and `runner` node whose profile leaves
 //! `server.claim_agent_runs` on, and hands each claimed run to that origin's
-//! [`AgentRunHandler`]. A node that declines starts no claim loop and the service idles until
-//! shutdown, so a run waits for a runner that can execute it. Every handler shares one
-//! [`RunCredentialService`]: core issues and revokes every run credential, a
-//! member only reacts before and after through its
-//! [`RunHooks`](crate::contract::RunHooks).
+//! [`AgentRunHandler`]. A node that declines starts no claim loop and the
+//! service idles until shutdown, so a run waits for a runner that can execute
+//! it. Every handler shares one [`RunCredentialService`]: core issues and
+//! revokes every run credential, a member only reacts before and after through
+//! its [`RunHooks`](crate::contract::RunHooks).
 //!
 //! [`AgentRunnerConfig`] holds what the handler needs from the host: the
 //! gateway base URL and hook endpoints (both from `Config::api_internal_url`,

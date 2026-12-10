@@ -3,13 +3,14 @@
 //! to it is held for the user. A completed step carries the step metadata the
 //! server declared for the tool beside the engine's own keys, which it never
 //! replaces, and what the result declared it references (the list under
-//! `REFERENCES_META_KEY` of its `_meta`) under `REFERENCES_STEP_KEY`. A call its server refuses until the owner allows it
-//! ([`APPROVAL_REQUIRED`]) is put to the owner and, once allowed, sent again
-//! naming the held call. A call its server answers pending, held at the
-//! instance for the signed-in person, is put to them the same way: the request
-//! carries the instance's held call under [`HELD_CALL_META_KEY`] in its
-//! details, so the host records their decision at the instance before it
-//! answers, and the call is sent again with the same arguments.
+//! `REFERENCES_META_KEY` of its `_meta`) under `REFERENCES_STEP_KEY`. A call
+//! its server refuses until the owner allows it ([`APPROVAL_REQUIRED`]) is put
+//! to the owner and, once allowed, sent again naming the held call. A call its
+//! server answers pending, held at the instance for the signed-in person, is
+//! put to them the same way: the request carries the instance's held call under
+//! [`HELD_CALL_META_KEY`] in its details, so the host records their decision at
+//! the instance before it answers, and the call is sent again with the same
+//! arguments.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -93,7 +94,8 @@ impl McpToolAdapter {
     }
 }
 
-// JSON: the `data` of a JSON-RPC error, whose `reason` names why a call was refused.
+// JSON: the `data` of a JSON-RPC error, whose `reason` names why a call was
+// refused.
 fn reason(data: Option<&Value>) -> Option<&str> {
     data?.get("reason").and_then(Value::as_str)
 }

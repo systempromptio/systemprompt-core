@@ -9,8 +9,9 @@
 //! The OTLP target is the endpoint without user info, query or fragment, its
 //! protocol and its signals: the export headers, which carry the collector's
 //! credentials, are not in it. It also copies `extensions.settings`, each
-//! member's opaque settings value, which holds no secrets. The struct is exhaustive on purpose: a field
-//! added to it is a contract amendment and a breaking change.
+//! member's opaque settings value, which holds no secrets. The struct is
+//! exhaustive on purpose: a field added to it is a contract amendment and a
+//! breaking change.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.

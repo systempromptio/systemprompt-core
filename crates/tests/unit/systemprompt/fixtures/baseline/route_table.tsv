@@ -181,6 +181,7 @@ GET	/api/v1/sessions/schedules	agent_runs_api	Agent	Admin,User	-	-	User	agent_ru
 GET	/api/v1/sessions/schedules/{schedule_id}	agent_runs_api	Agent	Admin,User	-	-	User	agent_runs	Tasks	-	Default	-	admitted
 GET	/api/v1/sessions/{context_id}	agent_runs_api	Agent	Admin,User	-	-	User	agent_runs	Tasks	-	Default	-	admitted
 GET	/api/v1/sessions/{context_id}/connections	agent_runs_api	Agent	Admin,User	-	-	User	agent_runs	Tasks	-	Default	-	admitted
+GET	/api/v1/sessions/{context_id}/references	agent_runs_api	Agent	Admin,User	-	-	User	agent_runs	Tasks	-	Default	-	admitted
 GET	/api/v1/sessions/{context_id}/stream	agent_runs_api	Agent	Admin,User	-	-	User	agent_runs	Tasks	-	Default	-	admitted
 GET	/api/v1/stream/a2a	kernel	McpAndStream	Admin,User	-	-	User	stream	Stream	-	Default	-	hand:crates/entry/agent/src/http/stream/mod.rs:78
 GET	/api/v1/stream/agui	kernel	McpAndStream	Admin,User	-	-	User	stream	Stream	-	Default	-	hand:crates/entry/agent/src/http/stream/mod.rs:78

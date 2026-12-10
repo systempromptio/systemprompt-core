@@ -54,8 +54,8 @@ pub enum CredentialError {
 /// `jwt` answers with a token at least as fresh as asked (`Freshness::Fresh`
 /// always mints a new one); `rejected` is told when the inference gateway
 /// refused a freshly minted token on a governed model call. It is a report,
-/// not a sign-out: the call fails and the account stays signed in. It uses `#[async_trait]` because callers hold it as
-/// `dyn CredentialSource`.
+/// not a sign-out: the call fails and the account stays signed in. It uses
+/// `#[async_trait]` because callers hold it as `dyn CredentialSource`.
 #[async_trait::async_trait]
 pub trait CredentialSource: Send + Sync {
     async fn jwt(&self, freshness: Freshness) -> Result<Jwt, CredentialError>;

@@ -14,9 +14,10 @@
 //! not its own listener: a `runner` container serves only probes, so the
 //! model gateway, the hook routes and a run's MCP servers are at the node
 //! that serves them. Stated, it replaces the internal URL derived from the
-//! bind address; the governance webhook URL is not moved by it. `claim_agent_runs` is whether a node that starts runner
-//! services claims queued agent runs; `false` on an `all` node leaves
-//! every run to a separate runner.
+//! bind address; the governance webhook URL is not moved by it.
+//! `claim_agent_runs` is whether a node that starts runner services claims
+//! queued agent runs; `false` on an `all` node leaves every run to a separate
+//! runner.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.

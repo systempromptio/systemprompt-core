@@ -92,10 +92,14 @@ pub enum AgentRunsError {
         source: std::io::Error,
     },
 
-    #[error("MCP server '{server}' asks for the run bearer but the run has no MCP token (its origin declares no purpose)")]
+    #[error(
+        "MCP server '{server}' asks for the run bearer but the run has no MCP token (its origin declares no purpose)"
+    )]
     RunBearerUnavailable { server: String },
 
-    #[error("MCP server '{server}' asks for the run bearer and also sets its own Authorization header")]
+    #[error(
+        "MCP server '{server}' asks for the run bearer and also sets its own Authorization header"
+    )]
     RunBearerConflict { server: String },
 
     #[error("I/O error: {0}")]

@@ -7,13 +7,13 @@
 //! [`ErrorKind::NotSignedIn`]. An [`extension`] adds tools, prompt sections,
 //! agents, commands and MCP servers and takes part in governed calls, only
 //! while the Governor's enablement admits it; the `question` tool is one
-//! ([`question::extension`]), as are the plan tool ([`plan::extension`]), the todo and artifact tools
-//! ([`todo::extension`], [`artifact::extension`]), which write through
-//! [`StoreTodos`] and [`StoreArtifacts`] over the engine's store. The
-//! engine meets every other engine crate here: configuration (agents, rules,
-//! skills, commands, instructions), the session store, the model clients, the
-//! tools, MCP servers, workspace snapshots, language servers and the prompt
-//! texts.
+//! ([`question::extension`]), as are the plan tool ([`plan::extension`]), the
+//! todo and artifact tools ([`todo::extension`], [`artifact::extension`]),
+//! which write through [`StoreTodos`] and [`StoreArtifacts`] over the engine's
+//! store. The engine meets every other engine crate here: configuration
+//! (agents, rules, skills, commands, instructions), the session store, the
+//! model clients, the tools, MCP servers, workspace snapshots, language servers
+//! and the prompt texts.
 //!
 //! [`Engine::start`] starts a session in an execution mode: refused with its
 //! reason where the mode is unavailable; `Sandboxed` only in a process its

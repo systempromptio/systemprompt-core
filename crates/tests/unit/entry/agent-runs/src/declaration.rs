@@ -35,7 +35,7 @@ fn the_member_requires_the_run_repository_agent_runs_provides() {
 
 const DECLARED: [(ApiBase, usize); 3] = [
     (ApiBase::AgentRuns, 7),
-    (ApiBase::Sessions, 17),
+    (ApiBase::Sessions, 18),
     (ApiBase::Approvals, 3),
 ];
 
