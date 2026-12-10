@@ -36,7 +36,7 @@ The same two builds explain why "one harness has Drive and Governance and the ot
 
 Every lane branch and lane worktree of the three programmes was merged and removed on 2026-11-30. Work starts from `future` and lands on `future`. The template pins one core rev everywhere, so the UI workspace builds against the screens crate. The GPUI shell is deleted (template `798bec04`): `extensions/harness` holds the brand crate alone, and the one desktop app is the Rune host, `extensions/ui/hosts/desktop`, binary `harness`.
 
-Local checkouts: core `/var/www/html/core-future`, template `/var/www/html/template-future`. Evidence: `/var/www/html/lanes/evidence-{h,m,f}`. Lane briefs and reviews: `/var/www/html/lanes/tools`.
+Local checkouts: core `/var/www/html/core-future`, template `/var/www/html/template-future`. Evidence (`/var/www/html/lanes/evidence-{h,m,f}`) and the lane briefs and reviews (`/var/www/html/lanes/tools`) were deleted on 2026-12-10 and have no copy; every path under `lanes/` cited below is gone except `evidence-h/linux-final/env.sh`, which was restored.
 
 ## 2. The three programmes at a glance
 
