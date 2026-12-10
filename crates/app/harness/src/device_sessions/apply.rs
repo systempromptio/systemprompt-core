@@ -2,7 +2,9 @@
 //!
 //! A steer reaches the running turn at its next step and a prompt queues
 //! behind it, in the session's directory with its agent (a steer that names
-//! an agent runs as that one); an abort stops the
+//! an agent runs as that one, and a target that began as the engine's `plan`
+//! agent names none for a steer that names none, so an accepted plan is not
+//! planned again); an abort stops the
 //! run; a reply answers the held permission bound to its input hash, and an
 //! allow that names none is dropped, as the Remote role's bound control
 //! reader drops it (a reject needs no hash). `revert` and `end` belong to a
@@ -16,10 +18,9 @@ use std::path::PathBuf;
 
 use systemprompt_engine::run::{Engine, PromptInput};
 use systemprompt_engine::store::SessionId;
-use systemprompt_identifiers::AgentName;
 use systemprompt_models::session::run::Delivery;
 
-use crate::command::ControlCommand;
+use crate::command::{ControlCommand, Steered, steered_name};
 
 #[derive(Debug, Clone)]
 pub(super) struct Target {
@@ -35,13 +36,22 @@ pub(super) async fn apply(engine: &Engine, target: &Target, command: ControlComm
     }
     match command {
         ControlCommand::Prompt { text } => {
-            prompt(engine, target, (text, Vec::new(), None), Delivery::Queue).await
+            prompt(engine, target, Steered::plain(text), Delivery::Queue).await
         },
         ControlCommand::Steer {
             text,
             activate,
             agent,
-        } => prompt(engine, target, (text, activate, agent), Delivery::Steer).await,
+            resume_agent,
+        } => {
+            let steered = Steered {
+                text,
+                activate,
+                agent,
+                resume_agent,
+            };
+            prompt(engine, target, steered, Delivery::Steer).await
+        },
         ControlCommand::Abort {} => engine.abort(&target.session),
         ControlCommand::Reply {
             id,
@@ -65,24 +75,20 @@ pub(super) async fn apply(engine: &Engine, target: &Target, command: ControlComm
     }
 }
 
-async fn prompt(
-    engine: &Engine,
-    target: &Target,
-    (text, activate, agent): (String, Vec<String>, Option<AgentName>),
-    delivery: Delivery,
-) -> bool {
+async fn prompt(engine: &Engine, target: &Target, steered: Steered, delivery: Delivery) -> bool {
     let input = PromptInput {
         session_id: target.session.clone(),
         directory: target.directory.clone(),
-        text,
+        text: steered.text,
         attachments: Vec::new(),
-        agent: Some(agent.map_or_else(|| target.agent.clone(), |agent| agent.as_str().to_owned())),
+        agent: steered_name(Some(&target.agent), steered.agent),
+        resume_agent: steered.resume_agent.map(|agent| agent.as_str().to_owned()),
         model: None,
         delivery,
         form: None,
         effort: None,
         approval: None,
-        activate,
+        activate: steered.activate,
     };
     match engine.prompt(input).await {
         Ok(_admitted) => true,

@@ -93,6 +93,7 @@ pub enum WorkspaceSource {
 pub struct StartRemoteSessionRequest {
     pub message_id: MessageId,
     pub agent: Option<AgentName>,
+    pub resume_agent: Option<AgentName>,
     pub prompt: String,
     pub workspace: WorkspaceSource,
     pub context: Vec<ResourceRef>,

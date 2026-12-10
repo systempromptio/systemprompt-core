@@ -135,6 +135,7 @@ pub(super) fn start_request(row: &ScheduleRow) -> ScheduleResult<StartRemoteSess
         approval: None,
         message_id: MessageId::generate(),
         agent: Some(row.agent_name.clone()),
+        resume_agent: None,
         prompt: row.prompt.clone(),
         workspace: serde_json::from_value(row.workspace.clone())?,
         context: Vec::new(),

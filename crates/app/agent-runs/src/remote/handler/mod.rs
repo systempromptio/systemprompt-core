@@ -186,6 +186,7 @@ impl RemoteRunHandler {
                     context_id: &context_id,
                     owner,
                     agent: &agent,
+                    resume_agent: request.resume_agent.as_ref(),
                     prompt: &prompt,
                     model: request.model.as_ref(),
                     effort: request.effort.as_ref(),

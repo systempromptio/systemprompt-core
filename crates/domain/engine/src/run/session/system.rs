@@ -15,6 +15,7 @@ use systemprompt_identifiers::ModelId;
 use systemprompt_models::session::MessageWithParts;
 
 use super::attachments::slash;
+use super::plan;
 use super::run::StepContext;
 use crate::run::directory::prompt_shell;
 use crate::run::extension::PromptContext;
@@ -111,13 +112,7 @@ pub(crate) fn prompt(
 
 fn mode_reminder(ctx: &StepContext, history: &[MessageWithParts]) -> Option<String> {
     if ctx.agent.name == agents::PLAN.name {
-        let plan = ctx
-            .inner
-            .paths
-            .state
-            .join("plans")
-            .join(format!("{}.md", ctx.session.id));
-        return Some(notices::plan_mode(Some(slash(&plan).as_str())));
+        return Some(notices::plan_mode());
     }
     let previous = history.iter().rev().find_map(|message| {
         message
@@ -125,5 +120,9 @@ fn mode_reminder(ctx: &StepContext, history: &[MessageWithParts]) -> Option<Stri
             .as_assistant()
             .filter(|assistant| !assistant.system)
     })?;
-    (previous.agent == agents::PLAN.name).then(notices::build_switch)
+    (previous.agent == agents::PLAN.name).then(|| {
+        let file = plan::file(&ctx.inner, &ctx.session.id);
+        let kept = file.is_file().then(|| slash(&file));
+        notices::build_switch(kept.as_deref())
+    })
 }

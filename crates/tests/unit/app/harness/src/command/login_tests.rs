@@ -53,6 +53,7 @@ fn run_request(workspace: &Path) -> RunRequest {
         answers: Answers::default(),
         model: None,
         agent: None,
+        resume_agent: None,
         effort: None,
         approval: None,
         activate: Vec::new(),

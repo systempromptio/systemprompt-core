@@ -29,8 +29,11 @@ use super::error::{RemoteStartError, RoleNotRevoked};
 
 /// One role to start.
 ///
-/// Whose session it is, what it is asked, the session's
-/// own directories and bounds, the model the start chose (`model`, absent
+/// Whose session it is, the agent it runs (`agent`) and, for a role that runs
+/// the engine's `plan` agent, the agent the session continues as once the
+/// person accepts the plan (`resume_agent`, absent for the engine's own
+/// choice: the session's last other agent, then the default), what it is
+/// asked, the session's own directories and bounds, the model the start chose (`model`, absent
 /// for the agent's own), the effort level it chose (`effort`, absent for the
 /// session's), the approval stance its session takes (`approval`, absent on a
 /// re-launch and for the session's own: the engine session keeps it), the
@@ -49,6 +52,7 @@ pub struct RoleLaunch<'a> {
     pub context_id: &'a ContextId,
     pub owner: &'a UserId,
     pub agent: &'a AgentName,
+    pub resume_agent: Option<&'a AgentName>,
     pub prompt: &'a str,
     pub model: Option<&'a ModelId>,
     pub effort: Option<&'a EffortLevel>,

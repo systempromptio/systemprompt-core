@@ -259,7 +259,9 @@ pub enum RemoteRoleLine {
 ///
 /// A `Reply` carries the hash of the input the owner allowed, taken from the
 /// held approval; the role's engine refuses an allow whose hash is not its
-/// held call's input's.
+/// held call's input's. A `Steer` carries the message's `agent` and, for a
+/// message that runs as the `plan` agent, the `resume_agent` the session
+/// continues as once the plan is accepted.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "do", rename_all = "snake_case")]
 pub enum RemoteRoleControl {
@@ -269,6 +271,8 @@ pub enum RemoteRoleControl {
         activate: Vec<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         agent: Option<AgentName>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        resume_agent: Option<AgentName>,
     },
     Abort {},
     Reply {

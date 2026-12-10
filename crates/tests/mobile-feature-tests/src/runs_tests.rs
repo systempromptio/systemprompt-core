@@ -207,6 +207,7 @@ async fn a_start_is_sent_once_and_reported() {
         approval: None,
         message_id: MessageId::generate(),
         agent: Some(agent()),
+        resume_agent: None,
         prompt: "Tidy the docs".to_owned(),
         workspace: WorkspaceSource::None,
         context: Vec::new(),
@@ -235,6 +236,7 @@ async fn a_repository_address_with_credentials_is_refused() {
             approval: None,
             message_id: MessageId::generate(),
             agent: Some(agent()),
+            resume_agent: None,
             prompt: "Tidy the docs".to_owned(),
             workspace: WorkspaceSource::RepositoryCheckout(RepositoryCheckout {
                 repository: "https://user:token@git.example.test/repo.git".to_owned(),

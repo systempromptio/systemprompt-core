@@ -9,6 +9,7 @@
 
 pub mod denied;
 mod model;
+mod plan;
 pub mod step;
 
 use std::path::PathBuf;
@@ -19,6 +20,7 @@ use systemprompt_identifiers::engine::{CallId, QuestionId, SessionId};
 pub use model::{
     ApprovalStance, EffortLevel, ModelCost, ModelProtocolId, ModelProvider, ModelSpec, Supports,
 };
+pub use plan::{PLAN_TOOL, PlanDecision, PlanProposal};
 
 /// One option of a question.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -28,7 +30,8 @@ pub struct QuestionOption {
     pub description: String,
 }
 
-/// One question the model asks the user.
+/// One question the model asks the user. `plan` is the plan the question asks
+/// about, set only by the plan tool.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Question {
     #[expect(
@@ -45,6 +48,10 @@ pub struct Question {
     // and an unset flag is left out so the headless event lines are unchanged.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub free_text: bool,
+    // Why: an unset plan is left out, so a client without the field reads the
+    // question it always read.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub plan: Option<PlanProposal>,
 }
 
 /// Questions waiting for the user's answers.

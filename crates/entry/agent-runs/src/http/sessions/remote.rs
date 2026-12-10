@@ -11,7 +11,10 @@
 //! is refused 403 `agent_not_available` before it takes a place under the
 //! cap. The engine's built-in `plan` agent is always offered. A start that
 //! names no agent runs the catalogue's default agent (the instance's own
-//! default where no catalogue is composed).
+//! default where no catalogue is composed). A `resume_agent` on a start or a
+//! steer is held to the same catalogue; an absent one stays absent (the engine
+//! picks the agent the session continues as), and `plan` as the resume agent
+//! is dropped.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -46,6 +49,7 @@ pub(super) async fn start_remote(
             Err(source) => return Err(SessionsHttpError::AgentCatalog(source)),
         };
         body.agent = admitted_agent(&offered, body.agent.take())?;
+        body.resume_agent = admitted_resume_agent(&offered, body.resume_agent.take())?;
     }
     let handler = state
         .remote
@@ -67,18 +71,39 @@ pub(super) async fn vet_steer_agent(
     owner: &UserId,
     command: &mut ClientControl,
 ) -> Result<(), SessionsHttpError> {
-    let (Some(agents), ClientControl::Steer { agent, .. }) = (&state.agents, command) else {
+    let (
+        Some(agents),
+        ClientControl::Steer {
+            agent,
+            resume_agent,
+            ..
+        },
+    ) = (&state.agents, command)
+    else {
         return Ok(());
     };
-    if agent.is_none() {
+    if agent.is_none() && resume_agent.is_none() {
         return Ok(());
     }
     let offered = match agents.offered_agents(owner).await {
         Ok(offered) => offered,
         Err(source) => return Err(SessionsHttpError::AgentCatalog(source)),
     };
-    *agent = admitted_agent(&offered, agent.take())?;
+    if agent.is_some() {
+        *agent = admitted_agent(&offered, agent.take())?;
+    }
+    *resume_agent = admitted_resume_agent(&offered, resume_agent.take())?;
     Ok(())
+}
+
+fn admitted_resume_agent(
+    offered: &[AgentEntry],
+    agent: Option<AgentName>,
+) -> Result<Option<AgentName>, SessionsHttpError> {
+    match agent {
+        Some(agent) if agent.as_str() != PLAN_AGENT => admitted_agent(offered, Some(agent)),
+        _ => Ok(None),
+    }
 }
 
 fn admitted_agent(

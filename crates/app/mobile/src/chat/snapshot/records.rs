@@ -46,7 +46,8 @@ pub struct ChatQuestionOption {
 }
 
 /// One question of a request: pick one (or several when `multiple`), or
-/// write an answer when `free_text`.
+/// write an answer when `free_text`. One that asks about a `plan` offers to
+/// accept it or to keep planning, and takes what to change as text.
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
 pub struct ChatQuestionItem {
     pub question: String,
@@ -54,6 +55,14 @@ pub struct ChatQuestionItem {
     pub options: Vec<ChatQuestionOption>,
     pub multiple: bool,
     pub free_text: bool,
+    pub plan: Option<ChatPlan>,
+}
+
+/// A plan the agent presents: its title and its text as Markdown.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct ChatPlan {
+    pub title: String,
+    pub markdown: String,
 }
 
 /// Questions the agent asked, answered with `ChatConversation::answer`

@@ -135,6 +135,7 @@ fn a_steers_agent_is_optional_and_carried_to_the_device() {
         context: Vec::new(),
         activate: Vec::new(),
         agent: Some(AgentName::new("plan")),
+        resume_agent: None,
     };
     assert!(matches!(
         DeviceControl::from(named),
@@ -143,6 +144,83 @@ fn a_steers_agent_is_optional_and_carried_to_the_device() {
     let role: RemoteRoleControl =
         serde_json::from_value(json!({"do": "steer", "text": "go on"})).expect("an old role steer");
     assert!(matches!(role, RemoteRoleControl::Steer { agent: None, .. }));
+}
+
+#[test]
+fn a_resume_agent_is_optional_carried_and_written_only_when_named() {
+    let old: ControlSendRequest = serde_json::from_value(
+        json!({"command": {"kind": "steer", "message_id": "msg-1", "text": "go on", "agent": "plan"}}),
+    )
+    .expect("a steer written before the resume_agent field reads");
+    let ClientControl::Steer { resume_agent, .. } = &old.command else {
+        panic!("a steer");
+    };
+    assert_eq!(resume_agent, &None);
+    let device = DeviceControl::from(old.command.clone());
+    assert_eq!(
+        serde_json::to_value(&device).unwrap(),
+        json!({"kind": "steer", "message_id": "msg-1", "text": "go on", "agent": "plan"}),
+        "a steer that names no resume agent writes no resume_agent field"
+    );
+    let named = ClientControl::Steer {
+        message_id: MessageId::new("msg-2"),
+        text: "plan it".to_owned(),
+        context: Vec::new(),
+        activate: Vec::new(),
+        agent: Some(AgentName::new("plan")),
+        resume_agent: Some(AgentName::new("developer_agent")),
+    };
+    assert!(matches!(
+        DeviceControl::from(named),
+        DeviceControl::Steer { resume_agent: Some(agent), .. } if agent.as_str() == "developer_agent"
+    ));
+    assert_round_trip::<ControlSendRequest>(json!({"command": {
+        "kind": "steer",
+        "message_id": "msg-3",
+        "text": "plan it",
+        "agent": "plan",
+        "resume_agent": "developer_agent",
+    }}));
+    let role: RemoteRoleControl = serde_json::from_value(
+        json!({"do": "steer", "text": "plan it", "agent": "plan", "resume_agent": "developer_agent"}),
+    )
+    .expect("a role steer with a resume agent");
+    assert!(matches!(
+        role,
+        RemoteRoleControl::Steer { resume_agent: Some(agent), .. } if agent.as_str() == "developer_agent"
+    ));
+    let old_role: RemoteRoleControl =
+        serde_json::from_value(json!({"do": "steer", "text": "go on"})).expect("an old role steer");
+    assert!(matches!(
+        old_role,
+        RemoteRoleControl::Steer {
+            resume_agent: None,
+            ..
+        }
+    ));
+}
+
+#[test]
+fn a_starts_resume_agent_is_optional_and_written_only_when_named() {
+    let body = json!({
+        "message_id": "msg-1",
+        "agent": "plan",
+        "prompt": "plan it",
+        "workspace": {"kind": "none"},
+    });
+    let old: StartRemoteSessionRequest =
+        serde_json::from_value(body.clone()).expect("a start written before resume_agent reads");
+    assert_eq!(old.resume_agent, None);
+    assert_eq!(serde_json::to_value(&old).unwrap(), body);
+    let named = StartRemoteSessionRequest {
+        resume_agent: Some(AgentName::new("developer_agent")),
+        ..old
+    };
+    assert_eq!(
+        serde_json::to_value(&named).unwrap()["resume_agent"],
+        "developer_agent"
+    );
+    assert_round_trip::<StartRemoteSessionRequest>(serde_json::to_value(&named).unwrap());
 }
 
 #[test]

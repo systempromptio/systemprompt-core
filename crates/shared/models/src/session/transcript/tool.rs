@@ -4,6 +4,8 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+use crate::session::run::PLAN_TOOL;
+
 /// The tool a call names; any name core does not ship is `External`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ToolKind {
@@ -19,6 +21,7 @@ pub enum ToolKind {
     Task,
     Skill,
     Question,
+    Plan,
     External,
 }
 
@@ -38,6 +41,7 @@ impl ToolKind {
             "task" => Self::Task,
             "skill" => Self::Skill,
             "question" => Self::Question,
+            PLAN_TOOL => Self::Plan,
             _ => Self::External,
         }
     }

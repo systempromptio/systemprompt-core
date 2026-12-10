@@ -7,7 +7,7 @@
 //! [`ErrorKind::NotSignedIn`]. An [`extension`] adds tools, prompt sections,
 //! agents, commands and MCP servers and takes part in governed calls, only
 //! while the Governor's enablement admits it; the `question` tool is one
-//! ([`question::extension`]), as are the todo and artifact tools
+//! ([`question::extension`]), as are the plan tool ([`plan::extension`]), the todo and artifact tools
 //! ([`todo::extension`], [`artifact::extension`]), which write through
 //! [`StoreTodos`] and [`StoreArtifacts`] over the engine's store. The
 //! engine meets every other engine crate here: configuration (agents, rules,
@@ -48,6 +48,7 @@ mod governor;
 mod inner;
 pub mod launcher;
 mod options;
+pub mod plan;
 /// Publishing a local session's log to the instance: the journal that buffers
 /// it and the uploader that drains it.
 pub mod publish;
@@ -70,7 +71,9 @@ pub use governor::{
     ToolCall, ToolOutcome, UserPrompt, Verdict,
 };
 pub use options::EngineOptions;
-pub use session::meta::{approval as session_approval, effort as session_effort};
+pub use session::meta::{
+    approval as session_approval, effort as session_effort, resume_agent as session_resume_agent,
+};
 pub use session::{Admitted, CommandInput, CommandOutcome, PromptInput};
 pub use start::{
     ConfinementRefused, ProcessConfinement, RecordError, SandboxSettings, SessionStart,

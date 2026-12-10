@@ -20,7 +20,7 @@ use systemprompt_models::sessions::{
 };
 
 pub use records::{
-    ChatArtifact, ChatContextRef, ChatDeskRequest, ChatQuestion, ChatQuestionItem,
+    ChatArtifact, ChatContextRef, ChatDeskRequest, ChatPlan, ChatQuestion, ChatQuestionItem,
     ChatQuestionOption, ChatReasoning, ChatReference, ChatTodo, ChatToolOutput, ChatWidening,
 };
 pub use send_fault::ChatSendFault;
@@ -67,7 +67,6 @@ pub struct ComposerSnapshot {
     pub dictated: bool,
     pub attachments: Vec<ComposerAttachment>,
 }
-
 
 /// One item of the conversation in the order it happened: an index into
 /// `sent`, `messages` or `tools` of the same snapshot.
@@ -192,6 +191,10 @@ fn question(asked: &PendingQuestion) -> ChatQuestion {
                     .collect(),
                 multiple: item.multiple,
                 free_text: item.free_text,
+                plan: item.plan.as_ref().map(|plan| ChatPlan {
+                    title: plan.title.clone(),
+                    markdown: plan.markdown.clone(),
+                }),
             })
             .collect(),
     }

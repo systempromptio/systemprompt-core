@@ -187,6 +187,7 @@ pub async fn drive(
         answers: Answers::parse(&scenario.answers().to_string())?,
         model: None,
         agent: None,
+        resume_agent: None,
         effort: None,
         approval: None,
         activate: Vec::new(),

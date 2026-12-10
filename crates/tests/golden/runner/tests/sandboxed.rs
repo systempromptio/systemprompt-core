@@ -182,6 +182,7 @@ async fn a_sandboxed_run_is_confined_by_its_launcher_and_its_kernel() {
             answers: Answers::default(),
             model: None,
             agent: None,
+            resume_agent: None,
             effort: None,
             approval: None,
             activate: Vec::new(),

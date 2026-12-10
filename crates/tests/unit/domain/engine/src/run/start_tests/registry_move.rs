@@ -22,6 +22,7 @@ fn input(session: &SessionId, directory: &Path) -> PromptInput {
         text: "Work".to_owned(),
         attachments: Vec::new(),
         agent: None,
+        resume_agent: None,
         model: None,
         delivery: Delivery::Steer,
         form: None,

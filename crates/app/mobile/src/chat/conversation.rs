@@ -161,6 +161,10 @@ impl ChatConversation {
         self.act(ConversationAction::Agent(agent)).await
     }
 
+    pub async fn set_resume_agent(&self, agent: Option<AgentName>) -> Result<(), MobileError> {
+        self.act(ConversationAction::ResumeAgent(agent)).await
+    }
+
     pub async fn set_model(&self, model: Option<ModelId>) -> Result<(), MobileError> {
         self.act(ConversationAction::Model(model)).await
     }

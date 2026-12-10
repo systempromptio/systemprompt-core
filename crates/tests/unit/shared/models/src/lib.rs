@@ -32,6 +32,9 @@ mod enforcement_mode;
 mod sessions_connections;
 
 #[cfg(test)]
+mod plan_decision;
+
+#[cfg(test)]
 mod sessions_contract;
 
 #[cfg(test)]

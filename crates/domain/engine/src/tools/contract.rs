@@ -16,7 +16,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use systemprompt_identifiers::engine::{CallId, MessageId, SessionId};
 use systemprompt_models::session::permission::PermissionRequest;
-use systemprompt_models::session::run::Question;
+use systemprompt_models::session::run::{PlanDecision, PlanProposal, Question};
 use systemprompt_models::sessions::HeldTarget;
 use tokio_util::sync::CancellationToken;
 
@@ -117,7 +117,9 @@ impl Attachment {
 /// default) rejects them. `held` is whether this call was asked about and
 /// the user allowed it (by default, never). `ask_owner` puts the call to its
 /// owner whatever the rules say, for a call its server refused until its
-/// owner allows it (by default, refused).
+/// owner allows it (by default, refused). `present_plan` puts a plan to the
+/// user and, on an accept, hands the session back to the agent it had before
+/// it planned (by default, rejected).
 #[async_trait]
 pub trait PermissionGate: Send + Sync {
     async fn ask(&self, request: PermissionRequest) -> Result<(), ToolError>;
@@ -134,6 +136,10 @@ pub trait PermissionGate: Send + Sync {
         &self,
         _questions: Vec<Question>,
     ) -> Result<Vec<Vec<String>>, ToolError> {
+        Err(ToolError::Rejected)
+    }
+
+    async fn present_plan(&self, _proposal: PlanProposal) -> Result<PlanDecision, ToolError> {
         Err(ToolError::Rejected)
     }
 }

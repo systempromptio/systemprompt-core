@@ -25,6 +25,8 @@ mod loop_tests;
 #[cfg(test)]
 mod mcp_permission_tests;
 #[cfg(test)]
+mod plan_tests;
+#[cfg(test)]
 mod request_mapping_tests;
 #[cfg(test)]
 mod retry_tests;

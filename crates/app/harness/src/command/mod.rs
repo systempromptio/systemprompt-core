@@ -59,8 +59,10 @@ pub use args::{
     Command, LoginArgs, PromptSource, RemoteArgs, RunArgs, SandboxedArgs, ServeArgs, parse,
 };
 pub use compose::{Composition, StartupError};
+pub(crate) use control::Steered;
 pub use control::{
     ControlCommand, ControlError, ControlFeed, read_bound_controls, read_controls, steered_agent,
+    steered_name, steered_resume_agent,
 };
 pub use dispatch::{Streams, execute};
 pub use event::{EventWriter, Feed, RunEvent};

@@ -299,6 +299,7 @@ async fn control_is_listed_after_the_cursor_and_acknowledged_once() {
                 context: Vec::new(),
                 activate: Vec::new(),
                 agent: None,
+                resume_agent: None,
             },
         )
         .await

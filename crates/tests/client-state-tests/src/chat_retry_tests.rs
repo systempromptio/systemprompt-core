@@ -211,6 +211,68 @@ async fn a_steer_names_the_agent_set_and_none_once_it_is_cleared() {
     );
 }
 
+fn steer_resume_agents(instance: &ScriptedInstance) -> Vec<Option<AgentName>> {
+    instance
+        .controls()
+        .into_iter()
+        .filter_map(|control| match control.command {
+            ClientControl::Steer { resume_agent, .. } => Some(resume_agent),
+            _ => None,
+        })
+        .collect()
+}
+
+#[tokio::test]
+async fn a_steer_names_the_resume_agent_set_and_none_once_it_is_cleared() {
+    let (instance, context_id) = idle_session().await;
+    let (_phone, conversation) = opened(&instance, context_id).await;
+    conversation
+        .act(ConversationAction::ResumeAgent(Some(AgentName::new(
+            "developer_agent",
+        ))))
+        .await;
+    conversation
+        .act(ConversationAction::Edit(ASKED.to_owned()))
+        .await;
+    conversation.act(ConversationAction::Send).await;
+    conversation
+        .act(ConversationAction::ResumeAgent(None))
+        .await;
+    conversation
+        .act(ConversationAction::Edit("Now build it".to_owned()))
+        .await;
+    conversation.act(ConversationAction::Send).await;
+
+    assert_eq!(
+        steer_resume_agents(&instance),
+        vec![Some(AgentName::new("developer_agent")), None]
+    );
+}
+
+#[tokio::test]
+async fn a_start_names_the_resume_agent_while_it_is_set() {
+    let instance = ScriptedInstance::builder().start().await.unwrap();
+    let phone = signed_in(&instance).await;
+    let conversation = Conversation::start(&phone.context, AgentName::new("plan")).unwrap();
+    conversation
+        .act(ConversationAction::ResumeAgent(Some(AgentName::new(
+            "developer_agent",
+        ))))
+        .await;
+    conversation
+        .act(ConversationAction::Edit(ASKED.to_owned()))
+        .await;
+    conversation.act(ConversationAction::Send).await;
+
+    let start = requests_on(&instance, Route::Sessions)
+        .into_iter()
+        .find(|record| record.method == "POST")
+        .expect("the session was started");
+    let body = start.body.json().unwrap();
+    assert_eq!(body["agent"], "plan");
+    assert_eq!(body["resume_agent"], "developer_agent");
+}
+
 #[tokio::test]
 async fn a_steer_carries_the_conversations_activation_list() {
     let (instance, context_id) = idle_session().await;

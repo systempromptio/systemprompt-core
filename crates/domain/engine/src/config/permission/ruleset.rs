@@ -152,6 +152,11 @@ impl Ruleset {
             Rule::new(READ, "*.env.example", Action::Allow),
             Rule::new(EXTERNAL_DIRECTORY, "*", Action::Ask),
             Rule::new(EXTERNAL_DIRECTORY, inside(&paths.tmp), Action::Allow),
+            Rule::new(
+                EXTERNAL_DIRECTORY,
+                inside(&paths.state.join("plans")),
+                Action::Allow,
+            ),
             Rule::new(REPEATED_CALL, "*", Action::Ask),
         ])
     }

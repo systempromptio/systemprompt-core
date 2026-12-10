@@ -23,6 +23,7 @@
 //! See <https://systemprompt.io> for licensing details.
 
 mod carry;
+mod steer;
 
 use std::io::{self, BufRead};
 
@@ -37,7 +38,8 @@ use tokio::sync::mpsc;
 use crate::command::exit::ExitStatus;
 
 pub(crate) use carry::next;
-pub use carry::steered_agent;
+pub(crate) use steer::Steered;
+pub use steer::{steered_agent, steered_name, steered_resume_agent};
 
 const READER: &str = "headless control";
 
@@ -54,7 +56,12 @@ pub type ControlFeed = mpsc::UnboundedReceiver<Result<ControlCommand, ControlErr
 /// own reply (`{"type":"once"}`, `{"type":"always"}`,
 /// `{"type":"reject","feedback":"..."}`) and, optionally, the `input_hash`
 /// of the input the reply was given for. A `steer` that names an `agent`
-/// runs that message as it.
+/// runs that message as it; when that message runs as the engine's `plan`
+/// agent, its `resume_agent` is the agent the session continues as once the
+/// person accepts the plan (absent: the engine picks the session's last other
+/// agent, then the default). A steer that names no agent on a run that began
+/// as `plan` runs as the session's remembered agent, so an accepted plan is
+/// not planned again.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "do", rename_all = "snake_case", deny_unknown_fields)]
 pub enum ControlCommand {
@@ -67,6 +74,8 @@ pub enum ControlCommand {
         activate: Vec<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         agent: Option<AgentName>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        resume_agent: Option<AgentName>,
     },
     Abort {},
     Revert {

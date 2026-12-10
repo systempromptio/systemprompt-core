@@ -176,6 +176,7 @@ async fn a_phone_starts_remote_sessions_only_and_control_takes_no_decision() {
             approval: None,
             message_id: MessageId::generate(),
             agent: Some(agent()),
+            resume_agent: None,
             prompt: "Tidy the docs".to_owned(),
             workspace: WorkspaceSource::None,
             context: Vec::new(),
@@ -198,6 +199,7 @@ async fn a_phone_starts_remote_sessions_only_and_control_takes_no_decision() {
             context: Vec::new(),
             activate: Vec::new(),
             agent: None,
+            resume_agent: None,
         },
     };
     let sent = phone
@@ -267,6 +269,7 @@ async fn an_instance_policy_reports_remote_disabled_and_refuses_it() {
             approval: None,
             message_id: MessageId::generate(),
             agent: Some(agent()),
+            resume_agent: None,
             prompt: "x".to_owned(),
             workspace: WorkspaceSource::None,
             context: Vec::new(),

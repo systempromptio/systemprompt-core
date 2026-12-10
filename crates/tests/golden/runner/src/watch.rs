@@ -225,6 +225,7 @@ impl<'a> Watcher<'a> {
                         text,
                         activate: Vec::new(),
                         agent: None,
+                        resume_agent: None,
                     },
                 ),
                 "prompt" => (MarkKind::Prompt, ControlCommand::Prompt { text }),

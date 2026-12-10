@@ -1,6 +1,7 @@
 //! Engine bookkeeping kept in a session's metadata: which user messages were
 //! steering messages, where the latest compaction's verbatim tail begins, the
-//! effort level and approval stance the last prompt chose, and the deferred
+//! effort level and approval stance the last prompt chose, the agent a planning
+//! session goes back to once its plan is accepted, and the deferred
 //! tools the session has loaded (names or wildcard patterns, in the order they
 //! were loaded; the list only grows, so the tools it adds keep their place in
 //! every request).
@@ -22,6 +23,7 @@ const STEERED: &str = "steered";
 const COMPACTION: &str = "compaction";
 const EFFORT: &str = "effort";
 const APPROVAL: &str = "approval";
+const RESUME_AGENT: &str = "resume_agent";
 const ACTIVE_TOOLS: &str = "active_tools";
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -106,6 +108,28 @@ pub(crate) fn set_approval(session: &mut Session, stance: Option<ApprovalStance>
                 APPROVAL.to_owned(),
                 Value::String(stance.as_str().to_owned()),
             );
+        },
+    }
+}
+
+#[must_use]
+pub fn resume_agent(session: &Session) -> Option<&str> {
+    session.metadata.get(RESUME_AGENT).and_then(Value::as_str)
+}
+
+pub(crate) fn resume_changes(session: &Session, agent: Option<&str>) -> bool {
+    resume_agent(session) != agent
+}
+
+pub(crate) fn set_resume_agent(session: &mut Session, agent: Option<String>) {
+    match agent {
+        None => {
+            session.metadata.remove(RESUME_AGENT);
+        },
+        Some(agent) => {
+            session
+                .metadata
+                .insert(RESUME_AGENT.to_owned(), Value::String(agent));
         },
     }
 }

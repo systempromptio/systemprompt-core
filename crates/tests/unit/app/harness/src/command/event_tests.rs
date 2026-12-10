@@ -79,6 +79,7 @@ fn question_ask() -> QuestionAsk {
             }],
             multiple: false,
             free_text: false,
+            plan: None,
         }],
     }
 }

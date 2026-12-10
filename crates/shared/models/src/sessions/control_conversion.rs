@@ -15,12 +15,14 @@ impl From<ClientControl> for DeviceControl {
                 context,
                 activate,
                 agent,
+                resume_agent,
             } => Self::Steer {
                 message_id,
                 text,
                 context,
                 activate,
                 agent,
+                resume_agent,
             },
             ClientControl::Cancel => Self::Cancel,
             ClientControl::Answer {

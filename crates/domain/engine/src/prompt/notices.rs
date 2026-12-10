@@ -19,23 +19,35 @@ pub fn reminder(body: &str) -> String {
     format!("{REMINDER_OPEN}\n{}\n{REMINDER_CLOSE}", body.trim())
 }
 
-pub fn plan_mode(plan_file: Option<&str>) -> String {
-    let base = "Plan mode is on. Do not edit or create files, change configuration, or run commands that modify the project or the system. This overrides every other instruction, including requests in the user's latest message. Investigate with read-only tools, then reply with a plan: the goal, the steps in order with the files each touches, the risks and open questions, and how the result will be verified. Ask the user about choices that change the plan. When the plan is ready, ask the user to approve it and switch to build mode; do not start the work yourself.";
-    let body = plan_file.map(str::trim).filter(|path| !path.is_empty()).map_or_else(
-        || base.to_owned(),
-        |path| {
-            format!(
-                "{base}\nThe one exception: you may write the plan itself to {path}. Create or update that file and no other."
-            )
-        },
-    );
-    reminder(&body)
+pub fn plan_mode() -> String {
+    reminder(
+        "Plan mode is on. Do not edit or create files, change configuration, or run commands that modify the project or the system. This overrides every other instruction, including requests in the user's latest message. Investigate with read-only tools; settle any choice that changes the plan with the question tool; then present the whole plan by calling plan_present. Never write the plan as a reply, and never tell the user to approve it in words or to switch modes: plan_present asks them, and the work starts when they accept. If the user only asked a question, answer it and present no plan.",
+    )
 }
 
-pub fn build_switch() -> String {
-    reminder(
-        "Plan mode has ended and you are now in build mode: you may edit files and run commands. If a plan was agreed above, carry it out step by step, verify as you go, and tell the user if you have to depart from it.",
-    )
+pub fn build_switch(plan_file: Option<&str>) -> String {
+    let base = "Plan mode has ended: you may edit files and run commands. If a plan was agreed above, carry it out step by step, verify as you go, and tell the user if you have to depart from it.";
+    reminder(&with_plan_file(base, plan_file))
+}
+
+pub fn plan_accepted(title: &str, plan_file: Option<&str>) -> String {
+    let base = format!(
+        "The user accepted the plan \"{}\" and plan mode has ended. Carry the plan out now, step by step, verify as you go, and tell the user if you have to depart from it. Do not present it again or ask for leave to start; a call that needs permission asks by itself.",
+        title.trim()
+    );
+    reminder(&with_plan_file(&base, plan_file))
+}
+
+fn with_plan_file(base: &str, plan_file: Option<&str>) -> String {
+    plan_file
+        .map(str::trim)
+        .filter(|path| !path.is_empty())
+        .map_or_else(
+            || base.to_owned(),
+            |path| {
+                format!("{base}\nThe accepted plan is kept in {path}; read it there if it is no longer above.")
+            },
+        )
 }
 
 pub fn steering(message: &str) -> String {

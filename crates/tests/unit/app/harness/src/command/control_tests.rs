@@ -27,6 +27,7 @@ fn each_command_is_one_json_object_named_by_do() {
             text: text("also the tests"),
             activate: Vec::new(),
             agent: None,
+            resume_agent: None,
         }
     );
     assert_eq!(
@@ -35,6 +36,19 @@ fn each_command_is_one_json_object_named_by_do() {
             text: text("plan it"),
             activate: Vec::new(),
             agent: Some(AgentName::new("plan")),
+            resume_agent: None,
+        }
+    );
+    assert_eq!(
+        ControlCommand::parse(
+            r#"{"do":"steer","text":"plan it","agent":"plan","resume_agent":"build"}"#
+        )
+        .unwrap(),
+        ControlCommand::Steer {
+            text: text("plan it"),
+            activate: Vec::new(),
+            agent: Some(AgentName::new("plan")),
+            resume_agent: Some(AgentName::new("build")),
         }
     );
     assert_eq!(
@@ -206,6 +220,7 @@ async fn the_reader_feeds_the_commands_in_order_and_skips_blank_lines() {
             text: text("one"),
             activate: Vec::new(),
             agent: None,
+            resume_agent: None,
         }
     );
     assert_eq!(

@@ -44,6 +44,7 @@ impl Device {
                     context: Vec::new(),
                     activate: Vec::new(),
                     agent: None,
+                    resume_agent: None,
                 },
             )
             .await

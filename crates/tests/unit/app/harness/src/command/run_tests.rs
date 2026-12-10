@@ -18,6 +18,7 @@ fn request(workspace: &Path) -> RunRequest {
         answers: Answers::parse(r#"{"permissions":[{"type":"once"}]}"#).unwrap(),
         model: None,
         agent: None,
+        resume_agent: None,
         effort: None,
         approval: None,
         activate: Vec::new(),

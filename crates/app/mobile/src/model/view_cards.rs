@@ -66,7 +66,8 @@ pub struct PairedChoice {
     pub description: Option<String>,
 }
 
-/// One question of a question card; `key` names its answer.
+/// One question of a question card; `key` names its answer, and `plan` is the
+/// text of the plan it asks about, when it asks about one.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, uniffi::Record)]
 pub struct PairedQuestion {
     pub key: String,
@@ -75,6 +76,8 @@ pub struct PairedQuestion {
     pub question: String,
     pub options: Vec<PairedChoice>,
     pub multiple: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub plan: Option<String>,
 }
 
 /// Where a subagent card stands.

@@ -117,6 +117,7 @@ async fn a_steer_to_a_child_session_is_refused() {
                 context: Vec::new(),
                 activate: Vec::new(),
                 agent: None,
+                resume_agent: None,
             },
         )
         .await

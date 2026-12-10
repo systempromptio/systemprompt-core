@@ -7,6 +7,7 @@
 use std::sync::Arc;
 
 use crate::config::{AgentDef, Loaded};
+use crate::prompt::agents;
 use crate::store::{MessageId, SessionId};
 use systemprompt_models::session::{Message, MessagePage, Part, PartBody, Session, UserMessage};
 
@@ -75,11 +76,13 @@ async fn remember_choice(
     model: &str,
     input: &PromptInput,
 ) -> Result<Session, EngineError> {
+    let resume = resumed(&session, agent, input);
     if session.agent.as_deref() == Some(agent)
         && session.model.as_deref() == Some(model)
         && session.directory == input.directory
         && !meta::effort_changes(&session, input.effort.as_ref())
         && !meta::approval_changes(&session, input.approval)
+        && !meta::resume_changes(&session, resume.as_deref())
         && input.activate.is_empty()
     {
         return Ok(session);
@@ -98,10 +101,21 @@ async fn remember_choice(
                 session.directory = directory;
                 meta::set_effort(session, effort.as_ref());
                 meta::set_approval(session, approval);
+                meta::set_resume_agent(session, resume);
                 meta::add_active_tools(session, &activate);
             })
         })
         .await
+}
+
+fn resumed(session: &Session, agent: &str, input: &PromptInput) -> Option<String> {
+    if agent != agents::PLAN.name {
+        return None;
+    }
+    input
+        .resume_agent
+        .clone()
+        .or_else(|| meta::resume_agent(session).map(str::to_owned))
 }
 
 fn resolve_agent(config: &Loaded, requested: Option<&str>) -> Result<AgentDef, EngineError> {

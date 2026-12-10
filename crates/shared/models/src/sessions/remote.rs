@@ -79,6 +79,9 @@ pub enum WorkspaceSource {
 /// patterns) the agent defers that the role's session loads from its first
 /// prompt on; none loads only what the agent sends eagerly. `agent` names
 /// the agent the role runs; none runs the instance's default agent.
+/// `resume_agent` matters only when `agent` is the engine's `plan` agent: it
+/// is the agent the session continues as once the person accepts the plan;
+/// absent, the engine picks the session's last other agent, then the default.
 /// `approval` is how the role's session answers a tool call its rules would
 /// ask about (`allow` goes ahead without asking; a deny rule still denies);
 /// none leaves the session's, which asks.
@@ -88,6 +91,8 @@ pub struct StartRemoteSessionRequest {
     pub message_id: MessageId,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub agent: Option<AgentName>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resume_agent: Option<AgentName>,
     pub prompt: String,
     pub workspace: WorkspaceSource,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]

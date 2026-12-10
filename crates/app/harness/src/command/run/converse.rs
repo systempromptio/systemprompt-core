@@ -11,19 +11,18 @@
 use std::io::Write;
 
 use systemprompt_engine::run::{Admitted, PromptInput};
-use systemprompt_identifiers::AgentName;
 use systemprompt_models::session::Session;
 use systemprompt_models::session::run::Delivery;
 use systemprompt_models::sessions::RemoteRoleLine;
 use tokio::time::Instant;
 
 use super::Parts;
+use crate::command::Steered;
 use crate::command::control::{ControlCommand, Idle};
 use crate::command::event::{EventWriter, RunEvent};
 use crate::command::exit::ExitStatus;
 use crate::command::permission::{Decider, WaitingAsks};
 use crate::command::pump::{Feeds, Limits, Pump, PumpError};
-use crate::command::steered_agent;
 use crate::command::stop::Stop;
 
 pub(super) async fn converse<W: Write + Send>(
@@ -51,6 +50,7 @@ pub(super) async fn converse<W: Write + Send>(
             text: String::new(),
             attachments: Vec::new(),
             agent: request.agent.clone(),
+            resume_agent: request.resume_agent.clone(),
             model: request.model.clone(),
             delivery: Delivery::Queue,
             form: None,
@@ -75,13 +75,7 @@ pub(super) async fn converse<W: Write + Send>(
     pump.report_connections().await.map_err(Stop::of_pump)?;
     pump.desk_pending().map_err(Stop::of_pump)?;
     for (index, text) in request.prompts.iter().enumerate() {
-        turn(
-            &mut pump,
-            (text.clone(), Vec::new(), None),
-            index == 0,
-            &limits,
-        )
-        .await?;
+        turn(&mut pump, Steered::plain(text.clone()), index == 0, &limits).await?;
     }
     while_open(&mut pump, &limits, request.release_on_idle).await
 }
@@ -100,15 +94,22 @@ async fn while_open<W: Write + Send>(
             Idle::Running => follow(pump, false, limits).await?,
             Idle::Command(ControlCommand::Prompt { text }) => {
                 pump.steers_taken = pump.steers_taken.saturating_add(1);
-                turn(pump, (text, Vec::new(), None), false, limits).await?;
+                turn(pump, Steered::plain(text), false, limits).await?;
             },
             Idle::Command(ControlCommand::Steer {
                 text,
                 activate,
                 agent,
+                resume_agent,
             }) => {
                 pump.steers_taken = pump.steers_taken.saturating_add(1);
-                turn(pump, (text, activate, agent), false, limits).await?;
+                let steered = Steered {
+                    text,
+                    activate,
+                    agent,
+                    resume_agent,
+                };
+                turn(pump, steered, false, limits).await?;
             },
             Idle::Command(command) => pump.carry_out(command).await.map_err(Stop::of_pump)?,
         }
@@ -143,18 +144,16 @@ fn ended<W: Write + Send>(pump: &mut Pump<'_, W>, release: bool) -> Result<bool,
 
 async fn turn<W: Write + Send>(
     pump: &mut Pump<'_, W>,
-    (text, activate, agent): (String, Vec<String>, Option<AgentName>),
+    steered: Steered,
     first: bool,
     limits: &Limits<'_>,
 ) -> Result<(), Stop> {
     let engine = pump.engine;
     pump.failure = None;
-    let input = PromptInput {
-        text,
-        activate: [pump.template.activate.clone(), activate].concat(),
-        agent: steered_agent(&pump.template, agent),
-        ..pump.template.clone()
-    };
+    let mut input = steered.into_input(&pump.template, Delivery::Queue);
+    if first {
+        input.agent.clone_from(&pump.template.agent);
+    }
     let admitted = engine
         .prompt(input)
         .await

@@ -64,6 +64,7 @@ fn request() -> StartRemoteSessionRequest {
         approval: None,
         message_id: MessageId::generate(),
         agent: Some(agent()),
+        resume_agent: None,
         prompt: "Tidy the docs".to_owned(),
         workspace: WorkspaceSource::None,
         context: Vec::new(),

@@ -16,8 +16,8 @@ use super::{
     ACTIVATE, AGENT, AGENT_OVERRIDE_FILE, AGENT_PROMPT_FILE, ANSWERS, APPROVAL, CEILING_WRITE,
     CONTROL, CONTROL_EXCLUDES, Command, DATA_ROOT, EFFORT, FINGERPRINT, Given, INSTANCE, LOGIN,
     LoginArgs, MODE, MODEL, PERMISSION_MODE, PRESET, PROMPT, PROMPT_FILE, PromptSource, REMOTE,
-    RESUME, RUN, RemoteArgs, RunArgs, STDIN, SYNC_TIMEOUT, SandboxedArgs, ServeArgs, TIMEOUT,
-    WORKSPACE, has, required, seconds, single,
+    RESUME, RESUME_AGENT, RUN, RemoteArgs, RunArgs, STDIN, SYNC_TIMEOUT, SandboxedArgs, ServeArgs,
+    TIMEOUT, WORKSPACE, has, required, seconds, single,
 };
 use crate::command::permission::{Answers, PermissionMode};
 use crate::command::run::{DEFAULT_SYNC_TIMEOUT, RunRequest};
@@ -122,6 +122,7 @@ fn parse_plain(given: Vec<Given>) -> Result<Command, UsageError> {
         control,
         model: single(&given, MODEL)?,
         agent: single(&given, AGENT)?,
+        resume_agent: single(&given, RESUME_AGENT)?,
         effort: single(&given, EFFORT)?,
         approval: approval(&given)?,
         activate: given
@@ -259,6 +260,7 @@ impl RunArgs {
             answers,
             model: self.model,
             agent: self.agent,
+            resume_agent: self.resume_agent,
             effort: self.effort.map(EffortLevel::new),
             approval: self.approval,
             activate: self.activate,

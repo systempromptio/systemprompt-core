@@ -9,7 +9,7 @@ use systemprompt_engine::llm::{ChatCodec, Transport};
 use systemprompt_engine::mcp::ClientInfo;
 use systemprompt_engine::run::{
     Engine, EngineEvent, EngineExtension, EngineOptions, ExtensionSet, Governor, PermissionAsk,
-    PromptInput, RunStatus, StoreArtifacts, StoreTodos, artifact, question, todo,
+    PromptInput, RunStatus, StoreArtifacts, StoreTodos, artifact, plan, question, todo,
 };
 use systemprompt_engine::store::{SessionId, Store};
 use systemprompt_models::session::run::{Delivery, ModelProtocolId, ModelSpec, Supports};
@@ -117,6 +117,7 @@ pub(crate) fn builtins(store: &Store) -> Vec<Arc<dyn EngineExtension>> {
         todo::extension(Arc::new(StoreTodos::new(store.clone()))),
         artifact::extension(Arc::new(StoreArtifacts::new(store.clone()))),
         question::extension(),
+        plan::extension(),
     ]
 }
 
@@ -142,6 +143,7 @@ pub(crate) fn prompt(
         text: text.to_owned(),
         attachments: Vec::new(),
         agent: None,
+        resume_agent: None,
         model: None,
         delivery,
         form: None,

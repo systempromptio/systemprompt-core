@@ -139,6 +139,7 @@ fn sandboxed(workspace: &std::path::Path, data_root: PathBuf) -> SandboxedReques
             answers: Answers::default(),
             model: None,
             agent: None,
+            resume_agent: None,
             effort: None,
             approval: None,
             activate: Vec::new(),

@@ -3,7 +3,8 @@
 //! rules that deny a tool outright. The agent's skill scope narrows the skills
 //! offered (and so the system prompt's skill list); its MCP server scope
 //! narrows MCP tools by the server that serves them. The `question` tool is
-//! never offered to a subagent's session. The file writers share the `edit`
+//! never offered to a subagent's session, and `plan_present` only to the plan
+//! agent outside one. The file writers share the `edit`
 //! permission; every other tool is governed by its own name. The built-in file
 //! tools and the engine's own tools ask the gate themselves; any other tool is
 //! asked about by the engine before it runs. `web_search` is offered only
@@ -20,7 +21,7 @@ use std::sync::Arc;
 
 use crate::config::permission;
 use crate::llm::{MessagesCodec, ToolDef};
-use crate::prompt::tool_names;
+use crate::prompt::{agents, tool_names};
 use crate::tools::{Tool, names};
 use systemprompt_models::session::rules::Action;
 
@@ -171,6 +172,15 @@ pub(crate) fn assemble(ctx: &StepContext) -> ToolBox {
     }
 }
 
+fn asked_here(ctx: &StepContext, name: &str) -> bool {
+    let subagent = ctx.session.parent_id.is_some();
+    match name {
+        tool_names::QUESTION => !subagent,
+        tool_names::PLAN_PRESENT => !subagent && ctx.agent.name == agents::PLAN.name,
+        _ => true,
+    }
+}
+
 fn permitted(ctx: &StepContext) -> (Vec<Offered>, Vec<String>) {
     let rules = ctx.config.rules_for(&ctx.agent, &ctx.rules);
     let visible =
@@ -185,7 +195,7 @@ fn permitted(ctx: &StepContext) -> (Vec<Offered>, Vec<String>) {
     for contributed in &contributions.tools {
         let offered = &contributed.item;
         let name = offered.tool.name();
-        if name == tool_names::QUESTION && ctx.session.parent_id.is_some() {
+        if !asked_here(ctx, name) {
             continue;
         }
         if is_engine_tool(name) || tools.iter().any(|tool| tool.name() == name) {

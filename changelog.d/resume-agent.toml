@@ -1,0 +1,29 @@
+[root]
+section = "Breaking"
+area = "Sessions"
+text = "a prompt that runs as the engine's `plan` agent names the agent the session continues as once the person accepts the plan: `ClientControl::Steer`, `DeviceControl::Steer`, `RemoteRoleControl::Steer`, `StartRemoteSessionRequest`, the headless `steer` control command and `--resume-agent` take an optional `resume_agent` (omitted when none, so older clients and servers interoperate); absent, the engine picks the session's last other agent, then the default; it is ignored for any other agent. A `resume_agent` the caller's catalogue does not offer is refused 403 `agent_not_available` on a start and on a steer; `plan` as the resume agent is dropped. A headless or device run started as `plan` no longer drops back into planning on a later steer that names no agent: it runs as the session's remembered agent. Migrate a struct literal by adding `resume_agent: None`."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Breaking"
+text = "`ClientControl::Steer`, `DeviceControl::Steer`, `RemoteRoleControl::Steer` and `StartRemoteSessionRequest` gain `resume_agent: Option<AgentName>` (serde default, skipped when none). Migrate a struct literal by adding `resume_agent: None`."
+
+[[crate]]
+name = "systemprompt-harness"
+section = "Breaking"
+text = "`ControlCommand::Steer`, `RunRequest`, `RunArgs` and `ConversationState` gain `resume_agent`; `ConversationAction::ResumeAgent(Option<AgentName>)` sets the conversation's resume agent, sent on the start and on every steer while set; `--resume-agent` is read by `run` and `remote`. `command::steered_agent` returns none for a steer that names no agent on a run whose agent is `plan`, so the engine uses the session's remembered agent; the first prompt of a run still runs as the run's agent. Migrate a struct literal by adding `resume_agent: None` and an exhaustive `match` on `ConversationAction` by adding the arm."
+
+[[crate]]
+name = "systemprompt-agent-runs"
+section = "Breaking"
+text = "`remote::Relaunch` and `remote::RoleLaunch` gain `resume_agent`; a re-launch runs with the latest waiting message's `resume_agent` when one names one."
+
+[[crate]]
+name = "systemprompt-agent-runs-entry"
+section = "Changed"
+text = "`POST /api/v1/sessions/remote` and `POST /api/v1/sessions/{id}/control` hold a `resume_agent` to the caller's agent catalogue as `agent` is held; an absent one stays absent."
+
+[[crate]]
+name = "systemprompt-mobile"
+section = "Added"
+text = "`ChatConversation::set_resume_agent` names the agent the session continues as once a plan is accepted (`None` stops naming one); `StartRemoteSessionRequest` gains `resume_agent`."

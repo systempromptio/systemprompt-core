@@ -54,6 +54,8 @@ pub const DEFAULT_SYNC_TIMEOUT: Duration = Duration::from_secs(30);
 /// of its own; the rest of its system prompt is unchanged. `agent_override`,
 /// with `agent` named, is the owner's override of that agent (its prompt
 /// winning over `agent_prompt`), applied above every settings layer.
+/// `resume_agent` matters only when `agent` is the engine's `plan` agent: it
+/// is the agent the session continues as once the person accepts the plan.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RunRequest {
     pub prompts: Vec<String>,
@@ -62,6 +64,7 @@ pub struct RunRequest {
     pub answers: Answers,
     pub model: Option<String>,
     pub agent: Option<String>,
+    pub resume_agent: Option<String>,
     pub effort: Option<EffortLevel>,
     pub approval: Option<ApprovalStance>,
     pub activate: Vec<String>,

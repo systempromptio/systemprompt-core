@@ -242,6 +242,7 @@ fn runtime_launch(
         prompts,
         model: request.run.model.clone(),
         agent: request.run.agent.clone(),
+        resume_agent: request.run.resume_agent.clone(),
         sync_timeout_secs: request.run.sync_timeout.as_secs().max(1),
         timeout_secs: request.run.timeout.map(|limit| limit.as_secs().max(1)),
     }

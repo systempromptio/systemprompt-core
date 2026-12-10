@@ -11,15 +11,16 @@ pub const USAGE: &str = "\
 usage:
   run --workspace <dir> (--prompt <text> | --prompt-file <path>)...
       [--permission-mode ask|allow|deny] [--answers <path>] [--control]
-      [--model <id>] [--agent <name>] [--data-root <dir>]
+      [--model <id>] [--agent <name>] [--resume-agent <name>] [--data-root <dir>]
       [--sync-timeout <seconds>] [--timeout <seconds>]
   run --mode sandboxed --instance <url> --workspace <dir>
       (--prompt <text> | --prompt-file <path>)...
       [--preset workspace|workspace_with_registries] [--ceiling-write <dir>]...
-      [--model <id>] [--agent <name>] [--data-root <dir>]
+      [--model <id>] [--agent <name>] [--resume-agent <name>] [--data-root <dir>]
       [--sync-timeout <seconds>] [--timeout <seconds>]
   remote --workspace <dir> (--prompt <text> | --prompt-file <path>)...
-      [--model <id>] [--agent <name>] [--agent-prompt-file <path>] [--data-root <dir>]
+      [--model <id>] [--agent <name>] [--resume-agent <name>]
+      [--agent-prompt-file <path>] [--data-root <dir>]
       [--agent-override-file <data-root>/agent-override.json]
       [--sync-timeout <seconds>] [--timeout <seconds>]
   serve [--data-root <dir>] [--sync-timeout <seconds>]

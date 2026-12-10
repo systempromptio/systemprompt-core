@@ -89,6 +89,7 @@ fn subject(kind: ToolKind, input: &Value, metadata: Option<&JsonMap>) -> Option<
         ToolKind::Fetch => text("url"),
         ToolKind::Task => text("description"),
         ToolKind::Skill => text("name"),
+        ToolKind::Plan => text("title"),
         ToolKind::Todo | ToolKind::Question | ToolKind::External => None,
     };
     found

@@ -37,7 +37,9 @@ use systemprompt_governance::policy::{
     ApprovalRepository, GovernanceConfig, GovernanceEngine, PolicyCatalog,
 };
 use systemprompt_identifiers::engine::{IdClock, PermissionId, SessionId as EngineSessionId};
-use systemprompt_identifiers::{CallId, ContextId, InstanceId, MessageId, ModelId, UserId};
+use systemprompt_identifiers::{
+    AgentName, CallId, ContextId, InstanceId, MessageId, ModelId, UserId,
+};
 use systemprompt_manifest::profile::RemoteProfile;
 use systemprompt_models::agui::{
     AgUiEvent, CustomPayload, GenericCustomPayload, MessageRole, TextMessageContentPayload,
@@ -94,6 +96,7 @@ pub(super) struct Launched {
     pub(super) prompt: String,
     pub(super) model: Option<ModelId>,
     pub(super) effort: Option<EffortLevel>,
+    pub(super) resume_agent: Option<AgentName>,
     pub(super) failed: bool,
 }
 
@@ -390,6 +393,7 @@ impl ScriptedRole {
             prompt: launch.prompt.to_owned(),
             model: launch.model.cloned(),
             effort: launch.effort.cloned(),
+            resume_agent: launch.resume_agent.cloned(),
             failed: false,
         });
         let nth = launches.len();
@@ -1454,6 +1458,52 @@ impl AgentCatalog for OffersOnly {
         }))?;
         Ok(vec![entry])
     }
+}
+
+#[tokio::test]
+async fn a_resume_agent_the_callers_catalogue_does_not_offer_is_refused_and_plan_is_dropped()
+-> Result<()> {
+    let (pool, _ctx) = setup_ctx().await?;
+    let owner = seed_admin_credential(&pool, "remote-resume-owner")
+        .await?
+        .user_id;
+    let remote = mount_with(
+        &pool,
+        Mount {
+            agents: Some(Arc::new(OffersOnly("developer_agent"))),
+            ..Mount::default()
+        },
+    )?;
+    let mut log = Transcript(Vec::new());
+    let mut refused = start_body();
+    refused["agent"] = json!("plan");
+    refused["resume_agent"] = json!("associate_agent");
+    let (status, body) = send(
+        remote.sessions_as(&owner),
+        json_post("/remote", refused),
+        &mut log,
+    )
+    .await?;
+    assert_eq!(status, StatusCode::FORBIDDEN, "{body}");
+    assert_eq!(body["error_key"], AGENT_NOT_AVAILABLE, "{body}");
+    assert!(remote.launches.lock().expect("launches").is_empty());
+    let mut accepted = start_body();
+    accepted["agent"] = json!("plan");
+    accepted["resume_agent"] = json!("plan");
+    let (status, body) = send(
+        remote.sessions_as(&owner),
+        json_post("/remote", accepted),
+        &mut log,
+    )
+    .await?;
+    assert_eq!(status, StatusCode::CREATED, "{body}");
+    let launches = remote.launches.lock().expect("launches");
+    assert_eq!(launches.len(), 1);
+    assert_eq!(
+        launches[0].resume_agent, None,
+        "plan as the resume agent is dropped"
+    );
+    Ok(())
 }
 
 #[tokio::test]

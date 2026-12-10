@@ -65,7 +65,11 @@ pub enum DeskDecision {
 /// and neither recorded nor run again. A steer's `activate` names deferred
 /// tools (wildcard patterns) the session loads from that message on, and its
 /// `agent`, when named, is the agent that message runs as (the session keeps
-/// it); a steer that names none runs as the session's agent.
+/// it); a steer that names none runs as the session's agent. A steer's
+/// `resume_agent` matters only when that message runs as the engine's `plan`
+/// agent: it is the agent the session continues as once the person accepts the
+/// plan; absent, the engine picks the session's last other agent, then the
+/// default.
 ///
 /// A held call is decided only on
 /// `POST` [`crate::ApiPaths::APPROVAL_DECISION_ROUTE`], the one path that
@@ -82,6 +86,8 @@ pub enum ClientControl {
         activate: Vec<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         agent: Option<AgentName>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        resume_agent: Option<AgentName>,
     },
     Cancel,
     Answer {
@@ -180,6 +186,8 @@ pub enum DeviceControl {
         activate: Vec<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         agent: Option<AgentName>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        resume_agent: Option<AgentName>,
     },
     Cancel,
     Decided(RecordedDecision),

@@ -23,6 +23,7 @@ fn input(session: &systemprompt_engine::store::SessionId, directory: &Path) -> P
         text: "Work".to_owned(),
         attachments: Vec::new(),
         agent: None,
+        resume_agent: None,
         model: None,
         delivery: Delivery::Steer,
         form: None,

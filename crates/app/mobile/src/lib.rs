@@ -106,10 +106,10 @@ pub use calls::InstanceAccess;
 pub use chat::{
     AttachmentProgress, Chat, ChatArtifact, ChatContextRef, ChatConversation, ChatDeskDecision,
     ChatDeskRequest, ChatHistory, ChatHistoryListener, ChatHistorySnapshot, ChatPermitReply,
-    ChatQuestion, ChatQuestionItem, ChatQuestionOption, ChatReasoning, ChatReference,
-    ChatSendFault, ChatTodo, ChatToolOutput, ChatWidening, ComposerAttachment, ComposerSnapshot, ConversationChange,
-    ConversationListener, ConversationSnapshot, ConversationStatus, PastConversation,
-    TranscriptItem,
+    ChatPlan, ChatQuestion, ChatQuestionItem, ChatQuestionOption, ChatReasoning, ChatReference,
+    ChatSendFault, ChatTodo, ChatToolOutput, ChatWidening, ComposerAttachment, ComposerSnapshot,
+    ConversationChange, ConversationListener, ConversationSnapshot, ConversationStatus,
+    PastConversation, TranscriptItem,
 };
 pub use diagnostics::{Diagnostics, diagnostics};
 #[cfg(feature = "documents")]

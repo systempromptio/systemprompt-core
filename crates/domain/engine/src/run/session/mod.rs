@@ -17,6 +17,7 @@ pub(crate) mod inbox;
 pub(crate) mod job_notice;
 pub(crate) mod meta;
 pub(crate) mod model_call;
+pub(crate) mod plan;
 mod prepare;
 pub(crate) mod revert;
 pub(crate) mod run;
@@ -46,7 +47,10 @@ use crate::run::start::record as start_record;
 ///
 /// Agent and model fall back to the session's, then the
 /// configuration's; a model then falls back to the instance's default when it
-/// is on offer, and only then to the first model on offer. `form` is a
+/// is on offer, and only then to the first model on offer. `resume_agent` is
+/// the agent a session planning from this prompt on goes back to once its plan
+/// is accepted; it is read only when the prompt runs as the plan agent, and
+/// `None` keeps the session's. `form` is a
 /// submitted form artifact's values, stored on the user message as their own
 /// part; `effort` the reasoning effort level the session takes from this prompt
 /// on (the provider's default for `EffortLevel::DEFAULT`), `None` keeping the
@@ -63,6 +67,7 @@ pub struct PromptInput {
     pub text: String,
     pub attachments: Vec<AttachmentInput>,
     pub agent: Option<String>,
+    pub resume_agent: Option<String>,
     pub model: Option<String>,
     pub delivery: Delivery,
     pub form: Option<FormSubmission>,

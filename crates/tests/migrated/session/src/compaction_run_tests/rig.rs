@@ -203,6 +203,7 @@ impl Rig {
             text: text.to_owned(),
             attachments: Vec::new(),
             agent: None,
+            resume_agent: None,
             model: None,
             delivery: Delivery::Steer,
             form: None,

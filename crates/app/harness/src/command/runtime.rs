@@ -53,6 +53,8 @@ pub struct RuntimeLaunch {
     pub prompts: Vec<String>,
     pub model: Option<String>,
     pub agent: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resume_agent: Option<String>,
     pub sync_timeout_secs: u64,
     pub timeout_secs: Option<u64>,
 }
@@ -134,6 +136,7 @@ where
         answers: Answers::default(),
         model: launch.model,
         agent: launch.agent,
+        resume_agent: launch.resume_agent,
         effort: None,
         approval: None,
         activate: Vec::new(),

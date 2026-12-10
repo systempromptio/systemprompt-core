@@ -34,6 +34,7 @@ async fn one_prompt_is_answered_through_the_governed_engine() {
         answers: Answers::parse("{}").unwrap(),
         model: None,
         agent: None,
+        resume_agent: None,
         effort: None,
         approval: None,
         activate: Vec::new(),

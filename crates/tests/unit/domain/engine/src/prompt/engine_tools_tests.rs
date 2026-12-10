@@ -60,6 +60,7 @@ fn question(options: usize, free_text: bool) -> Question {
             .collect(),
         multiple: false,
         free_text,
+        plan: None,
     }
 }
 

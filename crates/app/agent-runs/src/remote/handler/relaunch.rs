@@ -55,6 +55,7 @@ pub struct Relaunch {
     pub context: Vec<ResourceRef>,
     pub activate: Vec<String>,
     pub agent: Option<AgentName>,
+    pub resume_agent: Option<AgentName>,
     pub grants: SessionGrants,
     pub held: bool,
 }
@@ -183,6 +184,7 @@ impl RemoteRunHandler {
                 text: message.text.clone(),
                 activate: message.activate.clone(),
                 agent: message.agent.clone(),
+                resume_agent: message.resume_agent.clone(),
             },
             recorded: message.held,
         }];

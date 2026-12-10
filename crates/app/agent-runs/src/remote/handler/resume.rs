@@ -7,7 +7,8 @@
 //! both start their role here, on the model and effort level the session's
 //! start chose (kept on its record), never on a default the start did not
 //! ask for, and as the session's agent unless the latest waiting message
-//! names another. The caller's messages the log does not hold
+//! names another; the latest waiting message that names a `resume_agent`
+//! gives the role the agent it continues as once a plan is accepted. The caller's messages the log does not hold
 //! yet are appended as the next turn's, and the prompt is then every message
 //! the log reads as waiting (`SessionService::waiting_messages`), in log
 //! order: a steer the role ended its turn without taking, a message whose
@@ -158,6 +159,11 @@ impl RemoteRunHandler {
             .rev()
             .find_map(|waiting| waiting.message.agent.as_ref())
             .unwrap_or(resumed.agent);
+        let resume_agent = resumed
+            .waiting
+            .iter()
+            .rev()
+            .find_map(|waiting| waiting.message.resume_agent.as_ref());
         let agent_prompt = self.agent_prompt(resumed.owner, agent).await;
         let agent_override = self.agent_override(resumed.owner, agent).await;
         let hook_plugin = parts.targets.hook_plugin(agent);
@@ -171,6 +177,7 @@ impl RemoteRunHandler {
                 context_id,
                 owner: resumed.owner,
                 agent,
+                resume_agent,
                 prompt: &prompt,
                 model: resumed.model,
                 effort: resumed.effort,

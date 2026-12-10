@@ -23,7 +23,9 @@ use parking_lot::Mutex;
 use systemprompt_identifiers::engine::{PermissionId, QuestionId};
 use systemprompt_models::session::permission::PermissionRequest;
 use systemprompt_models::session::rules::{Action, Rule};
-use systemprompt_models::session::run::{Question, QuestionAsk};
+use systemprompt_models::session::run::{
+    PLAN_TOOL, PlanDecision, PlanProposal, Question, QuestionAsk,
+};
 use systemprompt_models::sessions::HeldTarget;
 use systemprompt_traits::CancellationToken;
 use tokio::sync::OnceCell;
@@ -31,7 +33,7 @@ use tokio::sync::OnceCell;
 use crate::run::events::{PermissionAsk, Reply};
 use crate::run::governor::{ToolCall, Verdict};
 use crate::run::inner::Inner;
-use crate::run::session::meta;
+use crate::run::session::{meta, plan};
 
 pub(crate) struct Gate {
     inner: Arc<Inner>,
@@ -250,5 +252,24 @@ impl PermissionGate for Gate {
             Some(None) => Err(ToolError::Rejected),
             Some(Some(answers)) => Ok(answers),
         }
+    }
+
+    // Why: the plan is itself the question, so no permission request precedes
+    // it; a plan agent whose rules deny the tool is never offered it.
+    async fn present_plan(&self, proposal: PlanProposal) -> Result<PlanDecision, ToolError> {
+        if self.governed.tool != PLAN_TOOL {
+            return Err(ToolError::Rejected);
+        }
+        self.review().await?;
+        let answers = self.ask_questions(vec![proposal.question()]).await?;
+        let decision = PlanDecision::from_answers(&answers);
+        if decision == PlanDecision::Accepted {
+            plan::accept(&self.inner, &self.session, &self.config, &proposal)
+                .await
+                .map_err(|error| {
+                    ToolError::caused("the plan was accepted but could not be started", error)
+                })?;
+        }
+        Ok(decision)
     }
 }

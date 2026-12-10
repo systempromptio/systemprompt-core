@@ -16,9 +16,9 @@
 //! the answer is `202` and nothing else happens; when its launch failed
 //! before a role took it, the session is re-launched for that recorded
 //! message under the re-launch gate and the answer is `202`. Every accepted
-//! steer is answered with its id. A steer that names an agent is held to
-//! the caller's agent catalogue as a start is, and refused 403
-//! `agent_not_available` when the catalogue does not offer it.
+//! steer is answered with its id. A steer that names an agent, or a
+//! `resume_agent`, is held to the caller's agent catalogue as a start is, and
+//! refused 403 `agent_not_available` when the catalogue does not offer it.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -105,6 +105,7 @@ pub(super) async fn send_control(
         context,
         activate,
         agent,
+        resume_agent,
         ..
     } = &body.command
     {
@@ -122,6 +123,7 @@ pub(super) async fn send_control(
                     context: context.clone(),
                     activate: activate.clone(),
                     agent: agent.clone(),
+                    resume_agent: resume_agent.clone(),
                     grants: SessionGrants::Checked(state.decider.clone()),
                     held: true,
                 };
@@ -160,6 +162,7 @@ async fn released_control(
             context,
             activate,
             agent,
+            resume_agent,
         } => {
             let message = Relaunch {
                 message_id,
@@ -167,6 +170,7 @@ async fn released_control(
                 context,
                 activate,
                 agent,
+                resume_agent,
                 grants: SessionGrants::Checked(state.decider.clone()),
                 held: false,
             };

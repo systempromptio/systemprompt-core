@@ -17,7 +17,7 @@ use systemprompt_engine::run::{
     Answer, EnabledExtensions, Endpoint, Engine, EngineEvent, EngineOptions, ExtensionSet,
     GovernError, Governor, McpSpec, ModelCall, PermissionAsk, PromptInput, Purpose, ResponseAction,
     RunStatus, SessionFailure, StoreArtifacts, StoreTodos, ToolCall, Usage, Verdict, artifact,
-    question, todo,
+    plan, question, todo,
 };
 use systemprompt_engine::store::{SessionId, Store};
 use systemprompt_models::session::run::{Delivery, ModelProtocolId, ModelSpec, Supports};
@@ -36,6 +36,7 @@ pub(crate) fn builtin_extensions(store: &Store) -> ExtensionSet {
         todo::extension(Arc::new(StoreTodos::new(store.clone()))),
         artifact::extension(Arc::new(StoreArtifacts::new(store.clone()))),
         question::extension(),
+        plan::extension(),
     ])
     .unwrap()
 }
@@ -251,6 +252,7 @@ impl Scripted {
             text: text.to_owned(),
             attachments: Vec::new(),
             agent: None,
+            resume_agent: None,
             model: None,
             delivery,
             form: None,

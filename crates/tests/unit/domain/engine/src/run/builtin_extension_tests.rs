@@ -3,7 +3,7 @@ use std::sync::Arc;
 use systemprompt_engine::config::{AgentDef, AgentMode, Origin, Paths};
 use systemprompt_engine::prompt::tool_names;
 use systemprompt_engine::run::{
-    EngineExtension, ExtensionMetadata, StoreArtifacts, StoreTodos, artifact, question, todo,
+    EngineExtension, ExtensionMetadata, StoreArtifacts, StoreTodos, artifact, plan, question, todo,
 };
 use systemprompt_engine::store::Store;
 use systemprompt_identifiers::ExtensionId;
@@ -42,6 +42,7 @@ fn the_built_in_extensions_offer_their_tools_under_their_own_names() {
     let todos = todo::extension(Arc::new(StoreTodos::new(store.clone())));
     let artifacts = artifact::extension(Arc::new(StoreArtifacts::new(store)));
     let questions = question::extension();
+    let plans = plan::extension();
     assert_eq!(
         offered(&todos),
         [(tool_names::TODO.to_owned(), tool_names::TODO, false)]
@@ -65,7 +66,15 @@ fn the_built_in_extensions_offer_their_tools_under_their_own_names() {
         offered(&questions),
         [(tool_names::QUESTION.to_owned(), tool_names::QUESTION, true)]
     );
-    for extension in [&todos, &artifacts, &questions] {
+    assert_eq!(
+        offered(&plans),
+        [(
+            tool_names::PLAN_PRESENT.to_owned(),
+            tool_names::PLAN_PRESENT,
+            true
+        )]
+    );
+    for extension in [&todos, &artifacts, &questions, &plans] {
         assert!(extension.metadata().required);
     }
 }

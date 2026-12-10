@@ -159,6 +159,7 @@ impl Vision {
             text: text.to_owned(),
             attachments,
             agent: None,
+            resume_agent: None,
             model: None,
             delivery: Delivery::Steer,
             form: None,

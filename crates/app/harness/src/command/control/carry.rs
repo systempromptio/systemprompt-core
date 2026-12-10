@@ -8,13 +8,13 @@ use std::io::Write;
 
 use systemprompt_engine::run::{Engine, PromptInput, Reply, RunStatus};
 use systemprompt_engine::store::{MessageId, SessionId};
-use systemprompt_identifiers::AgentName;
 use systemprompt_identifiers::engine::{PermissionId, QuestionId};
 use systemprompt_models::session::run::Delivery;
 use systemprompt_models::session::{Message, MessageWithParts};
 use systemprompt_models::sessions::DeskDecision;
 use systemprompt_routines::model::{ChatAnswer, ChatRequestId};
 
+use super::steer::Steered;
 use super::{ControlCommand, ControlError, ControlFeed, Idle};
 use crate::command::event::RunEvent;
 use crate::command::exit::ExitStatus;
@@ -48,26 +48,11 @@ pub(crate) async fn next(controls: &mut Option<ControlFeed>) -> Result<ControlCo
 async fn send(
     engine: &Engine,
     template: &PromptInput,
-    (text, activate, agent): (String, Vec<String>, Option<AgentName>),
+    steered: Steered,
     delivery: Delivery,
 ) -> Result<(), PumpError> {
-    let input = PromptInput {
-        text,
-        delivery,
-        activate: [template.activate.clone(), activate].concat(),
-        agent: steered_agent(template, agent),
-        ..template.clone()
-    };
-    let admitted = engine.prompt(input).await;
+    let admitted = engine.prompt(steered.into_input(template, delivery)).await;
     admitted.map(|_| ()).map_err(PumpError::Engine)
-}
-
-#[must_use]
-pub fn steered_agent(template: &PromptInput, agent: Option<AgentName>) -> Option<String> {
-    agent.map_or_else(
-        || template.agent.clone(),
-        |agent| Some(agent.as_str().to_owned()),
-    )
 }
 
 async fn revert(engine: &Engine, root: &SessionId, prompt: usize) -> Result<(), PumpError> {
@@ -87,7 +72,7 @@ impl<W: Write + Send> Pump<'_, W> {
                 send(
                     self.engine,
                     &self.template,
-                    (text, Vec::new(), None),
+                    Steered::plain(text),
                     Delivery::Queue,
                 )
                 .await
@@ -96,12 +81,18 @@ impl<W: Write + Send> Pump<'_, W> {
                 text,
                 activate,
                 agent,
+                resume_agent,
             } => {
                 self.steers_taken = self.steers_taken.saturating_add(1);
                 send(
                     self.engine,
                     &self.template,
-                    (text, activate, agent),
+                    Steered {
+                        text,
+                        activate,
+                        agent,
+                        resume_agent,
+                    },
                     Delivery::Steer,
                 )
                 .await

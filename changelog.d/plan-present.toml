@@ -1,0 +1,19 @@
+[root]
+section = "Breaking"
+area = "Sessions"
+text = "the engine's `plan` agent presents its plan with a tool, `plan_present`, and the run waits for the person: accepted, the plan is written to `state/plans/<session>.md` and the same run continues as the agent the session had before; with words, they go back to the planner; set aside, the run stops and the session stays planning. The plan travels on `session::run::Question::plan` with two options and free text, so a client that does not know plans can still answer. A headless run with nobody to answer stops at the presented plan. Migrate a `Question` literal by adding `plan: None`."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Breaking"
+text = "`session::run::{PLAN_TOOL, PlanProposal, PlanDecision}`; `Question` gains `plan: Option<PlanProposal>` (serde default, skipped when none); `ToolKind::Plan`."
+
+[[crate]]
+name = "systemprompt-engine"
+section = "Breaking"
+text = "`run::plan::extension()` contributes `plan_present`, offered only to the `plan` agent and never to a subagent; `PromptInput` gains `resume_agent`; `PermissionGate::present_plan` (default: rejected); `notices::plan_mode` takes no argument, `notices::build_switch` takes the plan's file, `notices::plan_accepted` is new."
+
+[[crate]]
+name = "systemprompt-mobile"
+section = "Breaking"
+text = "`ChatQuestionItem` gains `plan: Option<ChatPlan>` and `PairedQuestion` gains `plan: Option<String>`; a `plan_present` call reads as a question card."

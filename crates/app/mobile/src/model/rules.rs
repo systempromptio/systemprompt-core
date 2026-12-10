@@ -9,7 +9,7 @@
 //! | subagent | a `task` call or a subtask part | `Subagent`, opening the child read-only |
 //! | background | a subagent or shell left running | the session's background bar |
 //! | permission | a permission request | `Permission` while it waits, then a mark on the call |
-//! | question | the `question` tool and its form | `Question` |
+//! | question | the `question` or `plan_present` tool and its form | `Question` |
 //! | todos | `todo` calls | `Todos`: the session's latest list only |
 //! | compaction | a compaction request and its summary | `Compaction` |
 //! | retry | a step waiting to retry | `Retry` |
@@ -21,6 +21,7 @@
 
 // JSON: a tool call's input is the tool's own JSON, as the model sent it.
 use serde_json::Value;
+use systemprompt_models::session::run::PLAN_TOOL;
 
 /// Where a tool call goes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -38,7 +39,7 @@ pub fn paired_route(tool: &str) -> PairedRoute {
         "edit" | "write" | "patch" => PairedRoute::Diff,
         "task" => PairedRoute::Subagent,
         "todo" => PairedRoute::Todos,
-        "question" => PairedRoute::Question,
+        "question" | PLAN_TOOL => PairedRoute::Question,
         _ => PairedRoute::Tool,
     }
 }

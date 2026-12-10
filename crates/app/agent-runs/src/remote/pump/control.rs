@@ -39,12 +39,14 @@ impl Pump {
                 context,
                 activate,
                 agent,
+                resume_agent,
             } => {
                 let message = OwnerMessage {
                     id: message_id,
                     text,
                     activate,
                     agent,
+                    resume_agent,
                 };
                 if !self.record_steer(&message, &context).await? {
                     tracing::debug!(context_id = %self.context_id, message_id = %message.id, "a steer the log already holds is not sent again");
@@ -54,6 +56,7 @@ impl Pump {
                     text: ResourceRef::fold_into(&message.text, &context),
                     activate: message.activate,
                     agent: message.agent,
+                    resume_agent: message.resume_agent,
                 }
             },
             DeviceControl::Cancel => {

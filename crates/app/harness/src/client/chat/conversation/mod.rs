@@ -20,6 +20,9 @@
 //! the agent set with [`ConversationAction::Agent`] goes on the start and
 //! on every later message while it is set, so a running session changes
 //! agent (into the engine's `plan` agent and back) from its next message;
+//! the agent set with [`ConversationAction::ResumeAgent`] goes beside it and
+//! matters only while the agent is `plan`: it is the agent the session
+//! continues as once the person accepts the plan;
 //! a question, a permission request and a desk request are each answered
 //! with their own action.
 //!
@@ -63,6 +66,7 @@ pub use model::{
 pub struct ConversationState {
     pub phase: Phase,
     pub agent: Option<AgentName>,
+    pub resume_agent: Option<AgentName>,
     pub context_id: Option<ContextId>,
     pub events: Vec<ObservedEvent>,
     pub cursor: Option<SessionCursor>,
@@ -107,6 +111,7 @@ pub enum ConversationAction {
     Retry,
     Context(Vec<ResourceRef>),
     Agent(Option<AgentName>),
+    ResumeAgent(Option<AgentName>),
     Model(Option<ModelId>),
     Effort(Option<EffortLevel>),
     Approval(Option<ApprovalStance>),
@@ -136,6 +141,7 @@ impl ConversationState {
         Self {
             phase,
             agent,
+            resume_agent: None,
             context_id,
             events: Vec::new(),
             cursor: None,
@@ -279,6 +285,9 @@ impl Conversation {
             },
             ConversationAction::Agent(agent) => {
                 self.inner.cell.update(|state| state.agent = agent);
+            },
+            ConversationAction::ResumeAgent(agent) => {
+                self.inner.cell.update(|state| state.resume_agent = agent);
             },
             ConversationAction::Model(model) => {
                 self.inner.cell.update(|state| state.model = model);

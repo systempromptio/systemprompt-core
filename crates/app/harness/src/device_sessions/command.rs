@@ -30,11 +30,13 @@ pub fn control_command(
             context,
             activate,
             agent,
+            resume_agent,
             ..
         } => Some(ControlCommand::Steer {
             text: ResourceRef::fold_into(text, context),
             activate: activate.clone(),
             agent: agent.clone(),
+            resume_agent: resume_agent.clone(),
         }),
         DeviceControl::Cancel => Some(ControlCommand::Abort {}),
         DeviceControl::Decided(decision) => decided(decision, session, pending),

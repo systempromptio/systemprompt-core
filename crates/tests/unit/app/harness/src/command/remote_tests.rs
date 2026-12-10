@@ -18,11 +18,13 @@ fn every_instance_command_reads_as_the_control_stream_command_of_the_same_name()
                 text: "faster".to_owned(),
                 activate: Vec::new(),
                 agent: None,
+                resume_agent: None,
             },
             ControlCommand::Steer {
                 text: "faster".to_owned(),
                 activate: Vec::new(),
                 agent: None,
+                resume_agent: None,
             },
         ),
         (
@@ -30,11 +32,27 @@ fn every_instance_command_reads_as_the_control_stream_command_of_the_same_name()
                 text: "plan it".to_owned(),
                 activate: Vec::new(),
                 agent: Some(AgentName::new("plan")),
+                resume_agent: None,
             },
             ControlCommand::Steer {
                 text: "plan it".to_owned(),
                 activate: Vec::new(),
                 agent: Some(AgentName::new("plan")),
+                resume_agent: None,
+            },
+        ),
+        (
+            RemoteRoleControl::Steer {
+                text: "plan it".to_owned(),
+                activate: Vec::new(),
+                agent: Some(AgentName::new("plan")),
+                resume_agent: Some(AgentName::new("build")),
+            },
+            ControlCommand::Steer {
+                text: "plan it".to_owned(),
+                activate: Vec::new(),
+                agent: Some(AgentName::new("plan")),
+                resume_agent: Some(AgentName::new("build")),
             },
         ),
         (RemoteRoleControl::Abort {}, ControlCommand::Abort {}),

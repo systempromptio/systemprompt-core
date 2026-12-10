@@ -26,7 +26,7 @@ pub use history::{
     PastConversation,
 };
 pub use snapshot::{
-    AttachmentProgress, ChatArtifact, ChatContextRef, ChatDeskRequest, ChatQuestion,
+    AttachmentProgress, ChatArtifact, ChatContextRef, ChatDeskRequest, ChatPlan, ChatQuestion,
     ChatQuestionItem, ChatQuestionOption, ChatReasoning, ChatReference, ChatSendFault, ChatTodo,
     ChatToolOutput, ChatWidening, ComposerAttachment, ComposerSnapshot, ConversationSnapshot,
     TranscriptItem,

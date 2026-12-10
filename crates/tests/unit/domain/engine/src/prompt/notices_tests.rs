@@ -1,6 +1,6 @@
 use systemprompt_engine::prompt::notices::{
     BackgroundJob, MAX_STEPS, POLICY_DENIAL_PREFIX, REMINDER_CLOSE, REMINDER_OPEN,
-    background_job_finished, build_switch, invalid_tool_input, plan_mode, steering,
+    background_job_finished, build_switch, invalid_tool_input, plan_accepted, plan_mode, steering,
     tool_denied_by_policy, tool_rejected_by_user, unknown_tool,
 };
 use systemprompt_identifiers::engine::{IdClock, JobId};
@@ -11,20 +11,31 @@ fn is_reminder(text: &str) -> bool {
 
 #[test]
 fn reminders_are_wrapped() {
-    assert!(is_reminder(&plan_mode(None)));
-    assert!(is_reminder(&build_switch()));
+    assert!(is_reminder(&plan_mode()));
+    assert!(is_reminder(&build_switch(None)));
+    assert!(is_reminder(&plan_accepted("Ship it", None)));
     assert!(is_reminder(&steering("also update the docs")));
     assert!(is_reminder(MAX_STEPS));
 }
 
 #[test]
-fn plan_mode_names_the_plan_file_only_when_given() {
-    assert!(!plan_mode(None).contains("exception"));
-    assert!(!plan_mode(Some(" ")).contains("exception"));
-    assert!(
-        plan_mode(Some(r"C:\repo\.harness\plans\next.md"))
-            .contains(r"C:\repo\.harness\plans\next.md")
-    );
+fn plan_mode_asks_for_the_plan_tool_and_never_for_a_switch() {
+    assert!(plan_mode().contains("plan_present"));
+    assert!(!plan_mode().contains("build mode"));
+}
+
+#[test]
+fn an_accepted_plan_names_its_file_only_when_it_was_kept() {
+    for text in [plan_accepted("Ship it", Some(" ")), build_switch(Some(" "))] {
+        assert!(!text.contains("is kept in"), "{text}");
+    }
+    let path = "/state/plans/ses_1.md";
+    for text in [
+        plan_accepted("Ship it", Some(path)),
+        build_switch(Some(path)),
+    ] {
+        assert!(text.contains(path), "{text}");
+    }
 }
 
 #[test]

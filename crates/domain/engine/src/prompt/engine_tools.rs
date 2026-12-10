@@ -1,5 +1,5 @@
 //! Descriptions and input schemas of the tools the engine implements itself:
-//! `task`, `skill` and `question`.
+//! `task`, `skill`, `question` and `plan_present`.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -65,6 +65,31 @@ pub fn skill_content(name: &str, base_directory: &str, body: &str) -> String {
         "Skill {name} is loaded. Its base directory is {base_directory}; paths in the skill are relative to it.\n\n{}",
         body.trim()
     )
+}
+
+pub const PLAN_DESCRIPTION: &str = r"Present your plan to the user and wait for their decision. This is the only way to hand over a plan: never write it as a reply.
+Call it once the investigation is done and every choice that changes the plan is settled. Give the whole plan each time, also when you revise it.
+If the user accepts, plan mode ends and the work continues in the same run. If they ask for changes, their words come back to you: revise the plan and present it again.";
+
+pub const PLAN_TITLE_MAX: usize = 80;
+
+// JSON: the plan tool input schema sent to the model provider verbatim.
+pub fn plan_schema() -> Value {
+    json!({
+        "type": "object",
+        "properties": {
+            "title": {
+                "type": "string",
+                "description": format!("What the plan achieves, in a few words, at most {PLAN_TITLE_MAX} characters.")
+            },
+            "plan": {
+                "type": "string",
+                "description": "The whole plan in Markdown: the goal in one line, the steps in order with what each touches, the risks, and how the result will be verified. Do not repeat the title as a heading."
+            }
+        },
+        "required": ["title", "plan"],
+        "additionalProperties": false
+    })
 }
 
 pub const QUESTION_MAX_QUESTIONS: usize = 4;

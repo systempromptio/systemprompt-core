@@ -36,6 +36,7 @@ fn run_with_the_least_it_needs_takes_the_defaults() {
             control: false,
             model: None,
             agent: None,
+            resume_agent: None,
             effort: None,
             approval: None,
             activate: Vec::new(),
@@ -426,6 +427,43 @@ fn remote_takes_the_effort_level_its_prompts_run_at() {
     let mut chosen = base.to_vec();
     chosen.extend(["--effort", "high"]);
     assert_eq!(remote(&chosen).run.effort.as_deref(), Some("high"));
+}
+
+#[test]
+fn a_resume_agent_is_read_by_run_and_remote_and_is_none_when_absent() {
+    let base = [
+        "run",
+        "--workspace",
+        "/w",
+        "--prompt",
+        "p",
+        "--agent",
+        "plan",
+    ];
+    assert_eq!(run_args(&base).resume_agent, None);
+    let mut given = base.to_vec();
+    given.extend(["--resume-agent", "developer_agent"]);
+    assert_eq!(
+        run_args(&given).resume_agent.as_deref(),
+        Some("developer_agent")
+    );
+    let mut twice = given.clone();
+    twice.extend(["--resume-agent=build"]);
+    assert!(matches!(refusal(&twice), UsageError::Repeated { .. }));
+    let remote_base = [
+        "remote",
+        "--instance",
+        "https://demo.example",
+        "--workspace",
+        "/w",
+        "--prompt",
+        "p",
+        "--resume-agent=developer_agent",
+    ];
+    assert_eq!(
+        remote(&remote_base).run.resume_agent.as_deref(),
+        Some("developer_agent")
+    );
 }
 
 #[test]

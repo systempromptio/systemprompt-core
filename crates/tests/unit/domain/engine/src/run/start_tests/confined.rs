@@ -146,6 +146,7 @@ async fn play(
             text: "Work".to_owned(),
             attachments: Vec::new(),
             agent: None,
+            resume_agent: None,
             model: None,
             delivery: Delivery::Steer,
             form: None,

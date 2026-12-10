@@ -41,6 +41,7 @@ pub(crate) struct OwnerMessage {
     pub(crate) text: String,
     pub(crate) activate: Vec<String>,
     pub(crate) agent: Option<AgentName>,
+    pub(crate) resume_agent: Option<AgentName>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

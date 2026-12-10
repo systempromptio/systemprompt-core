@@ -6,6 +6,7 @@
 
 // JSON: a tool call's input and metadata are the tool's own JSON.
 use serde_json::Value;
+use systemprompt_models::session::run::{PlanDecision, PlanProposal};
 use systemprompt_models::session::{MessageWithParts, PartBody, SessionId, ToolState};
 
 use super::blocks::{Call, input, metadata};
@@ -119,12 +120,29 @@ pub(crate) fn subtask(
     }
 }
 
+// JSON: the questions a call put, as the question tool's input writes them; a
+// plan call is the one question its plan is put as.
+fn asked(call: Call<'_>) -> Vec<Value> {
+    let written = input(call.state);
+    let questions = written.get("questions").and_then(Value::as_array);
+    if let Some(questions) = questions {
+        return questions.clone();
+    }
+    let plan = PlanProposal {
+        title: text_of(written, "title"),
+        markdown: text_of(written, "plan"),
+    };
+    if plan.markdown.is_empty() {
+        return Vec::new();
+    }
+    serde_json::to_value(plan.question())
+        .ok()
+        .into_iter()
+        .collect()
+}
+
 pub(crate) fn question(model: &PairedModel, call: Call<'_>) -> PairedBlock {
-    let asked = input(call.state)
-        .get("questions")
-        .and_then(Value::as_array)
-        .cloned()
-        .unwrap_or_default();
+    let asked = asked(call);
     let questions = asked
         .iter()
         .enumerate()
@@ -152,6 +170,10 @@ pub(crate) fn question(model: &PairedModel, call: Call<'_>) -> PairedBlock {
                 })
                 .unwrap_or_default(),
             multiple: item.get("multiple").and_then(Value::as_bool) == Some(true),
+            plan: item
+                .get("plan")
+                .map(|plan| text_of(plan, "plan"))
+                .filter(|plan| !plan.is_empty()),
         })
         .collect();
     let form = model.questions.iter().find(|held| {
@@ -161,8 +183,9 @@ pub(crate) fn question(model: &PairedModel, call: Call<'_>) -> PairedBlock {
             .is_some_and(|id| id.as_str() == call.id)
     });
     let answers: Option<Vec<Vec<String>>> = match call.state {
-        ToolState::Completed { .. } => metadata(call.state, "answers")
-            .and_then(|value| serde_json::from_value(value.clone()).ok()),
+        ToolState::Completed { output, .. } => metadata(call.state, "answers")
+            .and_then(|value| serde_json::from_value(value.clone()).ok())
+            .or_else(|| PlanDecision::from_output(output).map(|decision| decision.answers())),
         _ => None,
     };
     let status = if answers.is_some() {

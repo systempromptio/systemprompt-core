@@ -309,6 +309,7 @@ async fn a_schedule_started_session_ends_with_its_turn() -> Result<()> {
                 approval: None,
                 message_id: MessageId::generate(),
                 agent: Some(AgentName::new("developer_agent")),
+                resume_agent: None,
                 prompt: "Summarise the night".to_owned(),
                 workspace: WorkspaceSource::None,
                 context: Vec::new(),

@@ -99,12 +99,14 @@ impl RemoteRunHandler {
                     text,
                     activate,
                     agent,
+                    resume_agent,
                     ..
                 } => texts.push(OwnerMessage {
                     id: message_id,
                     text,
                     activate,
                     agent,
+                    resume_agent,
                 }),
                 DeviceControl::Cancel => cancelled = true,
                 other => {

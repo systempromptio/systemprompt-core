@@ -13,6 +13,9 @@
 //! and its `--agent-override-file` the owner's override of that agent.
 //! `--effort` names the reasoning effort level every prompt of the run takes,
 //! and `--approval` (`ask` or `allow`) the approval stance its session takes.
+//! `--resume-agent` names the agent the session continues as once the person
+//! accepts a plan, and matters only when `--agent` is the engine's `plan`
+//! agent.
 //! `--activate` (repeatable) names deferred tools (wildcard patterns) the
 //! run's session loads from its first prompt on.
 //! `--control` leaves every permission request to the control stream, so it is
@@ -52,6 +55,7 @@ const PERMISSION_MODE: &str = "--permission-mode";
 const ANSWERS: &str = "--answers";
 const MODEL: &str = "--model";
 const AGENT: &str = "--agent";
+const RESUME_AGENT: &str = "--resume-agent";
 const EFFORT: &str = "--effort";
 const APPROVAL: &str = "--approval";
 const ACTIVATE: &str = "--activate";
@@ -66,7 +70,7 @@ const RESUME: &str = "--resume";
 const AGENT_PROMPT_FILE: &str = "--agent-prompt-file";
 const AGENT_OVERRIDE_FILE: &str = "--agent-override-file";
 
-const RUN_VALUED: [&str; 17] = [
+const RUN_VALUED: [&str; 18] = [
     MODE,
     INSTANCE,
     PRESET,
@@ -78,6 +82,7 @@ const RUN_VALUED: [&str; 17] = [
     ANSWERS,
     MODEL,
     AGENT,
+    RESUME_AGENT,
     EFFORT,
     APPROVAL,
     ACTIVATE,
@@ -86,7 +91,7 @@ const RUN_VALUED: [&str; 17] = [
     TIMEOUT,
 ];
 const RUN_SWITCHES: [&str; 1] = [CONTROL];
-const REMOTE_VALUED: [&str; 15] = [
+const REMOTE_VALUED: [&str; 16] = [
     INSTANCE,
     RESUME,
     AGENT_PROMPT_FILE,
@@ -96,6 +101,7 @@ const REMOTE_VALUED: [&str; 15] = [
     WORKSPACE,
     MODEL,
     AGENT,
+    RESUME_AGENT,
     EFFORT,
     APPROVAL,
     ACTIVATE,
@@ -125,6 +131,7 @@ pub struct RunArgs {
     pub control: bool,
     pub model: Option<String>,
     pub agent: Option<String>,
+    pub resume_agent: Option<String>,
     pub effort: Option<String>,
     pub approval: Option<ApprovalStance>,
     pub activate: Vec<String>,

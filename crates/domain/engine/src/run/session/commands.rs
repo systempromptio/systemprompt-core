@@ -84,6 +84,7 @@ async fn template(
         text: command.render(&input.arguments),
         attachments: Vec::new(),
         agent: input.agent.or_else(|| command.agent.clone()),
+        resume_agent: None,
         model: input.model.or_else(|| command.model.clone()),
         delivery: input.delivery,
         form: None,

@@ -141,6 +141,7 @@ async fn an_extension_tool_runs_through_the_engine_on_the_extension_codec() {
             text: "Echo hi".to_owned(),
             attachments: Vec::new(),
             agent: None,
+            resume_agent: None,
             model: None,
             delivery: Delivery::Steer,
             form: None,
