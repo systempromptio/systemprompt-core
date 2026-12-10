@@ -80,6 +80,8 @@ pub(super) fn security() -> SecurityConfig {
         api_keys: systemprompt_manifest::profile::ApiKeyPolicyConfig::default(),
         ui_session: systemprompt_manifest::profile::UiSessionConfig::default(),
         authorize: systemprompt_manifest::profile::AuthorizeConfig::default(),
+        restricted_roles: Vec::new(),
+        anonymous_access: systemprompt_manifest::profile::AnonymousAccessConfig::default(),
     }
 }
 

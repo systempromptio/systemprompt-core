@@ -78,6 +78,10 @@ impl RequestAuthenticator for NoCaller {
         None
     }
 
+    fn signed_subject(&self, _token: &JwtToken) -> Option<UserId> {
+        None
+    }
+
     async fn load_user(
         &self,
         _user_id: &UserId,
@@ -120,6 +124,7 @@ fn site_auth() -> ProtectionGuards {
         client_writes: None,
         consumer_origin: None,
         gateway_role: None,
+        restricted: None,
     }
 }
 

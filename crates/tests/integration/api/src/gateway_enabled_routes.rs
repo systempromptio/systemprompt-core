@@ -30,7 +30,7 @@ use tower::ServiceExt;
 
 use super::common::body_to_string;
 
-const GATEWAY_YAML: &str = r#"
+pub(super) const GATEWAY_YAML: &str = r#"
 credentials:
   anthropic:
     kind: platform

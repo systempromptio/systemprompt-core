@@ -405,6 +405,9 @@ mod profile_validation;
 mod profile_ui_session;
 
 #[cfg(test)]
+mod profile_restricted_roles;
+
+#[cfg(test)]
 mod profile_database_scaling;
 
 #[cfg(test)]

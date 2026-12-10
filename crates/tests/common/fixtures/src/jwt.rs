@@ -286,6 +286,7 @@ pub fn fixture_request_authenticator(
             ),
             issuer: crate::FIXTURE_JWT_ISSUER.to_owned(),
             keyring: test_signing_keys().keyring().clone(),
+            anonymous_gateway: false,
         },
     ))
 }

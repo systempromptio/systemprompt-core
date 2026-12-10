@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 use systemprompt_identifiers::InstanceId;
 use systemprompt_manifest::Config;
 use systemprompt_manifest::config::validate_postgres_url;
-use systemprompt_manifest::profile::Profile;
+use systemprompt_manifest::profile::{Profile, RestrictedRoles};
 use systemprompt_manifest::secrets::Secrets;
 use systemprompt_models::auth::IssuablePurposes;
 
@@ -220,6 +220,9 @@ fn build_config(
         login_page_url: profile.security.login_page_url.clone(),
         ui_session: profile.security.ui_session,
         authorize: profile.security.authorize,
+        restricted_roles: RestrictedRoles::compile(&profile.security.restricted_roles)
+            .map_err(ConfigError::RestrictedRoles)?,
+        anonymous_access: profile.security.anonymous_access,
         system_admin_username,
         system_admin_email: profile.system_admin.email.clone(),
     })

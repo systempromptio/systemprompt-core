@@ -75,6 +75,8 @@ fn minimal_config(
         login_page_url: None,
         ui_session: Default::default(),
         authorize: Default::default(),
+        restricted_roles: Default::default(),
+        anonymous_access: Default::default(),
         system_admin_username: "admin".to_string(),
         system_admin_email: None,
     }

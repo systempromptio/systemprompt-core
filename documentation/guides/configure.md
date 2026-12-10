@@ -173,7 +173,7 @@ security:                                # jwt_issuer is server.external_url
       audience: api
 ```
 
-Generate the signing key with `systemprompt admin keys generate` (Ed25519). `trusted_issuers` lets the platform accept subject tokens from external identity providers, verified against each issuer's published JWKS (`crates/shared/manifest/src/profile/security.rs`).
+Generate the signing key with `systemprompt admin keys generate` (Ed25519). `trusted_issuers` lets the platform accept subject tokens from external identity providers, verified against each issuer's published JWKS (`crates/shared/manifest/src/profile/security/mod.rs`).
 
 ## 7. Enable governance and the authorization hook
 

@@ -132,6 +132,9 @@ pub enum ConfigError {
     #[error("security.api_keys.issuable_purposes holds an invalid purpose pattern: {0}")]
     IssuablePurposes(#[source] systemprompt_models::auth::PurposePatternError),
 
+    #[error("security.restricted_roles is refused: {0}")]
+    RestrictedRoles(#[source] systemprompt_manifest::profile::RestrictedRoleError),
+
     #[error("No trusted issuer found with issuer {issuer}")]
     TrustedIssuerNotFound { issuer: String },
 

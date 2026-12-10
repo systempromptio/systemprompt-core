@@ -163,6 +163,16 @@ pub struct RootFallback {
     group: RouteGroup,
 }
 
+impl RootFallback {
+    #[must_use]
+    pub fn wrapped(self, wrap: impl FnOnce(Router) -> Router) -> Self {
+        Self {
+            router: wrap(self.router),
+            group: self.group,
+        }
+    }
+}
+
 pub fn protect_root_fallback(
     router: Router,
     protection: &RouteProtection,

@@ -173,6 +173,8 @@ pub fn fixture_config(database_url: &str) -> Config {
         login_page_url: None,
         ui_session: Default::default(),
         authorize: Default::default(),
+        restricted_roles: Default::default(),
+        anonymous_access: Default::default(),
     }
 }
 

@@ -19,8 +19,8 @@ use crate::accounts::RelayAccountsError;
 
 pub use desktop::{DESKTOP_AUDIENCES, DesktopIdentity, verify_desktop};
 pub use device::{
-    DeviceCredentialVerifier, DeviceVerifier, MobileCredentialVerifier, VerifiedDevice,
-    verify_device,
+    DeviceAccounts, DeviceCredentialVerifier, DeviceVerifier, MobileCredentialVerifier,
+    VerifiedDevice, verify_device,
 };
 
 /// Why a caller is not admitted.

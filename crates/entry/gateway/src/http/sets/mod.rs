@@ -7,7 +7,8 @@
 //! - [`traffic_routes`]: the inference proxy (`/messages`, `/responses`,
 //!   `/chat/completions`, `/messages/count_tokens`). Handler-verified.
 //! - [`catalogue_routes`]: the model catalogue (`/models`, `/`).
-//!   Handler-verified.
+//!   Handler-verified: open to a caller with no credential unless the profile
+//!   closes it ([`CatalogAccess`]).
 //! - [`bridge_routes`]: the bridge routes that read the bridge bearer in their
 //!   handlers. Handler-verified.
 //! - `otel_routes`: the credential-gated `/otel` ingest, mounted only in a
@@ -51,7 +52,8 @@ use axum::extract::{Query, Request, State};
 use axum::http::{HeaderMap, Method, StatusCode};
 use axum::response::{IntoResponse, Response};
 use systemprompt_extension::router::{
-    ApiBase, BasePath, BodyLimit, GatewayPath, RouteCondition, RouteLimits, RouteSet, RouteSpec,
+    ApiBase, ApiHttpError, BasePath, BodyLimit, GatewayPath, RouteCondition, RouteLimits, RouteSet,
+    RouteSpec,
 };
 use systemprompt_extension::{
     AuthzPolicy, ContextKind, FromState, HandlerVerifier, MissingDependency, ProtectionLayer,
@@ -70,6 +72,7 @@ pub use self::otel::otel_routes;
 pub use self::principal::{PrincipalBoundState, principal_bound_routes};
 pub use self::release::{ReleaseState, release_routes};
 use crate::http::bridge::BridgeRouteState;
+use crate::http::catalog_access::CatalogAccess;
 use crate::http::models::{ListQuery, ModelsState};
 use crate::http::sessions::{SessionsState, create_session};
 use crate::http::state::{GatewayHttpRepositories, GatewayHttpState};
@@ -118,9 +121,15 @@ fn resolved_bridge(r: &Resolved<'_>) -> Result<Option<BridgeRouteState>, Missing
 impl FromState for ModelsState {
     fn from_state(r: &Resolved<'_>) -> Result<Self, MissingDependency> {
         let host = r.get::<Arc<GatewayHostHandles>>()?;
+        let own = r.get::<Arc<GatewayHttpRepositories>>()?;
         Ok(Self {
             services: host.services.clone(),
             settings: resolved_bridge(r)?.map(|bridge| bridge.settings),
+            access: CatalogAccess {
+                open: own.anonymous_access.model_catalog,
+                authenticator: r.get()?,
+                api_keys: own.api_keys.clone(),
+            },
         })
     }
 }
@@ -187,11 +196,20 @@ pub fn catalogue_routes() -> RouteSet {
             Method::GET,
             "/models",
             |State(state): State<ModelsState>, headers: HeaderMap, query: Query<ListQuery>| async move {
+                state.access.admit(&headers).await?;
                 models::list(&state, &headers, query)
             },
             TRAFFIC,
         )
-        .route(Method::GET, "/", models::root, TRAFFIC)
+        .route(
+            Method::GET,
+            "/",
+            |State(state): State<ModelsState>, headers: HeaderMap| async move {
+                state.access.admit(&headers).await?;
+                Ok::<_, ApiHttpError>(models::root().await)
+            },
+            TRAFFIC,
+        )
         .build()
 }
 

@@ -9,7 +9,7 @@ use std::fmt;
 
 use super::cookie::{CookieExtractionError, CookieExtractor};
 
-const DEFAULT_MCP_HEADER_NAME: &str = "x-mcp-proxy-auth";
+pub(super) const DEFAULT_MCP_HEADER_NAME: &str = "x-mcp-proxy-auth";
 const BEARER_PREFIX: &str = "Bearer ";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

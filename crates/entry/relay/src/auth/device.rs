@@ -9,10 +9,12 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
+use systemprompt_extension::router::CredentialAccounts;
 use systemprompt_identifiers::UserId;
 use systemprompt_relay::RelayStore;
 use systemprompt_relay::credential::CredentialHash;
 use systemprompt_relay::ids::{PeerId, RelayDeviceId};
+use systemprompt_traits::BoxedSource;
 
 use super::RelayAuthError;
 
@@ -61,6 +63,36 @@ async fn by_hash(
         peer: device.peer,
         expires_at: None,
     }))
+}
+
+/// The account a phone's relay credential belongs to, for the kernel's
+/// restricted-role gate.
+#[derive(Debug, Clone)]
+pub struct DeviceAccounts {
+    verifiers: Vec<Arc<dyn DeviceVerifier>>,
+}
+
+impl DeviceAccounts {
+    #[must_use]
+    pub fn new(store: &Arc<dyn RelayStore>) -> Self {
+        Self {
+            verifiers: vec![
+                Arc::new(DeviceCredentialVerifier::new(Arc::clone(store))),
+                Arc::new(MobileCredentialVerifier::new(Arc::clone(store))),
+            ],
+        }
+    }
+}
+
+#[async_trait]
+impl CredentialAccounts for DeviceAccounts {
+    async fn account_of(&self, credential: &str) -> Result<Option<UserId>, BoxedSource> {
+        match verify_device(&self.verifiers, credential).await {
+            Ok(device) => Ok(Some(device.user)),
+            Err(RelayAuthError::UnknownDevice) => Ok(None),
+            Err(error) => Err(Box::new(error)),
+        }
+    }
 }
 
 /// The `sprd1_` credentials a pairing claim issues.

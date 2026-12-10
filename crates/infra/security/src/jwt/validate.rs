@@ -39,6 +39,8 @@
 
 use jsonwebtoken::errors::{Error as JwtError, ErrorKind};
 use jsonwebtoken::{DecodingKey, Header, Validation, decode, decode_header};
+use serde::Deserialize;
+use systemprompt_identifiers::UserId;
 use systemprompt_models::auth::{JwtAudience, JwtClaims, MAX_ACT_CHAIN_DEPTH, UserType};
 
 use crate::error::{AuthError, AuthResult};
@@ -125,6 +127,28 @@ pub fn decode_first_party_claims(
         return Err(AuthError::UiSessionShape);
     }
     Ok(claims)
+}
+
+// Why: a gate that only ever confines must see every token some route would
+// admit, so this checks what all verifiers check (key, algorithm, issuer,
+// expiry) and none of what narrows one (audience, shape, session, purpose).
+#[derive(Deserialize)]
+struct SubjectClaim {
+    sub: String,
+}
+
+pub fn signed_subject(keys: &VerificationKeyring, token: &str, issuer: &str) -> AuthResult<UserId> {
+    let header = decode_header(token).map_err(AuthError::InvalidToken)?;
+    let (key, algorithm) = resolve_first_party_key(keys, &header)?;
+    let mut validation = Validation::new(algorithm.jwt());
+    validation.leeway = JWT_LEEWAY_SECONDS;
+    validation.validate_aud = false;
+    validation.set_required_spec_claims(&["exp", "iss"]);
+    validation.set_issuer(&[issuer]);
+    let claim = decode::<SubjectClaim>(token, key, &validation)
+        .map(|data| data.claims)
+        .map_err(AuthError::InvalidToken)?;
+    UserId::try_new(claim.sub).map_err(AuthError::InvalidSubject)
 }
 
 pub fn decode_session_claims(

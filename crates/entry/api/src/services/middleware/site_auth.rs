@@ -42,37 +42,9 @@ pub async fn site_auth_gate(
     session: SiteAuthSession<'_>,
 ) -> Response {
     let path = request.uri().path();
+    let static_miss = request.extensions().get::<StaticMiss>().is_some();
 
-    if path == config.login_path || path == format!("{}/", config.login_path) {
-        return next.run(request).await;
-    }
-
-    if config
-        .public_prefixes
-        .iter()
-        .any(|prefix| path.starts_with(prefix))
-    {
-        return next.run(request).await;
-    }
-
-    if request.extensions().get::<StaticMiss>().is_none()
-        && STATIC_ASSET_EXTENSIONS
-            .iter()
-            .any(|ext| path.ends_with(ext))
-    {
-        return next.run(request).await;
-    }
-
-    let needs_auth = if config.protected_prefixes.is_empty() {
-        true
-    } else {
-        config
-            .protected_prefixes
-            .iter()
-            .any(|prefix| path.starts_with(prefix))
-    };
-
-    if !needs_auth {
+    if !requires_session(&config, path, static_miss) {
         return next.run(request).await;
     }
 
@@ -90,6 +62,32 @@ pub async fn site_auth_gate(
             response
         },
     }
+}
+
+#[must_use]
+pub fn requires_session(config: &SiteAuthConfig, path: &str, static_miss: bool) -> bool {
+    if path == config.login_path || path == format!("{}/", config.login_path) {
+        return false;
+    }
+    if config
+        .public_prefixes
+        .iter()
+        .any(|prefix| path.starts_with(prefix))
+    {
+        return false;
+    }
+    if !static_miss
+        && STATIC_ASSET_EXTENSIONS
+            .iter()
+            .any(|ext| path.ends_with(ext))
+    {
+        return false;
+    }
+    config.protected_prefixes.is_empty()
+        || config
+            .protected_prefixes
+            .iter()
+            .any(|prefix| path.starts_with(prefix))
 }
 
 enum AuthOutcome {

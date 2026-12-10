@@ -265,6 +265,33 @@ pub async fn seed_bridge_credential(pool: &DbPool, email_base: &str) -> Result<A
     })
 }
 
+/// The web session every visitor is given: an account whose one role is
+/// `anonymous` and a token of the anonymous scope.
+pub async fn seed_anonymous_credential(pool: &DbPool, email_base: &str) -> Result<AuthedFixture> {
+    let user_id = UserId::generate();
+    let session_id = SessionId::generate();
+    let email = unique_email(email_base, &user_id);
+    let roles = vec!["anonymous".to_owned()];
+    seed_user_row_with_roles(pool, &user_id, &email, &roles).await?;
+    seed_user_session(pool, &user_id, &session_id).await?;
+    let jwt = mint_jwt_internal(
+        &user_id,
+        &session_id,
+        &email,
+        crate::app_context::FIXTURE_JWT_ISSUER,
+        UserType::Anon,
+        vec![Permission::Anonymous],
+        roles,
+        RateLimitTier::Anon,
+    );
+    Ok(AuthedFixture {
+        user_id,
+        session_id,
+        email,
+        jwt,
+    })
+}
+
 /// A bridge device's own token, as the exchange-code flow issues it: the
 /// bridge client, first-party audiences, an optional `purpose`.
 pub async fn seed_bridge_client_credential(

@@ -104,9 +104,10 @@ pub use retention::RetentionConfig;
 pub use runtime::{Environment, LogLevel, OutputFormat, RuntimeConfig};
 pub use secrets::{SecretsConfig, SecretsSource, SecretsValidationMode};
 pub use security::{
-    ApiKeyPolicyConfig, AuthorizeConfig, DEFAULT_ID_JAG_TTL_SECS, DEFAULT_SIGNING_KEY_PATH,
-    GATEWAY_REQUIRED_RESOURCE_AUDIENCES, SecurityConfig, TrustedIssuer, UiSessionConfig,
-    UiSessionDiscovery, default_resource_audiences,
+    AnonymousAccessConfig, ApiKeyPolicyConfig, AuthorizeConfig, DEFAULT_ID_JAG_TTL_SECS,
+    DEFAULT_SIGNING_KEY_PATH, GATEWAY_REQUIRED_RESOURCE_AUDIENCES, PathTemplateFault,
+    RestrictedRoleConfig, RestrictedRoleError, RestrictedRoles, RestrictedRouteConfig,
+    SecurityConfig, TrustedIssuer, UiSessionConfig, UiSessionDiscovery, default_resource_audiences,
 };
 pub use security_headers::{ReferrerPolicy, SecurityHeadersConfig};
 pub use server::{

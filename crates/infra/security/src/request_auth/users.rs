@@ -9,7 +9,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use systemprompt_identifiers::UserId;
-use systemprompt_models::auth::{JwtUserContext, UserRole};
+use systemprompt_models::auth::{JwtUserContext, UserRole, UserType};
 use systemprompt_models::execution::context::{ContextExtractionError, UserUnavailable};
 use systemprompt_traits::{AuthUser, SessionProvider, UserProvider};
 
@@ -126,6 +126,15 @@ pub fn user_is_admin(user: &AuthUser) -> bool {
     user.roles
         .iter()
         .any(|r| r.as_str() == UserRole::Admin.as_str())
+}
+
+pub(super) fn user_is_anonymous(jwt_context: &JwtUserContext, user: &AuthUser) -> bool {
+    jwt_context.user_type == UserType::Anon
+        || (!user.roles.is_empty()
+            && user
+                .roles
+                .iter()
+                .all(|role| role.as_str() == UserRole::Anonymous.as_str()))
 }
 
 pub(super) async fn validate_session_exists(

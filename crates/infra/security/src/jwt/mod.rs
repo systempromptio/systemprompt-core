@@ -52,6 +52,6 @@ pub use owner_hop::{
 pub use scoped::{SCOPED_TOKEN_TYPE, ScopedTokenClaims, decode_scoped_token};
 pub use validate::{
     JWT_LEEWAY_SECONDS, ValidationPolicy, decode_first_party_claims, decode_session_claims,
-    reject_critical_header, resolve_first_party_key,
+    reject_critical_header, resolve_first_party_key, signed_subject,
 };
 pub use verifying::{SigningUnavailable, VerifyingTokenAuthority};

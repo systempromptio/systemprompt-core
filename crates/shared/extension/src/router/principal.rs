@@ -22,7 +22,7 @@ use std::sync::Arc;
 
 use systemprompt_identifiers::{DeviceId, UserId};
 use systemprompt_models::feedback::receipts::AuthenticatedConsumerDevice;
-use systemprompt_traits::RepositoryError;
+use systemprompt_traits::{BoxedSource, RepositoryError};
 
 /// The catalog credential names a gateway principal stored a personal key for.
 ///
@@ -54,6 +54,20 @@ pub trait DeviceCredentials: Send + Sync {
 }
 
 pub type DynDeviceCredentials = Arc<dyn DeviceCredentials>;
+
+/// The account an opaque bearer credential of a member's own kind belongs to.
+///
+/// `Ok(None)` is a credential of another kind, or one the member does not
+/// accept. The member that issues such a credential provides this sealed, and
+/// the kernel's restricted-role gate reads it: a credential no such view knows
+/// cannot be confined. The relay provides it for its phones' credentials. Held
+/// as `Arc<dyn CredentialAccounts>`, hence `#[async_trait]`.
+#[async_trait::async_trait]
+pub trait CredentialAccounts: Send + Sync {
+    async fn account_of(&self, credential: &str) -> Result<Option<UserId>, BoxedSource>;
+}
+
+pub type DynCredentialAccounts = Arc<dyn CredentialAccounts>;
 
 /// The gateway principal the kernel's gateway verifier attached to a
 /// conferred gateway route's request.

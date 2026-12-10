@@ -1,5 +1,6 @@
 //! Profile `security:` block: signing keys, trusted issuers, resource
-//! audiences, UI-session lifetimes, authorization-endpoint policy.
+//! audiences, UI-session lifetimes, authorization-endpoint policy, restricted
+//! roles and anonymous access to the gateway.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -10,6 +11,15 @@ use serde::{Deserialize, Serialize};
 use systemprompt_identifiers::ClientId;
 use systemprompt_models::auth::JwtAudience;
 use systemprompt_traits::LinkPolicy;
+
+mod anonymous_access;
+mod restricted_roles;
+
+pub use anonymous_access::AnonymousAccessConfig;
+pub use restricted_roles::{
+    PathTemplateFault, RestrictedRoleConfig, RestrictedRoleError, RestrictedRoles,
+    RestrictedRouteConfig,
+};
 
 pub const GATEWAY_REQUIRED_RESOURCE_AUDIENCES: &[&str] = &["hook"];
 
@@ -93,6 +103,12 @@ pub struct SecurityConfig {
 
     #[serde(default, skip_serializing_if = "AuthorizeConfig::is_default")]
     pub authorize: AuthorizeConfig,
+
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub restricted_roles: Vec<RestrictedRoleConfig>,
+
+    #[serde(default, skip_serializing_if = "AnonymousAccessConfig::is_default")]
+    pub anonymous_access: AnonymousAccessConfig,
 }
 
 /// Policy of the authorization endpoint for a person already signed in to the

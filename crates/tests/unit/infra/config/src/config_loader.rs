@@ -48,6 +48,8 @@ fn base_config() -> Config {
         login_page_url: None,
         ui_session: Default::default(),
         authorize: Default::default(),
+        restricted_roles: Default::default(),
+        anonymous_access: Default::default(),
         jwt_access_token_expiration: 3600,
         jwt_refresh_token_expiration: 86_400,
         jwt_audiences: Vec::new(),

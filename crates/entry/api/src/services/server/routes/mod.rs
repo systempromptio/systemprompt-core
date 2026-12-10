@@ -17,7 +17,10 @@
 //! The static router is merged after the IP-ban layer is applied, so public
 //! pages and assets are served without a ban-list lookup; the API routes and
 //! the site fallback (an install's dynamic service, which takes every method)
-//! are gated. Metrics stay outermost and still measure static responses.
+//! are gated. The restricted-role gate covers the same tree, inside the ban
+//! check, and what static content does not answer any visitor alike
+//! (`services::middleware::restricted_roles`). Metrics stay outermost and still
+//! measure static responses.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -47,8 +50,8 @@ use systemprompt_traits::{DynIpBanStore, StartupEventSender};
 
 use crate::services::middleware::{
     A2AContextMiddleware, BodyBudget, JwtContextExtractor, McpContextMiddleware, MountLayers,
-    ProtectionGuards, PublicContextMiddleware, RateLimitState, RootFallbackOwner,
-    UserOnlyContextMiddleware, ip_ban_middleware,
+    ProtectionGuards, PublicContextMiddleware, RateLimitState, RestrictedRoleGate,
+    RootFallbackOwner, UserOnlyContextMiddleware, ip_ban_middleware,
 };
 
 mod discovery_mount;
@@ -191,7 +194,8 @@ fn finish_router(
             })
         }
     };
-    router = router.layer(ban_layer());
+    let restricted = mount.layers.guards.restricted.as_ref();
+    router = RestrictedRoleGate::over(restricted, router).layer(ban_layer());
 
     if (mount.serves)(RouteGroup::Static) {
         let site_fallback = mount
@@ -207,7 +211,7 @@ fn finish_router(
                     ))
             })
             .transpose()?
-            .map(|site| site.layer(ban_layer()));
+            .map(|site| RestrictedRoleGate::over(restricted, site).layer(ban_layer()));
         router = RootFallbackOwner::default().place(
             router,
             static_setup::build_static_router(ctx, mount.layers, events, site_fallback)?,

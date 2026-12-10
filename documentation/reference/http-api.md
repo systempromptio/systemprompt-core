@@ -298,12 +298,12 @@ curl -N -H "Authorization: Bearer $TOKEN" \
 
 ## Gateway (provider-facing)
 
-Base `/v1` (`crates/entry/api/src/routes/gateway/mod.rs`). The gateway mounts only when analytics and user providers are available. Authentication is resolved per request by the gateway handlers (bearer JWT, API key, bridge PAT or session exchange). The whole group is rate-limited by `rate_limits.gateway_per_second`.
+Base `/v1` (`crates/entry/api/src/routes/gateway/mod.rs`). The gateway mounts only when analytics and user providers are available. Authentication is resolved per request by the gateway handlers (bearer JWT, API key, bridge PAT or session exchange). The token of an anonymous web session is refused with `401` unless `security.anonymous_access.gateway` is `true`. The whole group is rate-limited by `rate_limits.gateway_per_second`.
 
 | Method | Path | Purpose |
 |--------|------|---------|
 | GET | `/v1/` | Gateway root descriptor. |
-| GET | `/v1/models` | List available models. |
+| GET | `/v1/models` | List available models. Open to a caller with no credential unless `security.anonymous_access.model_catalog` is `false`. |
 | POST | `/v1/messages` | Anthropic Messages-shaped inbound request. |
 | POST | `/v1/responses` | OpenAI Responses-shaped inbound request. |
 | POST | `/v1/otel` | OTLP telemetry ingest (requires a gateway credential and `x-session-id`). |

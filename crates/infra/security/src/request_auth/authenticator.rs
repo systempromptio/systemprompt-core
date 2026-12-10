@@ -18,10 +18,14 @@ use systemprompt_traits::{AuthUser, SessionProvider, UserProvider};
 use super::context::{
     BuildContextParams, build_context, extract_common_headers, is_cookie_transport,
 };
-use super::users::{UserCache, user_is_admin, validate_session_exists, validate_user_exists};
+use super::users::{
+    UserCache, user_is_admin, user_is_anonymous, validate_session_exists, validate_user_exists,
+};
 use crate::authz::AdminPrincipal;
 use crate::extraction::TokenExtractor;
-use crate::jwt::{ValidationPolicy, extract_user_context, extract_user_context_for};
+use crate::jwt::{
+    ValidationPolicy, extract_user_context, extract_user_context_for, signed_subject,
+};
 use crate::keys::VerificationKeyring;
 
 #[derive(Debug, Clone, Copy, thiserror::Error)]
@@ -32,6 +36,10 @@ struct UiSessionCookieRefused;
 #[error("a token without a jti cannot be checked for revocation and is refused")]
 struct TokenIdMissing;
 
+#[derive(Debug, Clone, Copy, thiserror::Error)]
+#[error("an anonymous session is no gateway credential (security.anonymous_access.gateway)")]
+struct AnonymousGatewayRefused;
+
 /// What a [`JwtRequestAuthenticator`] is built from.
 pub struct JwtRequestAuthenticatorParts {
     pub sessions: Arc<dyn SessionProvider>,
@@ -39,6 +47,7 @@ pub struct JwtRequestAuthenticatorParts {
     pub revocations: DynTokenRevocations,
     pub issuer: String,
     pub keyring: VerificationKeyring,
+    pub anonymous_gateway: bool,
 }
 
 impl std::fmt::Debug for JwtRequestAuthenticatorParts {
@@ -59,6 +68,7 @@ pub struct JwtRequestAuthenticator {
     revocations: DynTokenRevocations,
     issuer: String,
     keyring: VerificationKeyring,
+    anonymous_gateway: bool,
 }
 
 impl std::fmt::Debug for JwtRequestAuthenticator {
@@ -81,6 +91,7 @@ impl JwtRequestAuthenticator {
             revocations: parts.revocations,
             issuer: parts.issuer,
             keyring: parts.keyring,
+            anonymous_gateway: parts.anonymous_gateway,
         }
     }
 
@@ -200,6 +211,15 @@ impl RequestAuthenticator for JwtRequestAuthenticator {
         let jwt_context = extract_user_context(&self.keyring, token.as_str(), &self.issuer)
             .map_err(|e| ContextExtractionError::InvalidToken(e.into()))?;
         let user = self.validate(&jwt_context, "gateway").await?;
+        if !self.anonymous_gateway && user_is_anonymous(&jwt_context, &user) {
+            tracing::info!(
+                user_id = %jwt_context.user_id.as_str(),
+                "an anonymous session was refused at the gateway"
+            );
+            return Err(ContextExtractionError::InvalidToken(Box::new(
+                AnonymousGatewayRefused,
+            )));
+        }
         Ok((jwt_context, user))
     }
 
@@ -210,6 +230,10 @@ impl RequestAuthenticator for JwtRequestAuthenticator {
             // decode, which checks strictly more, refuses it.
             Err(_unverified) => None,
         }
+    }
+
+    fn signed_subject(&self, token: &JwtToken) -> Option<UserId> {
+        signed_subject(&self.keyring, token.as_str(), &self.issuer).ok()
     }
 
     async fn load_user(

@@ -379,6 +379,9 @@ mod middleware_jwt_context;
 mod request_authenticator_paths;
 
 #[cfg(test)]
+mod restricted_roles;
+
+#[cfg(test)]
 mod health_monitor;
 
 #[cfg(test)]

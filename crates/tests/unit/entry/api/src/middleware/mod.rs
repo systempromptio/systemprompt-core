@@ -10,6 +10,7 @@
 //! - Session tracking skip logic
 //! - Per-flavour context middleware admission contracts
 //! - CORS error variants
+//! - The restricted-role gate
 
 mod analytics_queue;
 mod authz_policy;
@@ -32,6 +33,7 @@ mod payload_context_source;
 mod rate_limit_buckets;
 mod rate_limit_memory_capacity;
 mod rate_limit_memory_shards;
+mod restricted_roles;
 mod router_ext;
 mod security_headers;
 pub(crate) mod security_trace_served_by;

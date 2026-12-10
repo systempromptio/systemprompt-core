@@ -8,7 +8,9 @@
 //! `RequestContext`, stamped with an [`crate::authz::AdminPrincipal`] when the
 //! reconciled user type is Admin. It resolves the context id from the
 //! `x-context-id` header, or takes the one the request body named. A UI session
-//! sent as the cookie is refused: it is a bearer.
+//! sent as the cookie is refused: it is a bearer. At the gateway
+//! (`decode_for_gateway`) the token of an anonymous account is refused too,
+//! unless the profile sets `security.anonymous_access.gateway`.
 //!
 //! [`attest_session`] is the one predicate that a claimed session id is a
 //! live session of the claimed user; the authenticator and the API's session

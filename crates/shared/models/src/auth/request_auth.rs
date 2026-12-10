@@ -57,6 +57,8 @@ pub struct JwtUserContext {
 /// caller on less. `signed_purpose` admits no one: it reads the caller purpose
 /// a token's signed claims bind, checking the signature, issuer and lifetime
 /// and reading no row, for a gate that only ever refuses on it.
+/// `signed_subject` is the same for the account a token names, whatever
+/// audience it was minted for.
 #[async_trait]
 pub trait RequestAuthenticator: Send + Sync + std::fmt::Debug {
     async fn authenticate(
@@ -77,6 +79,8 @@ pub trait RequestAuthenticator: Send + Sync + std::fmt::Debug {
     ) -> Result<(JwtUserContext, AuthUser), ContextExtractionError>;
 
     fn signed_purpose(&self, token: &JwtToken) -> Option<String>;
+
+    fn signed_subject(&self, token: &JwtToken) -> Option<UserId>;
 
     async fn load_user(
         &self,

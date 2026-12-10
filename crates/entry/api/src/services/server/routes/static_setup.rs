@@ -28,7 +28,8 @@ use systemprompt_runtime::AppContext;
 use systemprompt_traits::{StartupEvent, StartupEventSender};
 
 use crate::services::middleware::{
-    MountError, MountLayers, RootFallback, protect_root_fallback, protect_site_fallback,
+    MountError, MountLayers, RestrictedRoleGate, RootFallback, protect_root_fallback,
+    protect_site_fallback,
 };
 use crate::services::static_content::{
     StaticContentMatcher, StaticContentState, serve_homepage, smart_fallback_handler,
@@ -118,7 +119,11 @@ fn owned_fallback(
     layers: &MountLayers,
     site_fallback: Option<Router>,
 ) -> Result<RootFallback, MountError> {
-    let statics = protect_root_fallback(static_router, protection, layers, RouteGroup::Static)?;
+    let site_auth = layers.guards.site_auth.as_ref().map(|guard| guard.config);
+    let statics = protect_root_fallback(static_router, protection, layers, RouteGroup::Static)?
+        .wrapped(|router| {
+            RestrictedRoleGate::over_statics(layers.guards.restricted.as_ref(), site_auth, router)
+        });
     match site_fallback {
         Some(fallback) => Ok(protect_site_fallback(fallback, layers)?.behind(statics)),
         None => Ok(statics),

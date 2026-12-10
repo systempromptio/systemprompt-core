@@ -1,0 +1,4 @@
+[root]
+section = "Breaking"
+area = "Gateway (security)"
+text = "The gateway refuses the token of an anonymous web session with `401` on inference, token counting, telemetry ingest and every bridge route that takes a credential. Any visitor of the site holds such a token, so it admitted anyone to inference. Set `security.anonymous_access.gateway: true` to accept it. `GET /v1/models` stays open to a caller with no credential; `security.anonymous_access.model_catalog: false` closes it."

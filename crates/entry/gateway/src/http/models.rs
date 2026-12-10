@@ -14,6 +14,7 @@ use systemprompt_manifest::services::catalog::ResolvedCatalog;
 use systemprompt_models::api::ApiError;
 use systemprompt_models::providers::ClientFamily;
 
+use crate::http::catalog_access::CatalogAccess;
 use std::sync::Arc;
 use systemprompt_gateway::surface::views::GatewaySettingsView;
 use systemprompt_loader::ServicesState;
@@ -27,6 +28,7 @@ use systemprompt_loader::ServicesState;
 pub struct ModelsState {
     pub services: ServicesState,
     pub settings: Option<Arc<GatewaySettingsView>>,
+    pub access: CatalogAccess,
 }
 
 impl std::fmt::Debug for ModelsState {

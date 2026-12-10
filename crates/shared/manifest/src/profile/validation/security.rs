@@ -5,7 +5,9 @@
 
 use super::super::Profile;
 use super::super::governance::{AuditConfig, AuthzMode, QuotaConfig, UNRESTRICTED_ACKNOWLEDGEMENT};
-use super::super::security::{GATEWAY_REQUIRED_RESOURCE_AUDIENCES, UiSessionConfig};
+use super::super::security::{
+    GATEWAY_REQUIRED_RESOURCE_AUDIENCES, RestrictedRoles, UiSessionConfig,
+};
 use systemprompt_models::auth::{JwtAudience, PurposePattern};
 
 const UI_SESSION_ACCESS_TTL_SECS: std::ops::RangeInclusive<i64> = 60..=3600;
@@ -77,6 +79,10 @@ impl Profile {
         }
 
         validate_ui_session(&self.security.ui_session, errors);
+
+        if let Err(error) = RestrictedRoles::compile(&self.security.restricted_roles) {
+            errors.push(format!("security.restricted_roles: {error}"));
+        }
 
         if !self
             .security

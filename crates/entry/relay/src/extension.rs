@@ -5,7 +5,9 @@
 //! deployment's token authority, the database and the background tasks,
 //! builds one [`RelayHttpState`] (one hub per process), and starts the
 //! revocation sweeper and the desktop hint listener on the background tasks.
-//! Only this member's routes read that state.
+//! Only this member's routes read that state. A second sealed provide answers
+//! which account a phone's relay credential belongs to, which the kernel's
+//! restricted-role gate asks.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -14,6 +16,7 @@ use std::sync::Arc;
 
 use systemprompt_database::DbPool;
 use systemprompt_extension::prelude::*;
+use systemprompt_extension::router::DynCredentialAccounts;
 use systemprompt_extension::{ProvideError, Resolved};
 use systemprompt_manifest::services::root::ActiveServicesRoot;
 use systemprompt_models::auth::TokenAuthority;
@@ -23,6 +26,7 @@ use systemprompt_relay::{PgRelayStore, RelayExtension, RelayStore};
 use systemprompt_users::UserRepository;
 
 use crate::accounts::UsersDirectory;
+use crate::auth::DeviceAccounts;
 use crate::mobile::branding::Branding;
 use crate::mount::relay_routes;
 use crate::state::RelayHttpState;
@@ -45,6 +49,7 @@ impl Extension for RelayHttpExtension {
     fn contribute(&self, c: &mut Contributions<'_>) -> Result<(), ContributionError> {
         c.depends_on::<RelayExtension>()
             .provide_sealed(provide_state)
+            .provide_sealed(provide_accounts)
             .routes(relay_routes());
         Ok(())
     }
@@ -69,6 +74,12 @@ fn provide_state(r: &Resolved<'_>) -> Result<RelayHttpState, ProvideError> {
         .map_err(|error| ProvideError::Failed(Box::new(error)))?;
     start_background(&state, &store);
     Ok(state)
+}
+
+fn provide_accounts(r: &Resolved<'_>) -> Result<DynCredentialAccounts, ProvideError> {
+    let database = r.get::<DbPool>()?;
+    let store: Arc<dyn RelayStore> = Arc::new(PgRelayStore::new(database.write_pool()));
+    Ok(Arc::new(DeviceAccounts::new(&store)))
 }
 
 fn start_background(state: &RelayHttpState, store: &PgRelayStore) {

@@ -11,8 +11,8 @@ pub use systemprompt_identifiers::InstanceId;
 use systemprompt_traits::ConfigProvider;
 
 use crate::profile::{
-    AuthorizeConfig, ContentNegotiationConfig, SecurityHeadersConfig, TrustedIssuer,
-    UiSessionConfig,
+    AnonymousAccessConfig, AuthorizeConfig, ContentNegotiationConfig, RestrictedRoles,
+    SecurityHeadersConfig, TrustedIssuer, UiSessionConfig,
 };
 use systemprompt_models::auth::{IssuablePurposes, JwtAudience};
 
@@ -113,6 +113,8 @@ pub struct Config {
     pub login_page_url: Option<String>,
     pub ui_session: UiSessionConfig,
     pub authorize: AuthorizeConfig,
+    pub restricted_roles: RestrictedRoles,
+    pub anonymous_access: AnonymousAccessConfig,
     pub system_admin_username: String,
     pub system_admin_email: Option<systemprompt_identifiers::Email>,
 }
@@ -191,6 +193,8 @@ impl std::fmt::Debug for Config {
             .field("login_page_url", &self.login_page_url)
             .field("ui_session", &self.ui_session)
             .field("authorize", &self.authorize)
+            .field("restricted_roles", &self.restricted_roles)
+            .field("anonymous_access", &self.anonymous_access)
             .field("system_admin_username", &self.system_admin_username)
             .field("system_admin_email", &self.system_admin_email)
             .finish()

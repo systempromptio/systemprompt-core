@@ -102,8 +102,8 @@ pub use overlap::{
     reserved_below, shadows_reserved_literal,
 };
 pub use principal::{
-    DeviceCredentials, DynDeviceCredentials, DynPersonalCredentialNames, GatewayPrincipal,
-    PersonalCredentialNames,
+    CredentialAccounts, DeviceCredentials, DynCredentialAccounts, DynDeviceCredentials,
+    DynPersonalCredentialNames, GatewayPrincipal, PersonalCredentialNames,
 };
 #[cfg(feature = "router")]
 pub use proxy_backend::{

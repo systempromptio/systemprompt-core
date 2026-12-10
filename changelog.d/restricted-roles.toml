@@ -1,0 +1,74 @@
+[root]
+section = "Added"
+area = "Security"
+text = "`security.restricted_roles` confines an account to the routes listed for a role it holds. Every other route of the server answers it `403` (`restricted_role`), whichever member serves it and whichever credential the request carries, and the roles are the account's current ones in the database rather than the token's. An account that also holds `admin` is not confined. With no role declared nothing changes."
+
+[[crate]]
+name = "systemprompt-manifest"
+section = "Breaking"
+text = "`SecurityConfig` and `Config` gain `restricted_roles` and `anonymous_access`. Migrate a struct literal by adding `restricted_roles: Default::default(), anonymous_access: Default::default()`."
+
+[[crate]]
+name = "systemprompt-manifest"
+section = "Added"
+text = "`profile::{RestrictedRoleConfig, RestrictedRouteConfig, RestrictedRoles, RestrictedRoleError, PathTemplateFault}` (`security.restricted_roles`) and `profile::AnonymousAccessConfig` (`security.anonymous_access`: `gateway`, default `false`; `model_catalog`, default `true`)."
+
+[[crate]]
+name = "systemprompt-config"
+section = "Added"
+text = "`build_from_profile` compiles `security.restricted_roles` onto `Config::restricted_roles`, refusing a malformed list with `ConfigError::RestrictedRoles`, and carries `security.anonymous_access`."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Breaking"
+text = "`auth::RequestAuthenticator` gains `signed_subject`: the account a verified token names, whatever its audience. Migrate an implementation by adding the method."
+
+[[crate]]
+name = "systemprompt-security"
+section = "Breaking"
+text = "`JwtRequestAuthenticatorParts` gains `anonymous_gateway`, and `decode_for_gateway` refuses the token of an anonymous account when it is `false`. Migrate a struct literal with `anonymous_gateway: false`."
+
+[[crate]]
+name = "systemprompt-security"
+section = "Added"
+text = "`extraction::{carried_credentials, CARRIER_HEADERS}`: every account credential a request carries in a header, a cookie or the query string. `jwt::signed_subject`."
+
+[[crate]]
+name = "systemprompt-extension"
+section = "Breaking"
+text = "`router::GatewayKeyPurposes` gains `account_of`: the account a presented API key belongs to. Migrate an implementation by adding the method."
+
+[[crate]]
+name = "systemprompt-extension"
+section = "Added"
+text = "`router::{CredentialAccounts, DynCredentialAccounts}`: the account an opaque credential of a member's own kind belongs to, which the restricted-role gate reads."
+
+[[crate]]
+name = "systemprompt-users"
+section = "Changed"
+text = "The request authenticator is built with `security.anonymous_access.gateway`."
+
+[[crate]]
+name = "systemprompt-api"
+section = "Added"
+text = "`services::middleware::RestrictedRoleGate` holds accounts with a restricted role to their listed routes, over the whole route tree; `RootFallback::wrapped` and `requires_session` are added, and `ProtectionGuards` gains `restricted`."
+
+[[crate]]
+name = "systemprompt-gateway-entry"
+section = "Added"
+text = "`http::catalog_access::CatalogAccess`: `/v1/models` and `/v1/` want a gateway credential when `security.anonymous_access.model_catalog` is `false`. `ModelsState` gains `access` and `GatewayHttpRepositories` gains `anonymous_access`."
+
+[[crate]]
+name = "systemprompt-relay-entry"
+section = "Added"
+text = "`auth::DeviceAccounts`, provided sealed as `DynCredentialAccounts`: the account a phone's relay credential belongs to."
+
+[[crate]]
+name = "systemprompt-cloud"
+section = "Changed"
+text = "An authored profile states no restricted role and the default anonymous access."
+
+[[crate]]
+name = "systemprompt-cli"
+section = "Changed"
+text = "The setup wizard's profile states no restricted role and the default anonymous access."

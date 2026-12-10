@@ -2,10 +2,11 @@
 //!
 //! They are the site-auth gate over the static pages, the refusal of
 //! file-managed client writes, the session cookie's same-origin scope, the
-//! managed consumer's origin guard and the gateway role gate. The role gate
-//! reads an API key's purpose only from the lookup provided by the member the
-//! reservation table names as holder of the gateway root prefix; without it, a
-//! request presenting an API key outside its role's routes is refused.
+//! managed consumer's origin guard, the gateway role gate and the
+//! restricted-role gate, absent while the profile restricts no role. The role
+//! gate reads an API key's purpose only from the lookup provided by the member
+//! the reservation table names as holder of the gateway root prefix; without
+//! it, a request presenting an API key outside its role's routes is refused.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -15,7 +16,9 @@ use axum::http::{HeaderValue, StatusCode, header};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 use std::sync::Arc;
-use systemprompt_extension::router::DynGatewayKeyPurposes;
+use systemprompt_extension::router::{
+    DynCredentialAccounts, DynDeviceCredentials, DynGatewayKeyPurposes,
+};
 use systemprompt_extension::{SiteAuthConfig, SlotError};
 use systemprompt_manifest::Config;
 use systemprompt_models::ApiError;
@@ -26,8 +29,8 @@ use systemprompt_runtime::{AppContext, config_plane_set};
 use systemprompt_security::http::cookie_scope_refusal;
 
 use crate::error::ApiHttpError;
-use crate::services::middleware::RoleGatewayGate;
 use crate::services::middleware::site_auth::{SiteAuthSession, site_auth_gate};
+use crate::services::middleware::{RestrictedRoleGate, RoleGatewayGate};
 use systemprompt_security::http::SessionCookie;
 
 const CLIENTS_PATH: &str = "/clients";
@@ -196,6 +199,7 @@ pub struct ProtectionGuards {
     pub client_writes: Option<ClientWritesGuard>,
     pub consumer_origin: Option<ConsumerOriginGuard>,
     pub gateway_role: Option<RoleGatewayGate>,
+    pub restricted: Option<RestrictedRoleGate>,
 }
 
 impl std::fmt::Debug for ProtectionGuards {
@@ -205,6 +209,7 @@ impl std::fmt::Debug for ProtectionGuards {
             .field("client_writes", &self.client_writes)
             .field("consumer_origin", &self.consumer_origin)
             .field("gateway_role", &self.gateway_role)
+            .field("restricted", &self.restricted)
             .finish()
     }
 }
@@ -219,15 +224,43 @@ impl ProtectionGuards {
                 slot: "consumer_origin",
                 source: Box::new(missing),
             })?;
+        let gateway_role = gateway_role(ctx);
         Ok(Self {
+            restricted: restricted_roles(ctx, config, gateway_role.as_ref())?,
             site_auth: SiteAuthGuard::from_context(ctx)?,
             client_writes: Some(ClientWritesGuard::new(ctx.clone())),
             consumer_origin: Some(ConsumerOriginGuard::for_external_url(
                 &config.api_external_url,
             )),
-            gateway_role: gateway_role(ctx),
+            gateway_role,
         })
     }
+}
+
+#[derive(Debug, thiserror::Error)]
+#[error("security.restricted_roles is set and no request authenticator is composed")]
+struct NoAuthenticator;
+
+fn restricted_roles(
+    ctx: &AppContext,
+    config: &Config,
+    gateway: Option<&RoleGatewayGate>,
+) -> Result<Option<RestrictedRoleGate>, SlotError> {
+    if config.restricted_roles.is_empty() {
+        return Ok(None);
+    }
+    let gateway = gateway.ok_or_else(|| SlotError::Refused {
+        slot: "restricted_roles",
+        source: Box::new(NoAuthenticator),
+    })?;
+    let state = ctx.kernel().state();
+    Ok(Some(RestrictedRoleGate {
+        roles: Arc::new(config.restricted_roles.clone()),
+        authenticator: Arc::clone(&gateway.authenticator),
+        keys: gateway.key_purposes.clone(),
+        devices: state.find::<DynDeviceCredentials>().cloned(),
+        accounts: state.find::<DynCredentialAccounts>().cloned(),
+    }))
 }
 
 fn gateway_role(ctx: &AppContext) -> Option<RoleGatewayGate> {

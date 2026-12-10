@@ -96,6 +96,7 @@ pub(crate) fn request_authenticator(
             revocations,
             issuer: config.jwt_issuer.clone(),
             keyring: r.get::<VerificationKeyring>()?,
+            anonymous_gateway: config.anonymous_access.gateway,
         },
     )))
 }

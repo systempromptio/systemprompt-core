@@ -173,7 +173,7 @@ File records hold the path relative to `paths.storage` (for example `files/uploa
 
 ## `security`
 
-`crates/shared/manifest/src/profile/security.rs`. These keys do not select an algorithm: a first-party token's algorithm is fixed by the type of the key that signs it (EdDSA for an Ed25519 key, RS256 for an RSA key).
+`crates/shared/manifest/src/profile/security/mod.rs`. These keys do not select an algorithm: a first-party token's algorithm is fixed by the type of the key that signs it (EdDSA for an Ed25519 key, RS256 for an RSA key).
 
 | Key | YAML key | Type | Required | Default | Meaning |
 |-----|----------|------|----------|---------|---------|
@@ -252,9 +252,53 @@ security:
     silent_native_clients: false
 ```
 
+### `security.restricted_roles[]`
+
+Confines every account holding one of these roles to the routes listed for it. Empty, the default, confines no one.
+
+| Key | Type | Required | Meaning |
+|-----|------|----------|---------|
+| `role` | string | yes | The role, as stored on the account. `admin` cannot be restricted. |
+| `routes[].methods` | list of `GET`, `HEAD`, `POST`, `PUT`, `PATCH`, `DELETE`, `OPTIONS` | yes | Methods admitted on the path. `GET` does not imply `HEAD`. |
+| `routes[].path` | string | yes | A path template from the server root: literal segments, `{name}` for one segment, and `{*name}` as the last segment for one or more. |
+
+An account with a restricted role and without `admin` gets `403` (`error_key: restricted_role`) on every other route of the server, including routes an extension adds later, the gateway (`/v1`), MCP, A2A and WebSocket upgrades. A listed `GET` covers a WebSocket upgrade on that path. An account holding several restricted roles reaches the routes of all of them. `{name}` matches a segment only where the server's own route takes a parameter there: listing `/things/{id}` does not admit a separate `/things/export`. An extension that mounts a whole service under a prefix declares no templates to the server, so list literal paths there. A path with a dot segment, an empty segment, an encoded slash or a malformed escape is refused.
+
+The account is read from every credential on the request (`Authorization`, `x-systemprompt-authorization`, `x-api-key`, device, relay, MCP hop and upload-token headers, cookies, and signed tokens in the query string), and one confined account confines the request. Its roles are the ones in the database now, cached for up to 30 seconds per node, not the ones in the token. If they cannot be read the request answers `503`. A stream or socket already open when the role is added stays open until it ends.
+
+Pages and files of the public website still open, unless site auth asks for a session there. Pages served by an extension's own service do not.
+
+List the routes sign-in needs as well: once the browser holds the account's session cookie, the authorization pages are confined too. When agents run on the server as the account and call the gateway or MCP over HTTP with its credential, those routes must be listed for the runs to work, and are then open to the account itself.
+
+```yaml
+security:
+  restricted_roles:
+    - role: demo
+      routes:
+        - { methods: [GET], path: /api/v1/sessions }
+        - { methods: [GET], path: "/api/v1/sessions/{context_id}" }
+        - { methods: [GET], path: "/api/v1/sessions/{context_id}/stream" }
+```
+
+A malformed template, an empty, duplicate or `admin` role, an unknown method or an unknown key refuses boot.
+
+### `security.anonymous_access`
+
+| Key | Type | Default | Meaning |
+|-----|------|---------|---------|
+| `gateway` | bool | `false` | Whether the gateway accepts the token of an anonymous web session, the one every visitor of the site is given. With `false` it answers `401` on inference, token counting, telemetry ingest and every bridge route that takes a credential. |
+| `model_catalog` | bool | `true` | Whether `GET /v1/models` and `GET /v1/` answer a caller with no credential. With `false` they want the credential `/v1/messages` wants. |
+
+```yaml
+security:
+  anonymous_access:
+    gateway: false
+    model_catalog: false
+```
+
 ### `security.trusted_issuers[]`
 
-`crates/shared/manifest/src/profile/security.rs:42`
+`crates/shared/manifest/src/profile/security/mod.rs`
 
 | Key | Type | Required | Meaning |
 |-----|------|----------|---------|

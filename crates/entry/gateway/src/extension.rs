@@ -137,6 +137,7 @@ mod surface {
         let db = r.get::<DbPool>()?;
         let users = Arc::new(UserRepository::new(&db));
         Ok(Arc::new(GatewayHttpRepositories {
+            anonymous_access: r.get::<Arc<Config>>()?.anonymous_access,
             api_keys: api_keys(r, &users)?,
             bridge: BridgeRepositories {
                 users,

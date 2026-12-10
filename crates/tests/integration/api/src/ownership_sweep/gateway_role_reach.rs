@@ -190,6 +190,10 @@ impl GatewayKeyPurposes for RoleKeys {
     async fn purpose_of(&self, presented: &str) -> Result<Option<String>, BoxedSource> {
         Ok(presented.ends_with("role").then(|| self.role.clone()))
     }
+
+    async fn account_of(&self, _presented: &str) -> Result<Option<UserId>, BoxedSource> {
+        Ok(None)
+    }
 }
 
 fn concrete(path: &str) -> String {

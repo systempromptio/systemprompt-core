@@ -15,6 +15,8 @@ use std::sync::Arc;
 use systemprompt_database::DbPool;
 use systemprompt_extension::router::GatewayKeyPurposes;
 use systemprompt_gateway::{GatewayEngines, GatewayHostHandles, GatewayRepositories};
+use systemprompt_identifiers::UserId;
+use systemprompt_manifest::profile::AnonymousAccessConfig;
 use systemprompt_models::auth::DynRequestAuthenticator;
 use systemprompt_traits::{BoxedSource, DynGatewaySessionMint};
 use systemprompt_users::{ApiKeyService, UserApiKey, UserResult};
@@ -39,12 +41,13 @@ impl std::fmt::Debug for GatewayHttpState {
     }
 }
 
-/// What the `gateway-http` member builds in its provide: the API-key check and
-/// the bridge routes' repositories.
+/// What the `gateway-http` member builds in its provide: the API-key check,
+/// the bridge routes' repositories and what an anonymous caller reaches.
 #[derive(Clone)]
 pub struct GatewayHttpRepositories {
     pub api_keys: GatewayApiKeys,
     pub bridge: BridgeRepositories,
+    pub anonymous_access: AnonymousAccessConfig,
 }
 
 impl std::fmt::Debug for GatewayHttpRepositories {
@@ -78,6 +81,14 @@ impl GatewayKeyPurposes for GatewayApiKeys {
             .await
             .map_err(|error| -> BoxedSource { Box::new(error) })?;
         Ok(key.and_then(|key| key.purpose))
+    }
+
+    async fn account_of(&self, presented: &str) -> Result<Option<UserId>, BoxedSource> {
+        let key = self
+            .verify(presented)
+            .await
+            .map_err(|error| -> BoxedSource { Box::new(error) })?;
+        Ok(key.map(|key| key.user_id))
     }
 }
 

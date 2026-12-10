@@ -25,20 +25,23 @@
 use std::sync::Arc;
 
 use axum::Router;
+use systemprompt_identifiers::UserId;
 use systemprompt_traits::BoxedSource;
 
 use crate::brain::BrainModelClient;
 use crate::{MissingDependency, Resolved};
 
-/// The caller purpose a presented API key binds: `Ok(None)` when the key does
-/// not verify or binds none.
+/// The caller purpose a presented API key binds, and the account it belongs to:
+/// `Ok(None)` when the key does not verify, or binds no purpose.
 ///
 /// The holder of the gateway root prefix provides it; the kernel's gateway
-/// role gate reads it from that member only. Held as
+/// role gate and restricted-role gate read it from that member only. Held as
 /// `Arc<dyn GatewayKeyPurposes>` in the kernel state, hence `#[async_trait]`.
 #[async_trait::async_trait]
 pub trait GatewayKeyPurposes: Send + Sync + std::fmt::Debug {
     async fn purpose_of(&self, presented: &str) -> Result<Option<String>, BoxedSource>;
+
+    async fn account_of(&self, presented: &str) -> Result<Option<UserId>, BoxedSource>;
 }
 
 pub type DynGatewayKeyPurposes = Arc<dyn GatewayKeyPurposes>;

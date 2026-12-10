@@ -41,6 +41,13 @@ impl GatewayKeyPurposes for RolePurposes {
     async fn purpose_of(&self, _presented: &str) -> Result<Option<String>, BoxedSource> {
         Ok(Some(format!("remote-session:{}", uuid::Uuid::new_v4())))
     }
+
+    async fn account_of(
+        &self,
+        _presented: &str,
+    ) -> Result<Option<systemprompt_identifiers::UserId>, BoxedSource> {
+        Ok(None)
+    }
 }
 
 async fn context() -> Arc<AppContext> {

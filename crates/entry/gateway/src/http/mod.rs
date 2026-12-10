@@ -24,6 +24,7 @@
 //! See <https://systemprompt.io> for licensing details.
 
 pub mod bridge;
+pub mod catalog_access;
 pub mod count_tokens;
 pub mod messages;
 pub mod models;

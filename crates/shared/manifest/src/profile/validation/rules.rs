@@ -65,6 +65,7 @@ pub(crate) const RULES: &[ProfileRule] = &[
             "security.jwt_refresh_token_expiration",
             "security.api_keys",
             "security.ui_session",
+            "security.restricted_roles",
         ],
         check: |p, e| p.validate_security_settings(e),
     },
