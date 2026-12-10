@@ -184,9 +184,11 @@ fn a_web_search_call_carries_the_providers_search_tool_after_the_callers_tools()
         body(&alone)["tools"],
         json!([{"type": "web_search_20250305", "name": "web_search", "max_uses": 1}])
     );
-    assert!(body(&sample_request())["tools"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .all(|tool| tool.get("type").is_none()));
+    assert!(
+        body(&sample_request())["tools"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|tool| tool.get("type").is_none())
+    );
 }

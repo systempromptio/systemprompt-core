@@ -71,9 +71,9 @@ mod repository;
 #[cfg(test)]
 mod retention;
 #[cfg(test)]
-mod run_interrupts;
-#[cfg(test)]
 mod run_bearer;
+#[cfg(test)]
+mod run_interrupts;
 #[cfg(test)]
 mod runner;
 #[cfg(test)]

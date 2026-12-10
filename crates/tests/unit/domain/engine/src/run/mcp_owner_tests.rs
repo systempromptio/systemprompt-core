@@ -116,7 +116,9 @@ async fn a_call_its_server_answers_pending_is_put_to_the_person_with_the_held_ca
         .unwrap();
     let asked = wait_idle_answering(&mut events, &id, |ask| {
         assert_eq!(
-            ask.metadata.get(HELD_CALL_META_KEY).and_then(|v| v.as_str()),
+            ask.metadata
+                .get(HELD_CALL_META_KEY)
+                .and_then(|v| v.as_str()),
             Some("held_1"),
             "the request names the instance's held call"
         );

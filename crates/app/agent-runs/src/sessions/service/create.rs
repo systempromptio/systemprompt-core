@@ -68,7 +68,7 @@ impl SessionService {
         })
     }
 
-    async fn create_in_tx(
+    pub(super) async fn create_in_tx(
         &self,
         tx: &mut PgConnection,
         session: NewSession<'_>,

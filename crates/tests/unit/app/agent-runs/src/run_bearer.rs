@@ -37,7 +37,10 @@ fn headers_of<'a>(req: &'a RunRequest, name: &str) -> &'a BTreeMap<String, Strin
 
 #[test]
 fn a_server_asking_for_the_run_bearer_gets_the_runs_mcp_token() {
-    let req = request_with(asking(BTreeMap::from([("X-Trace".to_owned(), "1".to_owned())])));
+    let req = request_with(asking(BTreeMap::from([(
+        "X-Trace".to_owned(),
+        "1".to_owned(),
+    )])));
     let bound = req.bind_run_bearer(Some(TOKEN)).expect("bound");
     let headers = headers_of(&bound, "issues");
     assert_eq!(
@@ -81,7 +84,10 @@ fn the_stored_request_keeps_the_flag_and_never_the_token() {
     let back: RunRequest = serde_json::from_str(&stored).expect("parse");
     assert!(matches!(
         back.mcp_servers.get("issues"),
-        Some(McpServerSpec::Http { run_bearer: true, .. })
+        Some(McpServerSpec::Http {
+            run_bearer: true,
+            ..
+        })
     ));
 }
 
@@ -89,5 +95,11 @@ fn the_stored_request_keeps_the_flag_and_never_the_token() {
 fn a_stored_http_spec_without_the_flag_still_parses() {
     let spec: McpServerSpec =
         serde_json::from_str(r#"{"type":"http","url":"https://m.test/mcp"}"#).expect("parse");
-    assert!(matches!(spec, McpServerSpec::Http { run_bearer: false, .. }));
+    assert!(matches!(
+        spec,
+        McpServerSpec::Http {
+            run_bearer: false,
+            ..
+        }
+    ));
 }

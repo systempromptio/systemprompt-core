@@ -187,9 +187,10 @@ async fn a_provider_run_search_yields_its_pages_and_no_tool_call() {
     );
     assert!(events.contains(&Event::TextDelta("Page A says so.".into())));
     assert!(
-        !events
-            .iter()
-            .any(|event| matches!(event, Event::ToolCallStart { .. } | Event::ToolCallEnd { .. })),
+        !events.iter().any(|event| matches!(
+            event,
+            Event::ToolCallStart { .. } | Event::ToolCallEnd { .. }
+        )),
         "the provider ran the search; the engine has no call to run"
     );
 }
@@ -202,7 +203,11 @@ async fn a_failed_provider_search_yields_no_pages() {
     );
     assert_ne!(failed, SEARCH_STREAM);
     let events = decode(messages(), &failed, 64).await.unwrap();
-    assert!(!events.iter().any(|event| matches!(event, Event::Sources(_))));
+    assert!(
+        !events
+            .iter()
+            .any(|event| matches!(event, Event::Sources(_)))
+    );
 }
 
 #[tokio::test]
