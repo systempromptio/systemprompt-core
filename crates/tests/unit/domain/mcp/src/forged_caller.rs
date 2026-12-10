@@ -263,6 +263,7 @@ async fn a_run_the_executor_did_not_begin_is_refused_at_finish() {
                 text_body: None,
                 terse_wire: false,
                 model_text_budget: systemprompt_extension::mcp::MODEL_TEXT_BUDGET,
+                references: Vec::new(),
             }),
             &ClientProfile::unknown(),
         )
@@ -296,6 +297,7 @@ async fn finish_records_under_the_context_begin_bound_not_the_presented_run() {
             text_body: None,
             terse_wire: false,
             model_text_budget: systemprompt_extension::mcp::MODEL_TEXT_BUDGET,
+            references: Vec::new(),
         }),
         &ClientProfile::unknown(),
     )

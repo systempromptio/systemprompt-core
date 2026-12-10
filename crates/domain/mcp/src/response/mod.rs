@@ -129,6 +129,7 @@ impl<T: Serialize + JsonSchema + McpOutputSchema> McpResponseBuilder<T> {
         let text_body = self.output.text_body();
         let terse = self.output.terse_wire();
         let model_text_budget = self.output.model_text_budget();
+        let references = self.output.references();
 
         let outcome = persist_artifact(
             ingest,
@@ -193,6 +194,7 @@ impl<T: Serialize + JsonSchema + McpOutputSchema> McpResponseBuilder<T> {
             model_text_budget,
             structured_output: wire_output,
             metadata: &metadata,
+            references,
         };
         Ok(shape.into_result(&rendered, &self.ctx, renderers))
     }

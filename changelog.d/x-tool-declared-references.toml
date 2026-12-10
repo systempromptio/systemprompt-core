@@ -1,0 +1,9 @@
+[root]
+section = "Added"
+area = "MCP"
+text = "a typed tool output declares what it references. `McpOutputSchema::references` (default: none) returns the entities a result read, changed or made; the response builder writes them under `io.systemprompt/references` of the result's `_meta` for every client profile, where a session records them. `systemprompt_extension::mcp` exports `reference`, `references_of`, `SessionReference`, `ReferenceRelation`, `REFERENCES_META_KEY` and `MAX_DECLARED_REFERENCES`. The documents tools declare `document` (list and search as read, create as made, a lifecycle change as changed) and the brain search and why tools declare `fact`."
+
+[[crate]]
+name = "systemprompt-extension"
+section = "Breaking"
+text = "`mcp::ToolOutput` gains the public field `references`. Migrate a struct literal by adding `references: Vec::new()`. `McpOutputSchema` gains the defaulted method `references`."

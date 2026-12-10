@@ -20,6 +20,7 @@ mod handler;
 mod model_text;
 mod recorder;
 mod recorders;
+mod references;
 mod refusal;
 mod schema;
 mod session_store;
@@ -38,6 +39,10 @@ pub use handler::{McpToolHandler, declared_output_schema, object_input_schema};
 pub use model_text::{FittedResult, MODEL_TEXT_BUDGET, body_text, fit_result, model_text};
 pub use recorder::{McpAccessEvent, McpAccessOutcome, McpAccessRecorder, SharedMcpAccessRecorder};
 pub use recorders::{AccessRecorderSlot, AccessRecorderSlotBuilder, AccessRecorders};
+pub use references::{
+    MAX_DECLARED_REFERENCES, REFERENCES_META_KEY, ReferenceRelation, SessionReference, reference,
+    references_of,
+};
 pub use refusal::{
     REFUSAL_CLASS_KEY, RefusalClass, refusal_content, refusal_tool_result, refused, tagged_code,
     tagged_content,

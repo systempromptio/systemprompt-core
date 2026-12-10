@@ -6,9 +6,9 @@
 
 use schemars::JsonSchema;
 use serde::Serialize;
-use systemprompt_extension::mcp::McpOutputSchema;
+use systemprompt_extension::mcp::{McpOutputSchema, ReferenceRelation, SessionReference};
 
-use super::outputs::{DocumentItem, documents_output};
+use super::outputs::{DocumentItem, document_reference, documents_output};
 use crate::views::{AccessOutput, CommentOutput};
 
 #[derive(Debug, Clone, Serialize, JsonSchema)]
@@ -18,6 +18,12 @@ pub struct DocumentAck {
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub trashed: bool,
 }
-documents_output!(DocumentAck, "documents_document");
+documents_output!(DocumentAck, "documents_document", |this| vec![
+    document_reference(
+        &this.document.document_id,
+        &this.document.name,
+        ReferenceRelation::Changed,
+    )
+]);
 documents_output!(CommentOutput, "documents_comment");
 documents_output!(AccessOutput, "documents_access");

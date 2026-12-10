@@ -10,6 +10,7 @@ use systemprompt_identifiers::{ArtifactId, McpExecutionId, McpServerId};
 use systemprompt_models::RequestContext;
 use systemprompt_models::artifacts::{EXECUTION_META_KEY, ExecutionMetadata};
 use systemprompt_models::mcp::{ClientProfile, McpResourceUiMeta};
+use systemprompt_models::sessions::{REFERENCES_META_KEY, SessionReference};
 
 use super::UI_RESOURCE_URI_META_KEY;
 use crate::services::ui_renderer::{
@@ -35,6 +36,7 @@ pub(super) struct WireShape<'a> {
     // JSON: MCP `structuredContent` — schema-less per the spec.
     pub(super) structured_output: JsonValue,
     pub(super) metadata: &'a ExecutionMetadata,
+    pub(super) references: Vec<SessionReference>,
 }
 
 impl WireShape<'_> {
@@ -78,7 +80,7 @@ impl WireShape<'_> {
                 &uri,
             ));
         }
-        result
+        with_references(result, &self.references)
     }
 
     // JSON: the text block and the `structuredContent` for a client that
@@ -122,6 +124,21 @@ impl WireShape<'_> {
             .unwrap_or_else(|_| self.structured_output.to_string());
         format!("{summary}\n\n```json\n{pretty}\n```")
     }
+}
+
+// Why: every client gets the declared references, whatever else its profile
+// takes, so the session records them however the result reached the wire.
+fn with_references(mut result: CallToolResult, references: &[SessionReference]) -> CallToolResult {
+    if references.is_empty() {
+        return result;
+    }
+    let Ok(declared) = serde_json::to_value(references) else {
+        return result;
+    };
+    let mut meta = result.meta.take().unwrap_or_default();
+    meta.0.insert(REFERENCES_META_KEY.to_owned(), declared);
+    result.meta = Some(meta);
+    result
 }
 
 #[must_use]

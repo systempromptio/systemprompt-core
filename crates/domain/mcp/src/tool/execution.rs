@@ -223,6 +223,10 @@ impl McpOutputSchema for ErasedOutput {
     fn model_text_budget(&self) -> usize {
         self.0.model_text_budget
     }
+
+    fn references(&self) -> Vec<systemprompt_extension::mcp::SessionReference> {
+        self.0.references.clone()
+    }
 }
 
 pub struct McpToolExecutions {

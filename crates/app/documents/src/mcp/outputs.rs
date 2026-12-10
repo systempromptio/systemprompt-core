@@ -12,7 +12,9 @@
 use chrono::{DateTime, Utc};
 use schemars::JsonSchema;
 use serde::Serialize;
-use systemprompt_extension::mcp::McpOutputSchema;
+use systemprompt_extension::mcp::{
+    MAX_DECLARED_REFERENCES, McpOutputSchema, ReferenceRelation, SessionReference, reference,
+};
 use systemprompt_identifiers::{
     AgentName, ClientId, ContentHash, ContextId, DocumentFolderId, DocumentId, DocumentProposalId,
     DocumentRevisionId, SessionId, TaskId, TraceId, UserId,
@@ -23,6 +25,19 @@ use systemprompt_models::documents::{
     AccessLevel, ActorKind, DocumentFormat, DocumentUri, ProposalStatus,
 };
 
+/// The reference kind every Drive document is declared under.
+pub const DOCUMENT_REFERENCE_KIND: &str = "document";
+
+/// One Drive document as a session reference.
+#[must_use]
+pub fn document_reference(
+    id: &DocumentId,
+    name: &str,
+    relation: ReferenceRelation,
+) -> SessionReference {
+    reference(DOCUMENT_REFERENCE_KIND, id, name, relation)
+}
+
 macro_rules! documents_output_impl {
     ($ty:ty, $name:literal) => {
         impl McpOutputSchema for $ty {
@@ -32,6 +47,22 @@ macro_rules! documents_output_impl {
 
             fn terse_wire(&self) -> bool {
                 true
+            }
+        }
+    };
+    ($ty:ty, $name:literal, |$this:ident| $refs:expr) => {
+        impl McpOutputSchema for $ty {
+            fn artifact_type() -> &'static str {
+                $name
+            }
+
+            fn terse_wire(&self) -> bool {
+                true
+            }
+
+            fn references(&self) -> Vec<SessionReference> {
+                let $this = self;
+                $refs
             }
         }
     };
@@ -77,7 +108,12 @@ pub struct ListOutput {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub next_cursor: Option<String>,
 }
-documents_output_impl!(ListOutput, "documents_list");
+documents_output_impl!(ListOutput, "documents_list", |this| this
+    .items
+    .iter()
+    .take(MAX_DECLARED_REFERENCES)
+    .map(|item| document_reference(&item.document_id, &item.name, ReferenceRelation::Read))
+    .collect());
 
 #[derive(Debug, Clone, Serialize, JsonSchema)]
 pub struct SearchHit {
@@ -92,7 +128,12 @@ pub struct SearchHit {
 pub struct SearchOutput {
     pub hits: Vec<SearchHit>,
 }
-documents_output_impl!(SearchOutput, "documents_search");
+documents_output_impl!(SearchOutput, "documents_search", |this| this
+    .hits
+    .iter()
+    .take(MAX_DECLARED_REFERENCES)
+    .map(|hit| document_reference(&hit.document_id, &hit.name, ReferenceRelation::Read))
+    .collect());
 
 #[derive(Debug, Clone, Serialize, JsonSchema)]
 pub struct CreateOutput {
@@ -102,7 +143,9 @@ pub struct CreateOutput {
     pub name: String,
     pub written: Vec<String>,
 }
-documents_output_impl!(CreateOutput, "documents_create");
+documents_output_impl!(CreateOutput, "documents_create", |this| vec![
+    document_reference(&this.document_id, &this.name, ReferenceRelation::Made)
+]);
 documents_output_impl!(ReadOutput, "documents_read");
 documents_output_impl!(EditOutput, "documents_edit");
 

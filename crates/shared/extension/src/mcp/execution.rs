@@ -31,6 +31,7 @@ use systemprompt_models::mcp::ClientProfile;
 
 use super::caller::VerifiedCaller;
 use super::handler::McpToolHandler;
+use super::references::SessionReference;
 use super::schema::McpOutputSchema;
 
 /// One execution in flight: its id, the tool, the context the handler runs
@@ -55,6 +56,7 @@ pub struct ToolOutput {
     pub text_body: Option<String>,
     pub terse_wire: bool,
     pub model_text_budget: usize,
+    pub references: Vec<SessionReference>,
 }
 
 /// Records and shapes one tool execution for one MCP server.
@@ -131,6 +133,7 @@ fn erase<O: serde::Serialize + McpOutputSchema>(
         text_body: output.text_body(),
         terse_wire: output.terse_wire(),
         model_text_budget,
+        references: output.references(),
     })
 }
 

@@ -16,7 +16,10 @@ use chrono::{DateTime, Utc};
 use rmcp::model::{MetaObject, Tool};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
-use systemprompt_extension::mcp::{McpOutputSchema, declared_output_schema};
+use systemprompt_extension::mcp::{
+    MAX_DECLARED_REFERENCES, McpOutputSchema, ReferenceRelation, SessionReference,
+    declared_output_schema, reference,
+};
 use systemprompt_identifiers::{BrainDisputeId, BrainFactId, EventOutboxId, FactKindId, TopicId};
 use systemprompt_models::brain::{BrainFact, FactScope, FactSource, FactStatus, ScopeLevel};
 use systemprompt_models::mcp::step_metadata::{RECALL, STEP_META_KEY};
@@ -86,8 +89,21 @@ pub struct GuideInput {
     pub topics: Vec<String>,
 }
 
+/// The reference kind every brain fact is declared under.
+pub const FACT_REFERENCE_KIND: &str = "fact";
+
+const FACT_TITLE_CHARS: usize = 120;
+
+fn fact_reference(id: &BrainFactId, subject: &str) -> SessionReference {
+    let title: String = subject.chars().take(FACT_TITLE_CHARS).collect();
+    reference(FACT_REFERENCE_KIND, id, title, ReferenceRelation::Read)
+}
+
 macro_rules! brain_output {
     ($ty:ty, $name:literal) => {
+        brain_output!($ty, $name, |_this| Vec::new());
+    };
+    ($ty:ty, $name:literal, |$this:ident| $refs:expr) => {
         impl McpOutputSchema for $ty {
             fn artifact_type() -> &'static str {
                 $name
@@ -95,6 +111,11 @@ macro_rules! brain_output {
 
             fn terse_wire(&self) -> bool {
                 true
+            }
+
+            fn references(&self) -> Vec<SessionReference> {
+                let $this = self;
+                $refs
             }
         }
     };
@@ -130,7 +151,12 @@ pub struct SearchOutput {
     pub facts: Vec<FactItem>,
     pub next: Option<String>,
 }
-brain_output!(SearchOutput, "brain_search");
+brain_output!(SearchOutput, "brain_search", |this| this
+    .facts
+    .iter()
+    .take(MAX_DECLARED_REFERENCES)
+    .map(|fact| fact_reference(&fact.id, &fact.subject))
+    .collect());
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct ProposeOutput {
@@ -156,7 +182,10 @@ pub struct WhyOutput {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub withheld: Option<String>,
 }
-brain_output!(WhyOutput, "brain_why");
+brain_output!(WhyOutput, "brain_why", |this| vec![fact_reference(
+    &this.fact_id,
+    ""
+)]);
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct RecallPreviewOutput {
