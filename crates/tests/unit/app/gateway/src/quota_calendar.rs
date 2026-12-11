@@ -138,11 +138,17 @@ fn a_lifetime_window_is_one_bucket_whenever_it_is_asked() {
 #[test]
 fn a_lifetime_window_parses_and_names_who_it_applies_to() {
     let qw: QuotaWindow = serde_yaml::from_str(
-        "calendar: lifetime\nsubject: user\napplies_to: trial\nmax_cost_microdollars: 1000000",
+        "calendar: lifetime\nsubject: user\napplies_to: {dimension: role, value: trial}\nmax_cost_microdollars: 1000000",
     )
     .unwrap();
     assert_eq!(qw.calendar, Some(CalendarPeriod::Lifetime));
-    assert_eq!(qw.applies_to.as_deref(), Some("trial"));
+    let scope = qw.applies_to.as_ref().expect("the window is scoped");
+    assert_eq!(scope.dimension, "role");
+    assert_eq!(scope.value.as_deref(), Some("trial"));
+    assert!(
+        serde_yaml::from_str::<QuotaWindow>("calendar: lifetime\napplies_to: {value: trial}")
+            .is_err()
+    );
     assert_eq!(qw.validate_span(), Ok(()));
     assert_eq!(qw.label(), "lifetime");
 }

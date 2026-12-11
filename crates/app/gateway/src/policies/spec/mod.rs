@@ -31,12 +31,8 @@ pub use window::{CalendarPeriod, LIFETIME_BUCKET_SECONDS, WindowSpan};
 /// One quota ceiling set. With `calendar` set the window resets on that UTC
 /// calendar boundary (`lifetime`: never) and `window_seconds` is not read.
 ///
-/// `applies_to` names a subject dimension: the window is evaluated only for a
-/// caller that dimension's provider gives a value, and is not charged or
-/// checked for anyone else. The provider alone decides it; the request's own
-/// attribution is not read, so a caller cannot leave or join the set. When
-/// `subject` is that same dimension the bucket is keyed by the provider's
-/// first value, again without reading the request's attribution.
+/// `applies_to` scopes the window to some callers ([`WindowScope`]); for
+/// everyone else it is neither charged nor checked.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct QuotaWindow {
@@ -47,12 +43,28 @@ pub struct QuotaWindow {
     #[serde(default = "default_subject")]
     pub subject: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub applies_to: Option<String>,
+    pub applies_to: Option<WindowScope>,
     pub max_requests: Option<i64>,
     pub max_input_tokens: Option<i64>,
     pub max_output_tokens: Option<i64>,
     #[serde(default)]
     pub max_cost_microdollars: Option<i64>,
+}
+
+/// The callers a quota window applies to: those a subject dimension's provider
+/// gives `value`, or any value at all when `value` is not set.
+///
+/// The provider alone decides it; the request's own attribution is not read,
+/// so a caller can neither leave nor join the set. When the window's
+/// `subject` is this same dimension its bucket is keyed by `value` (the
+/// provider's first value when unset), again without reading the request's
+/// attribution.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct WindowScope {
+    pub dimension: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub value: Option<String>,
 }
 
 impl Default for QuotaWindow {

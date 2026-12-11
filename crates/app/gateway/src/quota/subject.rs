@@ -6,7 +6,7 @@
 //! through to that dimension's subject-attribute provider (its first value).
 //!
 //! A window that names `applies_to` is first asked whether it concerns the
-//! caller at all ([`membership`]): only that dimension's provider answers, so
+//! caller at all (`membership`): only that dimension's provider answers, so
 //! the request's own attribution can neither add a caller to the set nor take
 //! one out of it.
 //!
@@ -42,20 +42,20 @@ async fn membership(
     subjects: &QuotaSubjects<'_>,
     providers: &SubjectProviderSet,
 ) -> Membership {
-    let Some(dimension) = window.applies_to.as_deref() else {
+    let Some(scope) = window.applies_to.as_ref() else {
         return Membership::Unscoped;
     };
-    let Some(provider) = providers.find(dimension) else {
+    let Some(provider) = providers.find(&scope.dimension) else {
         return Membership::Fault(FAULT_PROVIDER_MISSING);
     };
     match provider.values_for(subjects.user_id).await {
         Ok(values) => values
             .into_iter()
-            .next()
+            .find(|held| scope.value.as_ref().is_none_or(|wanted| wanted == held))
             .map_or(Membership::Outside, Membership::Member),
         Err(error) => {
             tracing::warn!(
-                dimension,
+                dimension = %scope.dimension,
                 %error,
                 "Quota window membership provider failed"
             );
@@ -82,7 +82,11 @@ pub(super) async fn resolve_subject(
         Membership::Outside => return SubjectResolution::NotApplicable,
         Membership::Fault(fault) => return SubjectResolution::Fault(fault),
         Membership::Member(value) => {
-            if window.applies_to.as_deref() == Some(window.subject.as_str()) {
+            if window
+                .applies_to
+                .as_ref()
+                .is_some_and(|scope| scope.dimension == window.subject)
+            {
                 return SubjectResolution::Resolved(WindowSubject { kind, id: value });
             }
         },

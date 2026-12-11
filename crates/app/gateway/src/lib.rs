@@ -64,14 +64,14 @@ pub use error::{GatewayAuditError, GatewayAuditResult};
 pub use operations::GatewayKernelOperations;
 pub use policies::{
     CATEGORY_SCANNER_FAILURE, CalendarPeriod, Finding, FindingSpan, GATEWAY_POLICIES_FILE,
-    LIFETIME_BUCKET_SECONDS,
     GatewayPoliciesPlane, GatewayPolicyConfig, GatewayPolicyEntry, GatewayPolicyError,
-    GatewayPolicySpec, HeuristicConfig, HeuristicScanner, NullScanner, OverrideAction,
-    OverrideContext, OverrideContextBuilder, OverrideError, OverridePolicy, OverrideResolution,
-    OverrideSource, PHASE_REQUEST, PHASE_REQUEST_HISTORY, PHASE_RESPONSE, PartReplacement,
-    PolicyResolver, PolicyUnavailable, QuotaWindow, RouteSelector, RouteSelectorChain,
-    RouteSelectorError, SafetyConfig, SafetyHistoryMode, SafetyScanner, ScanError, ScannerFactory,
-    ScannerFailMode, ScannerSettings, Severity, SystemPromptOverride, WindowSpan,
+    GatewayPolicySpec, HeuristicConfig, HeuristicScanner, LIFETIME_BUCKET_SECONDS, NullScanner,
+    OverrideAction, OverrideContext, OverrideContextBuilder, OverrideError, OverridePolicy,
+    OverrideResolution, OverrideSource, PHASE_REQUEST, PHASE_REQUEST_HISTORY, PHASE_RESPONSE,
+    PartReplacement, PolicyResolver, PolicyUnavailable, QuotaWindow, RouteSelector,
+    RouteSelectorChain, RouteSelectorError, SafetyConfig, SafetyHistoryMode, SafetyScanner,
+    ScanError, ScannerFactory, ScannerFailMode, ScannerSettings, Severity, SystemPromptOverride,
+    WindowScope, WindowSpan,
 };
 pub use protocol::{
     CanonicalEvent, CanonicalRequest, CanonicalResponse, InboundAdapter, OutboundAdapter,

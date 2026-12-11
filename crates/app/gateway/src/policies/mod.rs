@@ -42,6 +42,6 @@ pub use safety::{
 };
 pub use spec::{
     CalendarPeriod, DEFAULT_SCANNER_TIMEOUT_MS, GatewayPolicySpec, HeuristicConfig,
-    LIFETIME_BUCKET_SECONDS, QuotaWindow,
-    RateWindow, SafetyConfig, SafetyHistoryMode, ScannerFailMode, ScannerSettings, WindowSpan,
+    LIFETIME_BUCKET_SECONDS, QuotaWindow, RateWindow, SafetyConfig, SafetyHistoryMode,
+    ScannerFailMode, ScannerSettings, WindowScope, WindowSpan,
 };
