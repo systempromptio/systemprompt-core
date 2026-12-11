@@ -72,6 +72,7 @@ impl Pump {
         };
         match line {
             RemoteRoleLine::Event { event } => {
+                streams.clock.observe(&event, tokio::time::Instant::now());
                 if instance_only(&event) {
                     tracing::warn!(context_id = %self.context_id, event_type = ?event.event_type(), "a reserved event from the remote role was dropped");
                     return Ok(None);

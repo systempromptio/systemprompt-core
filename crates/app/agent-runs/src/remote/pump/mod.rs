@@ -31,7 +31,8 @@
 //! which keeps its node slot, its directory lock and its control channel, for
 //! the steers the role never took and those that arrived since. The role's
 //! `finished` line, the end of its output, the wall clock and shutdown each end
-//! the pump; a role whose credentials were not revoked keeps its data root for
+//! the pump; the wall clock stands still while the role waits on its owner
+//! (a question unanswered or a call held, [`RoleClock`]); a role whose credentials were not revoked keeps its data root for
 //! the start-up sweep. A command that cannot be written to a role that has
 //! already exited is kept in the pump's account, not treated as a failure. A
 //! role that failed, refused its sandbox or ran out of time leaves a
@@ -76,6 +77,7 @@ pub(crate) use turns::{
     FIRST_TURN, OwnerMessage, Waiting, owner_events, prompt_events, record_unrun,
 };
 
+use super::clock::RoleClock;
 use super::error::RemoteRunError;
 use super::grants::SessionGrants;
 use super::handler::RemoteRunHandler;
@@ -140,6 +142,7 @@ impl Pump {
                 read: 0,
                 input,
                 held: HashMap::new(),
+                clock: RoleClock::start(self.wall_clock, tokio::time::Instant::now()),
             };
             let stop = match self.drive(&mut streams, &cancel).await {
                 Ok(stop) => stop,
@@ -229,14 +232,13 @@ impl Pump {
         streams: &mut Streams,
         cancel: &CancellationToken,
     ) -> Result<Stop, RemoteRunError> {
-        let deadline = tokio::time::sleep(self.wall_clock);
-        tokio::pin!(deadline);
         let mut measure = tokio::time::interval(WRITTEN_POLL);
         measure.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
         loop {
+            let deadline = streams.clock.deadline();
             let next = tokio::select! {
                 () = cancel.cancelled() => Next::Shutdown,
-                () = &mut deadline => Next::Deadline,
+                () = until(deadline) => Next::Deadline,
                 _ = measure.tick() => Next::Measure,
                 command = self.control.recv() => Next::Control(command),
                 line = streams.next_line() => Next::Line(line),
@@ -268,6 +270,15 @@ impl Pump {
                     },
                 },
             }
+            let held = streams.held.len();
+            streams.clock.set_held(held, tokio::time::Instant::now());
         }
+    }
+}
+
+async fn until(deadline: Option<tokio::time::Instant>) {
+    match deadline {
+        Some(at) => tokio::time::sleep_until(at).await,
+        None => std::future::pending::<()>().await,
     }
 }

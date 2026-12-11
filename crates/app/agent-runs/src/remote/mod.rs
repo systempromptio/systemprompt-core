@@ -37,6 +37,7 @@
 
 mod availability;
 mod choice;
+mod clock;
 mod config;
 mod error;
 mod grants;
@@ -54,6 +55,7 @@ pub use availability::mode_report;
 pub use choice::{
     ChoiceRefused, DEFAULT_AGENT, MAX_CHOICE_LEN, PLAN_AGENT, chosen_agent, vet_effort, vet_model,
 };
+pub use clock::RoleClock;
 pub use config::{CheckoutLimits, OWED_BEFORE_DEFAULT, RemoteRuntimeConfig, RoleLimits};
 pub use error::{RemoteRunError, RemoteStartError, RoleNotRevoked};
 pub use grants::SessionGrants;
