@@ -5,6 +5,7 @@
 ### Breaking
 
 - **Breaking:** **Engine:** `llm::Event` gains `Sources`, `run::Purpose` gains `Search` and `llm::Request` gains `web_search`. Migrate an exhaustive `match` by adding the arm, and a `Request` struct literal by adding `web_search: None` (`Request::new` sets it).
+- **Breaking:** **AI:** `ai::WebSource` gains `extract` (the text the answer cited from that page, when the provider gave it). Migrate a struct literal by adding `extract: None`.
 - **Breaking:** **Extension:** `InstallConferral` gains `AgentInvocations` (`agent-invocations`). Migrate an exhaustive `match` by adding the arm.
 
 ### Added
@@ -18,6 +19,7 @@
 
 ### Changed
 
+- **AI:** a provider-run web search (`generate_with_google_search` on the Anthropic, OpenAI and Gemini providers) returns each page once, with its title, address and the extract the answer cited from it (`WebSource::extract`), and its `content` ends with the numbered list of those pages, so a caller that reads only the text can still cite and open them.
 - **Agent runs (remote):** a `Remote` role's wall clock stands still while the role waits on its owner: from a `question_asked` event until its `question_answered`, and while it holds a call for the owner's decision. A session whose question goes unanswered stays waiting with the question in its log instead of ending `role_timed_out` as failed; the time worked before and after the wait still counts against `wall_clock`. `remote::RoleClock` is the clock.
 - **Gateway (quota):** a request whose `max_tokens` alone breaches a cost or output-token ceiling is no longer refused while its window has room. Admission reserves a request's whole `max_tokens`, so a client that asks for the model's output ceiling on every call (Claude Code asks for 128000) was refused by any window smaller than that worst case, however little it had spent: an agent run with a 0.20 USD key never made its first request. Under `quota_mode: enforce` the gateway now reserves the largest output the breached window still affords and sends the request upstream with `max_tokens` lowered to it, so the request cannot cost more than was admitted; the passthrough bodies carry the lowered value too. A window that cannot afford `quota::MIN_OUTPUT_TOKENS` (1024) above the request's thinking budget still answers `429`, as do request-count and input-token breaches. `quota::afforded` is the calculation.
 

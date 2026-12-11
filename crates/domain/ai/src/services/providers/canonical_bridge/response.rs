@@ -7,7 +7,7 @@
 
 use std::time::Instant;
 
-use systemprompt_wire::canonical::{CanonicalContent, CanonicalResponse};
+use systemprompt_wire::canonical::{CanonicalContent, CanonicalResponse, GroundedSource};
 
 use crate::models::ai::{AiResponse, SearchGroundedResponse, WebSource};
 use crate::models::tools::ToolCall;
@@ -89,22 +89,10 @@ pub fn to_ai_response(
 #[must_use]
 pub fn to_search_grounded(start: Instant, response: &CanonicalResponse) -> SearchGroundedResponse {
     let grounding = response.grounding.clone().unwrap_or_default();
-    let sources: Vec<WebSource> = grounding
-        .sources
-        .iter()
-        .map(|s| WebSource {
-            title: s.title.clone().unwrap_or_default(),
-            uri: s.uri.clone(),
-            relevance: s.relevance.unwrap_or(0.0),
-        })
-        .collect();
-    let confidence_scores = grounding
-        .sources
-        .iter()
-        .map(|s| s.relevance.unwrap_or(0.0))
-        .collect();
+    let sources = distinct_sources(&grounding.sources);
+    let confidence_scores = sources.iter().map(|s| s.relevance).collect();
     SearchGroundedResponse {
-        content: text_content(response),
+        content: with_source_list(text_content(response), &sources),
         sources,
         confidence_scores,
         web_search_queries: grounding.queries,
@@ -113,6 +101,58 @@ pub fn to_search_grounded(start: Instant, response: &CanonicalResponse) -> Searc
         latency_ms: start.elapsed().as_millis() as u64,
         finish_reason: response.raw_finish_reason.clone(),
         safety_ratings: None,
+    }
+}
+
+fn distinct_sources(found: &[GroundedSource]) -> Vec<WebSource> {
+    let mut sources: Vec<WebSource> = Vec::new();
+    for source in found {
+        if let Some(seen) = sources.iter_mut().find(|seen| seen.uri == source.uri) {
+            if seen.extract.is_none() {
+                seen.extract.clone_from(&source.snippet);
+            }
+            if seen.title.is_empty()
+                && let Some(title) = &source.title
+            {
+                seen.title.clone_from(title);
+            }
+            continue;
+        }
+        sources.push(WebSource {
+            title: source.title.clone().unwrap_or_default(),
+            uri: source.uri.clone(),
+            relevance: source.relevance.unwrap_or(0.0),
+            extract: source.snippet.clone(),
+        });
+    }
+    sources
+}
+
+fn with_source_list(answer: String, sources: &[WebSource]) -> String {
+    if sources.is_empty() {
+        return answer;
+    }
+    let listed: Vec<String> = sources
+        .iter()
+        .enumerate()
+        .map(|(at, source)| {
+            let named = if source.title.is_empty() {
+                format!("{}. {}", at + 1, source.uri)
+            } else {
+                format!("{}. {} ({})", at + 1, source.title, source.uri)
+            };
+            match source.extract.as_deref().map(str::trim) {
+                Some(extract) if !extract.is_empty() => format!("{named}\n   {extract}"),
+                _ => named,
+            }
+        })
+        .collect();
+    let list = listed.join("\n");
+    let answer = answer.trim_end();
+    if answer.is_empty() {
+        format!("Sources:\n{list}")
+    } else {
+        format!("{answer}\n\nSources:\n{list}")
     }
 }
 

@@ -247,6 +247,41 @@ fn to_search_grounded_collects_sources_and_queries() {
 }
 
 #[test]
+fn to_search_grounded_keeps_each_page_once_with_its_extract_and_lists_them() {
+    let mut response = response_with(CanonicalUsage::default());
+    response.grounding = Some(Grounding {
+        sources: vec![
+            GroundedSource {
+                uri: "https://example.com/a".to_owned(),
+                title: Some("A".to_owned()),
+                snippet: None,
+                relevance: None,
+            },
+            GroundedSource {
+                uri: "https://example.com/a".to_owned(),
+                title: None,
+                snippet: Some("what A says".to_owned()),
+                relevance: None,
+            },
+            GroundedSource {
+                uri: "https://example.com/b".to_owned(),
+                title: None,
+                snippet: None,
+                relevance: None,
+            },
+        ],
+        queries: Vec::new(),
+    });
+    let grounded = to_search_grounded(Instant::now(), &response);
+    assert_eq!(grounded.sources.len(), 2);
+    assert_eq!(grounded.sources[0].title, "A");
+    assert_eq!(grounded.sources[0].extract.as_deref(), Some("what A says"));
+    assert!(grounded.content.ends_with(
+        "Sources:\n1. A (https://example.com/a)\n   what A says\n2. https://example.com/b"
+    ));
+}
+
+#[test]
 fn to_code_execution_marks_success_on_outcome_ok() {
     let mut response = response_with(CanonicalUsage::default());
     response.code_execution = Some(CodeExecutionOutput {
