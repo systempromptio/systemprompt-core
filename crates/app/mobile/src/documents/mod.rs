@@ -19,6 +19,7 @@ pub(crate) mod mine;
 mod model;
 mod model_sharing;
 mod person;
+mod person_share;
 mod proposals;
 mod scope;
 mod sharing;

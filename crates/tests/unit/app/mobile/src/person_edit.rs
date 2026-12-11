@@ -7,7 +7,8 @@ use reqwest::Method;
 use systemprompt_device::accounts::{PersonCallError, PersonRequest};
 use systemprompt_device::client::CredentialError;
 use systemprompt_identifiers::{
-    DocumentFolderId, DocumentId, DocumentProposalId, DocumentRevisionId,
+    DocumentFolderId, DocumentId, DocumentInviteId, DocumentProposalId, DocumentRevisionId,
+    PublicLinkId, UserId,
 };
 use systemprompt_mobile::{AccessLevel, MobileError, PersonEdit};
 use systemprompt_models::bridge::person_routes::PersonRoute;
@@ -16,6 +17,8 @@ const DOCUMENT: &str = "00000000-0000-4000-8000-0000000000d1";
 const REVISION: &str = "00000000-0000-4000-8000-0000000000e1";
 const PROPOSAL: &str = "00000000-0000-4000-8000-0000000000f1";
 const FOLDER: &str = "00000000-0000-4000-8000-0000000000a1";
+const LINK: &str = "00000000-0000-4000-8000-0000000000b1";
+const INVITE: &str = "00000000-0000-4000-8000-0000000000c1";
 
 fn document() -> DocumentId {
     DocumentId::try_new(DOCUMENT).unwrap()
@@ -207,4 +210,137 @@ fn a_missing_or_refused_person_session_is_person_absent() {
         MobileError::from(PersonCallError::NotPersonRoute),
         MobileError::Internal { .. }
     ));
+}
+
+fn sharing_call(edit: &PersonEdit, method: &Method, path: &str) -> PersonRequest {
+    let request = request(edit);
+    assert_eq!(&request.method, method, "{edit:?}");
+    assert_eq!(request.path, path, "{edit:?}");
+    assert!(request.if_match.is_none(), "{edit:?}");
+    assert_eq!(
+        PersonRoute::admitting(&request.path),
+        Some(PersonRoute::Documents),
+        "{path}"
+    );
+    request
+}
+
+#[test]
+fn listing_public_links_is_a_bodiless_get_of_the_documents_public_links() {
+    let request = sharing_call(
+        &PersonEdit::ListPublicLinks {
+            document: document(),
+        },
+        &Method::GET,
+        &format!("/api/v1/documents/{DOCUMENT}/public-links"),
+    );
+    assert!(request.body.is_none());
+}
+
+#[test]
+fn listing_invites_is_a_bodiless_get_of_the_documents_invites() {
+    let request = sharing_call(
+        &PersonEdit::ListInvites {
+            document: document(),
+        },
+        &Method::GET,
+        &format!("/api/v1/documents/{DOCUMENT}/invites"),
+    );
+    assert!(request.body.is_none());
+}
+
+#[test]
+fn creating_a_public_link_posts_its_password_and_days() {
+    let request = sharing_call(
+        &PersonEdit::CreatePublicLink {
+            document: document(),
+            password: Some("secret".to_owned()),
+            days: Some(7),
+        },
+        &Method::POST,
+        &format!("/api/v1/documents/{DOCUMENT}/public-links"),
+    );
+    assert_eq!(
+        body(&request),
+        serde_json::json!({ "password": "secret", "days": 7 })
+    );
+    let open = request(&PersonEdit::CreatePublicLink {
+        document: document(),
+        password: None,
+        days: None,
+    });
+    assert_eq!(body(&open), serde_json::json!({}));
+}
+
+#[test]
+fn revoking_a_public_link_deletes_it_by_id() {
+    let request = sharing_call(
+        &PersonEdit::RevokePublicLink {
+            document: document(),
+            link: PublicLinkId::new(LINK),
+        },
+        &Method::DELETE,
+        &format!("/api/v1/documents/{DOCUMENT}/public-links/{LINK}"),
+    );
+    assert!(request.body.is_none());
+}
+
+#[test]
+fn an_invite_posts_its_email_level_and_days() {
+    let request = sharing_call(
+        &PersonEdit::Invite {
+            document: document(),
+            email: "guest@example.com".to_owned(),
+            level: AccessLevel::Comment,
+            days: None,
+        },
+        &Method::POST,
+        &format!("/api/v1/documents/{DOCUMENT}/invites"),
+    );
+    assert_eq!(
+        body(&request),
+        serde_json::json!({ "email": "guest@example.com", "level": AccessLevel::Comment })
+    );
+}
+
+#[test]
+fn revoking_an_invite_deletes_it_by_id() {
+    let request = sharing_call(
+        &PersonEdit::RevokeInvite {
+            document: document(),
+            invite: DocumentInviteId::new(INVITE),
+        },
+        &Method::DELETE,
+        &format!("/api/v1/documents/{DOCUMENT}/invites/{INVITE}"),
+    );
+    assert!(request.body.is_none());
+}
+
+#[test]
+fn revoking_a_grant_deletes_the_grants_with_the_grant_id_encoded_in_the_query() {
+    let request = sharing_call(
+        &PersonEdit::RevokeGrant {
+            document: document(),
+            grant_id: "user:a b&c".to_owned(),
+        },
+        &Method::DELETE,
+        &format!("/api/v1/documents/{DOCUMENT}/grants?grant_id=user%3Aa+b%26c"),
+    );
+    assert!(request.body.is_none());
+}
+
+#[test]
+fn a_transfer_posts_the_new_owner() {
+    let request = sharing_call(
+        &PersonEdit::Transfer {
+            document: document(),
+            to: UserId::new("user-2"),
+        },
+        &Method::POST,
+        &format!("/api/v1/documents/{DOCUMENT}/transfer"),
+    );
+    assert_eq!(
+        body(&request),
+        serde_json::json!({ "transfer_to": "user-2" })
+    );
 }

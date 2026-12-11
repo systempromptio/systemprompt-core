@@ -2,7 +2,12 @@
 //! session and never with the device's credential.
 //!
 //! An edit is a content commit over a base revision, a proposal accepted or
-//! rejected, a share, a trash or a move.
+//! rejected, a share, a trash or a move; or one of a document's outside
+//! sharing calls (see [`super::person_share`]): its public links and invites
+//! read, a public link made or revoked, an invite sent or revoked, a grant
+//! revoked, or the document handed to another owner. The reads are sent as
+//! the person too, since the instance answers outside sharing to the person
+//! alone.
 //!
 //! [`App::person_edit`] builds the edit's request (method, path under
 //! `/api/v1/documents`, body and the base revision a commit names as
@@ -26,7 +31,8 @@ use systemprompt_device::accounts::{
     PersonAnswer, PersonBody, PersonHold, PersonRequest, PersonStepUp,
 };
 use systemprompt_identifiers::{
-    DocumentFolderId, DocumentId, DocumentProposalId, DocumentRevisionId,
+    DocumentFolderId, DocumentId, DocumentInviteId, DocumentProposalId, DocumentRevisionId,
+    PublicLinkId, UserId,
 };
 use systemprompt_models::ApiPaths;
 use systemprompt_models::documents::AccessLevel;
@@ -34,12 +40,17 @@ use systemprompt_models::documents::client::{
     MoveTarget, ReviewNote, ShareRequest, UpdateDocumentRequest,
 };
 
+use super::person_share;
 use crate::app::App;
 use crate::error::MobileError;
 use crate::runtime;
 use crate::session::PersonSessionState;
 
 const JSON: &str = "application/json";
+
+#[derive(Debug, thiserror::Error)]
+#[error("a sharing call reached the edit builder")]
+struct NotAnEdit;
 
 /// An edit the phone sends as the person.
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Enum)]
@@ -72,6 +83,39 @@ pub enum PersonEdit {
     Move {
         document: DocumentId,
         folder: Option<DocumentFolderId>,
+    },
+    ListPublicLinks {
+        document: DocumentId,
+    },
+    ListInvites {
+        document: DocumentId,
+    },
+    CreatePublicLink {
+        document: DocumentId,
+        password: Option<String>,
+        days: Option<u32>,
+    },
+    RevokePublicLink {
+        document: DocumentId,
+        link: PublicLinkId,
+    },
+    Invite {
+        document: DocumentId,
+        email: String,
+        level: AccessLevel,
+        days: Option<u32>,
+    },
+    RevokeInvite {
+        document: DocumentId,
+        invite: DocumentInviteId,
+    },
+    RevokeGrant {
+        document: DocumentId,
+        grant_id: String,
+    },
+    Transfer {
+        document: DocumentId,
+        to: UserId,
     },
 }
 
@@ -113,6 +157,9 @@ impl From<PersonAnswer> for PersonEditAnswer {
 
 impl PersonEdit {
     pub fn request(&self) -> Result<PersonRequest, MobileError> {
+        if let Some(shared) = person_share::request(self) {
+            return shared;
+        }
         let request = match self {
             Self::CommitContent {
                 document,
@@ -168,6 +215,7 @@ impl PersonEdit {
                 })?),
                 if_match: None,
             },
+            _ => return Err(MobileError::internal(&NotAnEdit)),
         };
         Ok(request)
     }
@@ -189,7 +237,7 @@ fn review(
     })
 }
 
-fn document_path(document: &DocumentId, rest: &[&str]) -> String {
+pub(super) fn document_path(document: &DocumentId, rest: &[&str]) -> String {
     let mut path = format!("{}/{}", ApiPaths::DOCUMENTS, document.as_str());
     for segment in rest {
         path.push('/');
@@ -198,7 +246,7 @@ fn document_path(document: &DocumentId, rest: &[&str]) -> String {
     path
 }
 
-fn json(body: &impl serde::Serialize) -> Result<PersonBody, MobileError> {
+pub(super) fn json(body: &impl serde::Serialize) -> Result<PersonBody, MobileError> {
     let bytes = serde_json::to_vec(body).map_err(|error| MobileError::internal(&error))?;
     Ok(PersonBody {
         content_type: JSON.to_owned(),

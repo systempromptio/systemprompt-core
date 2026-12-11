@@ -107,3 +107,21 @@ fn the_revocation_route_is_exact_and_the_document_routes_cover_their_subpaths() 
         assert_eq!(PersonRoute::admitting(refused), None, "{refused}");
     }
 }
+
+#[test]
+fn a_documents_outside_sharing_and_transfer_routes_are_person_routes() {
+    for admitted in [
+        "/api/v1/documents/doc-1/public-links",
+        "/api/v1/documents/doc-1/public-links/link-1",
+        "/api/v1/documents/doc-1/invites",
+        "/api/v1/documents/doc-1/invites/invite-1",
+        "/api/v1/documents/doc-1/grants?grant_id=user%3Aa",
+        "/api/v1/documents/doc-1/transfer",
+    ] {
+        assert_eq!(
+            PersonRoute::admitting(admitted),
+            Some(PersonRoute::Documents),
+            "{admitted}"
+        );
+    }
+}
