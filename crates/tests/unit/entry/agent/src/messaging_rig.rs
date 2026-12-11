@@ -29,7 +29,7 @@ pub(crate) fn reply() -> String {
 #[derive(Default)]
 pub(crate) struct RecordingIssuer {
     pub(crate) refuse: bool,
-    issued: Mutex<Vec<(UserId, SessionSource)>>,
+    pub(crate) issued: Mutex<Vec<(UserId, SessionSource)>>,
     pub(crate) active: Mutex<HashSet<SessionId>>,
 }
 
