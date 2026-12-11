@@ -64,11 +64,12 @@ impl ChatConversation {
         context: &ClientContext,
         agent: Option<AgentName>,
     ) -> Result<Arc<Self>, MobileError> {
-        let machine = match agent {
-            Some(agent) => Conversation::start(context, agent),
-            None => Conversation::start_default(context),
-        }
-        .map_err(features::not_admitted)?;
+        let machine = agent
+            .map_or_else(
+                || Conversation::start_default(context),
+                |agent| Conversation::start(context, agent),
+            )
+            .map_err(features::not_admitted)?;
         Ok(Arc::new(Self { machine }))
     }
 
