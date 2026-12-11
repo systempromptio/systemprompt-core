@@ -1,7 +1,9 @@
 //! The bounded GET behind the fetch tool: a redirect handed back to the
 //! caller unfollowed, the declared length checked first, the body read chunk
 //! by chunk up to the byte limit, and a failed status reported with the start
-//! of its body.
+//! of its body. A request that gets no answer says why: no answer in time, a
+//! connection that failed (a name that did not resolve, a refused or
+//! unreachable address), or the transport's own error, each cause in turn.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -50,7 +52,7 @@ pub(super) async fn download(
         .timeout(timeout)
         .send()
         .await
-        .map_err(|err| ToolError::caused(format!("could not fetch {url}"), err))?;
+        .map_err(|err| failed(&format!("could not fetch {url}"), timeout, err))?;
     let status = response.status();
     if status.is_redirection() {
         return redirect_target(url, response.headers().get(LOCATION)).map(Reply::Redirect);
@@ -73,7 +75,7 @@ pub(super) async fn download(
     while let Some(chunk) = response
         .chunk()
         .await
-        .map_err(|err| ToolError::caused(format!("reading {final_url} failed"), err))?
+        .map_err(|err| failed(&format!("reading {final_url} failed"), timeout, err))?
     {
         if body.len() + chunk.len() > max_bytes {
             return Err(ToolError::invalid(format!(
@@ -94,6 +96,30 @@ pub(super) async fn download(
         content_type,
         body,
     }))
+}
+
+fn failed(what: &str, timeout: Duration, err: reqwest::Error) -> ToolError {
+    let why = if err.is_timeout() {
+        format!("no answer within {} seconds", timeout.as_secs())
+    } else if err.is_connect() {
+        format!("the connection failed: {}", causes(&err))
+    } else {
+        causes(&err)
+    };
+    ToolError::caused(format!("{what}: {why}"), err)
+}
+
+fn causes(err: &(dyn std::error::Error + 'static)) -> String {
+    let mut parts = vec![err.to_string()];
+    let mut next = err.source();
+    while let Some(cause) = next {
+        let text = cause.to_string();
+        if !parts.contains(&text) {
+            parts.push(text);
+        }
+        next = cause.source();
+    }
+    parts.join(": ")
 }
 
 fn redirect_target(
