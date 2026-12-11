@@ -55,7 +55,7 @@ pub async fn probe_shared_mount(
         Ok(ok) => ok,
         Err(error) => {
             // Why: discard-ok: best-effort cleanup; the probe error is what is returned
-            let _ = fs::remove_file(&probe).await;
+            let _removed = fs::remove_file(&probe).await;
             return Err(error.into());
         },
     };

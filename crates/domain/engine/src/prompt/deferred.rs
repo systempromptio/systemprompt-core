@@ -1,7 +1,8 @@
-//! The texts of deferred tool loading: the `tool_search` tool's description
-//! and input schema, the system prompt block that indexes the tool groups an
-//! agent holds back, and the results a search or a call to a held-back tool
-//! returns.
+//! The texts of deferred tool loading.
+//!
+//! They are the `tool_search` tool's description and input schema, the system
+//! prompt block that indexes the tool groups an agent holds back, and the
+//! results a search or a call to a held-back tool returns.
 //!
 //! An agent with an `eager` filter is sent only the tools that filter names;
 //! the rest are deferred and reach the model through `tool_search`, which

@@ -75,7 +75,12 @@ fn find_binary(dir: &Path, name: &str) -> Option<PathBuf> {
 fn is_library(path: &Path) -> bool {
     path.file_name()
         .and_then(OsStr::to_str)
-        .is_some_and(|name| name.ends_with(".so") || name.contains(".so."))
+        .is_some_and(|name| {
+            Path::new(name)
+                .extension()
+                .is_some_and(|ext| ext.eq_ignore_ascii_case("so"))
+                || name.contains(".so.")
+        })
 }
 
 fn libraries(extracted: &Path) -> Vec<PathBuf> {

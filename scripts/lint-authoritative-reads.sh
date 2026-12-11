@@ -22,7 +22,7 @@ SENSITIVE_FILES=(
     crates/domain/users/src/repository/session/mod.rs
     crates/infra/logging/src/repository/analytics/ingestion.rs
     crates/domain/content/src/repository/content/stats.rs
-    crates/domain/users/src/repository/api_key.rs
+    crates/domain/users/src/repository/api_key/mod.rs
     crates/domain/users/src/repository/user/session.rs
     crates/domain/users/src/repository/banned_ip/queries.rs
     crates/domain/users/src/repository/device_cert.rs
@@ -44,7 +44,7 @@ ALLOWLIST=(
     "crates/domain/users/src/repository/session/mod.rs:list_active_by_user"
     "crates/domain/users/src/repository/session/mod.rs:count_inactive"
     "crates/domain/users/src/repository/session/mod.rs:count_sessions_missing_geo"
-    "crates/domain/users/src/repository/api_key.rs:list_api_keys_for_user"
+    "crates/domain/users/src/repository/api_key/mod.rs:list_api_keys_for_user"
     "crates/domain/users/src/repository/user/session.rs:list_sessions"
     "crates/domain/users/src/repository/user/session.rs:list_recent_sessions"
 )

@@ -1,7 +1,8 @@
-//! A device's side of the local sessions it runs, on the instance's
-//! `/v1/bridge/sessions` routes: the upload of a session's log, the read of
-//! its engine changes, the control queued for the device after a cursor, and
-//! its acknowledgement.
+//! A device's side of the local sessions it runs.
+//!
+//! On the instance's `/v1/bridge/sessions` routes it uploads a session's log,
+//! reads its engine changes, reads the control queued for the device after a
+//! cursor, and acknowledges it.
 //!
 //! Each call presents the user's JWT and the enrolled device credential
 //! together; the instance answers only when both name the same user. An

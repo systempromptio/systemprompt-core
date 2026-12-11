@@ -50,9 +50,11 @@ pub struct FittedResult {
     pub structured: JsonValue,
 }
 
-/// Fits a result for a client that takes `structuredContent`: each of the
-/// structured content and the text gets half of `budget`. `text_body`, when
-/// given, is the text in place of the rendered output, cut at a line.
+/// Fits a result for a client that takes `structuredContent`.
+///
+/// Each of the structured content and the text gets half of `budget`.
+/// `text_body`, when given, is the text in place of the rendered output, cut
+/// at a line.
 // JSON: a tool's structured output.
 #[must_use]
 pub fn fit_result(
@@ -70,10 +72,10 @@ pub fn fit_result(
     let half = budget / 2;
     let mut structured = output.clone();
     let (dropped, cut_bytes) = fit_value(&mut structured, half);
-    let text = match text_body {
-        Some(body) => body_text(summary, body, half),
-        None => render(summary, &structured, half, dropped, cut_bytes),
-    };
+    let text = text_body.map_or_else(
+        || render(summary, &structured, half, dropped, cut_bytes),
+        |body| body_text(summary, body, half),
+    );
     FittedResult { text, structured }
 }
 

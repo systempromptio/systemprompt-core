@@ -60,7 +60,7 @@ NAME_TABLE=(
 # the identity its name suggests. Every entry must still match a line; a
 # stale entry fails the gate so the list only shrinks.
 BOUNDARY=(
-    "crates/shared/models/src/brain/views.rs|source_id|FactProvenance.source_id names a row of the brain sources view (a static key from systemprompt-brain source_of, e.g. \"documents\"), not a content SourceId"
+    "crates/shared/models/src/brain/views/mod.rs|source_id|FactProvenance.source_id names a row of the brain sources view (a static key from systemprompt-brain source_of, e.g. \"documents\"), not a content SourceId"
     "crates/shared/models/src/a2a/task_metadata.rs|agent_name tool_name mcp_server_name|persisted A2A TaskMetadata JSON; historical rows hold unknown/unset names"
     "crates/shared/models/src/a2a/artifact_metadata.rs|tool_name skill_name|persisted A2A artifact metadata JSON"
     "crates/shared/models/src/a2a/artifact_summary.rs|tool_name|listing of the persisted artifact metadata tool_name column"
