@@ -51,7 +51,10 @@ pub(super) async fn resolve_subject(
     match named.as_slice() {
         [] => Ok(value),
         [one] => Ok(one.value.clone()),
-        many => Err(refusal(RefusalCode::UnknownSubject, ambiguous(wanted, many))),
+        many => Err(refusal(
+            RefusalCode::UnknownSubject,
+            ambiguous(wanted, many),
+        )),
     }
 }
 
