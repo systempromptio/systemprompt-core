@@ -1,9 +1,10 @@
 //! Quota window boundaries.
 //!
 //! A window is either a fixed span of `window_seconds` aligned to the Unix
-//! epoch, a UTC calendar period (`day`, `week` starting Monday, `month`), or
-//! `lifetime`: one bucket per subject that never resets, keyed by the Unix
-//! epoch and [`LIFETIME_BUCKET_SECONDS`], which the retention sweep spares.
+//! epoch, a UTC calendar period (`day`, `week` starting Monday, `month`), or a
+//! lifetime window: one bucket per subject that never resets, keyed by the
+//! Unix epoch and [`LIFETIME_BUCKET_SECONDS`], which the retention sweep
+//! spares.
 //! A calendar window's bucket is keyed by its period start and its period
 //! length in seconds, so every request in the same calendar month lands in
 //! one bucket and nothing has to be carried across days.
@@ -24,7 +25,6 @@ pub enum CalendarPeriod {
     Lifetime,
 }
 
-/// The `bucket_seconds` every lifetime bucket is keyed by.
 pub const LIFETIME_BUCKET_SECONDS: i32 = i32::MAX;
 
 /// The bucket a window resolves to at an instant: `[start, end)`, keyed by
