@@ -222,7 +222,7 @@ impl HeadlessRoleLauncher {
             ))));
         };
         stdin
-            .write_all(first_line(&credentials, launch.hook_plugin).as_bytes())
+            .write_all(first_line(credentials, launch.hook_plugin).as_bytes())
             .await?;
         Ok((process, RoleStreams { stdout, stdin }))
     }
