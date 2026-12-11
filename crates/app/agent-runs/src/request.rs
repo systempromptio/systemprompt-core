@@ -21,6 +21,13 @@
 //! credentials are issued, so [`RunRequest::bind_run_bearer`] adds it to the
 //! copy the host receives; the stored request keeps the flag, never the token.
 //!
+//! An HTTP [`McpServerSpec`] whose `url` is a path (`/api/v1/mcp/<server>/mcp`)
+//! names an MCP server on the instance, wherever the run executes:
+//! [`RunRequest::at_instance`] joins it to the base the executor reaches the
+//! instance at (a runner's configured gateway address), so a product that
+//! queues a run never writes an address only its own process can reach. A
+//! full URL is used as written.
+//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
@@ -176,6 +183,19 @@ impl RunRequest {
             headers.insert(RUN_BEARER_HEADER.to_owned(), format!("Bearer {token}"));
         }
         Ok(bound)
+    }
+
+    #[must_use]
+    pub fn at_instance(mut self, instance_base: &str) -> Self {
+        let base = instance_base.trim_end_matches('/');
+        for spec in self.mcp_servers.values_mut() {
+            if let McpServerSpec::Http { url, .. } = spec
+                && url.starts_with('/')
+            {
+                *url = format!("{base}{url}");
+            }
+        }
+        self
     }
 
     #[must_use]

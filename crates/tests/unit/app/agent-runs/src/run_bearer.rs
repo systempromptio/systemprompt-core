@@ -103,3 +103,19 @@ fn a_stored_http_spec_without_the_flag_still_parses() {
         }
     ));
 }
+
+#[test]
+fn a_server_named_by_path_is_mounted_at_the_executors_instance_address() {
+    let req = request_with(McpServerSpec::Http {
+        url: "/api/v1/mcp/issues/mcp".to_owned(),
+        headers: BTreeMap::new(),
+        run_bearer: false,
+    });
+    let placed = req.at_instance("http://gateway.runner:8080/");
+    let url_of = |name: &str| match placed.mcp_servers.get(name) {
+        Some(McpServerSpec::Http { url, .. }) => url.clone(),
+        other => panic!("expected an http server, got {other:?}"),
+    };
+    assert_eq!(url_of("issues"), "http://gateway.runner:8080/api/v1/mcp/issues/mcp");
+    assert_eq!(url_of("plain"), "https://other.test/mcp");
+}

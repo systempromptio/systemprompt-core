@@ -122,7 +122,7 @@ impl AgentRunHandler {
     ) -> AgentRunsResult<()> {
         let id = &claimed.row.id;
         let request = &match request.bind_run_bearer(credentials.mcp_token.as_deref()) {
-            Ok(bound) => bound,
+            Ok(bound) => bound.at_instance(&self.config.gateway_base_url),
             Err(error) => {
                 tracing::warn!(run_id = %id, %error, "agent run MCP server not mounted");
                 let message = error.to_string();
