@@ -77,7 +77,7 @@ pub(super) async fn enforce_quota(
         super::rate::enforce_rate_windows(repos, audit, admission.policy, admission.fault_mode)
             .await?;
     let requested = admission.estimate.output_tokens;
-    let mut lowerings = 0_u8;
+    let mut lowerings = 0u8;
     let (decision, reservation) = loop {
         let outcome = match reserve(repos, audit, admission).await {
             Ok(outcome) => outcome,

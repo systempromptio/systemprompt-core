@@ -240,9 +240,7 @@ async fn dispatch_opened(opened: OpenedDispatch<'_>) -> Result<Response<Body>, D
         governance,
         engines,
     } = opened;
-    if let Some(ceiling) = output_ceiling {
-        request.max_tokens = ceiling;
-    }
+    request.max_tokens = output_ceiling.unwrap_or(request.max_tokens);
 
     let prepared = PreparedDispatch::build(
         config,
