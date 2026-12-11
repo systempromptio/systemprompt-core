@@ -2,7 +2,8 @@
 //!
 //! [`A2aMessagingDispatcher`] implements the shared
 //! [`MessagingDispatcher`] seam: federated identity, the authorization hook,
-//! the deterministic conversation context, per-user A2A token minting, the
+//! the deterministic conversation context, a server-issued session and per-user
+//! A2A token minting over it, the
 //! blocking `SendMessage` through the agent dispatch, and reply extraction.
 //! The platform surfaces (the Slack and Teams entry crates) never name this
 //! module. The same A2A leg answers the `agent-invocations` conferral
@@ -14,8 +15,10 @@
 //! it resolves and sends as them. It reads, there, the host's sealed authz
 //! hook cell (decided through [`LateAuthzHook`], which refuses every request
 //! until the host binds the composed hook), the signing keys and issuer it
-//! mints with (`A2aTokenIssuer`), the sealed agent dispatch cell, and a user
-//! repository it builds over the database. The kernel binds the sealed
+//! mints with (`A2aTokenIssuer`), the oauth member's sealed session issuer
+//! the agent attests each bearer's session against (`UserSessions`), the
+//! sealed agent dispatch cell, and a user repository it builds over the
+//! database. The kernel binds the sealed
 //! messaging cell to it while the server builds its routes; with `agent-http`
 //! not admitted the cell stays unbound and every dispatch is refused with
 //! `MessagingDispatchError::Unavailable`.
@@ -31,6 +34,7 @@
 pub mod a2a;
 pub mod identity;
 pub mod invoker;
+pub mod session;
 
 use std::sync::Arc;
 
@@ -45,13 +49,14 @@ use systemprompt_models::a2a::dispatch::{AgentDispatchCell, AgentDispatchError};
 use systemprompt_oauth::OauthError;
 use systemprompt_security::keys::SigningKeys;
 use systemprompt_traits::{
-    DispatchOutcome, MessagingConversation, MessagingDispatchError, MessagingDispatcher,
-    MessagingInbound,
+    DispatchOutcome, DynSessionIssuer, MessagingConversation, MessagingDispatchError,
+    MessagingDispatcher, MessagingInbound, SessionIssueError,
 };
 use systemprompt_users::{UserError, UserRepository};
 
 use a2a::{A2aLeg, A2aTokenIssuer, AgentTurn};
 use identity::resolve_or_link_user;
+use session::UserSessions;
 
 /// Failures along the dispatch pipeline. This is an internal system surface;
 /// messages are deliberately descriptive for operator debugging.
@@ -61,6 +66,8 @@ pub enum MessagingError {
     Identity(#[source] UserError),
     #[error("token minting failed")]
     Token(#[source] OauthError),
+    #[error("no session could be issued for the user")]
+    Session(#[source] SessionIssueError),
     #[error("could not encode the agent request")]
     Encode(#[source] serde_json::Error),
     #[error("agent dispatch failed")]
@@ -69,8 +76,12 @@ pub enum MessagingError {
     DispatchUnbound,
     #[error("agent returned JSON-RPC error {code}: {message}")]
     AgentRejected { code: i32, message: String },
-    #[error("malformed agent response")]
-    Response(#[source] serde_json::Error),
+    #[error("malformed agent response: {excerpt}")]
+    Response {
+        excerpt: String,
+        #[source]
+        source: serde_json::Error,
+    },
 }
 
 /// The collaborators [`A2aMessagingDispatcher`] is built from, each read by
@@ -80,6 +91,7 @@ pub struct DispatcherInputs {
     pub authz: AuthzHookCell,
     pub issuer: String,
     pub keys: SigningKeys,
+    pub sessions: DynSessionIssuer,
     pub dispatch: AgentDispatchCell,
 }
 
@@ -111,6 +123,7 @@ impl A2aMessagingDispatcher {
             authz,
             issuer,
             keys,
+            sessions,
             dispatch,
         } = inputs;
         Self {
@@ -118,6 +131,7 @@ impl A2aMessagingDispatcher {
             authz: LateAuthzHook::new(authz),
             leg: A2aLeg {
                 tokens: A2aTokenIssuer { issuer, keys },
+                sessions: UserSessions::new(sessions),
                 dispatch,
             },
         }
@@ -191,8 +205,8 @@ impl MessagingDispatcher for A2aMessagingDispatcher {
     }
 }
 
-/// The dispatcher `agent-http` provides on a host that seeds no signing keys
-/// or agent dispatch (a child host): every dispatch is refused.
+/// The dispatcher `agent-http` provides on a host that seeds no signing keys,
+/// agent dispatch or session issuer (a child host): every dispatch is refused.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct NoMessagingDispatch;
 

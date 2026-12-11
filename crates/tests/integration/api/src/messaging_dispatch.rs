@@ -22,7 +22,8 @@ use systemprompt_test_fixtures::{
     seed_agent_backend, test_app_context, test_db_pool, test_messaging_agent,
 };
 use systemprompt_traits::{
-    DispatchOutcome, LinkPolicy, MessagingConversation, MessagingInbound, SenderIdentity,
+    DispatchOutcome, DynSessionIssuer, LinkPolicy, MessagingConversation, MessagingInbound,
+    SenderIdentity,
 };
 use uuid::Uuid;
 use wiremock::matchers::{header, method};
@@ -66,6 +67,10 @@ pub(crate) fn dispatcher(ctx: &AppContext) -> A2aMessagingDispatcher {
             .expect("the host seeds the authz hook cell"),
         issuer: ctx.config().jwt_issuer.clone(),
         keys: ctx.signing_keys().clone(),
+        sessions: state
+            .find::<DynSessionIssuer>()
+            .cloned()
+            .expect("the oauth member provides the session issuer"),
         dispatch: state
             .find::<AgentDispatchCell>()
             .cloned()

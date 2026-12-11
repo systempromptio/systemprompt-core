@@ -82,8 +82,11 @@ fn messaging_error_display_is_descriptive() {
     );
 
     let decode = serde_json::from_str::<serde_json::Value>("junk").unwrap_err();
-    let response = MessagingError::Response(decode);
-    assert_eq!(response.to_string(), "malformed agent response");
+    let response = MessagingError::Response {
+        excerpt: "junk".to_owned(),
+        source: decode,
+    };
+    assert_eq!(response.to_string(), "malformed agent response: junk");
     assert!(std::error::Error::source(&response).is_some());
 }
 
@@ -116,9 +119,10 @@ fn a_dispatch_failure_renders_one_apologetic_line_per_variant() {
             code: -32603,
             message: "agent unreachable".to_owned(),
         },
-        MessagingError::Response(
-            serde_json::from_str::<serde_json::Value>("not json").unwrap_err(),
-        ),
+        MessagingError::Response {
+            excerpt: "not json".to_owned(),
+            source: serde_json::from_str::<serde_json::Value>("not json").unwrap_err(),
+        },
         MessagingError::Encode(serde_json::from_str::<serde_json::Value>("{").unwrap_err()),
     ];
 

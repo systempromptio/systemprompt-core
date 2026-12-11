@@ -7,6 +7,7 @@
 - **Breaking:** **Engine:** `llm::Event` gains `Sources`, `run::Purpose` gains `Search` and `llm::Request` gains `web_search`. Migrate an exhaustive `match` by adding the arm, and a `Request` struct literal by adding `web_search: None` (`Request::new` sets it).
 - **Breaking:** **AI:** `ai::WebSource` gains `extract` (the text the answer cited from that page, when the provider gave it). Migrate a struct literal by adding `extract: None`.
 - **Breaking:** **Extension:** `InstallConferral` gains `AgentInvocations` (`agent-invocations`). Migrate an exhaustive `match` by adding the arm.
+- **Breaking:** **Agents:** `AgentDispatchError` gains `Refused { status, excerpt }`, `MessagingError` gains `Session` and its `Response` variant becomes `Response { excerpt, source }`, and `DispatcherInputs` gains `sessions` (the sealed `DynSessionIssuer`). Migrate an exhaustive `match` by adding the arms and a `DispatcherInputs` literal by passing the host's session issuer.
 
 ### Added
 
@@ -33,6 +34,7 @@
 
 ### Fixed
 
+- **Agents:** a conferred agent invocation (`agent-invocations`) and a Slack or Teams message reach the agent again. The A2A leg minted its bearer over a random session id no session row held, so the agent's request authenticator refused every turn (`Session missing or revoked`) and the caller read `malformed agent response`. The leg now presents a session the oauth member's sealed `SessionIssuer` issued for the user (source `api`), held per user and reused while the issuer attests it active, replaced once it ends; `agent-http` provides the dispatcher and the invoker issuer after governance so it reads the issuer, and a host without one withholds the invoker and refuses dispatch as before. An agent's HTTP refusal now reaches the caller with its status and the first 200 characters of its body: the API's `AgentDispatch` returns `AgentDispatchError::Refused` for a non-success status, the invoker maps 401 and 403 to `AgentInvokeError::Denied` and anything else to `Failed`, and a body that is not JSON-RPC fails with its excerpt.
 - **Engine:** a failed MCP tool call says why. The tool's error read `the <server> server could not run <tool>` and kept the cause only as the error's source, so the model and the transcript never read it. The sentence now ends with the cause: the server's own message for a JSON-RPC error, otherwise the error with its sources (a timeout, a closed connection, an HTTP status).
 
 ## [0.88.0] - 2026-11-30

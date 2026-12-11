@@ -50,6 +50,12 @@ mod http_error_mapping;
 #[cfg(test)]
 mod messaging_helpers;
 #[cfg(test)]
+mod messaging_refusals;
+#[cfg(test)]
+mod messaging_rig;
+#[cfg(test)]
+mod messaging_session;
+#[cfg(test)]
 mod routes;
 #[cfg(test)]
 mod routes_agent_responses;

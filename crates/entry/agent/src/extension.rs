@@ -20,10 +20,12 @@
 //! `agent` member provides. It provides the
 //! [`StreamFeeds`](crate::http::stream::StreamFeeds) the
 //! streams subscribe through **sealed** (only its own route state reads it);
-//! the chat-platform messaging dispatcher **sealed**, built here from the
-//! host's authz hook cell, signing keys, issuer and agent dispatch cell, which
-//! the kernel binds into the messaging cell while it builds its routes; the
-//! issuer of the `agent-invocations` conferral **sealed**, over the same
+//! the chat-platform messaging dispatcher **sealed** after governance, built
+//! here from the host's authz hook cell, signing keys, issuer, agent dispatch
+//! cell and the oauth member's sealed session issuer (provided after
+//! governance, so these two provides follow it), which the kernel binds into
+//! the messaging cell while it builds its routes; the issuer of the
+//! `agent-invocations` conferral **sealed** after governance, over the same
 //! collaborators and the services view; and
 //! the `DynAgentServer` the kernel's `admin agent-host run` child host serves
 //! one agent through, **sealed** after governance (it reads the AI provider).
@@ -100,7 +102,7 @@ mod routes {
     use systemprompt_models::a2a::dispatch::AgentDispatchCell;
     use systemprompt_security::keys::SigningKeys;
     use systemprompt_traits::{
-        AgentInvoker, DynAgentServer, DynConferralIssuer, MessagingDispatcher,
+        AgentInvoker, DynAgentServer, DynConferralIssuer, DynSessionIssuer, MessagingDispatcher,
     };
     use systemprompt_users::UserRepository;
 
@@ -130,8 +132,8 @@ mod routes {
                 )))
             },
         )
-        .provide_sealed(messaging_dispatcher)
-        .provide_sealed(agent_invoker_issuer)
+        .provide_sealed_after_governance(messaging_dispatcher)
+        .provide_sealed_after_governance(agent_invoker_issuer)
         .provide_sealed_after_governance(
             |r: &Resolved<'_>| -> Result<DynAgentServer, ProvideError> {
                 Ok(Arc::new(HostedAgentServer::from_resolved(r)?))
@@ -151,9 +153,10 @@ mod routes {
     fn messaging_dispatcher(
         r: &Resolved<'_>,
     ) -> Result<Arc<dyn MessagingDispatcher>, ProvideError> {
-        let (Some(keys), Some(dispatch)) = (
+        let (Some(keys), Some(dispatch), Some(sessions)) = (
             r.optional::<SigningKeys>(),
             r.optional::<AgentDispatchCell>(),
+            r.optional::<DynSessionIssuer>(),
         ) else {
             return Ok(Arc::new(NoMessagingDispatch));
         };
@@ -164,6 +167,7 @@ mod routes {
             authz: r.get::<AuthzHookCell>()?,
             issuer: config.jwt_issuer.clone(),
             keys,
+            sessions,
             dispatch,
         })))
     }
@@ -176,9 +180,10 @@ mod routes {
         {
             return Err(ProvideError::Withheld);
         }
-        let (Some(keys), Some(dispatch)) = (
+        let (Some(keys), Some(dispatch), Some(sessions)) = (
             r.optional::<SigningKeys>(),
             r.optional::<AgentDispatchCell>(),
+            r.optional::<DynSessionIssuer>(),
         ) else {
             return Err(ProvideError::Withheld);
         };
@@ -190,6 +195,7 @@ mod routes {
                 authz: r.get::<AuthzHookCell>()?,
                 issuer: config.jwt_issuer.clone(),
                 keys,
+                sessions,
                 dispatch,
             },
             r.get::<ServicesView>()?,

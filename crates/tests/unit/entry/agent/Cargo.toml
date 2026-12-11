@@ -24,12 +24,16 @@ systemprompt-manifest = { workspace = true }
 systemprompt-models = { workspace = true }
 systemprompt-provider-contracts = { workspace = true }
 systemprompt-runtime = { workspace = true }
+systemprompt-security = { workspace = true }
 systemprompt-test-fixtures = { workspace = true }
 systemprompt-traits = { workspace = true }
+systemprompt-users = { workspace = true }
 systemprompt-test-hack = { version = "0.1", path = "../../../common/hack" }
 
 [dev-dependencies]
 anyhow = { workspace = true }
+async-trait = { workspace = true }
+base64 = { workspace = true }
 chrono = { workspace = true }
 axum = { workspace = true }
 bytes = { workspace = true }

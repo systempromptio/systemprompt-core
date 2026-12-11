@@ -15,14 +15,19 @@
 //! [`LateAuthzHook`], which refuses until the host binds the composed hook).
 //! Each refusal is [`AgentInvokeError::Denied`]. The bearer is minted with the
 //! user's own permissions for the A2A and MCP audiences, so a turn is never
-//! elevated above what the user could do directly. The authz decision and the
+//! elevated above what the user could do directly, over a session the
+//! server issued for that user (held per user while it stays active), which
+//! the agent attests like any other bearer's. An agent's HTTP refusal reaches
+//! the caller with its status and the start of its body ([`invoke_error`]):
+//! 401 and 403 are [`AgentInvokeError::Denied`], any other failure
+//! [`AgentInvokeError::Failed`]. The authz decision and the
 //! agent request share one trace id, and the authz context names the
 //! requesting member (`<member>.agent_invocation`). Every call is bounded by
 //! [`AGENT_INVOCATION_TIMEOUT`].
 //!
 //! A child host confers nothing (`ConferralsWithheld`), and a host that seeds
-//! no signing keys or agent dispatch cannot mint or send, so the issuer is
-//! withheld there and the conferral reads `Withheld`.
+//! no signing keys, agent dispatch or session issuer cannot mint or send, so
+//! the issuer is withheld there and the conferral reads `Withheld`.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -36,14 +41,16 @@ use systemprompt_governance::authz::{
 };
 use systemprompt_identifiers::{Actor, AgentId, ExtensionId, TraceId};
 use systemprompt_manifest::services::ServicesView;
+use systemprompt_models::a2a::dispatch::AgentDispatchError;
 use systemprompt_models::auth::{BaseRoles, Permission};
 use systemprompt_traits::{
     AGENT_INVOCATION_TIMEOUT, AgentInvocation, AgentInvokeError, AgentInvoker, AgentReply,
-    ConferralIssuer, MemberGrant,
+    ConferralIssuer, MemberGrant, SessionIssueError,
 };
 use systemprompt_users::{User, UserRepository};
 
 use super::a2a::{A2aLeg, A2aTokenIssuer, AgentTurn};
+use super::session::UserSessions;
 use super::{DispatcherInputs, MessagingError};
 
 /// The sealed issuer of every member's agent invocation handle.
@@ -73,6 +80,7 @@ impl AgentInvokerIssuer {
             authz,
             issuer,
             keys,
+            sessions,
             dispatch,
         } = inputs;
         Self {
@@ -81,6 +89,7 @@ impl AgentInvokerIssuer {
                 authz: LateAuthzHook::new(authz),
                 leg: A2aLeg {
                     tokens: A2aTokenIssuer { issuer, keys },
+                    sessions: UserSessions::new(sessions),
                     dispatch,
                 },
                 services,
@@ -170,12 +179,35 @@ impl InvokerCore {
                 trace_id,
             })
             .await
-            .map_err(|error| match error {
-                MessagingError::DispatchUnbound => AgentInvokeError::Unavailable,
-                other => AgentInvokeError::Failed(Box::new(other)),
-            })?;
+            .map_err(invoke_error)?;
         Ok(AgentReply { text })
     }
+}
+
+#[must_use]
+pub fn invoke_error(error: MessagingError) -> AgentInvokeError {
+    match error {
+        MessagingError::DispatchUnbound
+        | MessagingError::Session(SessionIssueError::Unavailable) => AgentInvokeError::Unavailable,
+        MessagingError::Dispatch(AgentDispatchError::Refused {
+            status: status @ (401 | 403),
+            excerpt,
+        }) => AgentInvokeError::Denied(format!(
+            "the agent refused the request: HTTP {status}: {excerpt}"
+        )),
+        other => AgentInvokeError::Failed(Box::new(other)),
+    }
+}
+
+fn cause_chain(error: &AgentInvokeError) -> String {
+    let mut chain = error.to_string();
+    let mut cause = std::error::Error::source(error);
+    while let Some(source) = cause {
+        chain.push_str(": ");
+        chain.push_str(&source.to_string());
+        cause = source.source();
+    }
+    chain
 }
 
 impl ConferralIssuer<dyn AgentInvoker> for AgentInvokerIssuer {
@@ -216,7 +248,7 @@ impl AgentInvoker for MemberAgentInvoker {
                 member = %self.member.as_str(),
                 agent = %agent,
                 user = %user,
-                error = %error,
+                error = %cause_chain(error),
                 "agent invocation refused or failed"
             );
         }

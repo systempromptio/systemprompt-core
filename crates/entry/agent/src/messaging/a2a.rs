@@ -1,6 +1,7 @@
 //! The A2A backend leg of the messaging pipeline.
 //!
-//! Mints a per-user bearer (`A2aTokenIssuer`), builds the blocking
+//! Mints a per-user bearer (`A2aTokenIssuer`) over a session the server
+//! issued for that user (`UserSessions`), builds the blocking
 //! `SendMessage` request the proxy forwards to the agent service, sends it
 //! through the kernel's sealed agent dispatch (the API's agent proxy), and
 //! extracts the agent's reply text. `A2aLeg` is that whole leg for one
@@ -22,7 +23,7 @@ use systemprompt_identifiers::{
     Actor, AgentName, ContextId, JwtToken, MessageId, SessionId, TraceId,
 };
 use systemprompt_models::RequestContext;
-use systemprompt_models::a2a::dispatch::{AgentDispatch, AgentDispatchCell};
+use systemprompt_models::a2a::dispatch::{AgentDispatch, AgentDispatchCell, body_excerpt};
 use systemprompt_models::a2a::methods;
 use systemprompt_models::auth::{AuthenticatedUser, BaseRoles, JwtAudience, Permission};
 use systemprompt_oauth::services::{JwtConfig, JwtSigningParams, generate_jwt};
@@ -30,8 +31,9 @@ use systemprompt_security::keys::SigningKeys;
 use systemprompt_users::User;
 
 use super::MessagingError;
+use super::session::UserSessions;
 
-pub(super) fn authenticated_user(user: &User) -> AuthenticatedUser {
+pub fn authenticated_user(user: &User) -> AuthenticatedUser {
     AuthenticatedUser {
         id: user.id.clone(),
         username: user.name.clone(),
@@ -43,13 +45,21 @@ pub(super) fn authenticated_user(user: &User) -> AuthenticatedUser {
     }
 }
 
-pub(super) struct A2aTokenIssuer {
-    pub(super) issuer: String,
-    pub(super) keys: SigningKeys,
+pub struct A2aTokenIssuer {
+    pub issuer: String,
+    pub keys: SigningKeys,
+}
+
+impl std::fmt::Debug for A2aTokenIssuer {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("A2aTokenIssuer")
+            .field("issuer", &self.issuer)
+            .finish_non_exhaustive()
+    }
 }
 
 impl A2aTokenIssuer {
-    pub(super) fn mint(
+    pub fn mint(
         &self,
         authed: &AuthenticatedUser,
         session_id: &SessionId,
@@ -82,23 +92,38 @@ impl A2aTokenIssuer {
     }
 }
 
-pub(super) struct AgentTurn<'a> {
-    pub(super) user: &'a User,
-    pub(super) agent: &'a AgentName,
-    pub(super) context_id: &'a ContextId,
-    pub(super) text: &'a str,
-    pub(super) trace_id: TraceId,
+#[derive(Debug)]
+pub struct AgentTurn<'a> {
+    pub user: &'a User,
+    pub agent: &'a AgentName,
+    pub context_id: &'a ContextId,
+    pub text: &'a str,
+    pub trace_id: TraceId,
 }
 
-pub(super) struct A2aLeg {
-    pub(super) tokens: A2aTokenIssuer,
-    pub(super) dispatch: AgentDispatchCell,
+/// The A2A leg for one resolved user: a server-issued session, a bearer
+/// minted over it, and the blocking `SendMessage` through the agent dispatch.
+pub struct A2aLeg {
+    pub tokens: A2aTokenIssuer,
+    pub sessions: UserSessions,
+    pub dispatch: AgentDispatchCell,
+}
+
+impl std::fmt::Debug for A2aLeg {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("A2aLeg").finish_non_exhaustive()
+    }
 }
 
 impl A2aLeg {
-    pub(super) async fn send(&self, turn: AgentTurn<'_>) -> Result<String, MessagingError> {
+    pub async fn send(&self, turn: AgentTurn<'_>) -> Result<String, MessagingError> {
+        let dispatch = self
+            .dispatch
+            .get()
+            .cloned()
+            .ok_or(MessagingError::DispatchUnbound)?;
         let authed = authenticated_user(turn.user);
-        let session_id = SessionId::new(uuid::Uuid::new_v4().to_string());
+        let session_id = self.sessions.session_for(&authed.id).await?;
         let token = self.tokens.mint(&authed, &session_id)?;
         let request = build_a2a_request(&RequestParts {
             text: turn.text,
@@ -109,11 +134,6 @@ impl A2aLeg {
             context_id: turn.context_id,
             trace_id: turn.trace_id,
         })?;
-        let dispatch = self
-            .dispatch
-            .get()
-            .cloned()
-            .ok_or(MessagingError::DispatchUnbound)?;
         run_agent(dispatch.as_ref(), turn.agent, request).await
     }
 }
@@ -182,7 +202,10 @@ async fn run_agent(
         .await
         .map_err(MessagingError::Dispatch)?;
     let parsed: JsonRpcResponse<SendMessageResult> =
-        serde_json::from_slice(&bytes).map_err(MessagingError::Response)?;
+        serde_json::from_slice(&bytes).map_err(|source| MessagingError::Response {
+            excerpt: body_excerpt(&bytes),
+            source,
+        })?;
 
     if let Some(err) = parsed.error {
         return Err(MessagingError::AgentRejected {

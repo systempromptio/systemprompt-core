@@ -8665,7 +8665,9 @@ name = "systemprompt-agent-entry-tests"
 version = "0.0.11"
 dependencies = [
  "anyhow",
+ "async-trait",
  "axum",
+ "base64 0.23.1",
  "bytes",
  "chrono",
  "clap",
@@ -8686,9 +8688,11 @@ dependencies = [
  "systemprompt-models",
  "systemprompt-provider-contracts",
  "systemprompt-runtime",
+ "systemprompt-security",
  "systemprompt-test-fixtures",
  "systemprompt-test-hack",
  "systemprompt-traits",
+ "systemprompt-users",
  "tempfile",
  "tokio",
  "tower",

@@ -29,10 +29,26 @@ pub enum AgentDispatchError {
     Proxy(#[source] Box<dyn std::error::Error + Send + Sync>),
     #[error("the agent response body could not be read")]
     ResponseBody(#[source] Box<dyn std::error::Error + Send + Sync>),
+    #[error("the agent answered HTTP {status}: {excerpt}")]
+    Refused { status: u16, excerpt: String },
 }
 
-/// Sends one A2A JSON-RPC body to an agent as the caller `context` names,
-/// presenting the context's bearer, and returns the response body.
+pub const AGENT_BODY_EXCERPT_CHARS: usize = 200;
+
+#[must_use]
+pub fn body_excerpt(body: &[u8]) -> String {
+    String::from_utf8_lossy(body)
+        .chars()
+        .take(AGENT_BODY_EXCERPT_CHARS)
+        .collect()
+}
+
+/// Sends one A2A JSON-RPC body to an agent and returns the response body.
+///
+/// The agent is called as the caller `context` names, presenting the
+/// context's bearer. A response whose HTTP status is not a success is
+/// [`AgentDispatchError::Refused`], carrying the status and the first
+/// [`AGENT_BODY_EXCERPT_CHARS`] characters of the body.
 ///
 /// Injected as `dyn AgentDispatch`, hence `#[async_trait]`.
 #[async_trait]

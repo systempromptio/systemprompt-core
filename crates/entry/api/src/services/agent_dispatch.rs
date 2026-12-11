@@ -21,7 +21,9 @@ use axum::extract::Request;
 use axum::http::header::{AUTHORIZATION, CONTENT_TYPE};
 use systemprompt_identifiers::{AgentName, ServiceName};
 use systemprompt_models::RequestContext;
-use systemprompt_models::a2a::dispatch::{AgentDispatch, AgentDispatchBinder, AgentDispatchError};
+use systemprompt_models::a2a::dispatch::{
+    AgentDispatch, AgentDispatchBinder, AgentDispatchError, body_excerpt,
+};
 use systemprompt_models::a2a::{PROTOCOL_VERSION, VERSION_HEADER};
 use systemprompt_models::late_bound::AlreadyBound;
 use systemprompt_runtime::{AppContext, PendingBinders};
@@ -89,10 +91,18 @@ impl AgentDispatch for ApiAgentDispatch {
             .proxy_request(target, request, self.ctx.clone())
             .await
             .map_err(|e| AgentDispatchError::Proxy(Box::new(e)))?;
-        to_bytes(response.into_body(), MAX_A2A_RESPONSE_BYTES)
+        let status = response.status();
+        let bytes = to_bytes(response.into_body(), MAX_A2A_RESPONSE_BYTES)
             .await
             .map(|bytes| bytes.to_vec())
-            .map_err(|e| AgentDispatchError::ResponseBody(Box::new(e)))
+            .map_err(|e| AgentDispatchError::ResponseBody(Box::new(e)))?;
+        if !status.is_success() {
+            return Err(AgentDispatchError::Refused {
+                status: status.as_u16(),
+                excerpt: body_excerpt(&bytes),
+            });
+        }
+        Ok(bytes)
     }
 }
 
