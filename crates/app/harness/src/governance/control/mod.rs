@@ -194,7 +194,8 @@ impl Governance {
         self.shared.decisions.reset();
         match Instance::new(epoch, parts) {
             Ok(instance) => {
-                if let Some((plugin, grant)) = self.shared.preset_hook.lock().clone() {
+                let preset = self.shared.preset_hook.lock().clone();
+                if let Some((plugin, grant)) = preset {
                     instance.keep_grant(&plugin, grant);
                 }
                 tracing::info!(

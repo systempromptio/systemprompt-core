@@ -44,7 +44,7 @@ pub struct RootResponse {
     pub endpoints: Vec<&'static str>,
 }
 
-pub async fn root() -> Json<RootResponse> {
+pub fn root() -> Json<RootResponse> {
     Json(RootResponse {
         service: "systemprompt-gateway",
         version: env!("CARGO_PKG_VERSION"),

@@ -125,16 +125,8 @@ impl AgentRunHandler {
             Ok(bound) => bound,
             Err(error) => {
                 tracing::warn!(run_id = %id, %error, "agent run MCP server not mounted");
-                let outcome = unexecuted(
-                    RunStatus::Failed,
-                    ErrorClass::ConnectorUnavailable,
-                    &error.to_string(),
-                );
-                return claimed
-                    .repo
-                    .finish(id, &claimed.lease, &outcome, None)
-                    .await?
-                    .applied(id);
+                let message = error.to_string();
+                return finish_failed(claimed, ErrorClass::ConnectorUnavailable, &message).await;
             },
         };
         let started = RunStarted {
@@ -167,16 +159,8 @@ impl AgentRunHandler {
                 },
                 Err(error) => {
                     tracing::warn!(run_id = %id, %error, "harness unavailable");
-                    let outcome = unexecuted(
-                        RunStatus::Failed,
-                        ErrorClass::HarnessUnavailable,
-                        &error_chain(&error),
-                    );
-                    return claimed
-                        .repo
-                        .finish(id, &claimed.lease, &outcome, None)
-                        .await?
-                        .applied(id);
+                    let message = error_chain(&error);
+                    return finish_failed(claimed, ErrorClass::HarnessUnavailable, &message).await;
                 },
             },
         };
@@ -201,6 +185,20 @@ impl AgentRunHandler {
         watcher.abort();
         settle(claimed, &report?).await
     }
+}
+
+async fn finish_failed(
+    claimed: &ClaimedRun,
+    class: ErrorClass,
+    message: &str,
+) -> AgentRunsResult<()> {
+    let id = &claimed.row.id;
+    let outcome = unexecuted(RunStatus::Failed, class, message);
+    claimed
+        .repo
+        .finish(id, &claimed.lease, &outcome, None)
+        .await?
+        .applied(id)
 }
 
 fn watch_cancel(claimed: &ClaimedRun) -> OwnedTask<()> {

@@ -108,9 +108,8 @@ pub async fn run<W: Write + Send>(
     Box::pin(conduct(
         host,
         &request,
-        (cancel, None),
+        (cancel, None, None),
         (false, &Opening::Create),
-        None,
         out,
     ))
     .await
@@ -127,9 +126,8 @@ pub async fn run_controlled<W: Write + Send>(
     Box::pin(conduct(
         host,
         &request,
-        (cancel, Some(controls)),
+        (cancel, Some(controls), None),
         how,
-        None,
         out,
     ))
     .await
@@ -146,9 +144,8 @@ pub async fn run_replied<W: Write + Send>(
     Box::pin(conduct(
         host,
         &request,
-        (cancel, Some(controls)),
+        (cancel, Some(controls), None),
         how,
-        None,
         out,
     ))
     .await
@@ -157,12 +154,11 @@ pub async fn run_replied<W: Write + Send>(
 pub(crate) async fn conduct<W: Write + Send>(
     host: &HeadlessHost,
     request: &RunRequest,
-    control: (&CancellationToken, Option<ControlFeed>),
+    control: (&CancellationToken, Option<ControlFeed>, Option<&RoleHook>),
     (asks_wait, opening): (bool, &Opening),
-    hook: Option<&RoleHook>,
     out: &mut EventWriter<W>,
 ) -> RunReport {
-    let (cancel, controls) = control;
+    let (cancel, controls, hook) = control;
     let root = host.root(request.data_root.as_deref());
     let mut decider = Decider::new(request.permission_mode, request.answers.clone());
     let report = match Composition::start(host, &root) {

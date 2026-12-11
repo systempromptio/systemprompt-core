@@ -14,7 +14,7 @@
 use std::sync::Arc;
 
 use systemprompt_governance::policy::ApprovalRepository;
-use systemprompt_identifiers::{ScheduledJobId, UserId};
+use systemprompt_identifiers::{ContextId, ScheduledJobId, UserId};
 use systemprompt_models::sessions::{
     ClientSurface, ExecutionMode, ModeAvailability, ModeAvailabilityReport, ModeUnavailable,
     ResourceRef, StartRemoteSessionRequest, StartRemoteSessionResponse,
@@ -167,13 +167,7 @@ impl RemoteRunHandler {
         let (context_id, dirs, held) = match self.record(owner, (&agent, &request), &origin).await?
         {
             Recorded::Started(context_id, dirs, held) => (context_id, dirs, held),
-            Recorded::Retried(context_id) => {
-                return Ok(StartRemoteSessionResponse {
-                    context_id,
-                    mode: ExecutionMode::Remote,
-                    isolation: parts.config.isolation,
-                });
-            },
+            Recorded::Retried(context_id) => return Ok(self.started(context_id)),
         };
         let prompt = ResourceRef::fold_into(&request.prompt, &request.context);
         let agent_prompt = self.agent_prompt(owner, &agent).await;
@@ -229,10 +223,14 @@ impl RemoteRunHandler {
             },
             control,
         );
-        Ok(StartRemoteSessionResponse {
+        Ok(self.started(context_id))
+    }
+
+    fn started(&self, context_id: ContextId) -> StartRemoteSessionResponse {
+        StartRemoteSessionResponse {
             context_id,
             mode: ExecutionMode::Remote,
-            isolation: parts.config.isolation,
-        })
+            isolation: self.parts.config.isolation,
+        }
     }
 }

@@ -76,7 +76,7 @@ pub use permission::{
     AnswerSource, Answers, Decider, PermissionMode, QuestionAnswers, UnusedAnswers, WaitingAsks,
 };
 pub use pump::{PUBLIC_ERROR_CHARS, TurnEnd, connection_status, public_error};
-pub use remote::{confinement, refuse, role_rules, run_remote};
+pub use remote::{confinement, refuse, role_rules};
 pub use run::{DEFAULT_SYNC_TIMEOUT, RunReport, RunRequest, run, run_controlled, run_replied};
 pub use runtime::{RuntimeLaunch, run_runtime};
 pub use sandboxed::{RuntimeProgram, SandboxedRequest, bind_widening, ceiling, run_sandboxed};

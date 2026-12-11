@@ -25,10 +25,10 @@ use systemprompt_models::documents::{
     AccessLevel, ActorKind, DocumentFormat, DocumentUri, ProposalStatus,
 };
 
-pub const DOCUMENT_REFERENCE_KIND: &str = "document";
+pub(super) const DOCUMENT_REFERENCE_KIND: &str = "document";
 
 #[must_use]
-pub fn document_reference(
+pub(super) fn document_reference(
     id: &DocumentId,
     name: &str,
     relation: ReferenceRelation,

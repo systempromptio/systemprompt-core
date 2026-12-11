@@ -34,10 +34,10 @@ fn update_field(hasher: &mut Sha256, bytes: &[u8]) {
 fn update_optional(hasher: &mut Sha256, value: Option<&str>) {
     match value {
         Some(text) => {
-            hasher.update([1_u8]);
+            hasher.update([1u8]);
             update_field(hasher, text.as_bytes());
         },
-        None => hasher.update([0_u8]),
+        None => hasher.update([0u8]),
     }
 }
 

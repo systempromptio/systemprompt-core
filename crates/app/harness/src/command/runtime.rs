@@ -129,6 +129,20 @@ where
         );
     }
     let (controls, _reader) = read_controls(input);
+    let (request, opening) = confined_run(launch);
+    let how = (true, &opening);
+    Box::pin(conduct(
+        &host,
+        &request,
+        (cancel, Some(controls), None),
+        how,
+        out,
+    ))
+    .await
+    .status
+}
+
+fn confined_run(launch: RuntimeLaunch) -> (RunRequest, Opening) {
     let request = RunRequest {
         prompts: launch.prompts,
         workspace: launch.workspace,
@@ -154,15 +168,5 @@ where
         settings: launch.settings,
         session: launch.session,
     }));
-    let how = (true, &opening);
-    Box::pin(conduct(
-        &host,
-        &request,
-        (cancel, Some(controls)),
-        how,
-        None,
-        out,
-    ))
-    .await
-    .status
+    (request, opening)
 }

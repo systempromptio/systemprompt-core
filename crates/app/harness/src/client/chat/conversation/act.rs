@@ -17,26 +17,14 @@ impl Conversation {
                 .update(|state| state.phase = Phase::Error(Fault::CredentialRefused));
         }
         match action {
-            ConversationAction::Edit(text) => self.inner.cell.update(|state| {
-                if text.is_empty() {
-                    state.composer.dictated = false;
-                }
-                if state.composer.text != text {
-                    state.composer.message_id = None;
-                }
-                state.composer.text = text;
-            }),
+            ConversationAction::Edit(text) => self.edit_composer(text),
             ConversationAction::Dictated(text) => {
                 self.inner
                     .cell
                     .update(|state| state.composer.dictate(&text));
             },
             ConversationAction::Attach(file) => self.attach(file).await,
-            ConversationAction::Detach { index } => self.inner.cell.update(|state| {
-                if index < state.composer.attachments.len() {
-                    state.composer.attachments.remove(index);
-                }
-            }),
+            ConversationAction::Detach { index } => self.detach_attachment(index),
             ConversationAction::Send => self.send().await,
             ConversationAction::Stop => self.stop().await,
             ConversationAction::Retry => self.retry().await,
@@ -94,5 +82,25 @@ impl Conversation {
                 .await;
             },
         }
+    }
+
+    fn edit_composer(&self, text: String) {
+        self.inner.cell.update(|state| {
+            if text.is_empty() {
+                state.composer.dictated = false;
+            }
+            if state.composer.text != text {
+                state.composer.message_id = None;
+            }
+            state.composer.text = text;
+        });
+    }
+
+    fn detach_attachment(&self, index: usize) {
+        self.inner.cell.update(|state| {
+            if index < state.composer.attachments.len() {
+                state.composer.attachments.remove(index);
+            }
+        });
     }
 }

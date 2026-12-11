@@ -48,16 +48,10 @@ impl Pump {
                     agent,
                     resume_agent,
                 };
-                if !self.record_steer(&message, &context).await? {
-                    tracing::debug!(context_id = %self.context_id, message_id = %message.id, "a steer the log already holds is not sent again");
+                let Some(control) = self.steer(message, &context).await? else {
                     return Ok(());
-                }
-                RemoteRoleControl::Steer {
-                    text: ResourceRef::fold_into(&message.text, &context),
-                    activate: message.activate,
-                    agent: message.agent,
-                    resume_agent: message.resume_agent,
-                }
+                };
+                control
             },
             DeviceControl::Cancel => {
                 self.cancelled = true;
@@ -109,5 +103,22 @@ impl Pump {
             tracing::warn!(context_id = %self.context_id, %error, "a command did not reach the remote role; its turn end or exit decides what follows");
         }
         Ok(())
+    }
+
+    async fn steer(
+        &mut self,
+        message: OwnerMessage,
+        context: &[ResourceRef],
+    ) -> Result<Option<RemoteRoleControl>, RemoteRunError> {
+        if !self.record_steer(&message, context).await? {
+            tracing::debug!(context_id = %self.context_id, message_id = %message.id, "a steer the log already holds is not sent again");
+            return Ok(None);
+        }
+        Ok(Some(RemoteRoleControl::Steer {
+            text: ResourceRef::fold_into(&message.text, context),
+            activate: message.activate,
+            agent: message.agent,
+            resume_agent: message.resume_agent,
+        }))
     }
 }

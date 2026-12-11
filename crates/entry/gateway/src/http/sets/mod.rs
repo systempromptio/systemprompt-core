@@ -206,7 +206,7 @@ pub fn catalogue_routes() -> RouteSet {
             "/",
             |State(state): State<ModelsState>, headers: HeaderMap| async move {
                 state.access.admit(&headers).await?;
-                Ok::<_, ApiHttpError>(models::root().await)
+                Ok::<_, ApiHttpError>(models::root())
             },
             TRAFFIC,
         )

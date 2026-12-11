@@ -88,7 +88,7 @@ pub fn refuse<W: Write>(out: &mut EventWriter<W>, reason: ModeUnavailable) -> Ex
     ExitStatus::Refused
 }
 
-pub async fn run_remote<W: Write + Send>(
+pub(crate) async fn run_remote<W: Write + Send>(
     host: &HeadlessHost,
     requests: (LoginRequest, RunRequest),
     control: (&CancellationToken, ControlFeed),
@@ -123,9 +123,8 @@ pub async fn run_remote<W: Write + Send>(
     Box::pin(conduct(
         host,
         &request,
-        (cancel, Some(controls)),
+        (cancel, Some(controls), hook.as_ref()),
         how,
-        hook.as_ref(),
         out,
     ))
     .await

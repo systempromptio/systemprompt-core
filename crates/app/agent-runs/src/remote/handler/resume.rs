@@ -124,41 +124,9 @@ impl RemoteRunHandler {
         let parts = &self.parts;
         let context_id = resumed.context_id;
         let turn = parts.sessions.next_turn(context_id).await?;
-        let fresh: Vec<AgUiEvent> = resumed
-            .waiting
-            .iter()
-            .filter(|waiting| !waiting.recorded)
-            .flat_map(|waiting| prompt_events(waiting.message.id.clone(), &waiting.message.text))
-            .collect();
-        let known = resumed.waiting.iter().any(|waiting| waiting.recorded);
-        let unlaunched = |held: bool| {
-            move |error: SessionsError| Unlaunched {
-                error: error.into(),
-                recorded: held,
-            }
-        };
-        let said = if fresh.is_empty() {
-            Vec::new()
-        } else {
-            parts
-                .sessions
-                .append_owner_events(context_id, turn, fresh)
-                .await
-                .map_err(unlaunched(known))?
-        };
-        let waiting = parts
-            .sessions
-            .waiting_messages(context_id)
-            .await
-            .map_err(unlaunched(known || !said.is_empty()))?;
-        if waiting.is_empty() {
+        let Some(prompt) = self.waiting_prompt(resumed, turn).await? else {
             return Ok(None);
-        }
-        let texts: Vec<&str> = waiting
-            .iter()
-            .map(|message| message.text.as_str())
-            .collect();
-        let prompt = ResourceRef::fold_into(&texts.join("\n\n"), resumed.context);
+        };
         let agent = resumed
             .waiting
             .iter()
@@ -208,6 +176,53 @@ impl RemoteRunHandler {
                 recorded: true,
             })?;
         Ok(Some((turn, process)))
+    }
+
+    async fn waiting_prompt(
+        &self,
+        resumed: Resumed<'_>,
+        turn: TurnIndex,
+    ) -> Result<Option<String>, Unlaunched> {
+        let parts = &self.parts;
+        let context_id = resumed.context_id;
+        let fresh: Vec<AgUiEvent> = resumed
+            .waiting
+            .iter()
+            .filter(|waiting| !waiting.recorded)
+            .flat_map(|waiting| prompt_events(waiting.message.id.clone(), &waiting.message.text))
+            .collect();
+        let known = resumed.waiting.iter().any(|waiting| waiting.recorded);
+        let unlaunched = |held: bool| {
+            move |error: SessionsError| Unlaunched {
+                error: error.into(),
+                recorded: held,
+            }
+        };
+        let said = if fresh.is_empty() {
+            Vec::new()
+        } else {
+            parts
+                .sessions
+                .append_owner_events(context_id, turn, fresh)
+                .await
+                .map_err(unlaunched(known))?
+        };
+        let waiting = parts
+            .sessions
+            .waiting_messages(context_id)
+            .await
+            .map_err(unlaunched(known || !said.is_empty()))?;
+        if waiting.is_empty() {
+            return Ok(None);
+        }
+        let texts: Vec<&str> = waiting
+            .iter()
+            .map(|message| message.text.as_str())
+            .collect();
+        Ok(Some(ResourceRef::fold_into(
+            &texts.join("\n\n"),
+            resumed.context,
+        )))
     }
 
     async fn handed_changes(&self, context_id: &ContextId) -> Option<Vec<EngineChangedPayload>> {

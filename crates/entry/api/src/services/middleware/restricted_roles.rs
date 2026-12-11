@@ -124,7 +124,6 @@ impl Asked {
 }
 
 impl RestrictedRoleGate {
-    #[must_use]
     pub fn over(gate: Option<&Self>, router: Router) -> Router {
         let Some(gate) = gate.cloned() else {
             return router;
@@ -134,7 +133,6 @@ impl RestrictedRoleGate {
         ))
     }
 
-    #[must_use]
     pub fn over_statics(
         gate: Option<&Self>,
         site_auth: Option<SiteAuthConfig>,

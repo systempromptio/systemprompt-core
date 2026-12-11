@@ -46,12 +46,13 @@ impl Steered {
 
 #[must_use]
 pub fn steered_name(run: Option<&str>, agent: Option<AgentName>) -> Option<String> {
-    match agent {
-        Some(agent) => Some(agent.as_str().to_owned()),
-        None => run
-            .filter(|run| *run != agents::PLAN.name)
-            .map(str::to_owned),
-    }
+    agent.map_or_else(
+        || {
+            run.filter(|run| *run != agents::PLAN.name)
+                .map(str::to_owned)
+        },
+        |agent| Some(agent.as_str().to_owned()),
+    )
 }
 
 #[must_use]

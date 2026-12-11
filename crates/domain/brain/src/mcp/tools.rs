@@ -89,7 +89,7 @@ pub struct GuideInput {
     pub topics: Vec<String>,
 }
 
-pub const FACT_REFERENCE_KIND: &str = "fact";
+pub(super) const FACT_REFERENCE_KIND: &str = "fact";
 
 const FACT_TITLE_CHARS: usize = 120;
 

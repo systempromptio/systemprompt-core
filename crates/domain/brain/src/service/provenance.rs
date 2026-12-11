@@ -15,7 +15,7 @@ use systemprompt_models::brain::{DOCUMENT_SUBJECT_KIND, FactSource, SubjectKey};
 use super::sources::source_of;
 use crate::recall::visible::PERSON_SUBJECT_KIND;
 
-fn person(source: &FactSource) -> Option<&UserId> {
+const fn person(source: &FactSource) -> Option<&UserId> {
     match source {
         FactSource::EnteredBy { user_id } => Some(user_id),
         FactSource::Session { owner, .. } => Some(owner),
@@ -35,17 +35,17 @@ pub fn provenance_keys(source: &FactSource) -> Vec<SubjectKey> {
 #[must_use]
 pub fn provenance(source: &FactSource, names: &BTreeMap<SubjectKey, String>) -> FactProvenance {
     let (source_id, source_name) = source_of(source.class());
-    let named = |kind: &str, id: &str| names.get(&SubjectKey::new(kind, id)).cloned();
+    let lookup = |kind: &str, id: &str| names.get(&SubjectKey::new(kind, id)).cloned();
     let origin_name = match source {
         FactSource::External { system, .. } => Some(system.clone()),
         _ => source
             .document_id()
-            .and_then(|id| named(DOCUMENT_SUBJECT_KIND, id.as_str())),
+            .and_then(|id| lookup(DOCUMENT_SUBJECT_KIND, id.as_str())),
     };
     let by = person(source).cloned();
     let by_name = by
         .as_ref()
-        .and_then(|id| named(PERSON_SUBJECT_KIND, id.as_str()));
+        .and_then(|id| lookup(PERSON_SUBJECT_KIND, id.as_str()));
     FactProvenance {
         source_id: source_id.to_owned(),
         source_name: source_name.to_owned(),

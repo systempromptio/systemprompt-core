@@ -24,8 +24,8 @@ use systemprompt_extension::AdmittedPurge;
 use systemprompt_extension::cli::{CommandError, CommandOutput};
 use systemprompt_identifiers::UserId;
 use systemprompt_users::{
-    ArchiveParams, PurgeCount, PurgeOutcome, User, UserAdminService, UserRepository, UserService,
-    UserStatus,
+    ArchiveOutcome, ArchiveParams, PurgeCount, PurgeOutcome, User, UserAdminService,
+    UserRepository, UserService, UserStatus,
 };
 
 use super::types::UserDeletedOutput;
@@ -132,6 +132,10 @@ pub(super) async fn execute(args: DeleteArgs, host: &dyn CommandHost) -> Result<
             },
         )
         .await?;
+    Ok(archived_output(&user, outcome, args.legal_hold))
+}
+
+fn archived_output(user: &User, outcome: ArchiveOutcome, legal_hold: bool) -> CommandOutput {
     let output = UserDeletedOutput {
         id: user.id.clone(),
         message: format!(
@@ -141,15 +145,11 @@ pub(super) async fn execute(args: DeleteArgs, host: &dyn CommandHost) -> Result<
             outcome.sessions,
             outcome.api_keys,
             outcome.device_certs,
-            if args.legal_hold {
-                "; under legal hold"
-            } else {
-                ""
-            },
+            if legal_hold { "; under legal hold" } else { "" },
             user.id
         ),
     };
-    Ok(CommandOutput::card_value("User Archived", &output))
+    CommandOutput::card_value("User Archived", &output)
 }
 
 pub fn purge_output(name: &str, id: &UserId, removed: &PurgeOutcome) -> Result<CommandOutput> {
