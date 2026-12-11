@@ -141,6 +141,9 @@ async fn a_refused_connection_says_why() {
     let url = format!("http://{address}/page");
     let err = fetch(dir.path(), &url, "markdown").await.unwrap_err();
     let message = err.to_string();
-    assert!(message.starts_with(&format!("could not fetch {url}: ")), "{message}");
+    assert!(
+        message.starts_with(&format!("could not fetch {url}: ")),
+        "{message}"
+    );
     assert!(message.contains("the connection failed"), "{message}");
 }

@@ -32,13 +32,13 @@
 //! the steers the role never took and those that arrived since. The role's
 //! `finished` line, the end of its output, the wall clock and shutdown each end
 //! the pump; the wall clock stands still while the role waits on its owner
-//! (a question unanswered or a call held, [`RoleClock`]); a role whose credentials were not revoked keeps its data root for
-//! the start-up sweep. A command that cannot be written to a role that has
-//! already exited is kept in the pump's account, not treated as a failure. A
-//! role that failed, refused its sandbox or ran out of time leaves a
-//! `RUN_ERROR` naming how, so the session's log says why it stopped; a
-//! failed session a schedule started also tells the schedule's owner, as a
-//! failed fire does.
+//! (a question unanswered or a call held, [`RoleClock`]); a role whose
+//! credentials were not revoked keeps its data root for the start-up sweep. A
+//! command that cannot be written to a role that has already exited is kept in
+//! the pump's account, not treated as a failure. A role that failed, refused
+//! its sandbox or ran out of time leaves a `RUN_ERROR` naming how, so the
+//! session's log says why it stopped; a failed session a schedule started also
+//! tells the schedule's owner, as a failed fire does.
 //!
 //! What the role writes is bounded: every `WRITTEN_POLL` the pump measures the
 //! workspace and the data root together, and past the session's `written_bytes`

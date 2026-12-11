@@ -31,10 +31,12 @@ fn asked(id: &QuestionId) -> AgUiEvent {
 }
 
 fn answered(id: &QuestionId) -> AgUiEvent {
-    event(&SessionCustomEvent::QuestionAnswered(QuestionAnsweredPayload {
-        question_id: id.clone(),
-        answers: None,
-    }))
+    event(&SessionCustomEvent::QuestionAnswered(
+        QuestionAnsweredPayload {
+            question_id: id.clone(),
+            answers: None,
+        },
+    ))
 }
 
 #[test]

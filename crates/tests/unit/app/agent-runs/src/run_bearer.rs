@@ -116,6 +116,9 @@ fn a_server_named_by_path_is_mounted_at_the_executors_instance_address() {
         Some(McpServerSpec::Http { url, .. }) => url.clone(),
         other => panic!("expected an http server, got {other:?}"),
     };
-    assert_eq!(url_of("issues"), "http://gateway.runner:8080/api/v1/mcp/issues/mcp");
+    assert_eq!(
+        url_of("issues"),
+        "http://gateway.runner:8080/api/v1/mcp/issues/mcp"
+    );
     assert_eq!(url_of("plain"), "https://other.test/mcp");
 }
