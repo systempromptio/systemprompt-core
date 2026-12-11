@@ -18,6 +18,7 @@ use super::DocumentsMcpTools;
 use super::inputs::ShareInput;
 use super::outputs::ShareOutput;
 use super::refusal::refusal;
+use super::share_subject::resolve_subject;
 use super::support::{caller, tool_error};
 use crate::refusal::RefusalCode;
 use crate::views::GrantItem;
@@ -54,6 +55,8 @@ impl ShareHandler<'_> {
                 "a grant needs subject_kind, subject_value and level",
             ));
         };
+        let subject_value =
+            resolve_subject(self.tools.service(), &subject_kind, subject_value).await?;
         let display = subject_display(self.tools.users(), &subject_kind, &subject_value)
             .await
             .map_err(|error| {
@@ -103,7 +106,7 @@ impl McpToolHandler for ShareHandler<'_> {
     }
 
     fn description(&self) -> &'static str {
-        "Grant, transfer or revoke access."
+        "Grant, transfer or revoke access. A user subject_value may be the person's id, handle, verified email, or a unique first or display name; a name more than one person has is refused with the candidates."
     }
 
     async fn handle(
