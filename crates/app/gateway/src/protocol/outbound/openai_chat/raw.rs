@@ -37,7 +37,12 @@ pub fn normalize_raw_body(raw: &Bytes, ctx: &OutboundCtx<'_>) -> Option<Bytes> {
         "model".to_owned(),
         Value::String(ctx.upstream_model.to_owned()),
     );
-    apply_output_limit(&mut obj, ctx.upstream_model, ctx.model_limits);
+    apply_output_limit(
+        &mut obj,
+        ctx.upstream_model,
+        ctx.model_limits,
+        ctx.request.max_tokens,
+    );
     if obj.get("stream").and_then(Value::as_bool) == Some(true) {
         force_include_usage(&mut obj);
     }
@@ -59,6 +64,7 @@ fn apply_output_limit(
     obj: &mut Map<String, Value>,
     upstream_model: &str,
     limits: Option<ModelLimits>,
+    admitted: u32,
 ) {
     for field in ["max_completion_tokens", "max_tokens"] {
         let Some(requested) = obj.get(field).and_then(Value::as_u64) else {
@@ -70,6 +76,13 @@ fn apply_output_limit(
             upstream_model,
             limits,
         );
+        // Why: `admitted` is under the sent value only when quota admission
+        // lowered the ceiling, and then it bounds a reasoning model too.
+        let allowed = if admitted < requested {
+            allowed.min(admitted)
+        } else {
+            allowed
+        };
         if allowed != requested {
             obj.insert(field.to_owned(), Value::from(allowed));
         }

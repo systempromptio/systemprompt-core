@@ -42,7 +42,7 @@ pub(super) fn normalize_raw_body(raw: &Bytes, ctx: &OutboundCtx<'_>) -> Option<B
         "model".to_owned(),
         Value::String(ctx.upstream_model.to_owned()),
     );
-    clamp_max_tokens(&mut obj, ctx.model_limits);
+    clamp_max_tokens(&mut obj, ctx.model_limits, ctx.request.max_tokens);
     // Why: Anthropic-compatible upstreams (DeepSeek, MiniMax) reject a history
     // the Messages API would merge; only a strictly paired one is forwarded as
     // sent.
@@ -100,13 +100,17 @@ pub(super) fn enable_automatic_prompt_caching(body: &mut Value, ctx: &OutboundCt
 
 // JSON: Anthropic Messages upstream body — passthrough keeps unknown client
 // fields.
-fn clamp_max_tokens(obj: &mut Map<String, Value>, limits: Option<ModelLimits>) {
+// Why: `admitted` is the canonical request's ceiling, which quota admission
+// lowers to what a window affords; the body the client sent still names more.
+fn clamp_max_tokens(obj: &mut Map<String, Value>, limits: Option<ModelLimits>, admitted: u32) {
     let Some(requested) = obj.get("max_tokens").and_then(Value::as_u64) else {
         return;
     };
     let requested = u32::try_from(requested).unwrap_or(u32::MAX);
-    let clamped =
-        systemprompt_wire::clamp_output_tokens(requested, limits.map(|l| l.max_output_tokens));
+    let clamped = systemprompt_wire::clamp_output_tokens(
+        requested.min(admitted),
+        limits.map(|l| l.max_output_tokens),
+    );
     if clamped != requested {
         obj.insert("max_tokens".to_owned(), Value::from(clamped));
     }

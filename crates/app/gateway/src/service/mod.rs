@@ -192,7 +192,7 @@ struct OpenedDispatch<'a> {
     engines: Arc<GatewayEngines>,
 }
 
-async fn admit(opened: &OpenedDispatch<'_>) -> Result<(), DispatchError> {
+async fn admit(opened: &OpenedDispatch<'_>) -> Result<Option<u32>, DispatchError> {
     let audit = &opened.audit;
     audit.bill_to(opened.upstream.billing);
     audit
@@ -213,13 +213,14 @@ async fn admit(opened: &OpenedDispatch<'_>) -> Result<(), DispatchError> {
             pricing: &opened.pricing,
         },
     );
-    enforce_quota(opened.db, opened.repos, audit, admission).await?;
-    enforce_request_guards(opened).await
+    let output_ceiling = enforce_quota(opened.db, opened.repos, audit, admission).await?;
+    enforce_request_guards(opened).await?;
+    Ok(output_ceiling)
 }
 
 async fn dispatch_opened(opened: OpenedDispatch<'_>) -> Result<Response<Body>, DispatchError> {
     let admission_started = std::time::Instant::now();
-    admit(&opened).await?;
+    let output_ceiling = admit(&opened).await?;
     let OpenedDispatch {
         config,
         db,
@@ -230,7 +231,7 @@ async fn dispatch_opened(opened: OpenedDispatch<'_>) -> Result<Response<Body>, D
         ai_request_id,
         upstream,
         pricing: _,
-        request,
+        mut request,
         raw_body,
         ctx,
         inbound,
@@ -239,6 +240,9 @@ async fn dispatch_opened(opened: OpenedDispatch<'_>) -> Result<Response<Body>, D
         governance,
         engines,
     } = opened;
+    if let Some(ceiling) = output_ceiling {
+        request.max_tokens = ceiling;
+    }
 
     let prepared = PreparedDispatch::build(
         config,

@@ -19,7 +19,11 @@ pub(super) struct QuotaAdmission<'a> {
     pub(super) policy: &'a GatewayPolicySpec,
     pub(super) fault_mode: QuotaFaultMode,
     pub(super) estimate: quota::QuotaEstimate,
+    pub(super) pricing: systemprompt_manifest::services::ModelPricing,
+    pub(super) output_floor: u32,
 }
+
+const MAX_OUTPUT_LOWERINGS: u8 = 2;
 
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Priced<'a> {
@@ -45,49 +49,75 @@ impl<'a> QuotaAdmission<'a> {
                 model_limits.as_ref(),
                 priced.pricing,
             ),
+            pricing: *priced.pricing,
+            output_floor: output_floor(request),
         }
     }
+}
+
+// Why: Anthropic refuses a request whose `max_tokens` does not exceed its
+// thinking budget, so a lowered ceiling keeps the budget plus visible output.
+fn output_floor(request: &CanonicalRequest) -> u32 {
+    let thinking = request
+        .reasoning
+        .thinking
+        .as_ref()
+        .and_then(|thinking| thinking.budget_tokens)
+        .unwrap_or(0);
+    quota::MIN_OUTPUT_TOKENS.saturating_add(thinking)
 }
 
 pub(super) async fn enforce_quota(
     db: &DbPool,
     repos: &GatewayRepositories,
     audit: &GatewayAudit,
-    admission: QuotaAdmission<'_>,
-) -> Result<(), DispatchError> {
+    mut admission: QuotaAdmission<'_>,
+) -> Result<Option<u32>, DispatchError> {
     let rate_charges =
         super::rate::enforce_rate_windows(repos, audit, admission.policy, admission.fault_mode)
             .await?;
-    let outcome = match reserve(repos, audit, admission).await {
-        Ok(outcome) => outcome,
-        Err(e) => {
-            rate_charges.refund(repos).await;
-            return Err(DispatchError::Recorded(GatewayError::internal(
-                "quota precheck failed",
-                e,
-            )));
-        },
-    };
-    let (decision, reservation) = match outcome {
-        quota::ReserveOutcome::Admitted(reservation) => {
-            audit.set_quota_reservation(reservation);
-            return Ok(());
-        },
-        quota::ReserveOutcome::Denied {
-            decision,
-            reservation,
-        } => (decision, reservation),
+    let requested = admission.estimate.output_tokens;
+    let mut lowerings = 0_u8;
+    let (decision, reservation) = loop {
+        let outcome = match reserve(repos, audit, admission).await {
+            Ok(outcome) => outcome,
+            Err(e) => {
+                rate_charges.refund(repos).await;
+                return Err(DispatchError::Recorded(GatewayError::internal(
+                    "quota precheck failed",
+                    e,
+                )));
+            },
+        };
+        let (decision, reservation) = match outcome {
+            quota::ReserveOutcome::Admitted(reservation) => {
+                audit.set_quota_reservation(reservation);
+                return Ok(lowered_ceiling(
+                    audit,
+                    requested,
+                    admission.estimate.output_tokens,
+                ));
+            },
+            quota::ReserveOutcome::Denied {
+                decision,
+                reservation,
+            } => (decision, reservation),
+        };
+        let Some(estimate) = lowered_estimate(&admission, &decision, lowerings) else {
+            break (decision, reservation);
+        };
+        revoke_charge(repos, &reservation).await;
+        admission.estimate = estimate;
+        lowerings = lowerings.saturating_add(1);
     };
     count_denial(&decision, admission.policy);
     if admission.policy.quota_mode.is_warn() {
         audit.set_quota_reservation(reservation);
-        return admit_in_warn_mode(db, audit, &decision).await;
+        return admit_in_warn_mode(db, audit, &decision)
+            .await
+            .map(|()| None);
     }
-    if let quota::AccountingOutcome::Faulted { message } =
-        quota::revoke(&repos.quota_buckets, &reservation).await
-    {
-        tracing::warn!(reason = %message, "denied request's quota charge was not revoked");
-    }
+    revoke_charge(repos, &reservation).await;
     rate_charges.refund(repos).await;
     let msg = decision.message;
     if let Err(e) = audit.fail(&msg).await {
@@ -98,6 +128,46 @@ pub(super) async fn enforce_quota(
         retry_after_seconds: i32::try_from(decision.detail.retry_after_seconds).unwrap_or(i32::MAX),
         detail: Some(decision.detail),
     }))
+}
+
+// Why: warn mode admits a breach as it is, so only an enforced denial is
+// retried with less output; the retries are bounded because another request
+// can take the room between the revocation and the second reservation.
+fn lowered_estimate(
+    admission: &QuotaAdmission<'_>,
+    decision: &quota::QuotaDecision,
+    lowerings: u8,
+) -> Option<quota::QuotaEstimate> {
+    if admission.policy.quota_mode.is_warn() || lowerings >= MAX_OUTPUT_LOWERINGS {
+        return None;
+    }
+    quota::afforded(
+        admission.estimate,
+        &decision.detail,
+        &admission.pricing,
+        admission.output_floor,
+    )
+}
+
+fn lowered_ceiling(audit: &GatewayAudit, requested: u32, admitted: u32) -> Option<u32> {
+    if admitted >= requested {
+        return None;
+    }
+    tracing::info!(
+        ai_request_id = %audit.ctx.ai_request_id,
+        requested,
+        admitted,
+        "Gateway lowered the request's output ceiling to what its quota window affords"
+    );
+    Some(admitted)
+}
+
+async fn revoke_charge(repos: &GatewayRepositories, reservation: &quota::QuotaReservation) {
+    if let quota::AccountingOutcome::Faulted { message } =
+        quota::revoke(&repos.quota_buckets, reservation).await
+    {
+        tracing::warn!(reason = %message, "denied request's quota charge was not revoked");
+    }
 }
 
 async fn reserve(
