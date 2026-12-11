@@ -90,7 +90,7 @@ impl AiQuotaBucketRepository {
         batch: i64,
     ) -> Result<u64, RepositoryError> {
         let result = sqlx::query!(
-            "DELETE FROM ai_quota_buckets WHERE ctid = ANY(ARRAY(SELECT ctid FROM ai_quota_buckets WHERE window_start < $1 LIMIT $2))",
+            "DELETE FROM ai_quota_buckets WHERE ctid = ANY(ARRAY(SELECT ctid FROM ai_quota_buckets WHERE window_start < $1 AND window_seconds < 2147483647 LIMIT $2))",
             cutoff,
             batch
         )

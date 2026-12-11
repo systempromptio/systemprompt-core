@@ -64,6 +64,7 @@ pub use error::{GatewayAuditError, GatewayAuditResult};
 pub use operations::GatewayKernelOperations;
 pub use policies::{
     CATEGORY_SCANNER_FAILURE, CalendarPeriod, Finding, FindingSpan, GATEWAY_POLICIES_FILE,
+    LIFETIME_BUCKET_SECONDS,
     GatewayPoliciesPlane, GatewayPolicyConfig, GatewayPolicyEntry, GatewayPolicyError,
     GatewayPolicySpec, HeuristicConfig, HeuristicScanner, NullScanner, OverrideAction,
     OverrideContext, OverrideContextBuilder, OverrideError, OverridePolicy, OverrideResolution,

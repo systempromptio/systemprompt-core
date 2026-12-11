@@ -1,5 +1,5 @@
 use chrono::{DateTime, TimeZone, Utc};
-use systemprompt_gateway::{CalendarPeriod, QuotaWindow, WindowSpan};
+use systemprompt_gateway::{CalendarPeriod, LIFETIME_BUCKET_SECONDS, QuotaWindow, WindowSpan};
 
 fn at(y: i32, m: u32, d: u32, h: u32, min: u32, s: u32) -> DateTime<Utc> {
     Utc.with_ymd_and_hms(y, m, d, h, min, s).unwrap()
@@ -123,4 +123,32 @@ fn a_fixed_window_serializes_without_a_calendar_key() {
     })
     .unwrap();
     assert!(!yaml.contains("calendar"));
+}
+
+#[test]
+fn a_lifetime_window_is_one_bucket_whenever_it_is_asked() {
+    let early = WindowSpan::calendar(at(2026, 1, 1, 0, 0, 0), CalendarPeriod::Lifetime);
+    let late = WindowSpan::calendar(at(2041, 7, 9, 13, 30, 0), CalendarPeriod::Lifetime);
+    assert_eq!(early, late);
+    assert_eq!(early.start, DateTime::<Utc>::UNIX_EPOCH);
+    assert_eq!(early.bucket_seconds, LIFETIME_BUCKET_SECONDS);
+    assert!(early.end > at(2999, 1, 1, 0, 0, 0));
+}
+
+#[test]
+fn a_lifetime_window_parses_and_names_who_it_applies_to() {
+    let qw: QuotaWindow = serde_yaml::from_str(
+        "calendar: lifetime\nsubject: user\napplies_to: trial\nmax_cost_microdollars: 1000000",
+    )
+    .unwrap();
+    assert_eq!(qw.calendar, Some(CalendarPeriod::Lifetime));
+    assert_eq!(qw.applies_to.as_deref(), Some("trial"));
+    assert_eq!(qw.validate_span(), Ok(()));
+    assert_eq!(qw.label(), "lifetime");
+}
+
+#[test]
+fn a_window_for_everyone_serializes_without_applies_to() {
+    let yaml = serde_yaml::to_string(&QuotaWindow::default()).unwrap();
+    assert!(!yaml.contains("applies_to"));
 }

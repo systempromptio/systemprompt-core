@@ -26,10 +26,17 @@ pub use safety::{
     DEFAULT_SCANNER_TIMEOUT_MS, HeuristicConfig, SafetyConfig, SafetyHistoryMode, ScannerFailMode,
     ScannerSettings,
 };
-pub use window::{CalendarPeriod, WindowSpan};
+pub use window::{CalendarPeriod, LIFETIME_BUCKET_SECONDS, WindowSpan};
 
 /// One quota ceiling set. With `calendar` set the window resets on that UTC
-/// calendar boundary and `window_seconds` is not read.
+/// calendar boundary (`lifetime`: never) and `window_seconds` is not read.
+///
+/// `applies_to` names a subject dimension: the window is evaluated only for a
+/// caller that dimension's provider gives a value, and is not charged or
+/// checked for anyone else. The provider alone decides it; the request's own
+/// attribution is not read, so a caller cannot leave or join the set. When
+/// `subject` is that same dimension the bucket is keyed by the provider's
+/// first value, again without reading the request's attribution.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct QuotaWindow {
@@ -39,6 +46,8 @@ pub struct QuotaWindow {
     pub calendar: Option<CalendarPeriod>,
     #[serde(default = "default_subject")]
     pub subject: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub applies_to: Option<String>,
     pub max_requests: Option<i64>,
     pub max_input_tokens: Option<i64>,
     pub max_output_tokens: Option<i64>,
@@ -52,6 +61,7 @@ impl Default for QuotaWindow {
             window_seconds: 0,
             calendar: None,
             subject: default_subject(),
+            applies_to: None,
             max_requests: None,
             max_input_tokens: None,
             max_output_tokens: None,
@@ -87,6 +97,7 @@ impl QuotaWindow {
             Some(CalendarPeriod::Day) => "calendar-day".to_owned(),
             Some(CalendarPeriod::Week) => "calendar-week".to_owned(),
             Some(CalendarPeriod::Month) => "calendar-month".to_owned(),
+            Some(CalendarPeriod::Lifetime) => "lifetime".to_owned(),
             None => format!("{}s", self.window_seconds),
         }
     }

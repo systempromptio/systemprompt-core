@@ -1,7 +1,9 @@
 //! Quota window boundaries.
 //!
 //! A window is either a fixed span of `window_seconds` aligned to the Unix
-//! epoch, or a UTC calendar period (`day`, `week` starting Monday, `month`).
+//! epoch, a UTC calendar period (`day`, `week` starting Monday, `month`), or
+//! `lifetime`: one bucket per subject that never resets, keyed by the Unix
+//! epoch and [`LIFETIME_BUCKET_SECONDS`], which the retention sweep spares.
 //! A calendar window's bucket is keyed by its period start and its period
 //! length in seconds, so every request in the same calendar month lands in
 //! one bucket and nothing has to be carried across days.
@@ -19,7 +21,11 @@ pub enum CalendarPeriod {
     Day,
     Week,
     Month,
+    Lifetime,
 }
+
+/// The `bucket_seconds` every lifetime bucket is keyed by.
+pub const LIFETIME_BUCKET_SECONDS: i32 = i32::MAX;
 
 /// The bucket a window resolves to at an instant: `[start, end)`, keyed by
 /// `start` and `bucket_seconds`.
@@ -57,6 +63,13 @@ impl WindowSpan {
                 let first =
                     NaiveDate::from_ymd_opt(today.year(), today.month(), 1).unwrap_or(today);
                 (first, first + Months::new(1))
+            },
+            CalendarPeriod::Lifetime => {
+                return Self {
+                    start: DateTime::<Utc>::UNIX_EPOCH,
+                    end: DateTime::<Utc>::MAX_UTC,
+                    bucket_seconds: LIFETIME_BUCKET_SECONDS,
+                };
             },
         };
         let start = Utc.from_utc_datetime(&first.and_time(chrono::NaiveTime::MIN));

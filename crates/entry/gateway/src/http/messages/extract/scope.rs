@@ -271,6 +271,7 @@ pub fn api_key_windows(principal: &AuthedPrincipal) -> Vec<QuotaWindow> {
                 window_seconds,
                 calendar: None,
                 subject: QuotaSubjectKind::ApiKey.to_string(),
+                applies_to: None,
                 max_requests: limits.max_requests.map(i64::from),
                 max_input_tokens: None,
                 max_output_tokens: None,

@@ -132,6 +132,7 @@ async fn resolve_windows<'w>(
                 subject_id: subject.id,
                 span,
             }),
+            SubjectResolution::NotApplicable => {},
             SubjectResolution::Fault(fault) => {
                 if params.fault_mode.is_closed() {
                     return ResolvedWindows {
