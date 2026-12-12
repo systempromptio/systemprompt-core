@@ -22,6 +22,7 @@
 
 mod context_owner;
 pub mod external;
+mod external_evaluation;
 mod external_governance;
 mod handlers;
 pub mod hop;

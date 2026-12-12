@@ -29,17 +29,14 @@ use systemprompt_database::DbPool;
 use systemprompt_extension::router::{GovernedToolCall, ProxiedCallGovernor, ProxyBackendError};
 use systemprompt_governance::authz::{Decision, DenyReason, MatchedBy};
 use systemprompt_governance::policy::{
-    AccessScope, AgentScope, AuditOrigin, AuditTarget, ChainEntryOutcome, ChainEntryResult,
-    DecisionAudit, Evaluation, GovernanceEngine, GovernedInput, GovernedTarget, McpToolInput,
-    PolicyRequest, PrincipalSnapshot, record_decision,
+    AccessScope, AuditOrigin, AuditTarget, ChainEntryOutcome, ChainEntryResult, DecisionAudit,
+    GovernedInput, McpToolInput, PrincipalSnapshot, record_decision,
 };
 use systemprompt_identifiers::{CallId, McpToolName, PolicyId, ServiceName};
-use systemprompt_loader::ServicesState;
 use systemprompt_models::RequestContext;
-use systemprompt_models::auth::Permission;
-use systemprompt_provider_contracts::MissingDependency;
 use systemprompt_runtime::AppContext;
-use systemprompt_traits::ConfigWatch;
+
+use super::external_evaluation::{ToolCall, access_scope, evaluate_tool, tool_access_scope};
 
 pub(super) struct KernelCallGovernor<'a> {
     ctx: &'a AppContext,
@@ -131,89 +128,6 @@ pub(super) async fn decide(
         .inspect_err(|error| tracing::warn!(%error, %service, "MCP governance failed"))
         .ok()?;
     Some(decision)
-}
-
-struct ToolCall<'a> {
-    target: &'a McpToolName,
-    input: &'a GovernedInput,
-    call_id: &'a CallId,
-    scope: AccessScope,
-}
-
-async fn evaluate_tool(
-    ctx: &AppContext,
-    request: &RequestContext,
-    call: ToolCall<'_>,
-) -> Result<Evaluation, MissingDependency> {
-    let roles = request
-        .user
-        .as_ref()
-        .map(|user| user.roles.clone())
-        .unwrap_or_default();
-    let governance = ctx
-        .kernel()
-        .state()
-        .get::<ConfigWatch<GovernanceEngine>>()?
-        .get();
-    Ok(governance
-        .charge_and_evaluate(PolicyRequest {
-            target: GovernedTarget::Tool {
-                tool: call.target.clone(),
-            },
-            agent_scope: AgentScope::User {
-                user_id: request.user_id().clone(),
-            },
-            access_scope: call.scope,
-            roles: &roles,
-            session_id: request.session_id(),
-            user_id: request.user_id(),
-            input: call.input,
-            call_id: call.call_id,
-        })
-        .await)
-}
-
-fn access_scope(request: &RequestContext) -> AccessScope {
-    request
-        .user
-        .as_ref()
-        .map_or(AccessScope::User, |u| AccessScope::from_roles(&u.roles))
-}
-
-fn tool_access_scope(
-    ctx: &AppContext,
-    request: &RequestContext,
-    service: &ServiceName,
-    tool: &str,
-) -> AccessScope {
-    let scope = access_scope(request);
-    if scope == AccessScope::Admin {
-        return scope;
-    }
-    let holds = request
-        .user
-        .as_ref()
-        .is_some_and(|user| user.permissions.contains(&Permission::AdminMember));
-    if holds && declares_admin_member(ctx, service, tool) {
-        AccessScope::AdminMember
-    } else {
-        scope
-    }
-}
-
-fn declares_admin_member(ctx: &AppContext, service: &ServiceName, tool: &str) -> bool {
-    ctx.kernel()
-        .state()
-        .get::<ServicesState>()
-        .inspect_err(|error| tracing::warn!(%error, %service, "no services view"))
-        .is_ok_and(|services| {
-            services
-                .view()
-                .config()
-                .mcp_servers
-                .get(service.as_str())
-                .is_some_and(|deployment| deployment.admits_admin_member(tool))
-        })
 }
 
 const RAW_NAME_AUDIT_LIMIT: usize = 128;

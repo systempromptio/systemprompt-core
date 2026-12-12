@@ -4,10 +4,11 @@
 //! [`Permission::grants`] decides whether a held permission satisfies a
 //! required one: `admin` satisfies every scope, every scope satisfies
 //! `anonymous`, and `user`, `admin:member` and each service or hook scope
-//! are satisfied only by themselves (or `admin`). `admin:member` is the
-//! narrow grant a remote session of an administrator carries in place of
-//! `admin`: it satisfies a requirement of `admin:member` (the tools a
-//! server declares in that class) and never a requirement of `admin`.
+//! are satisfied only by themselves (or `admin`). A remote session of an
+//! administrator carries the narrow `admin:member` grant in place of full
+//! administrative reach. That grant satisfies a requirement of `admin:member`
+//! (the tools a server declares in that class) and never a requirement of
+//! `admin`.
 //! [`Permission::hierarchy_level`] is a display/sort order only and never an
 //! access decision. [`Permission::admits`] is the one rule deciding whether
 //! held permissions may use a service that declares required scopes: the proxy
