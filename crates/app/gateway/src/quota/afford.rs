@@ -7,7 +7,10 @@
 //! output the window still has room for. The caller reserves that instead and
 //! sends the request upstream with `max_tokens` lowered to it, so the request
 //! cannot cost more than was admitted. A request the window cannot give the
-//! floor to is refused as before.
+//! floor to is refused as before. `MIN_OUTPUT_TOKENS` is that floor's least
+//! visible output; [`afforded`] is `None` for a breach output cannot relieve
+//! (requests, input tokens, an unevaluated window) or when what is left is
+//! under the floor.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -18,14 +21,8 @@ use systemprompt_wire::canonical::CanonicalUsage;
 use super::decision::{QuotaDetail, QuotaDimension};
 use super::estimate::QuotaEstimate;
 
-/// The least visible output a lowered request is sent with.
 pub const MIN_OUTPUT_TOKENS: u32 = 1_024;
 
-/// The estimate with its output lowered far enough to clear `breach`.
-///
-/// `None` when the breach is not of a ceiling output can relieve (requests,
-/// input tokens, an unevaluated window) or when what is left is under
-/// `floor_tokens`.
 #[must_use]
 pub fn afforded(
     estimate: QuotaEstimate,
