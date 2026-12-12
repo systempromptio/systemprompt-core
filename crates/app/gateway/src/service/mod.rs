@@ -21,6 +21,7 @@ pub mod hop_policy;
 mod opening;
 mod pricing;
 mod rate;
+mod request_guards;
 pub mod resolve;
 pub mod route_match;
 pub mod stages;
@@ -49,9 +50,10 @@ use self::admission::{admitted, decorate};
 use self::client_session::with_client_session;
 use self::failover::FailoverSend;
 use self::finalize::{FinalizeCtx, finalize};
-use self::guards::{enforce_quota, enforce_request_guards};
+use self::guards::enforce_quota;
 use self::opening::{dispatch_policy, open_audit};
 use self::pricing::{dispatch_pricing, trace_dispatch};
+use self::request_guards::enforce_request_guards;
 use self::resolve::{ResolvedUpstream, UpstreamQuery, resolve_upstream};
 use self::stages::{
     GovernedDispatch, PreparedDispatch, RecallStage, ScannedDispatch, UpstreamRelay,
