@@ -1723,10 +1723,24 @@ pub(super) async fn admitted_receipt_fixture(
         drained.is_drained(),
         "cancelled dispatch must finish its background work"
     );
-    systemprompt_gateway::audit::journal::recover(&repositories.settlement()).await?;
-    assert_eq!(
-        systemprompt_gateway::audit::journal::pending(&repositories.settlement().journal)?,
-        0,
+    // Why: the admission receipt is written on a blocking thread that the
+    // abort does not stop; the segment can be seen on disk while that thread
+    // still holds the receipt in flight, and recovery skips an in-flight
+    // receipt. Recovery is repeated until the thread has returned its lease.
+    let settled_empty = tokio::time::timeout(Duration::from_secs(5), async {
+        loop {
+            systemprompt_gateway::audit::journal::recover(&repositories.settlement()).await?;
+            if systemprompt_gateway::audit::journal::pending(&repositories.settlement().journal)?
+                == 0
+            {
+                return anyhow::Ok(());
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await;
+    assert!(
+        matches!(settled_empty, Ok(Ok(()))),
         "the live journal holds no receipt before the exited segment is planted"
     );
     std::fs::write(root.join("exited.owner"), b"")?;
