@@ -14,15 +14,30 @@ use super::{probe_writable, running_exe};
 use crate::error::UpdateError;
 
 pub(super) fn preflight() -> Result<PathBuf, UpdateError> {
-    let bundle = running_bundle()?;
+    let bundle = installed_bundle()?;
     probe_writable(&bundle, READ_ONLY_HINT)?;
     Ok(bundle)
 }
 
-// Why: macOS mounts a disk image read-only and runs a quarantined app from a
-// randomised read-only App Translocation path, and an app an administrator
-// installed is not writable by a standard user; the writability probe fails on
-// all three, and the fix is the same.
+fn installed_bundle() -> Result<PathBuf, UpdateError> {
+    let running = running_bundle()?;
+    Ok(match super::translocation::original(&running) {
+        Some(original) => {
+            tracing::info!(
+                running = %running.display(),
+                original = %original.display(),
+                "update: the app is translocated; updating the bundle it was opened from"
+            );
+            original
+        },
+        None => running,
+    })
+}
+
+// Why: macOS mounts a disk image read-only and an app an administrator
+// installed is not writable by a standard user; a translocated app is updated
+// where it was opened from, which fails the same way when that is a disk image
+// or an administrator's folder, and the fix is the same.
 const READ_ONLY_HINT: &str = "quit the app, drag it into /Applications (enter an administrator \
      password if asked) and open it from there; it cannot update itself where it is";
 
@@ -43,7 +58,25 @@ pub(super) fn apply(staged: &Path, bundle: PathBuf) -> Result<PathBuf, UpdateErr
     if let Err(e) = std::fs::remove_dir_all(&workdir) {
         tracing::debug!(error = %e, path = %workdir.display(), "update: unpack cleanup failed");
     }
-    result.map(|()| bundle)
+    result.map(|()| {
+        clear_quarantine(&bundle);
+        bundle
+    })
+}
+
+// Why: Gatekeeper translocates a bundle that carries com.apple.quarantine; the
+// replacement has passed codesign and spctl, so it must not be translocated on
+// its next launch.
+fn clear_quarantine(bundle: &Path) {
+    let out = crate::platform::command(OsStr::new("/usr/bin/xattr"))
+        .arg("-d")
+        .arg("-r")
+        .arg("com.apple.quarantine")
+        .arg(bundle)
+        .output();
+    if let Err(error) = out {
+        tracing::debug!(%error, path = %bundle.display(), "update: quarantine not cleared");
+    }
 }
 
 fn running_bundle() -> Result<PathBuf, UpdateError> {

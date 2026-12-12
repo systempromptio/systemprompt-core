@@ -1,6 +1,7 @@
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 
+use systemprompt_update::install::translocation::{mount_point, original_in};
 use systemprompt_update::install::{INSTALLER_UPDATE_ARGS, installer_command, replace};
 use systemprompt_update::{InstallStrategy, Product, UpdateError, UpdateTarget};
 
@@ -135,4 +136,43 @@ fn relaunching_a_missing_program_is_a_relaunch_error() {
     let err = systemprompt_update::relaunch(&dir.path().join("not-installed"))
         .expect_err("nothing to start");
     assert!(matches!(err, UpdateError::Relaunch(_)), "{err:?}");
+}
+
+const TRANSLOCATED: &str =
+    "/private/var/folders/gw/x/T/AppTranslocation/235EF7B8-1FB2-48C3-90F6-0765AABDD19A";
+
+#[test]
+fn a_translocated_bundle_names_its_mount() {
+    let running = PathBuf::from(format!("{TRANSLOCATED}/d/systemprompt.io Canary.app"));
+    assert_eq!(mount_point(&running), Some(Path::new(TRANSLOCATED)));
+}
+
+#[test]
+fn a_bundle_in_place_is_not_translocated() {
+    assert_eq!(
+        mount_point(Path::new("/Applications/systemprompt.io Canary.app")),
+        None
+    );
+    assert_eq!(mount_point(Path::new("/Users/me/d/Tool.app")), None);
+}
+
+#[test]
+fn the_mount_table_names_the_bundle_a_translocated_app_was_opened_from() {
+    let table = format!(
+        "/dev/disk3s1s1 on / (apfs, sealed, local, read-only, journaled)\n\
+         /Users/me/Downloads/Other.app on /private/var/folders/gw/x/T/AppTranslocation/0000 (nullfs, local, nodev, nosuid, read-only, nobrowse, mounted by me)\n\
+         /Users/me/Downloads/systemprompt.io Canary.app on {TRANSLOCATED} (nullfs, local, nodev, nosuid, read-only, nobrowse, mounted by me)\n"
+    );
+    assert_eq!(
+        original_in(&table, Path::new(TRANSLOCATED)),
+        Some(PathBuf::from(
+            "/Users/me/Downloads/systemprompt.io Canary.app"
+        ))
+    );
+}
+
+#[test]
+fn a_mount_table_without_the_translocation_names_no_bundle() {
+    let table = "/dev/disk3s1s1 on / (apfs, sealed, local, read-only, journaled)\n";
+    assert_eq!(original_in(table, Path::new(TRANSLOCATED)), None);
 }
