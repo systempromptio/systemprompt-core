@@ -251,7 +251,7 @@ fn listing_invites_is_a_bodiless_get_of_the_documents_invites() {
 
 #[test]
 fn creating_a_public_link_posts_its_password_and_days() {
-    let request = sharing_call(
+    let created = sharing_call(
         &PersonEdit::CreatePublicLink {
             document: document(),
             password: Some("secret".to_owned()),
@@ -261,7 +261,7 @@ fn creating_a_public_link_posts_its_password_and_days() {
         &format!("/api/v1/documents/{DOCUMENT}/public-links"),
     );
     assert_eq!(
-        body(&request),
+        body(&created),
         serde_json::json!({ "password": "secret", "days": 7 })
     );
     let open = request(&PersonEdit::CreatePublicLink {
