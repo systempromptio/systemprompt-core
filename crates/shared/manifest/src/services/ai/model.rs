@@ -12,6 +12,8 @@ use serde::{Deserialize, Serialize};
 
 use systemprompt_wire::ModelLimits;
 
+use super::price_tier::{PriceTier, PriceTiers};
+
 #[expect(
     clippy::struct_excessive_bools,
     reason = "model capability matrix: each bool is an independent provider feature flag, not \
@@ -80,6 +82,14 @@ impl Default for ModelCapabilities {
     }
 }
 
+/// Per-million-token rates of one model, with optional input-size tiers.
+///
+/// `tiers` reprices a whole request whose input exceeds a tier's
+/// `above_input_tokens`: the highest tier exceeded sets the input, output and
+/// (where it declares them) cache rates for every token of the request, which
+/// is how providers price long context. The input counted against a threshold
+/// is the request's total input: uncached input plus cache reads plus cache
+/// writes. Pricing without tiers prices every request at the base rates.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ModelPricing {
@@ -97,6 +107,10 @@ pub struct ModelPricing {
 
     #[serde(default)]
     pub per_image_cents: Option<f64>,
+
+    #[serde(default, skip_serializing_if = "PriceTiers::is_empty")]
+    #[schemars(with = "Vec<PriceTier>")]
+    pub tiers: PriceTiers,
 }
 
 /// Contractual/data-governance posture of a provider or model.

@@ -48,6 +48,7 @@ fn table() -> Vec<Row> {
                 cache_read_per_million: Some(0.3),
                 cache_write_per_million: Some(3.75),
                 per_image_cents: None,
+                ..ModelPricing::default()
             },
         },
         Row {
@@ -60,6 +61,7 @@ fn table() -> Vec<Row> {
                 cache_read_per_million: Some(0.1),
                 cache_write_per_million: Some(0.0),
                 per_image_cents: None,
+                ..ModelPricing::default()
             },
         },
         Row {
@@ -72,6 +74,7 @@ fn table() -> Vec<Row> {
                 cache_read_per_million: Some(0.275),
                 cache_write_per_million: Some(0.0),
                 per_image_cents: None,
+                ..ModelPricing::default()
             },
         },
         Row {
@@ -84,6 +87,7 @@ fn table() -> Vec<Row> {
                 cache_read_per_million: Some(0.31),
                 cache_write_per_million: Some(1.0),
                 per_image_cents: None,
+                ..ModelPricing::default()
             },
         },
         Row {
@@ -96,6 +100,7 @@ fn table() -> Vec<Row> {
                 cache_read_per_million: Some(0.0),
                 cache_write_per_million: Some(0.0),
                 per_image_cents: None,
+                ..ModelPricing::default()
             },
         },
     ]

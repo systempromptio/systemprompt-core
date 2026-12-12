@@ -35,6 +35,7 @@ prop_compose! {
             cache_read_per_million: Some(cache_read),
             cache_write_per_million: Some(cache_write),
             per_image_cents: None,
+            ..ModelPricing::default()
         }
     }
 }

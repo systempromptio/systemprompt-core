@@ -9,7 +9,9 @@
 //!
 //! Price precedence for one hop: a deployment's `pricing` field wins, then the
 //! endpoint's `price_multiplier` applied to the model's base price, then the
-//! model's base price ([`PricingOverride::resolve`]).
+//! model's base price ([`PricingOverride::resolve`]). A model's price tiers
+//! are scaled by the multiplier and kept under an override, which names base
+//! rates only.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -53,6 +55,7 @@ impl PricingOverride {
             cache_read_per_million: base.cache_read_per_million.map(|rate| rate * factor),
             cache_write_per_million: base.cache_write_per_million.map(|rate| rate * factor),
             per_image_cents: base.per_image_cents.map(|cents| cents * factor),
+            tiers: base.tiers.scaled(factor),
         });
         let Some(over) = override_ else {
             return scaled;
@@ -67,6 +70,7 @@ impl PricingOverride {
                 .cache_write_per_million
                 .or(scaled.cache_write_per_million),
             per_image_cents: over.per_image_cents.or(scaled.per_image_cents),
+            tiers: scaled.tiers,
         }
     }
 }

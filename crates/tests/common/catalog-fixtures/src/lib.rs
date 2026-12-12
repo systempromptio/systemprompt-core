@@ -57,6 +57,7 @@ pub const fn priced(input: f64, output: f64, cache_read: f64) -> ModelPricing {
         cache_read_per_million: Some(cache_read),
         cache_write_per_million: None,
         per_image_cents: None,
+        tiers: systemprompt_manifest::services::PriceTiers::NONE,
     }
 }
 

@@ -183,6 +183,7 @@ fn cost_microdollars_prices_cache_tokens_at_their_own_rates() {
         cache_read_per_million: Some(0.5),
         cache_write_per_million: Some(6.25),
         per_image_cents: None,
+        ..ModelPricing::default()
     };
     let tokens = usage()
         .input(1_000)

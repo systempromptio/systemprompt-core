@@ -60,7 +60,7 @@ pub use agent_config::{
 };
 pub use ai::{
     AiConfig, HistoryConfig, McpConfig, ModelCapabilities, ModelDefinition, ModelGovernance,
-    ModelPricing, ResilienceSettings, SamplingConfig,
+    ModelPricing, PriceTier, PriceTierError, PriceTiers, ResilienceSettings, SamplingConfig,
 };
 pub use artifacts::{ARTIFACT_CONFIG_FILENAME, DEFAULT_ARTIFACT_CONTENT_FILE, DiskArtifactConfig};
 pub use bridge_policy::BridgePolicyConfig;
