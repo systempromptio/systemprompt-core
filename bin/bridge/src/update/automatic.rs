@@ -21,7 +21,7 @@
 //! one-second tick does not touch the last-sync sentinel until an attempt is
 //! due, and again after it, because the read runs without the lock held.
 //! `Permit::check` checks writability first: an install that cannot be
-//! replaced (a macOS app run from its disk image or App Translocation, a
+//! replaced (a macOS app run from its disk image, or translocated from one, a
 //! root-owned binary) fails there with the platform's fix, before any
 //! download. [`run`] is a whole attempt with no progress reporting, for
 //! callers without a UI.

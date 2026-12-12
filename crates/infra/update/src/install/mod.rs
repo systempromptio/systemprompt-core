@@ -11,6 +11,7 @@
 mod bundle;
 mod installer;
 mod tarball;
+pub mod translocation;
 
 use std::path::{Path, PathBuf};
 
