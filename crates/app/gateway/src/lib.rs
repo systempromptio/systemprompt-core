@@ -11,7 +11,8 @@
 //! system-prompt-override extension contracts), [`quota`] enforcement, usage
 //! [`captures`], [`pricing`], the upstream and safety-scanner [`registry`]
 //! with the [`contract`] slots members contribute to,
-//! remote [`image_fetch`], the streaming [`stream_tap`], and the [`audit`]
+//! remote [`image_fetch`], the page fetch the instance relays for a sandboxed
+//! caller ([`page_fetch`]), the streaming [`stream_tap`], and the [`audit`]
 //! trail with its encrypted settlement journal.
 //!
 //! Core services call models through the in-process [`client`], which enters
@@ -37,6 +38,7 @@ pub mod error;
 pub mod extension;
 pub mod image_fetch;
 pub mod operations;
+pub mod page_fetch;
 pub mod parse;
 pub mod policies;
 pub mod pricing;

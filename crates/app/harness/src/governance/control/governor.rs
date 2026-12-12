@@ -1,7 +1,8 @@
 //! The engine's [`Governor`] contract over the applied instance: gateway-pinned
 //! model calls, token renewal when the instance itself refuses the session
 //! token (never when its model provider refuses the instance's own credential),
-//! usage counting, tool verdicts and the instance's extension enablement.
+//! usage counting, tool verdicts, the instance's extension enablement and,
+//! for a remote role, the instance endpoint its `fetch` tool relays through.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -188,6 +189,30 @@ impl Governor for Governance {
 
     fn generation(&self) -> u64 {
         self.shared.generation()
+    }
+
+    async fn fetch_relay(&self) -> Result<Option<Endpoint>, GovernError> {
+        if !self.relays_fetch() {
+            return Ok(None);
+        }
+        let Some(instance) = self.current() else {
+            return Err(GovernError::NotSignedIn);
+        };
+        let jwt = instance
+            .credentials
+            .jwt(Freshness::ValidFor(JWT_MIN_VALIDITY))
+            .await
+            .map_err(|error| unavailable(GovernanceError::Credential(error)))?;
+        let mut endpoint = Endpoint::new(instance.base_url.clone());
+        endpoint.headers.push((
+            "authorization".to_owned(),
+            format!("Bearer {}", jwt.expose()),
+        ));
+        endpoint.headers.push((
+            headers::CLIENT_KIND.to_owned(),
+            self.shared.host.as_str().to_owned(),
+        ));
+        Ok(Some(endpoint))
     }
 
     fn governed_by(&self) -> Option<String> {
