@@ -183,7 +183,10 @@ fn collect_strings(value: &Value, out: &mut Vec<String>) {
 #[test]
 fn the_raw_lane_clamps_max_tokens_down_to_the_model_ceiling() {
     let route = route();
-    let request = clean_request();
+    let request = CanonicalRequest {
+        max_tokens: 999_999,
+        ..clean_request()
+    };
     let raw = bytes::Bytes::from(
         serde_json::to_vec(&json!({
             "model": "upstream-1", "max_tokens": 999_999,

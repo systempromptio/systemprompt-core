@@ -28,7 +28,7 @@ fn route() -> systemprompt_manifest::services::catalog::ResolvedHop {
     )
 }
 
-fn canonical() -> CanonicalRequest {
+fn canonical(max_tokens: u32) -> CanonicalRequest {
     CanonicalRequest {
         model: ModelId::new("caller-model"),
         cache_control: None,
@@ -37,9 +37,16 @@ fn canonical() -> CanonicalRequest {
             role: Role::User,
             content: vec![CanonicalContent::text("hi")],
         }],
-        max_tokens: 64,
+        max_tokens,
         ..CanonicalRequest::new(ModelId::new("m"), Vec::new(), 1024)
     }
+}
+
+fn sent_output_limit(body: &Value) -> u32 {
+    ["max_completion_tokens", "max_tokens"]
+        .iter()
+        .find_map(|field| body.get(*field).and_then(Value::as_u64))
+        .map_or(1024, |tokens| u32::try_from(tokens).unwrap_or(u32::MAX))
 }
 
 fn normalize(body: &Value, limits: Option<ModelLimits>) -> Value {
@@ -49,7 +56,7 @@ fn normalize(body: &Value, limits: Option<ModelLimits>) -> Value {
 fn normalize_for(upstream_model: &str, body: &Value, limits: Option<ModelLimits>) -> Value {
     let raw = Bytes::from(serde_json::to_vec(body).expect("encode body"));
     let route = route();
-    let request = canonical();
+    let request = canonical(sent_output_limit(body));
     let ctx = OutboundCtx {
         target: &route,
         policy: systemprompt_gateway::service::HopPolicy::of(&route),
@@ -216,7 +223,7 @@ fn a_non_streamed_request_is_not_given_stream_options() {
 fn a_body_that_is_not_a_json_object_declines_the_passthrough() {
     let raw = Bytes::from_static(b"not json at all");
     let route = route();
-    let request = canonical();
+    let request = canonical(1024);
     let ctx = OutboundCtx {
         target: &route,
         policy: systemprompt_gateway::service::HopPolicy::of(&route),
