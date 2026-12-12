@@ -6,8 +6,6 @@
 use std::path::PathBuf;
 use std::time::Duration;
 
-use systemprompt_models::net::{FETCH_DEFAULT_TIMEOUT, FETCH_MAX_BYTES, FETCH_MAX_TIMEOUT};
-
 use crate::tools::shell::BackgroundJobs;
 use crate::tools::truncate::OutputLimits;
 
@@ -68,9 +66,9 @@ pub struct FetchConfig {
 impl FetchConfig {
     pub fn new(user_agent: impl Into<String>) -> Self {
         Self {
-            default_timeout: FETCH_DEFAULT_TIMEOUT,
-            max_timeout: FETCH_MAX_TIMEOUT,
-            max_bytes: FETCH_MAX_BYTES,
+            default_timeout: Duration::from_secs(30),
+            max_timeout: Duration::from_secs(120),
+            max_bytes: 5 * 1024 * 1024,
             user_agent: user_agent.into(),
         }
     }

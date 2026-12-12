@@ -5,8 +5,7 @@
 //! while the `gateway` member provides the gateway operations:
 //!
 //! - [`traffic_routes`]: the inference proxy (`/messages`, `/responses`,
-//!   `/chat/completions`, `/messages/count_tokens`) and the relayed page fetch
-//!   (`/fetch`). Handler-verified.
+//!   `/chat/completions`, `/messages/count_tokens`). Handler-verified.
 //! - [`catalogue_routes`]: the model catalogue (`/models`, `/`).
 //!   Handler-verified: open to a caller with no credential unless the profile
 //!   closes it ([`CatalogAccess`]).
@@ -77,7 +76,7 @@ use crate::http::catalog_access::CatalogAccess;
 use crate::http::models::{ListQuery, ModelsState};
 use crate::http::sessions::{SessionsState, create_session};
 use crate::http::state::{GatewayHttpRepositories, GatewayHttpState};
-use crate::http::{bridge_state, count_tokens, fetch, messages, models, unbuilt};
+use crate::http::{bridge_state, count_tokens, messages, models, unbuilt};
 
 const GATEWAY_CREDENTIAL: AuthzPolicy =
     AuthzPolicy::handler_verified(HandlerVerifier::GatewayCredential);
@@ -183,14 +182,6 @@ pub fn traffic_routes() -> RouteSet {
             "/messages/count_tokens",
             |State(state): State<GatewayHttpState>, request: Request| async move {
                 count_tokens::handle(state, request).await
-            },
-            TRAFFIC,
-        )
-        .route(
-            Method::POST,
-            at(ApiPaths::GATEWAY_FETCH),
-            |State(state): State<GatewayHttpState>, request: Request| async move {
-                fetch::handle(state, request).await
             },
             TRAFFIC,
         )

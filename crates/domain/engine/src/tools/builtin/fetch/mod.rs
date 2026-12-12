@@ -1,16 +1,11 @@
 //! The fetch tool: GET a URL and return it as Markdown, plain text or raw HTML;
-//! images come back as attachments. Given a [`FetchRelay`] that names an
-//! endpoint, each GET is made by the instance instead ([`relay`]); without
-//! one, or when it names none, the tool opens the page itself.
+//! images come back as attachments.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 mod download;
-mod relay;
 
-use std::fmt;
-use std::sync::Arc;
 use std::time::Duration;
 
 use async_trait::async_trait;
@@ -19,38 +14,22 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use url::Url;
 
-pub use self::relay::FetchRelay;
-
 use self::download::{Fetched, Reply, Request, download};
 use crate::environment::NetworkDestination;
-use crate::llm::Endpoint;
 use crate::tools::builtin::html::{Flavor, convert};
 use crate::tools::config::FetchConfig;
 use crate::tools::contract::{Attachment, Tool, ToolContext, ToolOutput};
 use crate::tools::error::ToolError;
 use crate::tools::repair::parse_input;
 use crate::tools::truncate::{Keep, OutputLimits, Spill, truncate_output};
-use systemprompt_models::net::FETCH_MAX_REDIRECTS;
 use systemprompt_models::session::permission::PermissionRequest;
 
-/// Fetches web pages, itself or through the instance its relay names.
-#[derive(Clone)]
+/// Fetches web pages.
+#[derive(Debug, Clone)]
 pub struct FetchTool {
     config: FetchConfig,
     output: OutputLimits,
     client: Option<reqwest::Client>,
-    relay: Option<Arc<dyn FetchRelay>>,
-}
-
-impl fmt::Debug for FetchTool {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("FetchTool")
-            .field("config", &self.config)
-            .field("output", &self.output)
-            .field("client", &self.client.is_some())
-            .field("relay", &self.relay.is_some())
-            .finish()
-    }
 }
 
 impl FetchTool {
@@ -67,14 +46,7 @@ impl FetchTool {
             config,
             output,
             client: built.ok(),
-            relay: None,
         }
-    }
-
-    #[must_use]
-    pub fn with_relay(mut self, relay: Arc<dyn FetchRelay>) -> Self {
-        self.relay = Some(relay);
-        self
     }
 }
 
@@ -151,10 +123,6 @@ impl Tool for FetchTool {
             .timeout
             .map_or(self.config.default_timeout, Duration::from_secs)
             .min(self.config.max_timeout);
-        let relay = match &self.relay {
-            Some(relay) => relay.endpoint().await?,
-            None => None,
-        };
         let mut url = url;
         let mut approved: Option<url::Origin> = None;
         let mut hops = 0;
@@ -164,21 +132,32 @@ impl Tool for FetchTool {
                 ask_host(ctx, &url, host.clone()).await?;
                 approved = Some(url.origin());
             }
+            let destination = NetworkDestination {
+                host,
+                port: url.port_or_known_default().unwrap_or(443),
+            };
+            ctx.environment
+                .connect(&destination)
+                .map_err(|err| ToolError::environment(format!("could not fetch {url}"), err))?;
             let request = Request {
                 url: &url,
                 accept: input.format.accept(),
                 timeout,
                 max_bytes: self.config.max_bytes,
             };
-            match get(client, relay.as_ref(), host, request, ctx).await? {
+            let reply = tokio::select! {
+                result = download(client, request) => result?,
+                () = ctx.cancel.cancelled() => return Err(ToolError::Aborted),
+            };
+            match reply {
                 Reply::Page(fetched) => break fetched,
-                Reply::Redirect(next) if hops < FETCH_MAX_REDIRECTS => {
+                Reply::Redirect(next) if hops < MAX_REDIRECTS => {
                     hops += 1;
                     url = next;
                 },
                 Reply::Redirect(_) => {
                     return Err(ToolError::invalid(format!(
-                        "{url} redirects more than {FETCH_MAX_REDIRECTS} times"
+                        "{url} redirects more than {MAX_REDIRECTS} times"
                     )));
                 },
             }
@@ -250,32 +229,7 @@ impl FetchTool {
     }
 }
 
-async fn get(
-    client: &reqwest::Client,
-    instance: Option<&Endpoint>,
-    host: String,
-    request: Request<'_>,
-    ctx: &ToolContext,
-) -> Result<Reply, ToolError> {
-    if let Some(endpoint) = instance {
-        return tokio::select! {
-            result = relay::relay(client, endpoint, request) => result,
-            () = ctx.cancel.cancelled() => Err(ToolError::Aborted),
-        };
-    }
-    let url = request.url;
-    let destination = NetworkDestination {
-        host,
-        port: url.port_or_known_default().unwrap_or(443),
-    };
-    ctx.environment
-        .connect(&destination)
-        .map_err(|err| ToolError::environment(format!("could not fetch {url}"), err))?;
-    tokio::select! {
-        result = download(client, request) => result,
-        () = ctx.cancel.cancelled() => Err(ToolError::Aborted),
-    }
-}
+const MAX_REDIRECTS: usize = 10;
 
 fn permitted_host(url: &Url) -> Result<String, ToolError> {
     if !matches!(url.scheme(), "http" | "https") {

@@ -35,7 +35,7 @@ mod truncate;
 use std::sync::Arc;
 
 pub use builtin::{
-    EditTool, FetchRelay, FetchTool, FileLocks, GlobTool, GrepTool, PatchTool, ReadTool, WriteTool,
+    EditTool, FetchTool, FileLocks, GlobTool, GrepTool, PatchTool, ReadTool, WriteTool,
 };
 pub use config::{FetchConfig, ReadLimits, SearchLimits, ShellConfig, ToolsConfig};
 pub use contract::{

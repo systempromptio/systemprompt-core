@@ -3,7 +3,6 @@
 mod artifact_tests;
 mod edit_tests;
 mod error_tests;
-mod fetch_relay_tests;
 mod fetch_tests;
 mod glob_tests;
 mod grep_tests;

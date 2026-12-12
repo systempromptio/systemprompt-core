@@ -142,9 +142,4 @@ impl Governor for GovernorSlot {
     fn default_model(&self) -> Option<String> {
         self.current().default_model()
     }
-
-    async fn fetch_relay(&self) -> Result<Option<Endpoint>, GovernError> {
-        let governor = self.current();
-        governor.fetch_relay().await
-    }
 }

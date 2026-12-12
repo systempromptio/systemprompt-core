@@ -97,8 +97,6 @@ mod outbound_unparsable;
 #[cfg(test)]
 mod outbound_vertex;
 #[cfg(test)]
-mod page_fetch;
-#[cfg(test)]
 mod parse;
 #[cfg(test)]
 mod policies;

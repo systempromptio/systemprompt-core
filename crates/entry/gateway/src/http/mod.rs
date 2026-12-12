@@ -3,9 +3,8 @@
 //! [`sets`] declares every route the member contributes: the inference
 //! proxy (`/messages`, `/responses`, `/chat/completions`, each bound to an
 //! [`InboundAdapter`](systemprompt_gateway::protocol::inbound::InboundAdapter)),
-//! `/messages/count_tokens`, the page fetch the instance makes for a
-//! sandboxed caller (`/fetch`, [`fetch`]), the model catalogue, with the `otel`
-//! feature the credential-gated `/otel` ingest, the caller's
+//! `/messages/count_tokens`, the model catalogue, with the `otel` feature
+//! the credential-gated `/otel` ingest, the caller's
 //! `/me/provider-credentials` routes, the bridge routes ([`bridge`]: profile,
 //! manifest, plugin files, device enrolment, host preferences, usage,
 //! heartbeat, event stream, release feeds) and the API-key session mint
@@ -27,7 +26,6 @@
 pub mod bridge;
 pub mod catalog_access;
 pub mod count_tokens;
-pub mod fetch;
 pub mod messages;
 pub mod models;
 #[cfg(feature = "otel")]

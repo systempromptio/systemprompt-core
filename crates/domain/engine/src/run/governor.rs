@@ -52,10 +52,6 @@ use crate::run::extension::EnabledExtensions;
 /// yet (the device harness keeps the default), so on a device the value is
 /// enforced only where a call reaches the instance's MCP proxy. `governed_by`
 /// names the organisation whose policy reviews tool calls in the system prompt.
-/// `fetch_relay` is the instance endpoint, signed for the session, that the
-/// `fetch` tool sends each GET to when the session cannot reach the web
-/// itself (a role confined to its instance); none (the default) has the tool
-/// open pages itself.
 /// What the Governor only needs to hear (new user messages, finished tool
 /// calls, session lifecycle) reaches it as an extension's
 /// [`GovernorObserver`](crate::run::extension::GovernorObserver).
@@ -77,9 +73,6 @@ pub trait Governor: Send + Sync {
     }
     fn approval_default(&self) -> ApprovalDefault {
         ApprovalDefault::FollowRules
-    }
-    async fn fetch_relay(&self) -> Result<Option<Endpoint>, GovernError> {
-        Ok(None)
     }
 }
 

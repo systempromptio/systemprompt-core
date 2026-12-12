@@ -10,7 +10,6 @@
 pub(crate) mod asks;
 pub(crate) mod deferred;
 pub(crate) mod exec;
-pub(crate) mod fetch_relay;
 pub(crate) mod gate;
 pub(crate) mod hooks;
 pub(crate) mod mcp;

@@ -60,10 +60,6 @@ impl Governed {
         }
     }
 
-    pub(crate) fn governor(&self) -> Arc<dyn Governor> {
-        Arc::clone(&self.governor)
-    }
-
     pub(crate) fn models(&self) -> Vec<ModelSpec> {
         self.governor.models()
     }

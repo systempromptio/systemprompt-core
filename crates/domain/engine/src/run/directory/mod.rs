@@ -31,7 +31,6 @@ use crate::run::governed::Contributions;
 use crate::run::governor::McpSpec;
 use crate::run::inner::Inner;
 use crate::run::session::commands::is_builtin_command;
-use crate::run::tools::fetch_relay::GovernorFetchRelay;
 
 pub(crate) struct DirState {
     pub(crate) directory: PathBuf,
@@ -59,8 +58,7 @@ impl DirState {
         let mcp = McpManager::new(ManagerConfig::new(inner.client_info.clone()))?;
         mcp.reconcile(mcp_servers(&loaded, &contributions.mcp_servers));
         let shell = ShellSpec::detect(loaded.settings.shell.as_deref().map(Path::new));
-        let relay = Arc::new(GovernorFetchRelay::new(inner.governed.governor()));
-        let builtin = builtin_tools(&shell, &inner.jobs, &inner.client_info, relay);
+        let builtin = builtin_tools(&shell, &inner.jobs, &inner.client_info);
         let feed = mcp.subscribe();
         let events = inner.events.clone();
         let watched = directory.to_path_buf();

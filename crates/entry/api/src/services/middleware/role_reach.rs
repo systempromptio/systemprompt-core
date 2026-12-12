@@ -46,9 +46,7 @@
 //! template: its sign-in exchange, the reads that name its account, profile,
 //! manifest and model catalogue, the reads of its owner's entitled plugin
 //! bundle files (where its agents come from; the handler serves only bundles
-//! the caller is granted), the inference routes its engine calls, and the
-//! page fetch the instance makes for its engine's `fetch` tool, since the
-//! sandbox lets the role reach no other host. Anywhere
+//! the caller is granted), and the inference routes its engine calls. Anywhere
 //! else on the gateway every credential the request carries (each value of
 //! `x-systemprompt-authorization`, `Authorization` and `x-api-key`) is read
 //! for its purpose (a token's signed claim, an API key's bound purpose) and
@@ -138,7 +136,7 @@ pub const ROLE_ROUTES: [RoleGatewayRoute; 18] = [
     post(ApiPaths::DOCUMENT_HELD_WRITE_CHECK),
 ];
 
-pub const ROLE_GATEWAY_ROUTES: [RoleGatewayRoute; 12] = [
+pub const ROLE_GATEWAY_ROUTES: [RoleGatewayRoute; 11] = [
     post(ApiPaths::BRIDGE_AUTH_PAT),
     get(ApiPaths::BRIDGE_AUTH_CAPABILITIES),
     get(ApiPaths::BRIDGE_PUBKEY),
@@ -150,7 +148,6 @@ pub const ROLE_GATEWAY_ROUTES: [RoleGatewayRoute; 12] = [
     post(ApiPaths::GATEWAY_MESSAGES),
     post(GATEWAY_COUNT_TOKENS),
     post(ApiPaths::GATEWAY_CHAT_COMPLETIONS),
-    post(ApiPaths::GATEWAY_FETCH),
 ];
 
 #[must_use]

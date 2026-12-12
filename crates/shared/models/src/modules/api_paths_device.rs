@@ -11,7 +11,6 @@ impl ApiPaths {
     pub const GATEWAY_MODELS: &'static str = "/v1/models";
     pub const GATEWAY_MESSAGES: &'static str = "/v1/messages";
     pub const GATEWAY_CHAT_COMPLETIONS: &'static str = "/v1/chat/completions";
-    pub const GATEWAY_FETCH: &'static str = "/v1/fetch";
 
     pub const PUBLIC_HOOKS_GOVERN: &'static str = "/api/public/hooks/govern";
     pub const PUBLIC_HOOKS_DECISIONS: &'static str = "/api/public/hooks/decisions";

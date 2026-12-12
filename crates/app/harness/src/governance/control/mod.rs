@@ -95,7 +95,6 @@ pub(crate) struct Shared {
     verdicts: AtomicBool,
     sessions: Mutex<IndexMap<String, PathBuf>>,
     preset_hook: Mutex<Option<(PluginId, HookGrant)>>,
-    relay_fetch: AtomicBool,
     pub(crate) bindings: broadcast::Sender<SessionBinding>,
 }
 
@@ -146,7 +145,6 @@ impl Governance {
             verdicts: AtomicBool::new(true),
             sessions: Mutex::new(IndexMap::new()),
             preset_hook: Mutex::new(None),
-            relay_fetch: AtomicBool::new(false),
             bindings,
         });
         let events = EventQueue::start(Arc::clone(&shared), cancel.clone());

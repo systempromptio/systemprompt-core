@@ -21,10 +21,6 @@
 //! The document routes spend the owner's allow, and are the control: a write
 //! that names none is refused there.
 //!
-//! The sandbox lets the role reach its instance and nothing else, so its
-//! `fetch` tool sends every page to the instance, which fetches it as the
-//! session's user under the instance's outbound policy.
-//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
@@ -49,7 +45,7 @@ use crate::command::host::HeadlessHost;
 use crate::command::login::{LoginRequest, login};
 use crate::command::opening::Opening;
 use crate::command::role_hook::RoleHook;
-use crate::command::run::{RoleRun, RunRequest, conduct};
+use crate::command::run::{RunRequest, conduct};
 
 #[must_use]
 pub fn role_rules() -> Ruleset {
@@ -127,13 +123,7 @@ pub(crate) async fn run_remote<W: Write + Send>(
     Box::pin(conduct(
         host,
         &request,
-        (
-            cancel,
-            Some(controls),
-            Some(RoleRun {
-                hook: hook.as_ref(),
-            }),
-        ),
+        (cancel, Some(controls), hook.as_ref()),
         how,
         out,
     ))

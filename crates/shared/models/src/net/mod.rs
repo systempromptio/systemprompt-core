@@ -18,16 +18,11 @@
 //! See <https://systemprompt.io> for licensing details.
 
 mod blocklist;
-mod fetch;
 mod loopback;
 mod outbound;
 mod proxy;
 
 pub use blocklist::is_blocked_ip;
-pub use fetch::{
-    FETCH_DEFAULT_TIMEOUT, FETCH_MAX_BYTES, FETCH_MAX_REDIRECTS, FETCH_MAX_TIMEOUT,
-    RelayedFetchReply, RelayedFetchRequest,
-};
 pub use loopback::{
     is_canonical_loopback_host, is_canonical_loopback_url, is_loopback_host, is_loopback_url,
 };
