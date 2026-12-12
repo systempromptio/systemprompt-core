@@ -368,6 +368,7 @@ POST	/v1/bridge/profile/host-model-filter	kernel	Gateway	-	GatewayCredential	-	H
 POST	/v1/bridge/sessions/control/ack	agent_runs_api	Gateway	-	GatewayCredential	-	HandlerResolved	bridge_sessions	Tasks	bearer	Default	-	admitted
 POST	/v1/bridge/sessions/{context_id}/events	agent_runs_api	Gateway	-	GatewayCredential	-	HandlerResolved	bridge_sessions	Tasks	bearer	Default	-	admitted
 POST	/v1/chat/completions	kernel	Gateway	-	GatewayCredential	-	HandlerResolved	shared:gateway	Gateway	bearer	Default	gateway-operations	hand:crates/entry/gateway/src/http/sets/mod.rs:144
+POST	/v1/fetch	gateway-http	Gateway	-	GatewayCredential	-	HandlerResolved	shared:gateway	Gateway	bearer	Default	gateway-operations	admitted
 POST	/v1/messages	kernel	Gateway	-	GatewayCredential	-	HandlerResolved	shared:gateway	Gateway	bearer	Default	gateway-operations	hand:crates/entry/gateway/src/http/sets/mod.rs:144
 POST	/v1/messages/count_tokens	kernel	Gateway	-	GatewayCredential	-	HandlerResolved	shared:gateway	Gateway	bearer	Default	gateway-operations	hand:crates/entry/gateway/src/http/sets/mod.rs:144
 POST	/v1/otel	kernel	Gateway	-	GatewayCredential	-	HandlerResolved	shared:gateway	Gateway	bearer	Default	gateway-operations&feature:otel	hand:crates/entry/gateway/src/http/sets/otel.rs:19

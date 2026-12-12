@@ -152,6 +152,7 @@ const GATEWAY_TRAFFIC_PREFIXES: &[&str] = &[
     "/messages",
     "/responses",
     "/chat/completions",
+    "/fetch",
     "/me/provider-credentials",
     "/otel",
     "/bridge/pubkey",

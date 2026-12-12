@@ -79,6 +79,7 @@ gateway-prefix	gateway-http	/bridge/pubkey
 gateway-prefix	gateway-http	/bridge/stream
 gateway-prefix	gateway-http	/bridge/whoami
 gateway-prefix	gateway-http	/chat/completions
+gateway-prefix	gateway-http	/fetch
 gateway-prefix	gateway-http	/harness/download
 gateway-prefix	gateway-http	/harness/latest
 gateway-prefix	gateway-http	/me/provider-credentials

@@ -4,6 +4,9 @@
 //! of its body. A request that gets no answer says why: no answer in time, a
 //! connection that failed (a name that did not resolve, a refused or
 //! unreachable address), or the transport's own error, each cause in turn.
+//! A page that came back through the instance's relay is judged by the same
+//! status rule ([`page`]) and its redirect joined the same way
+//! ([`join_location`]).
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -84,18 +87,29 @@ pub(super) async fn download(
         }
         body.extend_from_slice(&chunk);
     }
+    page(
+        Fetched {
+            final_url,
+            content_type,
+            body,
+        },
+        status,
+    )
+}
+
+pub(super) fn page(fetched: Fetched, status: reqwest::StatusCode) -> Result<Reply, ToolError> {
     if !status.is_success() {
-        let snippet: String = String::from_utf8_lossy(&body).chars().take(300).collect();
+        let snippet: String = String::from_utf8_lossy(&fetched.body)
+            .chars()
+            .take(300)
+            .collect();
         return Err(ToolError::failed(format!(
-            "{final_url} answered {status}: {}",
+            "{} answered {status}: {}",
+            fetched.final_url,
             snippet.trim()
         )));
     }
-    Ok(Reply::Page(Fetched {
-        final_url,
-        content_type,
-        body,
-    }))
+    Ok(Reply::Page(fetched))
 }
 
 fn failed(what: &str, timeout: Duration, err: reqwest::Error) -> ToolError {
@@ -129,6 +143,10 @@ fn redirect_target(
     let location = location
         .and_then(|value| value.to_str().ok())
         .ok_or_else(|| ToolError::failed(format!("{url} redirects without a location")))?;
+    join_location(url, location)
+}
+
+pub(super) fn join_location(url: &Url, location: &str) -> Result<Url, ToolError> {
     url.join(location)
         .map_err(|err| ToolError::malformed(format!("{url} redirects to an invalid URL"), err))
 }

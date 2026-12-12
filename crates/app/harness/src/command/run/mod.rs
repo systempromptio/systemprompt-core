@@ -90,6 +90,11 @@ pub struct RunReport {
     pub message: Option<String>,
 }
 
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct RoleRun<'a> {
+    pub(crate) hook: Option<&'a RoleHook>,
+}
+
 struct Parts<'a> {
     composition: &'a Composition,
     host: &'a HeadlessHost,
@@ -154,19 +159,22 @@ pub async fn run_replied<W: Write + Send>(
 pub(crate) async fn conduct<W: Write + Send>(
     host: &HeadlessHost,
     request: &RunRequest,
-    control: (&CancellationToken, Option<ControlFeed>, Option<&RoleHook>),
+    control: (&CancellationToken, Option<ControlFeed>, Option<RoleRun<'_>>),
     (asks_wait, opening): (bool, &Opening),
     out: &mut EventWriter<W>,
 ) -> RunReport {
-    let (cancel, controls, hook) = control;
+    let (cancel, controls, role) = control;
     let root = host.root(request.data_root.as_deref());
     let mut decider = Decider::new(request.permission_mode, request.answers.clone());
     let report = match Composition::start(host, &root) {
         Ok(composition) => {
-            if let Some(hook) = hook {
-                composition
-                    .governance
-                    .preset_hook(hook.plugin.clone(), hook.grant.clone());
+            if let Some(role) = role {
+                composition.governance.relay_fetch_through_instance();
+                if let Some(hook) = role.hook {
+                    composition
+                        .governance
+                        .preset_hook(hook.plugin.clone(), hook.grant.clone());
+                }
             }
             if let Some((agent, patch)) = patch::agent_patch(request) {
                 composition.engine.override_agent(agent, patch);

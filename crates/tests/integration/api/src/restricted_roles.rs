@@ -258,7 +258,7 @@ async fn an_anonymous_session_is_refused_inference() -> Result<()> {
     let app = served_gateway(&ctx)?.layer(axum::Extension(edge_view(&ctx)));
     let anonymous = seed_anonymous_credential(&pool, "gateway-anon@fixture.invalid").await?;
     let person = seed_bridge_credential(&pool, "gateway-person@fixture.invalid").await?;
-    for path in ["/messages", "/messages/count_tokens"] {
+    for path in ["/messages", "/messages/count_tokens", "/fetch"] {
         let (status, body) =
             gateway_call(app.clone(), Method::POST, path, Some(&anonymous.jwt)).await?;
         assert_eq!(status, StatusCode::UNAUTHORIZED, "{path}: {body}");

@@ -3,6 +3,7 @@
 /messages
 /responses
 /chat/completions
+/fetch
 /me/provider-credentials
 /otel
 /auth/bridge/pat

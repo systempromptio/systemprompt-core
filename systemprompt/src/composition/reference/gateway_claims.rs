@@ -22,6 +22,7 @@ pub(super) const MEMBER_GATEWAY_PREFIXES: &[GatewayPrefix] = &[
     held(CoreId::GatewayHttp, "/messages"),
     held(CoreId::GatewayHttp, "/responses"),
     held(CoreId::GatewayHttp, "/chat/completions"),
+    held(CoreId::GatewayHttp, "/fetch"),
     held(CoreId::GatewayHttp, "/me/provider-credentials"),
     held(CoreId::GatewayHttp, "/otel"),
     held(CoreId::IdentityHttp, "/auth/bridge/pat"),

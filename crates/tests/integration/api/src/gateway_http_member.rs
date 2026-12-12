@@ -24,11 +24,12 @@ use systemprompt_traits::{
 };
 use tower::ServiceExt;
 
-const INFERENCE: [&str; 4] = [
+const INFERENCE: [&str; 5] = [
     "/messages",
     "/responses",
     "/chat/completions",
     "/messages/count_tokens",
+    "/fetch",
 ];
 
 const CREDENTIALS: &str = "/me/provider-credentials";

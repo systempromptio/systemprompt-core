@@ -15,7 +15,7 @@ mod read;
 mod write;
 
 pub use edit::EditTool;
-pub use fetch::FetchTool;
+pub use fetch::{FetchRelay, FetchTool};
 pub use glob::GlobTool;
 pub use grep::GrepTool;
 pub use lock::FileLocks;

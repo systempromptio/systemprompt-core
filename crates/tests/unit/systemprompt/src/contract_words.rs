@@ -196,6 +196,7 @@ fn a_gateway_scope_is_held_only_under_its_own_prefixes_by_their_holder() {
     let shared = |scope| RateLimit::shared(scope).with_bearer_window();
     for (path, scope, holder) in [
         ("/messages", SharedRateScope::GatewayTraffic, "gateway-http"),
+        ("/fetch", SharedRateScope::GatewayTraffic, "gateway-http"),
         (
             "/bridge/drive/commit",
             SharedRateScope::GatewayTraffic,

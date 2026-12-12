@@ -135,6 +135,7 @@ pub(super) const NOT_USER_OWNED: &[Row] = &[
     free("gateway/http/sets/bridge.rs::preference_and_event_routes", "GET", "at(ApiPaths::BRIDGE_STREAM)", BRIDGE_SELF),
     free("gateway/http/sets/bridge.rs::preference_and_event_routes", "POST", "at(ApiPaths::BRIDGE_HEARTBEAT)", BRIDGE_SELF),
     free("gateway/http/sets/mod.rs::traffic_routes", "POST", r#""/chat/completions""#, INFERENCE),
+    free("gateway/http/sets/mod.rs::traffic_routes", "POST", r#""/fetch""#, INFERENCE),
     free("gateway/http/sets/mod.rs::traffic_routes", "POST", r#""/messages""#, INFERENCE),
     free("gateway/http/sets/mod.rs::traffic_routes", "POST", r#""/messages/count_tokens""#, INFERENCE),
     free("gateway/http/sets/mod.rs::traffic_routes", "POST", r#""/responses""#, INFERENCE),

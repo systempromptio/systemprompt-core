@@ -188,12 +188,13 @@ pub const KERNEL_PATHS: &[ReservedPath] = &[
     kernel(ApiPaths::READYZ, ReservedReach::Exact),
 ];
 
-pub const BUILTIN_GATEWAY_PREFIXES: &[&str; 33] = &[
+pub const BUILTIN_GATEWAY_PREFIXES: &[&str; 34] = &[
     "/",
     "/models",
     "/messages",
     "/responses",
     "/chat/completions",
+    "/fetch",
     "/me/provider-credentials",
     "/otel",
     "/auth/bridge/pat",
