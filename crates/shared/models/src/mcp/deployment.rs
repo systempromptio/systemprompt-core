@@ -173,6 +173,7 @@ impl Deployment {
             self.oauth.service_only,
         )?;
         validate_child_env(&format!("MCP server '{name}'"), &self.env_vars)?;
+        self.validate_admin_member(name)?;
         self.validate_toolsets(name)
     }
 

@@ -3,13 +3,16 @@
 //! [`Permission`] is the PBAC grant carried in a token's `scope`.
 //! [`Permission::grants`] decides whether a held permission satisfies a
 //! required one: `admin` satisfies every scope, every scope satisfies
-//! `anonymous`, and `user` and each service or hook scope are satisfied only
-//! by themselves (or `admin`). [`Permission::hierarchy_level`] is a
-//! display/sort order only and never an access decision.
-//! [`Permission::admits`] is the one rule deciding whether held permissions
-//! may use a service that declares required scopes: the proxy applies it to
-//! a request's token and the schedule service to a schedule's owner at
-//! create, edit and every fire. [`parse_permissions`]
+//! `anonymous`, and `user`, `admin:member` and each service or hook scope
+//! are satisfied only by themselves (or `admin`). `admin:member` is the
+//! narrow grant a remote session of an administrator carries in place of
+//! `admin`: it satisfies a requirement of `admin:member` (the tools a
+//! server declares in that class) and never a requirement of `admin`.
+//! [`Permission::hierarchy_level`] is a display/sort order only and never an
+//! access decision. [`Permission::admits`] is the one rule deciding whether
+//! held permissions may use a service that declares required scopes: the proxy
+//! applies it to a request's token and the schedule service to a schedule's
+//! owner at create, edit and every fire. [`parse_permissions`]
 //! / [`permissions_to_string`] are the space-delimited wire codec.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
@@ -35,6 +38,8 @@ pub enum Permission {
     HookGovern,
     #[serde(rename = "hook:track")]
     HookTrack,
+    #[serde(rename = "admin:member")]
+    AdminMember,
 }
 
 impl Permission {
@@ -47,6 +52,7 @@ impl Permission {
         "service",
         "hook:govern",
         "hook:track",
+        "admin:member",
     ];
 
     pub const fn as_str(&self) -> &'static str {
@@ -59,6 +65,7 @@ impl Permission {
             Self::Service => "service",
             Self::HookGovern => "hook:govern",
             Self::HookTrack => "hook:track",
+            Self::AdminMember => "admin:member",
         }
     }
 
@@ -83,7 +90,7 @@ impl Permission {
     pub const fn as_user_type(self) -> UserType {
         match self {
             Self::Admin => UserType::Admin,
-            Self::User => UserType::User,
+            Self::User | Self::AdminMember => UserType::User,
             Self::A2a => UserType::A2a,
             Self::Mcp => UserType::Mcp,
             Self::Service | Self::HookGovern | Self::HookTrack => UserType::Service,
@@ -103,7 +110,10 @@ impl Permission {
     }
 
     pub const fn is_user_role(&self) -> bool {
-        matches!(self, Self::Admin | Self::User | Self::Anonymous)
+        matches!(
+            self,
+            Self::Admin | Self::User | Self::AdminMember | Self::Anonymous
+        )
     }
 
     pub const fn is_service_scope(&self) -> bool {
@@ -120,6 +130,7 @@ impl Permission {
     pub const fn hierarchy_level(&self) -> u8 {
         match self {
             Self::Admin => 100,
+            Self::AdminMember => 60,
             Self::User => 50,
             Self::Service => 40,
             Self::A2a => 30,
@@ -135,6 +146,7 @@ impl Permission {
             (Self::Admin, _)
                 | (_, Self::Anonymous)
                 | (Self::User, Self::User)
+                | (Self::AdminMember, Self::AdminMember)
                 | (Self::Service, Self::Service)
                 | (Self::A2a, Self::A2a)
                 | (Self::Mcp, Self::Mcp)
@@ -182,6 +194,7 @@ impl FromStr for Permission {
             "service" => Ok(Self::Service),
             "hook:govern" => Ok(Self::HookGovern),
             "hook:track" => Ok(Self::HookTrack),
+            "admin:member" => Ok(Self::AdminMember),
             _ => Err(ParseEnumError::new("permission", s)),
         }
     }

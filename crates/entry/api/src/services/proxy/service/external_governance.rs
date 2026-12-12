@@ -14,7 +14,11 @@
 //! it in the recorded chain. That evaluation is the one place a role's call is
 //! charged against the rate rules.
 //! The recorded principal carries the credential's caller purpose, so a
-//! role's calls are told apart from its owner's.
+//! role's calls are told apart from its owner's. A caller without `admin`
+//! that holds `admin:member` is evaluated as [`AccessScope::AdminMember`]
+//! only for a tool its server declares in that class
+//! (`Deployment::admits_admin_member`); for every other tool its scope is
+//! read from its roles as before.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -30,7 +34,9 @@ use systemprompt_governance::policy::{
     PolicyRequest, PrincipalSnapshot, record_decision,
 };
 use systemprompt_identifiers::{CallId, McpToolName, PolicyId, ServiceName};
+use systemprompt_loader::ServicesState;
 use systemprompt_models::RequestContext;
+use systemprompt_models::auth::Permission;
 use systemprompt_provider_contracts::MissingDependency;
 use systemprompt_runtime::AppContext;
 use systemprompt_traits::ConfigWatch;
@@ -77,15 +83,24 @@ pub(super) async fn decide(
     arguments: serde_json::Value,
 ) -> Option<Decision> {
     let call_id = CallId::generate();
-    let scope = access_scope(request);
+    let scope = tool_access_scope(ctx, request, service, tool);
     let target = McpToolName::try_new(format!("mcp__{service}__{tool}"))
         .inspect_err(|error| tracing::warn!(%error, %service, "MCP tool name rejected"))
         .ok()?;
     let input = GovernedInput::tool_arguments(McpToolInput::new(arguments));
-    let evaluation = evaluate_tool(ctx, request, &target, &input, &call_id)
-        .await
-        .inspect_err(|error| tracing::warn!(%error, %service, "MCP governance failed"))
-        .ok()?;
+    let evaluation = evaluate_tool(
+        ctx,
+        request,
+        ToolCall {
+            target: &target,
+            input: &input,
+            call_id: &call_id,
+            scope,
+        },
+    )
+    .await
+    .inspect_err(|error| tracing::warn!(%error, %service, "MCP governance failed"))
+    .ok()?;
     let decision = evaluation.decision.clone();
     let record = DecisionAudit {
         id: call_id.to_string(),
@@ -118,12 +133,17 @@ pub(super) async fn decide(
     Some(decision)
 }
 
+struct ToolCall<'a> {
+    target: &'a McpToolName,
+    input: &'a GovernedInput,
+    call_id: &'a CallId,
+    scope: AccessScope,
+}
+
 async fn evaluate_tool(
     ctx: &AppContext,
     request: &RequestContext,
-    target: &McpToolName,
-    input: &GovernedInput,
-    call_id: &CallId,
+    call: ToolCall<'_>,
 ) -> Result<Evaluation, MissingDependency> {
     let roles = request
         .user
@@ -138,17 +158,17 @@ async fn evaluate_tool(
     Ok(governance
         .charge_and_evaluate(PolicyRequest {
             target: GovernedTarget::Tool {
-                tool: target.clone(),
+                tool: call.target.clone(),
             },
             agent_scope: AgentScope::User {
                 user_id: request.user_id().clone(),
             },
-            access_scope: access_scope(request),
+            access_scope: call.scope,
             roles: &roles,
             session_id: request.session_id(),
             user_id: request.user_id(),
-            input,
-            call_id,
+            input: call.input,
+            call_id: call.call_id,
         })
         .await)
 }
@@ -158,6 +178,42 @@ fn access_scope(request: &RequestContext) -> AccessScope {
         .user
         .as_ref()
         .map_or(AccessScope::User, |u| AccessScope::from_roles(&u.roles))
+}
+
+fn tool_access_scope(
+    ctx: &AppContext,
+    request: &RequestContext,
+    service: &ServiceName,
+    tool: &str,
+) -> AccessScope {
+    let scope = access_scope(request);
+    if scope == AccessScope::Admin {
+        return scope;
+    }
+    let holds = request
+        .user
+        .as_ref()
+        .is_some_and(|user| user.permissions.contains(&Permission::AdminMember));
+    if holds && declares_admin_member(ctx, service, tool) {
+        AccessScope::AdminMember
+    } else {
+        scope
+    }
+}
+
+fn declares_admin_member(ctx: &AppContext, service: &ServiceName, tool: &str) -> bool {
+    ctx.kernel()
+        .state()
+        .get::<ServicesState>()
+        .inspect_err(|error| tracing::warn!(%error, %service, "no services view"))
+        .is_ok_and(|services| {
+            services
+                .view()
+                .config()
+                .mcp_servers
+                .get(service.as_str())
+                .is_some_and(|deployment| deployment.admits_admin_member(tool))
+        })
 }
 
 const RAW_NAME_AUDIT_LIMIT: usize = 128;

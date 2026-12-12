@@ -15,7 +15,10 @@
 //! ```
 //!
 //! A `role_gated` tool is refused unless the caller is admin or holds one of
-//! the rule's roles (`ctx.roles`).
+//! the rule's roles (`ctx.roles`). An admin-only prefix admits
+//! [`AccessScope::AdminMember`]: the enforcement point resolves that scope
+//! only for a tool its server declares in the `admin:member` class, so the
+//! prefix keeps refusing every other tool to a caller without `admin`.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -123,7 +126,7 @@ impl GovernancePolicy for ScopeCheck {
             .iter()
             .any(|prefix| tool_str.starts_with(prefix.as_str()));
 
-        if requires_admin {
+        if requires_admin && ctx.access_scope != AccessScope::AdminMember {
             return Decision::Deny {
                 reason: DenyReason::ScopeViolation {
                     tool: tool.clone(),

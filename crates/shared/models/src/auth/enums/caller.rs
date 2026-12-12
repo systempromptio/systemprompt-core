@@ -32,7 +32,7 @@ impl UserType {
         let has = |p: Permission| permissions.contains(&p);
         if has(Permission::Admin) {
             Self::Admin
-        } else if has(Permission::User) {
+        } else if has(Permission::User) || has(Permission::AdminMember) {
             Self::User
         } else if has(Permission::A2a) {
             Self::A2a

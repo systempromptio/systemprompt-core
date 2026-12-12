@@ -479,6 +479,46 @@ fn scope_check_honours_configured_prefixes() {
     assert!(matches!(allowed.decision, Decision::Allow { .. }));
 }
 
+#[test]
+fn scope_check_admits_admin_member_on_an_admin_only_prefix() {
+    let e = engine("governance:\n  policies:\n    - id: scope_check\n");
+    let call = Call::new("u-admin-member");
+    let input = args(json!({}));
+    let evaluation = e.evaluate(&call.ctx(
+        &tool("mcp__systemprompt__crm_list"),
+        AccessScope::AdminMember,
+        &input,
+    ));
+    assert!(matches!(evaluation.decision, Decision::Allow { .. }));
+}
+
+#[test]
+fn scope_check_refuses_a_plain_user_where_admin_member_passes() {
+    let e = engine("governance:\n  policies:\n    - id: scope_check\n");
+    let call = Call::new("u-plain");
+    let input = args(json!({}));
+    let evaluation = e.evaluate(&call.ctx(
+        &tool("mcp__systemprompt__crm_list"),
+        AccessScope::User,
+        &input,
+    ));
+    assert!(matches!(
+        &evaluation.decision,
+        Decision::Deny {
+            reason: DenyReason::ScopeViolation { required, .. }
+        } if *required == AccessScope::Admin
+    ));
+}
+
+#[test]
+fn the_admin_member_access_scope_has_one_wire_string() {
+    assert_eq!(AccessScope::AdminMember.as_str(), "admin:member");
+    assert_eq!(
+        "admin:member".parse::<AccessScope>().expect("parses"),
+        AccessScope::AdminMember
+    );
+}
+
 // --- tool_blocklist policy ---
 
 #[test]

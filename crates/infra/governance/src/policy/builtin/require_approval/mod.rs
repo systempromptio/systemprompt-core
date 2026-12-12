@@ -147,6 +147,7 @@ fn parse_scope(raw: &str) -> Result<AccessScope, PolicyConfigurationError> {
         "admin" => Ok(AccessScope::Admin),
         "user" => Ok(AccessScope::User),
         "unknown" => Ok(AccessScope::Unknown),
+        "admin:member" => Ok(AccessScope::AdminMember),
         other => Err(PolicyConfigurationError::UnknownExemptScope {
             scope: other.to_owned(),
         }),

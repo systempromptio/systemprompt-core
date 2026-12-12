@@ -39,7 +39,10 @@ pub fn authorize_client_grant(
             | Permission::Service
             | Permission::A2a
             | Permission::Mcp => granted.push(perm),
-            Permission::Admin | Permission::User | Permission::Anonymous => {
+            Permission::Admin
+            | Permission::AdminMember
+            | Permission::User
+            | Permission::Anonymous => {
                 if owner_permissions.contains(&perm) {
                     granted.push(perm);
                 } else {

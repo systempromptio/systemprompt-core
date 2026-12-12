@@ -13,6 +13,7 @@ fn permission_round_trips_all_variants() {
         Permission::Service,
         Permission::HookGovern,
         Permission::HookTrack,
+        Permission::AdminMember,
     ] {
         let s = v.as_str();
         assert_eq!(Permission::from_str(s).unwrap(), v);

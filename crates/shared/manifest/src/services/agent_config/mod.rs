@@ -121,6 +121,7 @@ impl AgentConfig {
                     .iter()
                     .filter_map(|scope| match scope.as_str() {
                         "admin" => Some(Permission::Admin),
+                        "admin:member" => Some(Permission::AdminMember),
                         "user" => Some(Permission::User),
                         "service" => Some(Permission::Service),
                         "a2a" => Some(Permission::A2a),

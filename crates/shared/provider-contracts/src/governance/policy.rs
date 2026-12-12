@@ -88,7 +88,10 @@ impl AgentScope {
 /// (admin, plain user, unknown). The two are orthogonal — a system actor may
 /// have any tier, a user actor may be admin or plain — so they live as
 /// separate fields rather than a cartesian enum. `Unknown` is the fallback when
-/// an agent card declares no `oauth.scopes` entry.
+/// an agent card declares no `oauth.scopes` entry. `AdminMember`
+/// (`admin:member`) is set by an enforcement point only when the caller holds
+/// the `admin:member` permission and the called tool is one its server
+/// declares in that class; it is never derived from roles.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[cfg_attr(feature = "sqlx", derive(sqlx::Type))]
 #[cfg_attr(feature = "sqlx", sqlx(type_name = "TEXT", rename_all = "lowercase"))]
@@ -97,6 +100,9 @@ pub enum AccessScope {
     Admin,
     User,
     Unknown,
+    #[serde(rename = "admin:member")]
+    #[cfg_attr(feature = "sqlx", sqlx(rename = "admin:member"))]
+    AdminMember,
 }
 
 impl AccessScope {
@@ -117,6 +123,7 @@ impl AccessScope {
             Self::Admin => "admin",
             Self::User => "user",
             Self::Unknown => "unknown",
+            Self::AdminMember => "admin:member",
         }
     }
 }
@@ -135,6 +142,7 @@ impl FromStr for AccessScope {
             "admin" => Ok(Self::Admin),
             "user" => Ok(Self::User),
             "unknown" | "" => Ok(Self::Unknown),
+            "admin:member" => Ok(Self::AdminMember),
             other => Err(GovernanceParseError::UnknownAccessScope {
                 value: other.to_owned(),
             }),

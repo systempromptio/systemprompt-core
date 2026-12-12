@@ -11,6 +11,11 @@
 //! (already enforced for every request by RBAC). [`ResolvedAccess`] is that
 //! decision, and [`ResolvedAccess::permits`] judges one caller against it.
 //!
+//! A tool whose own `access.scopes` lists `admin:member` is in the
+//! member-admin class ([`Deployment::admits_admin_member`]): it admits a
+//! caller holding `admin` or `admin:member`. The scope names single tools, so
+//! a toolset's `access` or the server's `oauth.scopes` may not list it.
+//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
@@ -113,6 +118,42 @@ impl Deployment {
     #[must_use]
     pub const fn is_enabled_internal(&self) -> bool {
         self.enabled && matches!(self.server_type, McpServerType::Internal)
+    }
+
+    #[must_use]
+    pub fn admits_admin_member(&self, tool: &str) -> bool {
+        self.tools
+            .get(tool)
+            .and_then(|meta| meta.access.as_ref())
+            .is_some_and(|access| access.scopes.contains(&Permission::AdminMember))
+    }
+
+    pub(super) fn validate_admin_member(&self, name: &str) -> Result<(), ServicesValidationError> {
+        let on_server = self.oauth.scopes.contains(&Permission::AdminMember);
+        let on_toolset = self.toolsets.iter().find(|toolset| {
+            toolset
+                .access
+                .as_ref()
+                .is_some_and(|access| access.scopes.contains(&Permission::AdminMember))
+        });
+        if on_server {
+            return Err(ServicesValidationError::invalid_field(
+                ValidationSubject::named("MCP server", name),
+                "oauth.scopes lists admin:member; that scope names single tools, declare it \
+                 under tools.<name>.access.scopes.",
+            ));
+        }
+        if let Some(toolset) = on_toolset {
+            return Err(ServicesValidationError::invalid_field(
+                ValidationSubject::named("MCP server", name),
+                format!(
+                    "toolset '{}' lists admin:member in its access; that scope names single \
+                     tools, declare it under tools.<name>.access.scopes.",
+                    toolset.id
+                ),
+            ));
+        }
+        Ok(())
     }
 
     pub(super) fn validate_toolsets(&self, name: &str) -> Result<(), ServicesValidationError> {

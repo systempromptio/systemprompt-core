@@ -293,6 +293,8 @@ mod mcp_capabilities;
 #[cfg(test)]
 mod auth_permission;
 #[cfg(test)]
+mod permission_admin_member;
+#[cfg(test)]
 mod permission_grants_callers;
 
 #[cfg(test)]

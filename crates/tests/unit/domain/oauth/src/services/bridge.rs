@@ -203,7 +203,11 @@ fn a_remote_role_token_holds_the_owner_without_administrative_reach() {
 
     let holder = bridge_holder(&owner, Some(&purpose));
 
-    assert_eq!(holder.permissions, vec![Permission::User]);
+    assert_eq!(
+        holder.permissions,
+        vec![Permission::AdminMember, Permission::User]
+    );
+    assert!(!holder.is_admin());
     assert!(!holder.roles.iter().any(|role| role == "admin"));
     assert!(holder.roles.iter().any(|role| role == "user"));
     assert!(holder.roles.iter().any(|role| role == "crm"));
@@ -242,6 +246,43 @@ fn a_remote_role_token_is_refused_an_admin_gated_tool_and_an_admin_scoped_server
         "a server declaring the admin scope refuses the role"
     );
     assert!(by_role.permits(Some(&admin_owner()), &[]));
+}
+
+#[test]
+fn a_remote_role_token_of_a_non_admin_owner_carries_neither_admin_scope() {
+    let purpose = role_purpose(&ContextId::generate());
+    let owner = AuthenticatedUser {
+        permissions: vec![Permission::User],
+        roles: vec!["user".to_owned()],
+        ..admin_owner()
+    };
+
+    let holder = bridge_holder(&owner, Some(&purpose));
+
+    assert_eq!(holder.permissions, vec![Permission::User]);
+    assert!(!holder.permissions.contains(&Permission::AdminMember));
+    assert!(!holder.is_admin());
+}
+
+#[test]
+fn a_remote_role_token_of_an_admin_owner_reaches_only_declared_member_admin_tools() {
+    let purpose = role_purpose(&ContextId::generate());
+    let holder = bridge_holder(&admin_owner(), Some(&purpose));
+    let declared = ToolAccess {
+        scopes: vec![Permission::AdminMember],
+        roles: Vec::new(),
+        groups: Vec::new(),
+    };
+    let undeclared = ToolAccess {
+        scopes: vec![Permission::Admin],
+        roles: Vec::new(),
+        groups: Vec::new(),
+    };
+
+    assert!(declared.permits(Some(&holder), &[]));
+    assert!(!undeclared.permits(Some(&holder), &[]));
+    assert!(declared.permits(Some(&admin_owner()), &[]));
+    assert!(undeclared.permits(Some(&admin_owner()), &[]));
 }
 
 #[test]
