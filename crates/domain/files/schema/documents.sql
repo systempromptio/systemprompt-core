@@ -17,9 +17,13 @@ CREATE TABLE IF NOT EXISTS documents (
     agent_content BOOLEAN NOT NULL DEFAULT false
 );
 
+-- Unique within a folder, and at the root per owner (migration 047).
 CREATE UNIQUE INDEX IF NOT EXISTS uq_documents_folder_name
-    ON documents (folder_id, name) NULLS NOT DISTINCT
-    WHERE deleted_at IS NULL;
+    ON documents (folder_id, name)
+    WHERE deleted_at IS NULL AND folder_id IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS uq_documents_root_owner_name
+    ON documents (owner_user_id, name)
+    WHERE deleted_at IS NULL AND folder_id IS NULL;
 CREATE INDEX IF NOT EXISTS idx_documents_updated
     ON documents (updated_at DESC, id DESC) WHERE deleted_at IS NULL;
 CREATE INDEX IF NOT EXISTS idx_documents_owner_updated

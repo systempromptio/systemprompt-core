@@ -159,6 +159,34 @@ async fn a_folder_name_a_sibling_holds_is_refused_as_taken() {
 }
 
 #[tokio::test]
+async fn a_root_folder_name_is_unique_per_owner_not_per_instance() {
+    let h = harness(allow(), GroupSource::new(&[])).await;
+    let first = person("root-owner-a");
+    let second = person("root-owner-b");
+    let name = unique("Artifacts");
+    let at_root = |who: AuthenticatedUser, name: String| {
+        let h = &h;
+        async move {
+            h.service
+                .create_folder(&who, NewFolderRequest { parent: None, name }, &trace())
+                .await
+        }
+    };
+    let mine = at_root(first.clone(), name.clone()).await.expect("first owner");
+    let theirs = at_root(second.clone(), name.clone())
+        .await
+        .expect("a second owner takes the same root name");
+    assert_ne!(mine.id, theirs.id);
+    let again = at_root(first.clone(), name.clone())
+        .await
+        .expect_err("the same owner twice");
+    assert!(
+        matches!(&again, DocumentsError::FolderNameTaken { name: taken } if *taken == name),
+        "{again:?}"
+    );
+}
+
+#[tokio::test]
 async fn move_folder_reparents_and_refuses_cycles() {
     let h = harness(allow(), GroupSource::new(&[])).await;
     let owner = person("folder-move");

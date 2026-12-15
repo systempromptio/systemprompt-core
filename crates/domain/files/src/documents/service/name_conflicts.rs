@@ -9,7 +9,11 @@ use systemprompt_traits::{ConstraintKind, RepositoryError};
 
 use crate::documents::error::DocumentsError;
 
-const FOLDER_NAME_INDEX: &str = "uq_document_folders_parent_name";
+// Among a folder's children, and at the root per owner (files migration 047).
+const FOLDER_NAME_INDEXES: [&str; 2] = [
+    "uq_document_folders_parent_name",
+    "uq_document_folders_root_owner_name",
+];
 
 pub(super) fn split_extension(name: &str) -> (&str, &str) {
     name.rfind('.')
@@ -44,7 +48,7 @@ pub(super) fn is_folder_name_taken(error: &RepositoryError) -> bool {
             kind: ConstraintKind::Unique,
             constraint,
             ..
-        } if constraint == FOLDER_NAME_INDEX
+        } if FOLDER_NAME_INDEXES.contains(&constraint.as_str())
     )
 }
 
