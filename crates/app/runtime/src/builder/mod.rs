@@ -185,9 +185,15 @@ impl AppContextBuilder {
                 escalation: systemprompt_notifications::service::EscalationDelivery::InProcess,
             });
         #[cfg(feature = "brain")]
-        let brain_handle = brain_core
-            .as_ref()
-            .map(|core| core.assemble(&documents, brain::RecallSeams::default()));
+        let brain_handle = brain_core.as_ref().map(|core| {
+            core.assemble(
+                &documents,
+                brain::RecallSeams {
+                    subject_providers: plugins.subject_providers.clone(),
+                    ..brain::RecallSeams::default()
+                },
+            )
+        });
         let subsystems = Subsystems {
             ai_service,
             artifact_ingest: build_artifact_ingest(&database, &governance.get()),
@@ -246,7 +252,7 @@ impl AppContextBuilder {
         #[cfg(feature = "brain")]
         let app = {
             let mut app = app;
-            let seams = brain::RecallSeams::discover(&app);
+            let seams = brain::RecallSeams::discover(&app, app.subject_providers().clone());
             app.subsystems.brain = brain_core
                 .as_ref()
                 .map(|core| core.assemble(&app.subsystems.documents, seams));

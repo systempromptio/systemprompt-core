@@ -13,8 +13,8 @@ use systemprompt_scheduler::{
     OrphanCleanupReport, OrphanDisposition, ServiceManagementService, port_holders,
 };
 
-use super::get_api_port;
 use super::types::CleanupOutput;
+use super::{get_api_port, get_api_root};
 
 pub(super) async fn execute(
     yes: bool,
@@ -56,7 +56,9 @@ pub(super) async fn execute(
         config,
     )?;
 
-    let report = service_mgmt.cleanup_all_orphans(api_port).await?;
+    let report = service_mgmt
+        .cleanup_all_orphans(api_port, get_api_root(ctx.profile()?))
+        .await?;
     render_cleanup_report(&report, quiet);
 
     let cleaned = report.services_cleaned();

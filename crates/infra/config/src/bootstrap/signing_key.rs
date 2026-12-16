@@ -1,4 +1,4 @@
-//! The RS256 token key's rotation state in the secrets document.
+//! The token key's rotation state in the secrets document.
 //!
 //! The active key is `signing_key_pem` (base64 of a PKCS#8 private-key PEM).
 //! Keys it replaced are kept for verification only, as one string holding a

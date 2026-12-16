@@ -82,9 +82,12 @@ pub use host::{host_child_env, services_hosting};
 pub use instance::{unique_agent_name, unique_instance, unique_name, unique_service_name};
 pub use jwt::{
     browser_session_cookie, mint_admin_jwt, mint_bridge_jwt, mint_mcp_hop, mint_mcp_hop_identity,
-    session_cookie_with, test_oauth_signing, test_signing_keys, test_token_authority,
+    session_cookie_with, test_ed25519_signing_keys, test_oauth_signing, test_signing_keys,
+    test_token_authority,
 };
-pub use keys::{next_test_key, test_key, AUTHORITY_KEY_INDEX, ROTATING_KEY_COUNT};
+pub use keys::{
+    ed25519_test_key, next_test_key, test_key, AUTHORITY_KEY_INDEX, ROTATING_KEY_COUNT,
+};
 pub use keystore::install_headless_keystore;
 pub use liveness::LivePids;
 pub use messaging::{agent_error_response_json, agent_reply_response_json, seed_agent_backend};

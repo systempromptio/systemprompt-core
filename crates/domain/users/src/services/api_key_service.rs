@@ -3,6 +3,8 @@
 //! A key's `purpose` is bound by its issuer (for example `workflow:<id>`) and
 //! is `None` for a person's own key.
 //!
+//! A reused key ([`ApiKeyService::ensure`]) is one bound to the same purpose.
+//!
 //! Every key passes through [`ApiKeyLifetime`]: with a ceiling configured, an
 //! omitted expiry becomes `now + max` and an expiry beyond it is refused with
 //! [`UserError::ApiKeyLifetimeExceeded`]. The ceiling also holds for keys
@@ -23,6 +25,7 @@ use systemprompt_models::attribution::ScopeBinding;
 use crate::error::{Result, UserError};
 use crate::models::{ApiKeyKind, ApiKeyLimits, NewApiKey, UserApiKey};
 use crate::repository::{CreateApiKeyParams, EnsuredApiKeyRecord, UserRepository};
+use crate::services::api_key_lifetime::ApiKeyLifetime;
 use crate::services::api_key_validation::{validate_limits, validate_scopes};
 
 pub const API_KEY_PREFIX: &str = "sp-live-";
@@ -41,52 +44,6 @@ pub struct IssueApiKeyParams<'a> {
     pub kind: ApiKeyKind,
 }
 
-/// The lifetime ceiling applied to every issued key.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub struct ApiKeyLifetime {
-    max_days: Option<u32>,
-}
-
-impl ApiKeyLifetime {
-    pub const fn unbounded() -> Self {
-        Self { max_days: None }
-    }
-
-    pub const fn from_max_days(max_days: Option<u32>) -> Self {
-        Self { max_days }
-    }
-
-    pub const fn max_days(self) -> Option<u32> {
-        self.max_days
-    }
-
-    pub fn bound(
-        self,
-        requested: Option<DateTime<Utc>>,
-        now: DateTime<Utc>,
-    ) -> Result<Option<DateTime<Utc>>> {
-        let Some(max_days) = self.max_days else {
-            return Ok(requested);
-        };
-        let ceiling = now + chrono::TimeDelta::days(i64::from(max_days));
-        match requested {
-            None => Ok(Some(ceiling)),
-            Some(at) if at > ceiling => Err(UserError::ApiKeyLifetimeExceeded {
-                requested: at,
-                max_days,
-            }),
-            Some(at) => Ok(Some(at)),
-        }
-    }
-
-    pub fn admits(self, created_at: Option<DateTime<Utc>>, now: DateTime<Utc>) -> bool {
-        let Some(max_days) = self.max_days else {
-            return true;
-        };
-        created_at.is_some_and(|at| now < at + chrono::TimeDelta::days(i64::from(max_days)))
-    }
-}
-
 /// Outcome of [`ApiKeyService::ensure`]: the reused live key, or a fresh one
 /// whose secret is available exactly once.
 #[derive(Debug)]
@@ -97,7 +54,7 @@ pub enum EnsuredApiKey {
 
 #[derive(Debug, Clone)]
 pub struct ApiKeyService {
-    repository: Arc<UserRepository>,
+    pub(super) repository: Arc<UserRepository>,
     lifetime: ApiKeyLifetime,
 }
 
@@ -110,15 +67,7 @@ impl ApiKeyService {
     }
 
     pub async fn issue(&self, params: IssueApiKeyParams<'_>) -> Result<NewApiKey> {
-        let prepared = self.prepare(&params)?;
-        let record = self
-            .repository
-            .create_api_key(prepared.create_params(&params))
-            .await?;
-        Ok(NewApiKey {
-            record,
-            secret: prepared.secret,
-        })
+        self.issue_recording(params, None).await
     }
 
     pub async fn ensure(
@@ -126,14 +75,41 @@ impl ApiKeyService {
         params: IssueApiKeyParams<'_>,
         renew_before: chrono::TimeDelta,
     ) -> Result<EnsuredApiKey> {
+        self.ensure_recording(params, None, renew_before).await
+    }
+
+    pub(super) async fn issue_recording(
+        &self,
+        params: IssueApiKeyParams<'_>,
+        issued_by: Option<&UserId>,
+    ) -> Result<NewApiKey> {
+        let prepared = self.prepare(&params)?;
+        let record = self
+            .repository
+            .create_api_key(prepared.create_params(&params, issued_by))
+            .await?;
+        Ok(NewApiKey {
+            record,
+            secret: prepared.secret,
+        })
+    }
+
+    pub(super) async fn ensure_recording(
+        &self,
+        params: IssueApiKeyParams<'_>,
+        issued_by: Option<&UserId>,
+        renew_before: chrono::TimeDelta,
+    ) -> Result<EnsuredApiKey> {
         let prepared = self.prepare(&params)?;
         let now = Utc::now();
         let renew_at = now + renew_before;
         let lifetime = self.lifetime;
+        let purpose = params.purpose;
         let outcome = self
             .repository
-            .ensure_api_key(prepared.create_params(&params), |key| {
-                key.is_active(now)
+            .ensure_api_key(prepared.create_params(&params, issued_by), |key| {
+                key.purpose.as_deref() == purpose
+                    && key.is_active(now)
                     && lifetime.admits(key.created_at, renew_at)
                     && key.expires_at.is_none_or(|at| at > renew_at)
             })
@@ -220,7 +196,11 @@ struct PreparedKey {
 }
 
 impl PreparedKey {
-    fn create_params<'a>(&'a self, params: &IssueApiKeyParams<'a>) -> CreateApiKeyParams<'a> {
+    fn create_params<'a>(
+        &'a self,
+        params: &IssueApiKeyParams<'a>,
+        issued_by: Option<&'a UserId>,
+    ) -> CreateApiKeyParams<'a> {
         CreateApiKeyParams {
             id: &self.id,
             user_id: params.user_id,
@@ -232,6 +212,7 @@ impl PreparedKey {
             scopes: params.scopes,
             purpose: params.purpose,
             kind: params.kind,
+            issued_by,
         }
     }
 }

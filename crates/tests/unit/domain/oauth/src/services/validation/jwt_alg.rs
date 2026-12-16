@@ -43,7 +43,12 @@ fn sample_claims() -> JwtClaims {
 
 #[test]
 fn hs256_token_yields_alg_mismatch() {
-    let header = Header::new(Algorithm::HS256);
+    let mut header = Header::new(Algorithm::HS256);
+    header.kid = Some(
+        systemprompt_test_fixtures::test_signing_keys()
+            .active_kid()
+            .to_owned(),
+    );
     let token = encode(
         &header,
         &sample_claims(),

@@ -206,7 +206,7 @@ async fn oidc_accepts_a_typ_inside_the_issuer_allowlist() {
 }
 
 #[tokio::test]
-async fn oidc_rejects_a_non_rs256_id_token() {
+async fn oidc_rejects_an_hs256_id_token() {
     let message = err(validate_oidc_subject(
         &id_token(r#"{"alg":"HS256","kid":"k1"}"#),
         &config_with(trusted_issuer(true, vec![])),
@@ -215,7 +215,7 @@ async fn oidc_rejects_a_non_rs256_id_token() {
     .await);
 
     assert!(
-        message.contains("must be RS256- or ES256-signed"),
+        message.contains("must be RS256-, ES256- or EdDSA-signed"),
         "{message}"
     );
 }

@@ -782,7 +782,9 @@ checksum = "6ebaa1a2bf1290ab3bfe5a7b771d050ebffab2711c19a81691c683a5144a25de"
 dependencies = [
  "curve25519-dalek",
  "ed25519",
+ "serde",
  "sha2 0.11.1",
+ "signature 3.0.0",
  "subtle",
  "zeroize",
 ]
@@ -2828,7 +2830,6 @@ checksum = "48e13bd8c0e9365c43cfa5c9e8f9ad49d3c8444926c9aac819e0e4dc503c8fdf"
 dependencies = [
  "aws-lc-rs",
  "once_cell",
- "ring",
  "rustls-pki-types",
  "rustls-webpki",
  "subtle",
@@ -3065,9 +3066,9 @@ dependencies = [
 
 [[package]]
 name = "serde_json"
-version = "1.0.154"
+version = "1.0.157"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e7e9cc8b1b85264074fbcc02a88680c4096b1e47df8f739dceb03bf482f04bd6"
+checksum = "debc07d7854b58dfc9e9b75c1ed833dbc8fa7e5a1458fc0c7e33d217567eb9cc"
 dependencies = [
  "foldhash",
  "indexmap",
@@ -3593,7 +3594,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-agent"
-version = "0.88.0"
+version = "0.89.0"
 dependencies = [
  "async-trait",
  "axum",
@@ -3630,7 +3631,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-ai"
-version = "0.88.0"
+version = "0.89.0"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -3663,7 +3664,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-client"
-version = "0.88.0"
+version = "0.89.0"
 dependencies = [
  "chrono",
  "futures",
@@ -3681,7 +3682,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-config"
-version = "0.88.0"
+version = "0.89.0"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -3711,7 +3712,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-database"
-version = "0.88.0"
+version = "0.89.0"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -3737,7 +3738,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-extension"
-version = "0.88.0"
+version = "0.89.0"
 dependencies = [
  "async-trait",
  "axum",
@@ -3773,7 +3774,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-gateway"
-version = "0.88.0"
+version = "0.89.0"
 dependencies = [
  "async-trait",
  "axum",
@@ -3817,7 +3818,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-governance"
-version = "0.88.0"
+version = "0.89.0"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -3848,7 +3849,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-identifiers"
-version = "0.88.0"
+version = "0.89.0"
 dependencies = [
  "chrono",
  "schemars",
@@ -3861,7 +3862,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-loader"
-version = "0.88.0"
+version = "0.89.0"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -3892,7 +3893,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-logging"
-version = "0.88.0"
+version = "0.89.0"
 dependencies = [
  "async-trait",
  "chrono",
@@ -3916,7 +3917,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-manifest"
-version = "0.88.0"
+version = "0.89.0"
 dependencies = [
  "base64 0.23.1",
  "chrono",
@@ -3943,7 +3944,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-mcp"
-version = "0.88.0"
+version = "0.89.0"
 dependencies = [
  "async-trait",
  "axum",
@@ -3983,7 +3984,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-models"
-version = "0.88.0"
+version = "0.89.0"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -4014,7 +4015,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-provider-contracts"
-version = "0.88.0"
+version = "0.89.0"
 dependencies = [
  "async-trait",
  "chrono",
@@ -4031,7 +4032,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-security"
-version = "0.88.0"
+version = "0.89.0"
 dependencies = [
  "axum",
  "base64 0.23.1",
@@ -4065,7 +4066,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-traits"
-version = "0.88.0"
+version = "0.89.0"
 dependencies = [
  "arc-swap",
  "async-trait",
@@ -4089,7 +4090,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-users"
-version = "0.88.0"
+version = "0.89.0"
 dependencies = [
  "async-trait",
  "chrono",
@@ -4115,7 +4116,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-wire"
-version = "0.88.0"
+version = "0.89.0"
 dependencies = [
  "bytes",
  "futures-util",

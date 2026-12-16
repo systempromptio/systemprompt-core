@@ -13,13 +13,15 @@ use std::time::Duration;
 use systemprompt_security::keys::jwks_client::{
     MAX_CACHE_TTL, MIN_CACHE_TTL, clamp_ttl, parse_max_age,
 };
-use systemprompt_security::keys::{Jwk, Jwks, JwksClient, JwksClientError, VerificationKey};
+use systemprompt_security::keys::{Jwk, Jwks, JwksClient, JwksClientError};
 use wiremock::matchers::{method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
 fn test_jwk(kid: &str) -> Jwk {
-    let signing = systemprompt_test_fixtures::next_test_key();
-    Jwk::from_rsa_public_key(signing.public_key(), kid.to_owned())
+    Jwk {
+        kid: kid.to_owned(),
+        ..systemprompt_test_fixtures::next_test_key().jwk()
+    }
 }
 
 fn host_of(uri: &str) -> String {
@@ -56,7 +58,7 @@ async fn fetch_resolves_matching_kid() {
         .await
         .expect("fetch matching kid");
     assert_eq!(resolved.kid(), "kid-1");
-    assert_eq!(resolved, VerificationKey::from(&jwk));
+    assert_eq!(Some(resolved), jwk.verification_key());
 }
 
 #[tokio::test]

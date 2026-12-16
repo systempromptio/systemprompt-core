@@ -38,22 +38,25 @@ CREATE INDEX IF NOT EXISTS idx_trace_facts_last_at ON trace_facts(last_at);
 -- Statement trigger body shared by every ledger that carries a trace id:
 -- queues the distinct trace ids of the rows the statement inserted, updated
 -- (old and new values, so a moved row refreshes both traces) or deleted.
+-- `system` is the sentinel for a row that belongs to no trace
+-- (`TraceId::system()` in crates/shared/identifiers/src/trace.rs) and is
+-- never queued.
 CREATE OR REPLACE FUNCTION queue_trace_facts_rows()
 RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE keys TEXT[];
 BEGIN
     IF TG_OP = 'INSERT' THEN
         keys := ARRAY(SELECT DISTINCT n.trace_id::text FROM new_rows n
-                      WHERE n.trace_id IS NOT NULL AND n.trace_id <> '');
+                      WHERE n.trace_id IS NOT NULL AND n.trace_id <> '' AND n.trace_id <> 'system');
     ELSIF TG_OP = 'DELETE' THEN
         keys := ARRAY(SELECT DISTINCT o.trace_id::text FROM old_rows o
-                      WHERE o.trace_id IS NOT NULL AND o.trace_id <> '');
+                      WHERE o.trace_id IS NOT NULL AND o.trace_id <> '' AND o.trace_id <> 'system');
     ELSE
         keys := ARRAY(SELECT n.trace_id::text FROM new_rows n
-                      WHERE n.trace_id IS NOT NULL AND n.trace_id <> ''
+                      WHERE n.trace_id IS NOT NULL AND n.trace_id <> '' AND n.trace_id <> 'system'
                       UNION
                       SELECT o.trace_id::text FROM old_rows o
-                      WHERE o.trace_id IS NOT NULL AND o.trace_id <> '');
+                      WHERE o.trace_id IS NOT NULL AND o.trace_id <> '' AND o.trace_id <> 'system');
     END IF;
     IF cardinality(keys) > 0 THEN PERFORM queue_projection_backlog('trace_facts', keys); END IF;
     RETURN NULL;

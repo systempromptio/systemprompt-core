@@ -3,7 +3,8 @@
 //! extension retriever finds), source check, declarations and profile,
 //! with optional extension retrievers, rerankers (the first registered
 //! one is applied, the rest are held and never run), injection policies,
-//! importance models and audience resolvers.
+//! importance models, audience resolvers and the project admission (by
+//! default no caller is a member of any project).
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -20,6 +21,7 @@ use systemprompt_manifest::profile::BrainProfile;
 use super::declared::DeclaredSource;
 use super::introduce::FactLoader;
 use super::service::BrainRecallService;
+use crate::membership::ProjectAdmission;
 use crate::outcomes::OutcomeService;
 
 impl std::fmt::Debug for BrainRecallService {
@@ -63,6 +65,7 @@ impl BrainRecallService {
                 injection: Vec::new(),
                 importance: Vec::new(),
                 audiences: Vec::new(),
+                projects: ProjectAdmission::default(),
                 source_timeout,
                 outcomes: None,
             },
@@ -71,6 +74,12 @@ impl BrainRecallService {
 }
 
 impl BrainRecallServiceBuilder {
+    #[must_use]
+    pub fn projects(mut self, projects: ProjectAdmission) -> Self {
+        self.service.projects = projects;
+        self
+    }
+
     #[must_use]
     pub fn retrievers(mut self, retrievers: Vec<Arc<dyn FactRetriever>>) -> Self {
         self.service.retrievers = retrievers;

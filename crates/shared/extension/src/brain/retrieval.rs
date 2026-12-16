@@ -7,7 +7,7 @@
 use std::collections::BTreeMap;
 
 use chrono::{DateTime, Utc};
-use systemprompt_identifiers::{BrainFactId, GatewayConversationId};
+use systemprompt_identifiers::{BrainFactId, GatewayConversationId, UserId};
 use systemprompt_models::brain::{
     BrainFact, BrainOutcome, InjectionPlan, OutcomeObservation, ProposalDraft, RecallCtx,
     RecallQuery, RetrievalTier, ScoredFact, StoredBlock, WithheldReason,
@@ -91,6 +91,7 @@ pub trait FactRecallSource: Send + Sync {
 
     async fn stored_block(
         &self,
+        user: &UserId,
         conversation: &GatewayConversationId,
     ) -> Result<Option<StoredBlock>, RecallError>;
 

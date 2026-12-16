@@ -141,6 +141,22 @@ pub enum SourceAccessError {
     },
 }
 
+/// Why a project's membership could not be decided.
+#[derive(Debug, thiserror::Error)]
+pub enum ProjectMembershipError {
+    #[cfg(feature = "sqlx")]
+    #[error("project membership query failed")]
+    Database(#[from] sqlx::Error),
+    #[error("project membership query failed")]
+    Repository(#[from] RepositoryError),
+    #[error("project membership {kind} failed")]
+    Other {
+        kind: String,
+        #[source]
+        source: BoxedSource,
+    },
+}
+
 /// Why an outcome signal could not observe a recall.
 #[derive(Debug, thiserror::Error)]
 pub enum OutcomeSignalError {

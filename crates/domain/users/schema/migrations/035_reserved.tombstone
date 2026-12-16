@@ -1,0 +1,5 @@
+Slot 035 is spent, not free.
+
+036_api_key_issued_by.sql landed above this slot while a migration planned
+for it was still unreleased; that migration takes a later slot, and this
+marker keeps 035 from being reused.

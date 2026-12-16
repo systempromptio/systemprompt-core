@@ -3,7 +3,8 @@
 //! Mints, lists, and revokes `sp-live-` personal access tokens directly
 //! against the database — the same `ApiKeyService` path the gateway's
 //! browser-consent exchange lands on, usable before any admin HTTP session
-//! or external identity provider exists.
+//! or external identity provider exists. Issuance records the system admin as
+//! the key's issuer.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -100,9 +101,10 @@ struct KeyRow {
 
 pub(super) async fn execute(cmd: ApiKeyCommands, ctx: &CommandContext) -> Result<CommandOutput> {
     let pool = ctx.db_pool().await?;
-    let lifetime =
-        ApiKeyLifetime::from_max_days(ctx.app_context().await?.config().api_key_max_lifetime_days);
-    let service = ApiKeyService::new(Arc::new(UserRepository::new(&pool)), lifetime);
+    let app = ctx.app_context().await?;
+    let lifetime = ApiKeyLifetime::from_max_days(app.config().api_key_max_lifetime_days);
+    let repository = Arc::new(UserRepository::new(&pool));
+    let service = ApiKeyService::new(Arc::clone(&repository), lifetime);
     match cmd {
         ApiKeyCommands::Issue(args) => {
             if !args.scopes.is_empty() {
@@ -112,7 +114,13 @@ pub(super) async fn execute(cmd: ApiKeyCommands, ctx: &CommandContext) -> Result
                     .verify_scope_bindings(&args.user, &args.scopes)
                     .await?;
             }
-            issue::execute(&service, args).await
+            let system_admin = app.system_admin().id();
+            let known = repository.find_by_id(system_admin).await?.is_some();
+            let issuer = issue::Issuer {
+                issued_by: known.then_some(system_admin),
+                issuable: &app.config().api_key_issuable_purposes,
+            };
+            issue::execute(&service, issuer, args).await
         },
         ApiKeyCommands::List(args) => list(&service, &args).await,
         ApiKeyCommands::Revoke(args) => revoke(&service, &args).await,

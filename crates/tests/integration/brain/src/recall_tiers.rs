@@ -156,6 +156,20 @@ async fn a_same_turn_recall_returns_the_stored_block_byte_for_byte() {
         reused.ids()
     );
 
+    let other = h.user("other", &[]).await;
+    let mut someone_else = first.clone().with_reuse(ReuseHint::SameTurn);
+    someone_else.principal = principal(&other, Some(PROJECT));
+    assert_eq!(
+        service
+            .recall(&someone_else)
+            .await
+            .expect("another user, same conversation"),
+        RecallOutcome::Skipped {
+            reason: SkipReason::NotNewTurn
+        },
+        "another user naming the conversation id gets no stored block"
+    );
+
     let mut stranger = first.with_reuse(ReuseHint::SameTurn);
     stranger.conversation.gateway_conversation_id =
         Some(GatewayConversationId::try_new("ctx_fedcba9876543210").expect("conversation"));

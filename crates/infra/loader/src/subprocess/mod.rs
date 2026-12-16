@@ -50,6 +50,8 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+use std::path::Path;
+
 use systemprompt_identifiers::ServiceName;
 
 mod control;
@@ -85,8 +87,8 @@ use unsupported::live_environ;
 pub use unsupported::{is_zombie, live_pid_is_subprocess};
 
 pub use control::{
-    StopOutcome, SubprocessLiveness, Termination, is_running, owns, pids_listening_on,
-    process_group, stop_owned, terminate_gracefully, terminate_group_gracefully,
+    StopOutcome, SubprocessLiveness, Termination, is_running, owns, owns_api_server,
+    pids_listening_on, process_group, stop_owned, terminate_gracefully, terminate_group_gracefully,
 };
 pub use error::SupervisionError;
 pub use foreground::ForegroundChildren;
@@ -97,14 +99,14 @@ pub use spawn::{
 
 /// Which kind of supervised process a pid is claimed to be.
 ///
-/// The kind selects the marker variable that names it. `Api` is the API
-/// server, stamped by [`stamp_api_server`] rather than spawned; `Command` is a
-/// CLI command's foreground child, tracked by [`ForegroundChildren`].
+/// The kind selects the marker variable that names it. `Command` is a CLI
+/// command's foreground child, tracked by [`ForegroundChildren`]. The API
+/// server is not a kind: it is stamped by [`stamp_api_server`] with its
+/// installation root and identified by [`identifies_api_server`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ChildKind {
     Agent,
     Mcp,
-    Api,
     Command,
 }
 
@@ -114,7 +116,6 @@ impl ChildKind {
         match self {
             Self::Agent => systemprompt_models::subprocess::AGENT_NAME_ENV,
             Self::Mcp => systemprompt_models::subprocess::MCP_SERVICE_ID_ENV,
-            Self::Api => systemprompt_models::subprocess::API_SERVER_ENV,
             Self::Command => systemprompt_models::subprocess::CLI_CHILD_ENV,
         }
     }
@@ -127,9 +128,6 @@ impl ChildKind {
                 self.marker_env(),
                 service,
             ),
-            Self::Api => {
-                systemprompt_models::subprocess::environ_identifies_api_server(environ, service)
-            },
             Self::Command => {
                 systemprompt_models::subprocess::environ_identifies_cli_child(environ, service)
             },
@@ -138,6 +136,8 @@ impl ChildKind {
 }
 
 #[must_use]
-pub fn api_server_service() -> ServiceName {
-    ServiceName::new(systemprompt_models::subprocess::API_SERVER_SERVICE)
+pub fn identifies_api_server(environ: &[u8], root: &Path) -> bool {
+    root.to_str().is_some_and(|root| {
+        systemprompt_models::subprocess::environ_identifies_api_server(environ, root)
+    })
 }

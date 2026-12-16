@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.89.0] - 2026-12-16
+
+### Changed
+
+- A trusted issuer may sign with `EdDSA`; discovery's `id_token_signing_alg_values_supported` lists the algorithms of the active and staged keys.
+
 ## [0.87.0] - 2026-11-24
 
 ### Fixed

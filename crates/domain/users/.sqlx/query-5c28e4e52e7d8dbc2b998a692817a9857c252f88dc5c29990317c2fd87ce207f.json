@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE user_api_keys SET issued_by = $1 WHERE issued_by = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "5c28e4e52e7d8dbc2b998a692817a9857c252f88dc5c29990317c2fd87ce207f"
+}

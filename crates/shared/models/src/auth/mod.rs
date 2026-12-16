@@ -16,6 +16,7 @@ pub mod cloud_claims;
 pub mod enums;
 pub mod mcp_hop;
 pub mod permission;
+pub mod purpose;
 pub mod roles;
 pub mod token_authority;
 pub mod types;
@@ -35,6 +36,11 @@ pub use mcp_hop::{
 pub use permission::{
     Permission, parse_permissions, parse_roles, permissions_to_string, roles_to_string,
     validate_required_scopes,
+};
+pub use purpose::{
+    CORE_PURPOSE_FAMILIES, DOCUMENT_DOWNLOAD_PURPOSE, DOCUMENT_UPLOAD_DOWNLOAD_PURPOSE,
+    DOCUMENT_UPLOAD_PURPOSE, IssuablePurposes, MAX_PURPOSE_BYTES, PurposePattern,
+    PurposePatternError,
 };
 pub use roles::BaseRoles;
 pub use token_authority::{TokenAuthority, TokenError, TokenResult, UserJwtRequest};

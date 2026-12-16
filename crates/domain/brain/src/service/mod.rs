@@ -33,6 +33,7 @@ pub use disputes::{DisputeOutcome, DisputeResolution, FACT_DISPUTED, FACT_SUBJEC
 pub use reads::FactWhy;
 
 use crate::error::{BrainError, BrainResult};
+use crate::membership::ProjectAdmission;
 use crate::models::FactChange;
 use crate::outcomes;
 use crate::recall::{DeclaredRecall, DeclaredSource, PlaneDeclaredSource};
@@ -49,6 +50,7 @@ pub struct BrainService {
     declared: Arc<dyn DeclaredSource>,
     source_access: Arc<dyn SourceAccess>,
     audiences: Vec<Arc<dyn NotificationAudienceResolver>>,
+    projects: ProjectAdmission,
     replay: Arc<OnceLock<ProposalReplay>>,
 }
 
@@ -71,6 +73,7 @@ pub struct BrainServiceBuilder {
     declared: Option<Arc<dyn DeclaredSource>>,
     source_access: Option<Arc<dyn SourceAccess>>,
     audiences: Vec<Arc<dyn NotificationAudienceResolver>>,
+    projects: ProjectAdmission,
     replay: Option<ProposalReplay>,
 }
 
@@ -98,6 +101,7 @@ impl BrainService {
             declared: None,
             source_access: None,
             audiences: Vec::new(),
+            projects: ProjectAdmission::default(),
             replay: None,
         }
     }
@@ -138,6 +142,12 @@ impl BrainServiceBuilder {
     }
 
     #[must_use]
+    pub fn projects(mut self, projects: ProjectAdmission) -> Self {
+        self.projects = projects;
+        self
+    }
+
+    #[must_use]
     pub fn replay(mut self, replay: ProposalReplay) -> Self {
         self.replay = Some(replay);
         self
@@ -158,6 +168,7 @@ impl BrainServiceBuilder {
                 .source_access
                 .unwrap_or_else(|| Arc::new(visibility::NoSourceAccess)),
             audiences: self.audiences,
+            projects: self.projects,
             replay: Arc::new(self.replay.map_or_else(OnceLock::new, OnceLock::from)),
         }
     }

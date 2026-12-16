@@ -714,8 +714,8 @@ pub(super) fn mint_download(
 }
 
 fn foreign_authority(ctx: &AppContext) -> Result<systemprompt_security::DeploymentTokenAuthority> {
-    use systemprompt_security::keys::{RsaSigningKey, SigningKeys};
-    let keys = SigningKeys::new(RsaSigningKey::generate_bits(1024)?, &[7; 32])?;
+    use systemprompt_security::keys::SigningKeys;
+    let keys = SigningKeys::new(systemprompt_test_fixtures::next_test_key(), &[7; 32])?;
     Ok(systemprompt_security::DeploymentTokenAuthority::new(
         keys,
         ctx.config().jwt_issuer.clone(),

@@ -12,7 +12,7 @@ A2A is the agent-to-agent protocol; MCP is the Model Context Protocol. The gatew
 
 ### Authentication
 
-The token plane is JWT, RS256 only. Alg-confusion and `none` are rejected; `kid` is required; `exp`/`nbf` are validated with 30 s leeway; the `act` delegation chain is depth-capped (`crates/infra/security/src/auth/validation.rs`). There is no ES256/ES384/EdDSA verification path. Audience validation is required by the selected validation policy. First-party session decoding accepts the standard first-party audience set; it does not isolate each API surface by audience.
+The token plane is JWT, signed EdDSA by an Ed25519 key (new installs and every rotation) or RS256 by an RSA key (installs that have not rotated). `kid` is required, and the header `alg` must equal the algorithm bound to the key it resolves to, so alg-confusion, HMAC and `none` are rejected; `exp`/`nbf` are validated with 30 s leeway; the `act` delegation chain is depth-capped (`crates/infra/security/src/auth/validation.rs`). There is no first-party ES256/ES384 verification path. Audience validation is required by the selected validation policy. First-party session decoding accepts the standard first-party audience set; it does not isolate each API surface by audience.
 
 Authorization runs through a fail-closed authorization hook (default deny). Each route group is mounted with one of these policies:
 
@@ -392,8 +392,21 @@ Policies may also declare `rate_windows`, request-rate throttles counted across 
 | `max_requests` | integer | Request ceiling for the key over `request_window_seconds`. |
 | `request_window_seconds` | integer | Required (positive) when either ceiling is set. |
 | `scopes` | `[{dimension, value}]` | One bound value per scope dimension; each must be a value the key's owner holds (`403` otherwise, `400` for an unregistered dimension). |
+| `purpose` | string | The caller purpose a credential broker checks (`farm:<id>`, `workflow:<id>:write`). See below. |
 
 The ceilings run as a quota window with `subject: api_key`, so they reserve, settle and answer `429` exactly as policy windows do. `GET /api/v1/admin/api-keys` returns the same fields.
+
+The calling user is recorded as the key's issuer (`issued_by`, returned on issue and in the listing). A `purpose` is bound only when every condition holds; otherwise the request is refused and no key is created:
+
+| Refusal | Status |
+|---------|--------|
+| The caller is not an administrator | `403` |
+| The purpose matches no pattern in the profile's `security.api_keys.issuable_purposes` (empty by default, which admits none; `*` stands for one segment) | `400` |
+| The calling administrator is not a known user, so no issuer can be recorded | `400` |
+| `target_user_id` is not a service account | `400` |
+| `target_user_id` does not exist | `404` |
+
+The bridge exchange copies a key's purpose into the JWT it mints. `systemprompt admin users api-key issue --purpose` applies the same rule, with the system admin as issuer.
 
 ## Webhooks
 

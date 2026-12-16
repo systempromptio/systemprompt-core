@@ -3,14 +3,15 @@
 //! Two stateless surfaces, each a free function or unit-struct method that
 //! never holds JWT state of its own:
 //!
-//! - [`mint`] — issues administrator-scoped RS256 tokens via
+//! - [`mint`] — issues administrator-scoped tokens via
 //!   [`JwtService::generate_admin_token`]. Session-scoped tokens are minted by
 //!   [`crate::session::SessionGenerator`] instead.
 //! - [`decode`] — turns a raw `Bearer …` string into a typed [`JwtUserContext`]
-//!   through [`validate::decode_session_claims`]: kid + RS256, the deployment
-//!   issuer, a first-party `aud`, the act-chain depth limit, and `user_type`
-//!   re-derived from `scope` (defence-in-depth against a forged claim),
-//!   surfacing every failure as an [`crate::AuthError`] variant.
+//!   through [`validate::decode_session_claims`]: a known kid whose key's
+//!   algorithm the header names, the deployment issuer, a first-party `aud`,
+//!   the act-chain depth limit, and `user_type` re-derived from `scope`
+//!   (defence-in-depth against a forged claim), surfacing every failure as an
+//!   [`crate::AuthError`] variant.
 //!
 //! [`crate::AuthValidationService`] (A2A) runs the same session-claim checks;
 //! [`decode::extract_user_context`] serves request-context middleware that
@@ -28,7 +29,7 @@ pub mod owner_hop;
 pub mod validate;
 pub mod verifying;
 
-pub use authority::{DeploymentTokenAuthority, encode_rs256, user_claims};
+pub use authority::{DeploymentTokenAuthority, encode_first_party, user_claims};
 pub use decode::{JwtUserContext, extract_user_context, extract_user_context_for};
 pub use hop::{
     MCP_HOP_LEEWAY_SECONDS, decode_mcp_hop, encode_mcp_hop, mcp_hop_claims, mint_mcp_hop,
@@ -43,7 +44,7 @@ pub use owner_hop::{
     verify_owner_hop,
 };
 pub use validate::{
-    JWT_LEEWAY_SECONDS, ValidationPolicy, decode_rs256_claims, decode_session_claims,
-    reject_critical_header,
+    JWT_LEEWAY_SECONDS, ValidationPolicy, decode_first_party_claims, decode_session_claims,
+    reject_critical_header, resolve_first_party_key,
 };
 pub use verifying::{SigningUnavailable, VerifyingTokenAuthority};

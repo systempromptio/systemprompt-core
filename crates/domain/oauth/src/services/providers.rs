@@ -9,7 +9,7 @@ use jsonwebtoken::errors::ErrorKind;
 use systemprompt_identifiers::UserId;
 use systemprompt_models::auth::JwtAudience;
 use systemprompt_security::AuthError;
-use systemprompt_security::jwt::{ValidationPolicy, decode_rs256_claims};
+use systemprompt_security::jwt::{ValidationPolicy, decode_first_party_claims};
 use systemprompt_security::keys::VerificationKeyring;
 use systemprompt_traits::{AgentJwtClaims, JwtProviderError, JwtResult, JwtValidationProvider};
 
@@ -49,14 +49,15 @@ impl JwtValidationProviderImpl {
 impl JwtValidationProvider for JwtValidationProviderImpl {
     fn validate_token(&self, token: &str) -> JwtResult<AgentJwtClaims> {
         let policy = ValidationPolicy::issuer_scoped(&self.issuer, &self.audiences);
-        let claims = decode_rs256_claims(&self.keys, token, &policy).map_err(|e| match e {
-            AuthError::InvalidToken(inner)
-                if matches!(inner.kind(), ErrorKind::ExpiredSignature) =>
-            {
-                JwtProviderError::TokenExpired
-            },
-            _ => JwtProviderError::InvalidToken,
-        })?;
+        let claims =
+            decode_first_party_claims(&self.keys, token, &policy).map_err(|e| match e {
+                AuthError::InvalidToken(inner)
+                    if matches!(inner.kind(), ErrorKind::ExpiredSignature) =>
+                {
+                    JwtProviderError::TokenExpired
+                },
+                _ => JwtProviderError::InvalidToken,
+            })?;
 
         let is_admin = claims.is_admin();
         let subject =

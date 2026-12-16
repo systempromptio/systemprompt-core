@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.89.0] - 2026-12-16
+
+### Breaking
+
+- `AiRequestRepository::admit` takes `&AdmissionWrite`, and `AdmissionWrite` gains `message_chain`. Migrate by passing a reference and adding the field.
+
+### Fixed
+
+- A request stores only the messages it adds to its conversation. `ai_requests` records `history_request_id`, `history_len` and `message_chain_hash`, and `ai_request_history()` rebuilds a request's full message list for every reader.
+
 ## [0.87.0] - 2026-11-24
 
 ### Fixed

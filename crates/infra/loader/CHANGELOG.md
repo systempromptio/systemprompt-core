@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.89.0] - 2026-12-16
+
+### Breaking
+
+- `ChildKind` loses `Api` and `api_server_service()` is removed; `identifies_api_server(environ, root)` and `owns_api_server(pid, root)` replace them and `stamp_api_server` takes the root. Migrate by passing the profile's `paths.system`.
+
 ## [0.87.0] - 2026-11-24
 
 ### Breaking

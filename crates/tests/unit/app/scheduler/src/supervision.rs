@@ -1,8 +1,11 @@
 //! The scheduler's port and process stops over the loader's supervision
 //! module: protected database ports are never reported or signalled, a port
 //! holder is stopped on a service's behalf only when it carries that service's
-//! marker, and a port that stays held is a typed failure naming its holders.
+//! marker, the API port is signalled only for a listener stamped with this
+//! installation's root, and a port that stays held is a typed failure naming
+//! its holders.
 
+use std::path::Path;
 use std::time::Duration;
 
 use systemprompt_identifiers::ServiceName;
@@ -45,7 +48,7 @@ async fn protected_database_ports_report_no_holders() {
 
 #[tokio::test]
 async fn protected_database_ports_are_never_signalled() {
-    let stopped = stop_api_listeners(POSTGRES_PORT, Duration::ZERO)
+    let stopped = stop_api_listeners(POSTGRES_PORT, Path::new("/srv/sp-this"), Duration::ZERO)
         .await
         .expect("protected port stop");
     assert!(stopped.is_empty());
@@ -95,6 +98,20 @@ mod live_holders {
     }
 
     fn spawn_holder(marked_as: Option<(ChildKind, &ServiceName)>) -> (Holder, u32, u16) {
+        spawn_holder_with(|command| {
+            if let Some((kind, service)) = marked_as {
+                subprocess::mark_child(command, kind, service);
+            }
+        })
+    }
+
+    fn spawn_api_holder(root: &Path) -> (Holder, u32, u16) {
+        spawn_holder_with(|command| {
+            command.env(systemprompt_models::subprocess::API_SERVER_ENV, root);
+        })
+    }
+
+    fn spawn_holder_with(mark: impl FnOnce(&mut Command)) -> (Holder, u32, u16) {
         let mut command = Command::new("python3");
         command
             .args([
@@ -102,9 +119,7 @@ mod live_holders {
                 "import socket,sys,time\ns=socket.socket()\ns.bind(('127.0.0.1',0))\nprint(s.getsockname()[1],flush=True)\ns.listen(1)\ntime.sleep(60)",
             ])
             .stdout(Stdio::piped());
-        if let Some((kind, service)) = marked_as {
-            subprocess::mark_child(&mut command, kind, service);
-        }
+        mark(&mut command);
         let mut child = command.spawn().expect("spawn python3 port holder");
         let stdout = child.stdout.take().expect("holder stdout");
         let mut line = String::new();
@@ -162,10 +177,10 @@ mod live_holders {
 
     #[tokio::test]
     async fn a_listener_stamped_as_the_api_server_is_stopped() {
-        let api = subprocess::api_server_service();
-        let (_holder, pid, port) = spawn_holder(Some((ChildKind::Api, &api)));
+        let root = Path::new("/srv/sp-this");
+        let (_holder, pid, port) = spawn_api_holder(root);
 
-        let stopped = stop_api_listeners(port, Duration::from_secs(1))
+        let stopped = stop_api_listeners(port, root, Duration::from_secs(1))
             .await
             .expect("api listener stop");
 
@@ -183,7 +198,7 @@ mod live_holders {
     async fn an_unstamped_api_port_listener_is_reported_and_left_running() {
         let (_holder, pid, port) = spawn_holder(None);
 
-        let stopped = stop_api_listeners(port, Duration::ZERO)
+        let stopped = stop_api_listeners(port, Path::new("/srv/sp-this"), Duration::ZERO)
             .await
             .expect("foreign api port listener");
 
@@ -199,12 +214,41 @@ mod live_holders {
 
     #[tokio::test]
     async fn an_agent_marker_does_not_pass_as_the_api_server() {
-        let (_holder, pid, port) =
-            spawn_holder(Some((ChildKind::Agent, &subprocess::api_server_service())));
+        let (_holder, pid, port) = spawn_holder(Some((ChildKind::Agent, &ServiceName::new("api"))));
 
-        let stopped = stop_api_listeners(port, Duration::ZERO)
+        let stopped = stop_api_listeners(port, Path::new("/srv/sp-this"), Duration::ZERO)
             .await
             .expect("agent-marked api port listener");
+
+        assert_eq!(stopped[0].outcome, subprocess::StopOutcome::NotOurs);
+        assert!(subprocess::is_running(pid).await);
+    }
+
+    #[tokio::test]
+    async fn the_api_server_of_another_installation_is_left_running() {
+        let (_holder, pid, port) = spawn_api_holder(Path::new("/srv/sp-other"));
+
+        let stopped = stop_api_listeners(port, Path::new("/srv/sp-this"), Duration::ZERO)
+            .await
+            .expect("other installation's api listener");
+
+        assert_eq!(
+            stopped,
+            vec![ApiListenerStop {
+                pid,
+                outcome: subprocess::StopOutcome::NotOurs,
+            }]
+        );
+        assert!(subprocess::is_running(pid).await);
+    }
+
+    #[tokio::test]
+    async fn an_unscoped_api_marker_is_left_running() {
+        let (_holder, pid, port) = spawn_api_holder(Path::new("api"));
+
+        let stopped = stop_api_listeners(port, Path::new("/srv/sp-this"), Duration::ZERO)
+            .await
+            .expect("unscoped api listener");
 
         assert_eq!(stopped[0].outcome, subprocess::StopOutcome::NotOurs);
         assert!(subprocess::is_running(pid).await);

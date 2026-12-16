@@ -98,6 +98,7 @@ fn the_window_rides_the_manifest_payload_and_old_payloads_decode_without_it() {
     let decoded = decode_payload(&SignedManifestEnvelope {
         payload,
         signature: ManifestSignature::new(""),
+        signatures: Vec::new(),
     })
     .unwrap();
     assert_eq!(decoded.bridge_versions, manifest.bridge_versions);
@@ -108,6 +109,7 @@ fn the_window_rides_the_manifest_payload_and_old_payloads_decode_without_it() {
     let decoded = decode_payload(&SignedManifestEnvelope {
         payload: legacy.to_string(),
         signature: ManifestSignature::new(""),
+        signatures: Vec::new(),
     })
     .unwrap();
     assert!(decoded.bridge_versions.is_none());

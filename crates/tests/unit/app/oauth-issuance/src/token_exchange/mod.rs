@@ -7,6 +7,7 @@
 //! peek used to route a subject token to the right verification path.
 
 mod claims;
+mod eddsa_issuer;
 mod federated;
 mod id_jag_subject;
 mod id_jag_upstream;

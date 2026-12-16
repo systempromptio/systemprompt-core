@@ -1,6 +1,6 @@
+use systemprompt_models::bridge::manifest::key_id_for_pubkey;
 use systemprompt_security::manifest_signing::{
-    canonical_manifest_bytes, key_id_for_pubkey, pubkey_b64_from_seed, sign_with_seed,
-    verify_with_pubkey,
+    canonical_manifest_bytes, pubkey_b64_from_seed, sign_with_seed, verify_with_pubkey,
 };
 
 const SEED: [u8; 32] = [9u8; 32];

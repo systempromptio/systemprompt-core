@@ -67,6 +67,7 @@ fn request_schemas() -> Vec<SchemaDefinition> {
             include_str!("../schema/ai_request_messages.sql"),
         )
         .with_required_columns(columns(&["id", "request_id", "role"])),
+        SchemaDefinition::sql_only(include_str!("../schema/ai_request_history.sql")),
         SchemaDefinition::new(
             "ai_request_tool_calls",
             include_str!("../schema/ai_request_tool_calls.sql"),

@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.89.0] - 2026-12-16
+
+### Changed
+
+- MCP token validation takes the algorithm bound to the token's `kid` from the verification keyring.
+
 ## [0.88.0] - 2026-11-30
 
 ### Breaking

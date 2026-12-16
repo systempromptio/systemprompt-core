@@ -13,6 +13,7 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use serde_json::Value;
+use sha2::{Digest, Sha256};
 use systemprompt_ai::models::{AiRequestRecord, ServedHop};
 use systemprompt_ai::repository::{
     AdmissionWrite, InsertSafetyFinding, PreparedDigest, RequestMessageRow, UpsertPayloadParams,
@@ -200,9 +201,10 @@ impl GatewayAudit {
                 blocked: f.blocked,
             })
             .collect();
+        let message_chain = message_chain(&pending.messages);
         let capture = &pending.capture;
         self.requests
-            .admit(AdmissionWrite {
+            .admit(&AdmissionWrite {
                 id: &self.ctx.ai_request_id,
                 record: &pending.record,
                 evidence: &self.ctx.evidence,
@@ -215,6 +217,7 @@ impl GatewayAudit {
                 },
                 offered_tools: pending.offered_tools.as_ref(),
                 messages: &messages,
+                message_chain: &message_chain,
                 route_match: pending.route_match.as_deref(),
                 served_hop: pending.served_hop.as_ref().map(OwnedHop::as_served),
                 system_prompt_override: pending.system_prompt_override.as_deref(),
@@ -232,4 +235,20 @@ impl GatewayAudit {
             .await?;
         Ok(())
     }
+}
+
+fn message_chain(messages: &[(&'static str, String)]) -> Vec<String> {
+    let mut chain = Vec::with_capacity(messages.len());
+    let mut previous = String::new();
+    for (role, content) in messages {
+        let mut hasher = Sha256::new();
+        hasher.update(previous.as_bytes());
+        hasher.update([0]);
+        hasher.update(role.as_bytes());
+        hasher.update([0]);
+        hasher.update(content.as_bytes());
+        previous = hex::encode(hasher.finalize());
+        chain.push(previous.clone());
+    }
+    chain
 }

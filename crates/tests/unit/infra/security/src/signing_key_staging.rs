@@ -4,8 +4,11 @@
 //! why `stage` must be rolled out to every replica before `promote`.
 
 use chrono::{Duration, Utc};
+use jsonwebtoken::{Algorithm, decode_header};
 use systemprompt_security::AuthError;
-use systemprompt_security::keys::{RotationMode, SigningKeysError, promote, stage};
+use systemprompt_security::keys::{
+    RotationMode, SigningAlgorithm, SigningKeysError, promote, retired_jwk, stage,
+};
 
 use crate::signing_key_rotation::{keys_after, mint, state_of, verify};
 
@@ -68,4 +71,37 @@ fn staging_twice_is_refused_until_the_staged_key_is_promoted() {
         matches!(&err, SigningKeysError::AlreadyStaged { kid } if kid == staged_key.kid()),
         "{err}"
     );
+}
+
+#[test]
+fn an_rsa_install_stages_an_ed25519_key_and_both_verify_through_the_overlap() {
+    let old = systemprompt_test_fixtures::next_test_key();
+    assert_eq!(old.algorithm(), SigningAlgorithm::Rs256);
+    let (staged_key, staged) = stage(&state_of(&old, Vec::new())).expect("stage");
+    assert_eq!(staged_key.algorithm(), SigningAlgorithm::EdDsa);
+
+    let verifier = keys_after(old.clone(), &staged);
+    assert_eq!(
+        verifier.keyring().signing_algorithms(),
+        [SigningAlgorithm::Rs256, SigningAlgorithm::EdDsa]
+    );
+    verify(&verifier, &mint(&old)).expect("the RSA key still verifies while staged");
+    verify(&verifier, &mint(&staged_key)).expect("the staged Ed25519 key verifies");
+
+    let (promoted, after) = promote(&staged, OVERLAP, Utc::now()).expect("promote");
+    let [retired] = after.previous.as_slice() else {
+        panic!("{:?}", after.previous);
+    };
+    assert_eq!(retired.kid, old.kid());
+    let retired_published = retired_jwk(retired).expect("retired").jwk;
+    assert_eq!(retired_published.kid, old.kid());
+    assert_eq!(retired_published.kty, "RSA");
+    assert_eq!(retired_published.alg, "RS256");
+
+    let keys = keys_after(promoted, &after);
+    assert_eq!(keys.algorithm(), SigningAlgorithm::EdDsa);
+    let fresh = mint(keys.signing_key());
+    assert_eq!(decode_header(&fresh).expect("header").alg, Algorithm::EdDSA);
+    verify(&keys, &fresh).expect("the promoted Ed25519 key signs and verifies");
+    verify(&keys, &mint(&old)).expect("the retired RSA key verifies during the overlap");
 }

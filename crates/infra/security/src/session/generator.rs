@@ -12,7 +12,7 @@ use systemprompt_models::auth::{
 };
 
 use crate::error::{JwtError, JwtResult};
-use crate::jwt::encode_rs256;
+use crate::jwt::encode_first_party;
 use crate::keys::SigningKeys;
 
 #[derive(Debug)]
@@ -83,7 +83,7 @@ impl SessionGenerator {
             },
         };
 
-        let token = encode_rs256(&self.keys, &claims).map_err(JwtError::from)?;
+        let token = encode_first_party(&self.keys, &claims).map_err(JwtError::from)?;
 
         Ok(SessionToken::new(token))
     }

@@ -97,10 +97,13 @@ pub async fn validate_oidc_subject(
         });
     }
 
-    if !matches!(header.alg, Algorithm::RS256 | Algorithm::ES256) {
+    if !matches!(
+        header.alg,
+        Algorithm::RS256 | Algorithm::ES256 | Algorithm::EdDSA
+    ) {
         return Err(IssuanceError::InvalidRequest {
             field: "subject_token".to_owned(),
-            message: "id_token must be RS256- or ES256-signed".to_owned(),
+            message: "id_token must be RS256-, ES256- or EdDSA-signed".to_owned(),
         });
     }
     let kid = header.kid.ok_or_else(|| IssuanceError::InvalidRequest {

@@ -4,7 +4,7 @@ use systemprompt_models::auth::{
     CustomClaims, JwtAudience, JwtClaims, RegisteredClaims, TokenType, UserType,
 };
 use systemprompt_security::AuthError;
-use systemprompt_security::jwt::{JWT_LEEWAY_SECONDS, ValidationPolicy, decode_rs256_claims};
+use systemprompt_security::jwt::{JWT_LEEWAY_SECONDS, ValidationPolicy, decode_first_party_claims};
 use systemprompt_test_fixtures::test_signing_keys;
 
 fn make_claims(issuer: &str, aud: Vec<JwtAudience>) -> JwtClaims {
@@ -51,7 +51,7 @@ fn mint_active_kid(claims: &JwtClaims) -> String {
 #[test]
 fn session_context_accepts_first_party_audience() {
     let token = mint_active_kid(&make_claims("test", JwtAudience::standard()));
-    let claims = decode_rs256_claims(
+    let claims = decode_first_party_claims(
         test_signing_keys().keyring(),
         &token,
         &ValidationPolicy::session_context("test"),
@@ -63,7 +63,7 @@ fn session_context_accepts_first_party_audience() {
 #[test]
 fn session_context_rejects_hook_only_audience() {
     let token = mint_active_kid(&make_claims("test", vec![JwtAudience::Hook]));
-    let err = decode_rs256_claims(
+    let err = decode_first_party_claims(
         test_signing_keys().keyring(),
         &token,
         &ValidationPolicy::session_context("test"),
@@ -81,7 +81,7 @@ fn session_context_rejects_custom_resource_audience() {
         "test",
         vec![JwtAudience::Resource("https://example.com/api".to_owned())],
     ));
-    let err = decode_rs256_claims(
+    let err = decode_first_party_claims(
         test_signing_keys().keyring(),
         &token,
         &ValidationPolicy::session_context("test"),
@@ -99,7 +99,7 @@ fn session_context_accepts_mixed_bridge_and_mcp_audience() {
         "test",
         vec![JwtAudience::Bridge, JwtAudience::Mcp],
     ));
-    decode_rs256_claims(
+    decode_first_party_claims(
         test_signing_keys().keyring(),
         &token,
         &ValidationPolicy::session_context("test"),
@@ -111,7 +111,7 @@ fn session_context_accepts_mixed_bridge_and_mcp_audience() {
 fn issuer_scoped_rejects_wrong_audience() {
     let token = mint_active_kid(&make_claims("my.issuer", vec![JwtAudience::Web]));
     let auds = [JwtAudience::Mcp];
-    let err = decode_rs256_claims(
+    let err = decode_first_party_claims(
         test_signing_keys().keyring(),
         &token,
         &ValidationPolicy::issuer_scoped("my.issuer", &auds),
@@ -127,7 +127,7 @@ fn issuer_scoped_rejects_wrong_audience() {
 fn issuer_scoped_rejects_wrong_issuer() {
     let token = mint_active_kid(&make_claims("other.issuer", JwtAudience::standard()));
     let auds = [JwtAudience::Web];
-    let err = decode_rs256_claims(
+    let err = decode_first_party_claims(
         test_signing_keys().keyring(),
         &token,
         &ValidationPolicy::issuer_scoped("my.issuer", &auds),
@@ -143,7 +143,7 @@ fn issuer_scoped_rejects_wrong_issuer() {
 fn issuer_scoped_accepts_matching_issuer_and_audience() {
     let token = mint_active_kid(&make_claims("my.issuer", vec![JwtAudience::Api]));
     let auds = [JwtAudience::Web, JwtAudience::Api];
-    decode_rs256_claims(
+    decode_first_party_claims(
         test_signing_keys().keyring(),
         &token,
         &ValidationPolicy::issuer_scoped("my.issuer", &auds),
@@ -154,7 +154,7 @@ fn issuer_scoped_accepts_matching_issuer_and_audience() {
 #[test]
 fn empty_audience_policy_is_rejected_before_decode() {
     let token = mint_active_kid(&make_claims("test", JwtAudience::standard()));
-    let err = decode_rs256_claims(
+    let err = decode_first_party_claims(
         test_signing_keys().keyring(),
         &token,
         &ValidationPolicy::issuer_scoped("test", &[]),
@@ -183,7 +183,7 @@ fn decode_rejects_non_rs256_token() {
         exp: 9999999999,
     };
     let mut header = Header::new(Algorithm::HS256);
-    header.kid = Some("kid1".to_owned());
+    header.kid = Some(test_signing_keys().active_kid().to_owned());
     let token = encode(
         &header,
         &claims,
@@ -191,7 +191,7 @@ fn decode_rejects_non_rs256_token() {
     )
     .unwrap();
 
-    let err = decode_rs256_claims(
+    let err = decode_first_party_claims(
         test_signing_keys().keyring(),
         &token,
         &ValidationPolicy::session_context("test"),
@@ -210,7 +210,7 @@ fn decode_rejects_missing_kid() {
     header.kid = None;
     let token = encode(&header, &claims, test_signing_keys().encoding_key()).unwrap();
 
-    let err = decode_rs256_claims(
+    let err = decode_first_party_claims(
         test_signing_keys().keyring(),
         &token,
         &ValidationPolicy::session_context("test"),
@@ -229,7 +229,7 @@ fn decode_rejects_unknown_kid() {
     header.kid = Some("unknown-kid-xyz".to_owned());
     let token = encode(&header, &claims, test_signing_keys().encoding_key()).unwrap();
 
-    let err = decode_rs256_claims(
+    let err = decode_first_party_claims(
         test_signing_keys().keyring(),
         &token,
         &ValidationPolicy::session_context("test"),
@@ -249,7 +249,7 @@ fn leeway_constant_is_thirty_seconds() {
 #[test]
 fn session_context_rejects_a_foreign_issuer() {
     let token = mint_active_kid(&make_claims("other.issuer", JwtAudience::standard()));
-    let err = decode_rs256_claims(
+    let err = decode_first_party_claims(
         test_signing_keys().keyring(),
         &token,
         &ValidationPolicy::session_context("test"),
@@ -271,7 +271,7 @@ fn ui_claims() -> JwtClaims {
 #[test]
 fn a_ui_session_is_refused_by_the_first_party_policy() {
     let token = mint_active_kid(&ui_claims());
-    let err = decode_rs256_claims(
+    let err = decode_first_party_claims(
         test_signing_keys().keyring(),
         &token,
         &ValidationPolicy::session_context("test"),
@@ -283,7 +283,7 @@ fn a_ui_session_is_refused_by_the_first_party_policy() {
 #[test]
 fn a_ui_session_decodes_where_the_ui_audience_is_admitted() {
     let token = mint_active_kid(&ui_claims());
-    let claims = decode_rs256_claims(
+    let claims = decode_first_party_claims(
         test_signing_keys().keyring(),
         &token,
         &ValidationPolicy::issuer_scoped("test", JwtAudience::FIRST_PARTY_AND_UI),
@@ -322,7 +322,7 @@ fn a_ui_session_in_any_other_shape_is_refused() {
         first_party,
     ] {
         let token = mint_active_kid(&claims);
-        let err = decode_rs256_claims(
+        let err = decode_first_party_claims(
             test_signing_keys().keyring(),
             &token,
             &ValidationPolicy::issuer_scoped("test", JwtAudience::FIRST_PARTY_AND_UI),

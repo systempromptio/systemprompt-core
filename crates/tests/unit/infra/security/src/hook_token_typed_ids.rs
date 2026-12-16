@@ -4,20 +4,19 @@
 //! also be rejected when driven against plugin B.
 
 use chrono::{Duration, Utc};
-use jsonwebtoken::{Algorithm, EncodingKey, Header, encode};
-use rsa::pkcs1::EncodeRsaPrivateKey;
+use jsonwebtoken::{Algorithm, Header, encode};
 use systemprompt_identifiers::{ClientId, PluginId, SessionId, UserId};
 use systemprompt_models::auth::{
     CustomClaims, JwtAudience, JwtClaims, Permission, RateLimitTier, RegisteredClaims, TokenType,
     UserType,
 };
 use systemprompt_security::HookTokenValidator;
-use systemprompt_security::keys::RsaSigningKey;
+use systemprompt_security::keys::TokenSigningKey;
 
 const ISSUER: &str = "hook-issuer";
 const USER_9: &str = "00000000-0000-4000-8000-000000000009";
 
-fn ensure_authority() -> RsaSigningKey {
+fn ensure_authority() -> TokenSigningKey {
     systemprompt_test_fixtures::test_signing_keys()
         .signing_key()
         .clone()
@@ -61,11 +60,7 @@ fn mint(claims: &JwtClaims) -> String {
     let key = ensure_authority();
     let mut header = Header::new(Algorithm::RS256);
     header.kid = Some(key.kid().to_string());
-    let der = key
-        .private_key()
-        .to_pkcs1_der()
-        .expect("encode private key");
-    let enc = EncodingKey::from_rsa_der(der.as_bytes());
+    let enc = key.encoding_key().expect("encoding key");
     encode(&header, claims, &enc).expect("encode token")
 }
 

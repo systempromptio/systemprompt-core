@@ -4,7 +4,8 @@
 //! validators, importance models and source content, the model client, the
 //! read side's store contract, retrievers, reranker and injection
 //! policies, the
-//! gateway-facing [`MemoryRecall`] with its [`SourceAccess`] check, and the
+//! gateway-facing [`MemoryRecall`] with its [`SourceAccess`] check and
+//! [`ProjectMembership`] admission, and the
 //! measure side's outcome signals and analyses.
 //!
 //! Producers emit through the injected [`BrainSink`] inside their own
@@ -27,6 +28,7 @@
 
 mod consolidate;
 mod errors;
+mod project_membership;
 mod recall;
 mod registry;
 mod render;
@@ -38,9 +40,10 @@ mod traits;
 pub use consolidate::{ConsolidationInput, FactConsolidator};
 pub use errors::{
     BrainAnalysisError, BrainConsolidateError, BrainExtractError, BrainModelError, BrainSinkError,
-    BrainValidateError, OutcomeSignalError, RecallError, RerankError, SourceAccessError,
-    SourceContentError,
+    BrainValidateError, OutcomeSignalError, ProjectMembershipError, RecallError, RerankError,
+    SourceAccessError, SourceContentError,
 };
+pub use project_membership::ProjectMembership;
 pub use recall::{
     MAX_SUBJECT_HINTS, MemoryRecall, RecallConversation, RecallObservation, RecallOutcome,
     RecallPrincipal, RecallReceipt, RecallRequest, ReuseHint, SkipReason,

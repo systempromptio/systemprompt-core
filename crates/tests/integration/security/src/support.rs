@@ -1,12 +1,12 @@
 use std::sync::{Arc, Mutex};
 
-use systemprompt_security::keys::{Jwk, Jwks, JwksClient, RsaSigningKey};
+use systemprompt_security::keys::{Jwk, Jwks, JwksClient, TokenSigningKey};
 use wiremock::matchers::{method, path};
 use wiremock::{Mock, MockServer, Request, Respond, ResponseTemplate};
 
 pub struct TestKey {
     pub kid: String,
-    pub signing: RsaSigningKey,
+    pub signing: TokenSigningKey,
 }
 
 impl TestKey {
@@ -19,7 +19,10 @@ impl TestKey {
     }
 
     pub fn jwk(&self) -> Jwk {
-        Jwk::from_rsa_public_key(self.signing.public_key(), self.kid.clone())
+        Jwk {
+            kid: self.kid.clone(),
+            ..self.signing.jwk()
+        }
     }
 }
 

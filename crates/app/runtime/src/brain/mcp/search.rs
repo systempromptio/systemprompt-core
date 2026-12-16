@@ -144,11 +144,8 @@ impl McpToolHandler for WhyHandler<'_> {
         ctx: &RequestContext,
         _exec_id: &McpExecutionId,
     ) -> Result<(WhyOutput, String), McpError> {
-        let caller = brain_caller(ctx)?;
-        let mut recall_ctx = RecallCtx::new(caller.user_id.clone(), agent_actor(ctx), Utc::now());
-        if let Some(project) = input.project {
-            recall_ctx = recall_ctx.with_project(project);
-        }
+        let caller = brain_caller(ctx)?.with_project(input.project);
+        let recall_ctx = RecallCtx::new(caller.user_id.clone(), agent_actor(ctx), Utc::now());
         let why = self
             .tools
             .service()

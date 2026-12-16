@@ -26,7 +26,7 @@ A request names the target server in the path; the platform resolves it through 
 
 ### Identity on the hop to the server process
 
-The platform proxy authenticates each request at the edge, then forwards it to the server process over loopback with a short-lived signed hop token in the `x-systemprompt-mcp-hop` header. The token is RS256, signed with the deployment key, valid for one minute and for that one server, and it carries the verified caller and the MCP session the edge bound to them. The server process verifies it against the deployment's verification keys and takes the caller's identity from it alone. No request header such as `x-user-id` or `x-proxy-verified` conveys identity, and the platform no longer sends them.
+The platform proxy authenticates each request at the edge, then forwards it to the server process over loopback with a short-lived signed hop token in the `x-systemprompt-mcp-hop` header. The token is signed with the deployment key in that key's algorithm (EdDSA or RS256), valid for one minute and for that one server, and it carries the verified caller and the MCP session the edge bound to them. The server process verifies it against the deployment's verification keys and takes the caller's identity from it alone. No request header such as `x-user-id` or `x-proxy-verified` conveys identity, and the platform no longer sends them.
 
 A server process built into an extension must therefore:
 
@@ -56,6 +56,8 @@ base64 signature  +  base64 public key (served at /api/v1/.../bridge/pubkey)
 ```
 
 The signing key is derived from a 32-byte seed loaded through `SecretsBootstrap` and cached in a process-wide `OnceLock`, so key derivation runs at most once per process. Manifests are canonicalised with the JSON Canonicalization Scheme (RFC 8785) before signing, so two semantically-equivalent payloads produce identical signatures and verification is stable across serialisation differences. The public key is published so a verifier needs no shared secret — this is asymmetric signing, with verification using only the public key.
+
+The served envelope carries the canonical payload and a list of signatures over its bytes, each entry naming its algorithm (`alg`), the id of the signing key (`key_id`: the first 16 hex characters of the SHA-256 of the raw public key) and the signature (`sig_b64`). The gateway signs with Ed25519 today. The bridge verifies against the key it has pinned: it requires at least one Ed25519 entry under that key's id, every such entry must verify, and an entry under another algorithm or key id is ignored. An envelope with no signature list is refused. The envelope also repeats the Ed25519 signature in a single `signature` field, read only by bridges older than the signature list.
 
 > The bridge-manifest HTTP handlers currently perform blocking `std::fs` I/O. This is a known reliability item on an async server, noted here for completeness.
 

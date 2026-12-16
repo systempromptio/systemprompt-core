@@ -93,9 +93,8 @@ impl AiRequestRepository {
         sqlx::query_as!(
             AiRequestMessage,
             r#"
-            SELECT id, request_id as "request_id!: AiRequestId", role, content, sequence_number, name, tool_call_id as "tool_call_id: AiToolCallId", created_at, updated_at
-            FROM ai_request_messages
-            WHERE request_id = $1
+            SELECT id as "id!", request_id as "request_id!: AiRequestId", role as "role!", content as "content!", sequence_number as "sequence_number!", name, tool_call_id as "tool_call_id: AiToolCallId", created_at as "created_at!", updated_at as "updated_at!"
+            FROM ai_request_history($1)
             ORDER BY sequence_number ASC
             "#,
             request_id_str

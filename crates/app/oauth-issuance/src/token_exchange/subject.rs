@@ -11,7 +11,7 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
 
-use jsonwebtoken::{Algorithm, Validation, decode, decode_header};
+use jsonwebtoken::{Validation, decode, decode_header};
 use systemprompt_manifest::Config;
 use systemprompt_manifest::profile::TrustedIssuer;
 use systemprompt_models::auth::{ActClaim, JwtAudience, JwtClaims, Permission, TokenInteraction};
@@ -142,24 +142,27 @@ fn validate_self_issued(
     header: &jsonwebtoken::Header,
     global: &Config,
 ) -> IssuanceResult<SubjectIdentity> {
-    if header.alg != Algorithm::RS256 {
-        return Err(IssuanceError::InvalidGrant {
-            reason: "subject_token must be RS256-signed".to_owned(),
-        });
-    }
     let kid = header
         .kid
         .as_deref()
         .ok_or_else(|| IssuanceError::InvalidGrant {
             reason: "subject_token missing `kid` header".to_owned(),
         })?;
-    let key = keys
-        .decoding_key_for_kid(kid)
+    let (key, algorithm) = keys
+        .key_for_kid(kid)
         .ok_or_else(|| IssuanceError::InvalidGrant {
             reason: format!("unknown `kid` `{kid}`"),
         })?;
+    if header.alg != algorithm.jwt() {
+        return Err(IssuanceError::InvalidGrant {
+            reason: format!(
+                "subject_token must be signed with {}, the algorithm of key `{kid}`",
+                algorithm.as_str()
+            ),
+        });
+    }
 
-    let mut validation = Validation::new(Algorithm::RS256);
+    let mut validation = Validation::new(algorithm.jwt());
     validation.set_issuer(&[&global.jwt_issuer]);
     let aud_strs: Vec<&str> = global
         .jwt_audiences

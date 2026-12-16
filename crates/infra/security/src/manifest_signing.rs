@@ -12,13 +12,11 @@
 use base64::Engine;
 use ed25519_dalek::{Signature, Signer, SigningKey, Verifier, VerifyingKey};
 use serde::Serialize;
-use sha2::{Digest, Sha256};
 
 use crate::error::{ManifestSigningError, ManifestSigningResult};
 
 const ED25519_PUBLIC_KEY_LEN: usize = 32;
 const ED25519_SIGNATURE_LEN: usize = 64;
-const KEY_ID_HEX_CHARS: usize = 16;
 
 pub fn canonicalize<T: Serialize>(value: &T) -> ManifestSigningResult<String> {
     serde_jcs::to_string(value).map_err(ManifestSigningError::Canonicalize)
@@ -57,14 +55,6 @@ pub fn verify_with_pubkey(
 
 pub fn canonical_manifest_bytes<T: Serialize>(manifest: &T) -> ManifestSigningResult<Vec<u8>> {
     canonicalize(manifest).map(String::into_bytes)
-}
-
-pub fn key_id_for_pubkey(pubkey_b64: &str) -> String {
-    let raw = base64::engine::general_purpose::STANDARD
-        .decode(pubkey_b64)
-        .unwrap_or_else(|_e| pubkey_b64.as_bytes().to_vec());
-    let digest = hex::encode(Sha256::digest(&raw));
-    digest[..KEY_ID_HEX_CHARS].to_owned()
 }
 
 fn decode_fixed(

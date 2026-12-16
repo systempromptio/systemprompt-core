@@ -7,7 +7,10 @@
 //! dying inside `run_validation()` or `AppContext::new()`.
 //!
 //! The fixture is process-global (`OnceLock`); `admin bootstrap` is run once
-//! against `DATABASE_URL` to satisfy the system-admin lookup. Building it
+//! against `DATABASE_URL` to satisfy the system-admin lookup. Its API port is
+//! a free loopback port chosen at build time, never a well-known one a
+//! developer's real server may hold, so a lifecycle command run against it
+//! cannot reach that server's port. Building it
 //! without `DATABASE_URL` fails the test.
 
 use std::path::{Path, PathBuf};
@@ -50,6 +53,7 @@ pub struct FullBootstrap {
     pub profile_path: PathBuf,
     pub services_dir: PathBuf,
     pub system_dir: PathBuf,
+    pub api_port: u16,
 }
 
 static FULL: OnceLock<FullBootstrap> = OnceLock::new();
@@ -141,7 +145,9 @@ pub fn run_with_formats(args: &[&str]) {
 }
 
 fn build() -> FullBootstrap {
-    build_files(8080, None, true)
+    let api_port = systemprompt_test_fixtures::free_port_in_range(41_000..49_000)
+        .expect("a free loopback port for the fixture's API server");
+    build_files(api_port, None, true)
 }
 
 pub fn isolated_fixture(api_port: u16) -> FullBootstrap {
@@ -227,6 +233,7 @@ fn build_files(api_port: u16, url_port: Option<u16>, bootstrap_admin: bool) -> F
         profile_path,
         services_dir,
         system_dir,
+        api_port,
     };
     if bootstrap_admin {
         bootstrap_system_admin(&fixture);

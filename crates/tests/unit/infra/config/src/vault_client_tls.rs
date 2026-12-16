@@ -5,9 +5,11 @@ use systemprompt_config::{SecretsBootstrapError, SecretsProvider, VaultError, Va
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
 use tokio_rustls::TlsAcceptor;
-use tokio_rustls::rustls::ServerConfig;
+use tokio_rustls::rustls::crypto::{CryptoProvider, aws_lc_rs};
 use tokio_rustls::rustls::pki_types::pem::PemObject;
 use tokio_rustls::rustls::pki_types::{CertificateDer, PrivateKeyDer};
+use tokio_rustls::rustls::version::{TLS12, TLS13};
+use tokio_rustls::rustls::{NamedGroup, ServerConfig, SupportedProtocolVersion};
 
 use crate::vault_fixture as fx;
 
@@ -18,14 +20,20 @@ fn fixture(name: &str) -> PathBuf {
 }
 
 fn acceptor() -> TlsAcceptor {
+    acceptor_with(aws_lc_rs::default_provider(), &[&TLS13, &TLS12])
+}
+
+fn acceptor_with(
+    provider: CryptoProvider,
+    versions: &[&'static SupportedProtocolVersion],
+) -> TlsAcceptor {
     let certs = CertificateDer::pem_file_iter(fixture("leaf.pem"))
         .unwrap()
         .collect::<Result<Vec<_>, _>>()
         .unwrap();
     let key = PrivateKeyDer::from_pem_file(fixture("leaf_key.pem")).unwrap();
-    let provider = Arc::new(tokio_rustls::rustls::crypto::ring::default_provider());
-    let config = ServerConfig::builder_with_provider(provider)
-        .with_safe_default_protocol_versions()
+    let config = ServerConfig::builder_with_provider(Arc::new(provider))
+        .with_protocol_versions(versions)
         .unwrap()
         .with_no_client_auth()
         .with_single_cert(certs, key)
@@ -34,8 +42,12 @@ fn acceptor() -> TlsAcceptor {
 }
 
 async fn serve_one_kv_read(listener: TcpListener) -> bool {
+    serve_one_kv_read_with(listener, acceptor()).await
+}
+
+async fn serve_one_kv_read_with(listener: TcpListener, acceptor: TlsAcceptor) -> bool {
     let (socket, _) = listener.accept().await.unwrap();
-    let Ok(mut tls) = acceptor().accept(socket).await else {
+    let Ok(mut tls) = acceptor.accept(socket).await else {
         return false;
     };
     let mut request = [0u8; 4096];
@@ -95,5 +107,49 @@ async fn a_vault_signed_by_an_unconfigured_ca_is_refused() {
             SecretsBootstrapError::Vault(VaultError::Exhausted { .. })
         ),
         "got {err}"
+    );
+}
+
+async fn fetch_through(acceptor: TlsAcceptor) -> bool {
+    let (listener, address) = https_listener().await;
+    let server = tokio::spawn(serve_one_kv_read_with(listener, acceptor));
+    let mut cfg = fx::config(&address, fx::token_auth());
+    cfg.retries = 0;
+    cfg.ca_cert_path = Some(fixture("ca.pem").display().to_string());
+
+    let document = VaultKvProvider::from_config(&cfg, |_name| Some("root-token".to_owned()))
+        .unwrap()
+        .fetch()
+        .await
+        .unwrap();
+
+    assert!(document.key_names().contains(&"database_url".to_owned()));
+    server.await.unwrap()
+}
+
+#[test]
+fn the_provider_prefers_the_hybrid_post_quantum_group() {
+    let provider = aws_lc_rs::default_provider();
+    let preferred = provider.kx_groups.first().map(|group| group.name());
+
+    assert_eq!(preferred, Some(NamedGroup::X25519MLKEM768));
+}
+
+#[tokio::test]
+async fn a_vault_offering_only_the_hybrid_post_quantum_group_is_reached() {
+    let mut provider = aws_lc_rs::default_provider();
+    provider.kx_groups = vec![aws_lc_rs::kx_group::X25519MLKEM768];
+
+    assert!(
+        fetch_through(acceptor_with(provider, &[&TLS13])).await,
+        "the handshake completed on X25519MLKEM768 alone"
+    );
+}
+
+#[tokio::test]
+async fn a_vault_limited_to_tls_1_2_is_reached() {
+    assert!(
+        fetch_through(acceptor_with(aws_lc_rs::default_provider(), &[&TLS12])).await,
+        "the handshake completed on TLS 1.2"
     );
 }

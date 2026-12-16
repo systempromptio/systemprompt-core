@@ -11,7 +11,8 @@
 //! only when it carries the same marker. The API port stops
 //! ([`ServiceManagementService::stop_api_by_port`], the API sweep in
 //! [`ServiceManagementService::cleanup_all_orphans`]) signal only a listener
-//! carrying the API server marker; any other listener is reported as
+//! carrying the API server marker for the caller's installation root; any
+//! other listener is reported as
 //! [`StopOutcome::NotOurs`] and left running.
 //!
 //! A stop signals the process and waits for it to exit against the
@@ -24,6 +25,7 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+use std::path::Path;
 use std::time::Duration;
 
 use systemprompt_database::{Reaped, ServiceConfig, ServiceRepository};
@@ -149,15 +151,20 @@ impl ServiceManagementService {
 
     pub async fn stop_api_by_port(
         port: u16,
+        root: &Path,
         shutdown: &ShutdownConfig,
         force: bool,
     ) -> SchedulerResult<Vec<ApiListenerStop>> {
-        let stops = stop_api_listeners(port, api_grace(shutdown, force)).await?;
+        let stops = stop_api_listeners(port, root, api_grace(shutdown, force)).await?;
         await_api_port_release(port, &stops).await?;
         Ok(stops)
     }
 
-    pub async fn cleanup_all_orphans(&self, api_port: u16) -> SchedulerResult<OrphanCleanupReport> {
+    pub async fn cleanup_all_orphans(
+        &self,
+        api_port: u16,
+        api_root: &Path,
+    ) -> SchedulerResult<OrphanCleanupReport> {
         let running_services = self.get_running_services_with_pid().await?;
 
         let mut outcomes = Vec::with_capacity(running_services.len());
@@ -180,7 +187,7 @@ impl ServiceManagementService {
             });
         }
 
-        let api = stop_api_listeners(api_port, api_grace(&self.shutdown, false)).await?;
+        let api = stop_api_listeners(api_port, api_root, api_grace(&self.shutdown, false)).await?;
         await_api_port_release(api_port, &api).await?;
 
         let stale_entries_removed = match self.reap_stale().await {

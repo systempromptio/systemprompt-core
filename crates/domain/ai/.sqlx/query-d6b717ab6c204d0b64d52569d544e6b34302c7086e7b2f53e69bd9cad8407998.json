@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        UPDATE ai_requests\n        SET history_request_id = $2,\n            history_len = $3,\n            message_chain_hash = $4,\n            message_count = message_count + $3\n        WHERE id = $1\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Int4",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "d6b717ab6c204d0b64d52569d544e6b34302c7086e7b2f53e69bd9cad8407998"
+}

@@ -8,8 +8,8 @@ async fn excluded_security_tables_cascade_from_users() {
     let pg = pool.pool();
 
     for table in MERGE_EXCLUDED_SECURITY_TABLES {
-        let rule: Option<String> = sqlx::query_scalar(
-            r"SELECT rc.delete_rule
+        let cascades: Option<bool> = sqlx::query_scalar(
+            r"SELECT bool_or(rc.delete_rule = 'CASCADE')
               FROM information_schema.table_constraints tc
               JOIN information_schema.referential_constraints rc
                 ON rc.constraint_name = tc.constraint_name
@@ -19,18 +19,16 @@ async fn excluded_security_tables_cascade_from_users() {
                AND ccu.constraint_schema = tc.constraint_schema
               WHERE tc.table_name = $1
                 AND tc.constraint_type = 'FOREIGN KEY'
-                AND ccu.table_name = 'users'
-              LIMIT 1",
+                AND ccu.table_name = 'users'",
         )
         .bind(table)
-        .fetch_optional(pg.as_ref())
+        .fetch_one(pg.as_ref())
         .await
-        .expect("query")
-        .flatten();
+        .expect("query");
 
         assert_eq!(
-            rule.as_deref(),
-            Some("CASCADE"),
+            cascades,
+            Some(true),
             "{table} is listed in MERGE_EXCLUDED_SECURITY_TABLES, which relies on its rows dying \
              with the source user, but it has no ON DELETE CASCADE foreign key to users"
         );

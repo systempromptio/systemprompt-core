@@ -36,18 +36,18 @@ Every JWT is validated by `AuthValidationService` (`crates/infra/security/src/au
 
 | Check | Behaviour | Source |
 |-------|-----------|--------|
-| Algorithm | **RS256 only.** The header `alg` is read and any value other than `RS256` is rejected before verification — `none` and algorithm-confusion attempts are refused. There is no ES/EdDSA acceptance path. | `crates/infra/security/src/jwt/validate.rs` |
+| Algorithm | **Bound to the key.** Each key in the verification keyring is bound to one algorithm when the keyring is built, from its own type (RS256 for an RSA key, EdDSA for an Ed25519 key). The header `alg` must equal the algorithm of the key its `kid` resolves to; any other value — `none`, HMAC, or the other asymmetric algorithm — is rejected before verification. The header never selects the key or the algorithm. | `crates/infra/security/src/jwt/validate.rs` |
 | Key identifier | `kid` is required; the matching decoding key is resolved by `kid`. A missing or unknown `kid` is rejected. | `crates/infra/security/src/jwt/validate.rs` |
 | Time claims | `exp` and `nbf` are validated with a pinned 30-second leeway (set explicitly in code rather than inherited from the library default). | `crates/infra/security/src/jwt/validate.rs` |
 | Delegation chain | The `act` (actor) delegation chain depth is capped; a token whose chain exceeds the maximum is rejected. | `crates/infra/security/src/auth/validation.rs` |
 | User type | The principal's `user_type` is re-derived from the permission set and a disagreeing claim is rejected, catching forged or mis-minted tokens that signature checks alone would pass. | `crates/infra/security/src/jwt/decode.rs:43` |
 | Revocation | A JTI revocation check backed by the database (with a negative cache) runs on each request and fails closed: a lookup error returns 401, not an allow. | `crates/entry/api/src/services/middleware/jwt/revocation.rs:38` |
 
-First-party token verification uses the shared RS256 decoder. Dependency advisory exceptions and their recorded rationale are maintained in `deny.toml`.
+First-party token verification uses one shared decoder, `decode_first_party_claims`. New installs and every key rotation generate an Ed25519 key, so their tokens are EdDSA; an install holding an RSA key keeps signing RS256 until it rotates. Dependency advisory exceptions and their recorded rationale are maintained in `deny.toml`.
 
 ### Audience policies
 
-The `aud` claim is validated on every first-party token, and validation is not optional: `decode_rs256_claims` applies the policy's audience list unconditionally (`crates/infra/security/src/jwt/validate.rs:87`) and rejects any policy that declares no audiences at all with `EmptyAudiencePolicy` (`crates/infra/security/src/jwt/validate.rs:65`). An "accept any audience" configuration therefore cannot be expressed. Surfaces are isolated by typed `JwtAudience` values — the hook-token path pins `aud=hook` (`crates/infra/security/src/auth/hook_token.rs:79`), and the MCP path additionally performs a per-server audience check (`crates/domain/mcp/src/middleware/rbac.rs:153`). Acceptance depends on the audience set selected by the receiving surface.
+The `aud` claim is validated on every first-party token, and validation is not optional: `decode_first_party_claims` applies the policy's audience list unconditionally (`crates/infra/security/src/jwt/validate.rs:119`) and rejects any policy that declares no audiences at all with `EmptyAudiencePolicy` (`crates/infra/security/src/jwt/validate.rs:105`). An "accept any audience" configuration therefore cannot be expressed. Surfaces are isolated by typed `JwtAudience` values — the hook-token path pins `aud=hook` (`crates/infra/security/src/auth/hook_token.rs:79`), and the MCP path additionally performs a per-server audience check (`crates/domain/mcp/src/middleware/rbac.rs:153`). Acceptance depends on the audience set selected by the receiving surface.
 
 The session-context decoder accepts the `JwtAudience::FIRST_PARTY` set (`web`, `api`, `a2a`, `mcp`). Narrower surfaces apply their own policies and resource checks; membership in the first-party set does not by itself isolate those surfaces from one another.
 

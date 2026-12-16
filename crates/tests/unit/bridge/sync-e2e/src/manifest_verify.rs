@@ -11,8 +11,8 @@ use base64::engine::general_purpose::STANDARD as B64;
 use ed25519_dalek::{Signer, SigningKey};
 use systemprompt_bridge::context::{BridgeContext, ProxyMode};
 use systemprompt_bridge::gateway::manifest::{
-    MANIFEST_SCHEMA_VERSION, ManifestError, SignedManifest, SignedManifestEnvelope, decode_payload,
-    verify_envelope,
+    EnvelopeSignature, MANIFEST_SCHEMA_VERSION, ManifestError, ManifestSigAlg, SignedManifest,
+    SignedManifestEnvelope, decode_payload, key_id_for_pubkey, verify_envelope,
 };
 use systemprompt_bridge::gateway::manifest_version::ManifestVersion;
 use systemprompt_bridge::ids::ManifestSignature;
@@ -68,19 +68,32 @@ fn signed_envelope(key: &SigningKey) -> SignedManifestEnvelope {
     signed_envelope_of(key, &manifest())
 }
 
-fn signed_envelope_of(key: &SigningKey, manifest: &SignedManifest) -> SignedManifestEnvelope {
-    let payload = serde_json::to_string(manifest).unwrap();
-    let sig = key.sign(payload.as_bytes());
+fn ed25519_entry(key: &SigningKey, sig_b64: &str) -> EnvelopeSignature {
+    EnvelopeSignature {
+        alg: ManifestSigAlg::Ed25519,
+        key_id: key_id_for_pubkey(&pubkey_b64(key)),
+        sig_b64: sig_b64.to_owned(),
+    }
+}
+
+fn sealed(key: &SigningKey, payload: String) -> SignedManifestEnvelope {
+    let sig = B64.encode(key.sign(payload.as_bytes()).to_bytes());
     SignedManifestEnvelope {
         payload,
-        signature: ManifestSignature::new(B64.encode(sig.to_bytes())),
+        signatures: vec![ed25519_entry(key, &sig)],
+        signature: ManifestSignature::new(sig),
     }
+}
+
+fn signed_envelope_of(key: &SigningKey, manifest: &SignedManifest) -> SignedManifestEnvelope {
+    sealed(key, serde_json::to_string(manifest).unwrap())
 }
 
 fn envelope_with_signature(signature: &str) -> SignedManifestEnvelope {
     SignedManifestEnvelope {
         payload: serde_json::to_string(&manifest()).unwrap(),
         signature: ManifestSignature::new(signature),
+        signatures: vec![ed25519_entry(&signing_key(), signature)],
     }
 }
 
@@ -98,12 +111,7 @@ fn verify_survives_unknown_fields_in_payload() {
     let key = signing_key();
     let mut value = serde_json::to_value(manifest()).unwrap();
     value["future_field"] = serde_json::json!("added by a newer gateway");
-    let payload = value.to_string();
-    let sig = key.sign(payload.as_bytes());
-    let env = SignedManifestEnvelope {
-        payload,
-        signature: ManifestSignature::new(B64.encode(sig.to_bytes())),
-    };
+    let env = sealed(&key, value.to_string());
     verify_envelope(&env, &pubkey_b64(&key)).expect("unknown fields must not break the signature");
     decode_payload(&env).expect("unknown fields must not break decoding");
 }
@@ -122,7 +130,10 @@ fn verify_rejects_signature_from_a_different_key() {
     let env = signed_envelope(&signing_key());
     let other = SigningKey::from_bytes(&[7u8; 32]);
     let err = verify_envelope(&env, &pubkey_b64(&other)).unwrap_err();
-    assert!(matches!(err, ManifestError::Verify(_)), "got {err:?}");
+    assert!(
+        matches!(err, ManifestError::MissingPinnedSignature { .. }),
+        "got {err:?}"
+    );
 }
 
 #[test]
@@ -424,6 +435,7 @@ fn decode_reports_bridge_too_old_before_shape_errors() {
     let env = SignedManifestEnvelope {
         payload: r#"{"min_bridge_version":"999.0.0","plugins":42}"#.to_owned(),
         signature: ManifestSignature::new("irrelevant"),
+        signatures: Vec::new(),
     };
     match decode_payload(&env) {
         Err(ManifestError::BridgeTooOld { required, .. }) => assert_eq!(required, "999.0.0"),
@@ -439,6 +451,7 @@ fn decode_reports_schema_too_new_before_shape_errors() {
             MANIFEST_SCHEMA_VERSION + 1
         ),
         signature: ManifestSignature::new("irrelevant"),
+        signatures: Vec::new(),
     };
     match decode_payload(&env) {
         Err(ManifestError::SchemaTooNew {
@@ -457,6 +470,7 @@ fn decode_still_reports_shape_errors_without_version_floors() {
     let env = SignedManifestEnvelope {
         payload: r#"{"plugins":42}"#.to_owned(),
         signature: ManifestSignature::new("irrelevant"),
+        signatures: Vec::new(),
     };
     assert!(
         matches!(decode_payload(&env), Err(ManifestError::PayloadParse(_))),
@@ -474,6 +488,7 @@ fn version_floor_is_checked_against_the_compat_line_not_the_brand_display_versio
         })
         .unwrap(),
         signature: ManifestSignature::new("irrelevant"),
+        signatures: Vec::new(),
     };
     decode_payload(&accepted)
         .expect("a floor equal to the core bridge crate version must be accepted");
@@ -485,6 +500,7 @@ fn version_floor_is_checked_against_the_compat_line_not_the_brand_display_versio
         })
         .unwrap(),
         signature: ManifestSignature::new("irrelevant"),
+        signatures: Vec::new(),
     };
     match decode_payload(&rejected) {
         Err(ManifestError::BridgeTooOld { local, .. }) => assert_eq!(local, COMPAT_VERSION),
@@ -548,6 +564,7 @@ fn allow_unsigned_is_refused_when_a_pubkey_is_pinned() {
     let env = SignedManifestEnvelope {
         payload: serde_json::to_string(&manifest()).unwrap(),
         signature: ManifestSignature::new(""),
+        signatures: Vec::new(),
     };
     let (server, dirs) = block_on(async {
         let server = MockServer::start().await;
@@ -580,6 +597,7 @@ fn allow_unsigned_applies_an_unsigned_manifest_when_nothing_is_pinned() {
     let env = SignedManifestEnvelope {
         payload: serde_json::to_string(&manifest()).unwrap(),
         signature: ManifestSignature::new(""),
+        signatures: Vec::new(),
     };
     let (server, dirs) = block_on(async {
         let server = MockServer::start().await;

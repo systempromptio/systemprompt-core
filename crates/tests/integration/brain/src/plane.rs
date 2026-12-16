@@ -141,6 +141,17 @@ pub(crate) async fn apply(pool: &sqlx::PgPool, brain: &DeclaredBrain) {
     try_apply(pool, brain).await.expect("plane write");
 }
 
+pub(crate) async fn apply_finance_for_its_lead_only(pool: &sqlx::PgPool) {
+    let mut brain = declared();
+    let finance = brain
+        .topics
+        .iter_mut()
+        .find(|topic| topic.id.as_str() == FINANCE)
+        .expect("finance topic");
+    finance.audience = vec![AudienceSubject::Role(FINANCE_LEAD.to_owned())];
+    apply(pool, &brain).await;
+}
+
 fn user_provider(pool: &sqlx::PgPool) -> Arc<dyn UserProvider> {
     let db: DbPool = Arc::new(Database::from_pools(Arc::new(pool.clone()), None));
     Arc::new(UserService::new(Arc::new(UserRepository::new(&db))))

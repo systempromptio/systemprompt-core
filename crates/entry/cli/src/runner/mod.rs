@@ -72,8 +72,6 @@ async fn run_inner(
     guards: RunGuards,
     env: EnvOverrides,
 ) -> Result<()> {
-    stamp_api_server_identity(&cli)?;
-
     let cli_config = configure_output(output, &cli, &env);
 
     let desc = cli
@@ -138,6 +136,8 @@ async fn run_inner(
             profile_routing::BootstrapOutcome::ContinueLocal => credentials = loaded,
         }
     }
+
+    stamp_api_server_identity(&cli, profile.as_deref())?;
 
     if !desc.profile() {
         confirmation::gate(&desc, &confirm, &cli_config)?;
@@ -277,11 +277,17 @@ async fn run_with_database_url(
     Box::pin(dispatch_command(command, &ctx)).await
 }
 
-fn stamp_api_server_identity(cli: &args::Cli) -> Result<()> {
+fn stamp_api_server_identity(
+    cli: &args::Cli,
+    profile: Option<&systemprompt_config::LoadedProfile>,
+) -> Result<()> {
+    let Some(profile) = profile.map(systemprompt_config::LoadedProfile::profile) else {
+        return Ok(());
+    };
     if !cli.command.as_ref().is_some_and(args::Commands::serves_api) {
         return Ok(());
     }
-    match subprocess::stamp_api_server()
+    match subprocess::stamp_api_server(std::path::Path::new(&profile.paths.system))
         .context("Failed to re-execute the API server with its identity marker")?
     {
         ApiServerStamp::Stamped | ApiServerStamp::Unverifiable => Ok(()),

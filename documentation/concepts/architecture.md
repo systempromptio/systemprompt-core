@@ -80,7 +80,7 @@ client-IP resolution        (trusted-proxy gated; feeds rate-limit / IP-ban / bo
 rate limit · IP ban · bot checks
    │
    ▼
-JWT extraction + validation  (RS256, kid, exp/nbf/iat, act-chain cap)
+JWT extraction + validation  (kid, alg bound to its key: EdDSA/RS256, exp/nbf/iat, act-chain cap)
    │
    ▼
 authorization hook           (fail-closed default-deny; webhook / disabled / unrestricted modes)

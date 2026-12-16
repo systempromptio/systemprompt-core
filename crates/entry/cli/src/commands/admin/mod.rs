@@ -69,7 +69,7 @@ pub enum AdminCommands {
 
     #[command(
         subcommand,
-        about = "RSA signing-key generation for the federated JWT plane"
+        about = "Token signing-key management for the federated JWT plane"
     )]
     Keys(keys::KeysCommands),
 

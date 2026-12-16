@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.89.0] - 2026-12-16
+
+### Added
+
+- `admin users api-key issue --purpose`.
+
+### Changed
+
+- New installs and every key rotation generate an Ed25519 token key; TLS runs on `aws-lc-rs` with hybrid `X25519MLKEM768` preferred.
+
+### Security
+
+- `infra services stop`, `restart api`, `cleanup` and `serve` signal an API server only when its marker names this installation's root.
+
 ## [0.88.0] - 2026-11-30
 
 ### Changed

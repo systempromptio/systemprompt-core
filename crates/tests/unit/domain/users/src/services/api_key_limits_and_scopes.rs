@@ -183,6 +183,7 @@ async fn the_database_refuses_a_ceiling_without_a_window() {
             scopes: &[],
             purpose: None,
             kind: systemprompt_users::ApiKeyKind::User,
+            issued_by: None,
         })
         .await;
     let error = result.expect_err("the window CHECK refuses the row");

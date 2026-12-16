@@ -15,6 +15,7 @@ use systemprompt_manifest::Config;
 use systemprompt_manifest::config::validate_postgres_url;
 use systemprompt_manifest::profile::Profile;
 use systemprompt_manifest::secrets::Secrets;
+use systemprompt_models::auth::IssuablePurposes;
 
 use crate::bootstrap::LoadedProfile;
 use crate::error::{ConfigError, ConfigResult};
@@ -211,6 +212,10 @@ fn build_config(
         allow_registration: profile.security.allow_registration,
         allow_dynamic_client_registration: profile.security.allow_dynamic_client_registration,
         api_key_max_lifetime_days: profile.security.api_keys.max_lifetime_days,
+        api_key_issuable_purposes: IssuablePurposes::from_patterns(
+            &profile.security.api_keys.issuable_purposes,
+        )
+        .map_err(ConfigError::IssuablePurposes)?,
         login_page_url: profile.security.login_page_url.clone(),
         ui_session: profile.security.ui_session,
         authorize: profile.security.authorize,

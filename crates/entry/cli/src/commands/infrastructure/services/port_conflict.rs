@@ -7,8 +7,9 @@
 use crate::cli_settings::CliConfig;
 use crate::interactive::{Prompter, confirm_optional};
 use anyhow::{Context, Result};
+use std::path::Path;
 use std::time::Duration;
-use systemprompt_loader::subprocess::{self, ChildKind};
+use systemprompt_loader::subprocess;
 use systemprompt_logging::CliService;
 use systemprompt_scheduler::{port_holders, wait_for_port_free};
 use systemprompt_traits::{StartupEvent, StartupEventExt, StartupEventSender};
@@ -16,13 +17,24 @@ use systemprompt_traits::{StartupEvent, StartupEventExt, StartupEventSender};
 const CONFIRMED_HOLDER_GRACE: Duration = Duration::from_secs(2);
 const PORT_RELEASE: Duration = Duration::from_secs(5);
 
+#[derive(Debug, Clone, Copy)]
+pub(super) struct PortRequest<'a> {
+    pub port: u16,
+    pub root: &'a Path,
+    pub kill_port_process: bool,
+}
+
 pub(super) async fn ensure_port_free(
     prompter: &dyn Prompter,
-    port: u16,
-    kill_port_process: bool,
+    request: PortRequest<'_>,
     config: &CliConfig,
     events: Option<&StartupEventSender>,
 ) -> Result<()> {
+    let PortRequest {
+        port,
+        root,
+        kill_port_process,
+    } = request;
     if let Some(pid) = port_holder(port).await? {
         if let Some(tx) = events
             && let Err(e) = tx.unbounded_send(StartupEvent::PortConflict { port, pid })
@@ -31,7 +43,11 @@ pub(super) async fn ensure_port_free(
         }
         handle_port_conflict(
             prompter,
-            PortConflict { port, pid },
+            PortConflict {
+                port,
+                pid,
+                verified: subprocess::owns_api_server(pid, root).await,
+            },
             kill_port_process,
             config,
             events,
@@ -54,6 +70,7 @@ pub(super) async fn ensure_port_free(
 struct PortConflict {
     port: u16,
     pid: u32,
+    verified: bool,
 }
 
 async fn port_holder(port: u16) -> Result<Option<u32>> {
@@ -79,12 +96,15 @@ async fn handle_port_conflict(
     config: &CliConfig,
     events: Option<&StartupEventSender>,
 ) -> Result<()> {
-    let PortConflict { port, pid } = conflict;
+    let PortConflict {
+        port,
+        pid,
+        verified,
+    } = conflict;
     if events.is_none() {
         CliService::warning(&format!("Port {} is already in use by PID {}", port, pid));
     }
 
-    let verified = subprocess::owns(pid, ChildKind::Api, &subprocess::api_server_service()).await;
     let should_kill = if verified {
         kill_port_process
             || confirm_optional(

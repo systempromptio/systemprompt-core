@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.89.0] - 2026-12-16
+
+### Breaking
+
+- `Config` gains `api_key_issuable_purposes`. Migrate a struct literal by adding the field.
+
+### Added
+
+- `security.api_keys.issuable_purposes` and the token key algorithm in the security config.
+
 ## [0.85.0] - 2026-11-21
 
 ### Added

@@ -157,7 +157,7 @@ secrets:
 
 ## 6. Set the security section
 
-`security` configures the JWT plane and OAuth issuer. The signing key is RSA (the JWT plane is RS256-only).
+`security` configures the JWT plane and OAuth issuer. The signing key is Ed25519 when the CLI mints it, and tokens are signed EdDSA; a profile that still holds an RSA key signs RS256 until it rotates.
 
 ```yaml
 security:                                # jwt_issuer is server.external_url
@@ -173,7 +173,7 @@ security:                                # jwt_issuer is server.external_url
       audience: api
 ```
 
-Generate the signing key with `systemprompt admin keys generate` (RSA-2048). `trusted_issuers` lets the platform accept subject tokens from external identity providers, verified against each issuer's published JWKS (`crates/shared/manifest/src/profile/security.rs`).
+Generate the signing key with `systemprompt admin keys generate` (Ed25519). `trusted_issuers` lets the platform accept subject tokens from external identity providers, verified against each issuer's published JWKS (`crates/shared/manifest/src/profile/security.rs`).
 
 ## 7. Enable governance and the authorization hook
 

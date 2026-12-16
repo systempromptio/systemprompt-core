@@ -8,9 +8,9 @@ use systemprompt_models::auth::AuthenticatedUser;
 use systemprompt_models::documents::AccessLevel;
 
 use super::resolve::granted_ceiling;
-use super::service::DocumentAccessService;
+use super::service::{DocumentAccessService, no_document};
 use crate::documents::error::DocumentsError;
-use crate::documents::models::{Document, SubjectPairs};
+use crate::documents::models::{Document, DocumentFolder, SubjectPairs};
 
 pub(crate) const MAX_SUBJECT_MEMBERS: usize = 500;
 
@@ -88,14 +88,7 @@ impl DocumentAccessService {
         document: &Document,
         users: &[UserId],
     ) -> Result<Vec<Option<AccessLevel>>, DocumentsError> {
-        let roles = self.directory.roles_of_many(users).await?;
-        let mut pairs = Vec::with_capacity(users.len());
-        for (user, roles) in users.iter().zip(roles) {
-            pairs.push(match roles {
-                Some(roles) => self.pairs_with_roles(user, &roles).await?,
-                None => SubjectPairs::default(),
-            });
-        }
+        let pairs = self.pairs_of_many(users).await?;
         let mut chain = Vec::new();
         if let Some(folder) = &document.folder_id {
             chain.push(folder.clone());
@@ -116,6 +109,43 @@ impl DocumentAccessService {
                 }
             })
             .collect())
+    }
+
+    pub async fn folder_levels_of(
+        &self,
+        folder: &DocumentFolder,
+        users: &[UserId],
+    ) -> Result<Vec<Option<AccessLevel>>, DocumentsError> {
+        let pairs = self.pairs_of_many(users).await?;
+        let mut chain = vec![folder.id.clone()];
+        chain.extend(self.folders.ancestors(&folder.id).await?);
+        let levels = self
+            .grants
+            .effective_levels(&no_document(), &chain, &pairs)
+            .await?;
+        Ok(users
+            .iter()
+            .zip(levels)
+            .map(|(user, level)| {
+                if folder.owner_user_id == *user {
+                    Some(AccessLevel::Own)
+                } else {
+                    level.map(granted_ceiling)
+                }
+            })
+            .collect())
+    }
+
+    async fn pairs_of_many(&self, users: &[UserId]) -> Result<Vec<SubjectPairs>, DocumentsError> {
+        let roles = self.directory.roles_of_many(users).await?;
+        let mut pairs = Vec::with_capacity(users.len());
+        for (user, roles) in users.iter().zip(roles) {
+            pairs.push(match roles {
+                Some(roles) => self.pairs_with_roles(user, &roles).await?,
+                None => SubjectPairs::default(),
+            });
+        }
+        Ok(pairs)
     }
 
     pub async fn subject_members(

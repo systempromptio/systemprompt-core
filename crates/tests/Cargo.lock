@@ -2172,9 +2172,9 @@ dependencies = [
 
 [[package]]
 name = "ecdsa"
-version = "0.17.0"
+version = "0.17.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c0681a4fc24c767085329728d8dfba959af91228aa4610cca4f8ce317ba46ae0"
+checksum = "b31635845eb6b8be1cc614f7362b617641f5cac177e88da15cc759461c832d53"
 dependencies = [
  "der 0.8.3",
  "digest 0.11.3",
@@ -2203,7 +2203,9 @@ checksum = "6ebaa1a2bf1290ab3bfe5a7b771d050ebffab2711c19a81691c683a5144a25de"
 dependencies = [
  "curve25519-dalek",
  "ed25519",
+ "serde",
  "sha2 0.11.1",
+ "signature 3.0.0",
  "subtle",
  "zeroize",
 ]
@@ -5385,9 +5387,9 @@ dependencies = [
 
 [[package]]
 name = "p521"
-version = "0.14.0"
+version = "0.14.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4ad64cc32c2dc466317c12ee5853e61f159f9eab1fe7efade0395dc2e7b43449"
+checksum = "8e6634cd83c1e13e476d1ffefb06c9c070ec60c3f556cd6f5191fe495759dc08"
 dependencies = [
  "base16ct",
  "ecdsa",
@@ -6884,7 +6886,6 @@ dependencies = [
  "aws-lc-rs",
  "log",
  "once_cell",
- "ring",
  "rustls-pki-types",
  "rustls-webpki",
  "subtle",
@@ -7262,9 +7263,9 @@ dependencies = [
 
 [[package]]
 name = "serde_json"
-version = "1.0.154"
+version = "1.0.157"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e7e9cc8b1b85264074fbcc02a88680c4096b1e47df8f739dceb03bf482f04bd6"
+checksum = "debc07d7854b58dfc9e9b75c1ed833dbc8fa7e5a1458fc0c7e33d217567eb9cc"
 dependencies = [
  "foldhash",
  "indexmap 2.14.2",
@@ -8090,7 +8091,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt"
-version = "0.88.0"
+version = "0.89.0"
 dependencies = [
  "axum",
  "rmcp",
@@ -8136,7 +8137,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-agent"
-version = "0.88.0"
+version = "0.89.0"
 dependencies = [
  "async-trait",
  "axum",
@@ -8195,7 +8196,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-agent-runs"
-version = "0.88.0"
+version = "0.89.0"
 dependencies = [
  "async-trait",
  "chrono",
@@ -8290,7 +8291,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-ai"
-version = "0.88.0"
+version = "0.89.0"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -8354,7 +8355,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-analytics"
-version = "0.88.0"
+version = "0.89.0"
 dependencies = [
  "async-trait",
  "chrono",
@@ -8427,7 +8428,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-api"
-version = "0.88.0"
+version = "0.89.0"
 dependencies = [
  "anyhow",
  "async-stream",
@@ -8521,7 +8522,6 @@ dependencies = [
  "metrics",
  "metrics-util",
  "reqwest",
- "rsa 0.9.10",
  "serde_json",
  "sha2 0.11.1",
  "sqlx",
@@ -8658,7 +8658,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-brain"
-version = "0.88.0"
+version = "0.89.0"
 dependencies = [
  "async-trait",
  "chrono",
@@ -8736,7 +8736,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-bridge"
-version = "0.88.0"
+version = "0.89.0"
 dependencies = [
  "apple-native-keyring-store",
  "arc-swap",
@@ -9095,9 +9095,12 @@ dependencies = [
 name = "systemprompt-bridge-manifest-tests"
 version = "0.0.11"
 dependencies = [
+ "base64 0.23.1",
  "chrono",
+ "ed25519-dalek",
  "reqwest",
  "semver",
+ "serde",
  "serde_json",
  "systemprompt-bridge",
  "systemprompt-identifiers",
@@ -9342,7 +9345,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-cli"
-version = "0.88.0"
+version = "0.89.0"
 dependencies = [
  "anyhow",
  "base64 0.23.1",
@@ -9501,7 +9504,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-client"
-version = "0.88.0"
+version = "0.89.0"
 dependencies = [
  "chrono",
  "futures",
@@ -9534,7 +9537,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-cloud"
-version = "0.88.0"
+version = "0.89.0"
 dependencies = [
  "axum",
  "base64 0.23.1",
@@ -9622,7 +9625,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-config"
-version = "0.88.0"
+version = "0.89.0"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -9696,7 +9699,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-content"
-version = "0.88.0"
+version = "0.89.0"
 dependencies = [
  "async-trait",
  "chrono",
@@ -9785,7 +9788,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-database"
-version = "0.88.0"
+version = "0.89.0"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -9858,7 +9861,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-events"
-version = "0.88.0"
+version = "0.89.0"
 dependencies = [
  "async-trait",
  "axum",
@@ -9920,7 +9923,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-extension"
-version = "0.88.0"
+version = "0.89.0"
 dependencies = [
  "async-trait",
  "axum",
@@ -9996,7 +9999,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-files"
-version = "0.88.0"
+version = "0.89.0"
 dependencies = [
  "ammonia",
  "async-trait",
@@ -10119,7 +10122,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-gateway"
-version = "0.88.0"
+version = "0.89.0"
 dependencies = [
  "async-trait",
  "axum",
@@ -10256,7 +10259,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-generator"
-version = "0.88.0"
+version = "0.89.0"
 dependencies = [
  "async-trait",
  "chrono",
@@ -10337,7 +10340,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-governance"
-version = "0.88.0"
+version = "0.89.0"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -10368,7 +10371,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-identifiers"
-version = "0.88.0"
+version = "0.89.0"
 dependencies = [
  "chrono",
  "schemars 1.2.3",
@@ -10392,7 +10395,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-loader"
-version = "0.88.0"
+version = "0.89.0"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -10453,7 +10456,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-logging"
-version = "0.88.0"
+version = "0.89.0"
 dependencies = [
  "async-trait",
  "chrono",
@@ -10501,7 +10504,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-manifest"
-version = "0.88.0"
+version = "0.89.0"
 dependencies = [
  "base64 0.23.1",
  "chrono",
@@ -10545,7 +10548,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-marketplace"
-version = "0.88.0"
+version = "0.89.0"
 dependencies = [
  "async-trait",
  "chrono",
@@ -10609,7 +10612,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-mcp"
-version = "0.88.0"
+version = "0.89.0"
 dependencies = [
  "async-trait",
  "axum",
@@ -10709,7 +10712,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-models"
-version = "0.88.0"
+version = "0.89.0"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -10799,7 +10802,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-notifications"
-version = "0.88.0"
+version = "0.89.0"
 dependencies = [
  "async-trait",
  "chrono",
@@ -10869,7 +10872,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-oauth"
-version = "0.88.0"
+version = "0.89.0"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -10932,7 +10935,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-oauth-issuance"
-version = "0.88.0"
+version = "0.89.0"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -10973,7 +10976,6 @@ dependencies = [
  "jsonwebtoken",
  "p256",
  "reqwest",
- "rsa 0.9.10",
  "serde_json",
  "sqlx",
  "systemprompt-database",
@@ -11049,7 +11051,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-provider-contracts"
-version = "0.88.0"
+version = "0.89.0"
 dependencies = [
  "async-trait",
  "chrono",
@@ -11083,14 +11085,13 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-runtime"
-version = "0.88.0"
+version = "0.89.0"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
  "chrono",
  "http",
  "indicatif",
- "jsonwebtoken",
  "maxminddb",
  "reqwest",
  "rmcp",
@@ -11206,7 +11207,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-scheduler"
-version = "0.88.0"
+version = "0.89.0"
 dependencies = [
  "async-trait",
  "chrono",
@@ -11320,7 +11321,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-security"
-version = "0.88.0"
+version = "0.89.0"
 dependencies = [
  "axum",
  "base64 0.23.1",
@@ -11389,7 +11390,6 @@ dependencies = [
  "http",
  "jsonwebtoken",
  "reqwest",
- "rsa 0.9.10",
  "sqlx",
  "systemprompt-database",
  "systemprompt-governance",
@@ -11417,7 +11417,6 @@ dependencies = [
  "ed25519-dalek",
  "jsonwebtoken",
  "reqwest",
- "rsa 0.9.10",
  "serde",
  "serde_json",
  "serde_yaml_ng",
@@ -11444,7 +11443,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-slack"
-version = "0.88.0"
+version = "0.89.0"
 dependencies = [
  "hex",
  "hmac 0.13.0",
@@ -11483,7 +11482,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-storage"
-version = "0.88.0"
+version = "0.89.0"
 dependencies = [
  "async-trait",
  "chrono",
@@ -11529,7 +11528,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-teams"
-version = "0.88.0"
+version = "0.89.0"
 dependencies = [
  "inventory",
  "jsonwebtoken",
@@ -11569,7 +11568,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-template-provider"
-version = "0.88.0"
+version = "0.89.0"
 dependencies = [
  "async-trait",
  "systemprompt-provider-contracts",
@@ -11592,7 +11591,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-templates"
-version = "0.88.0"
+version = "0.89.0"
 dependencies = [
  "handlebars",
  "serde",
@@ -11701,6 +11700,7 @@ dependencies = [
  "digest 0.11.3",
  "displaydoc",
  "ecdsa",
+ "ed25519",
  "ed25519-dalek",
  "either",
  "elliptic-curve",
@@ -11711,7 +11711,6 @@ dependencies = [
  "futures-io",
  "futures-sink",
  "futures-util",
- "getrandom 0.2.17",
  "getrandom 0.3.4",
  "getrandom 0.4.3",
  "hashbrown 0.17.1",
@@ -11860,7 +11859,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-traits"
-version = "0.88.0"
+version = "0.89.0"
 dependencies = [
  "arc-swap",
  "async-trait",
@@ -11903,7 +11902,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-users"
-version = "0.88.0"
+version = "0.89.0"
 dependencies = [
  "async-trait",
  "chrono",
@@ -11965,7 +11964,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-wire"
-version = "0.88.0"
+version = "0.89.0"
 dependencies = [
  "bytes",
  "futures-util",

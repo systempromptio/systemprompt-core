@@ -1,8 +1,9 @@
 //! [`DeploymentTokenAuthority`]: the deployment's [`TokenAuthority`].
 //!
 //! Binds the [`SigningKeys`] to the deployment's issuer and routes every
-//! operation through the existing primitives: [`decode_rs256_claims`] and
-//! [`decode_session_claims`] to verify, [`encode_rs256`] to sign. It adds no
+//! operation through the existing primitives: [`decode_first_party_claims`]
+//! and [`decode_session_claims`] to verify, [`encode_first_party`] to sign
+//! with the algorithm the active key's type fixes. It adds no
 //! second key-resolution path; the keys are the ones the composition root
 //! resolved once.
 //!
@@ -11,7 +12,7 @@
 
 use chrono::Utc;
 use jsonwebtoken::errors::ErrorKind;
-use jsonwebtoken::{Algorithm, Header, encode};
+use jsonwebtoken::{Header, encode};
 use serde::Serialize;
 use systemprompt_identifiers::McpServerId;
 use systemprompt_models::auth::{
@@ -21,7 +22,7 @@ use systemprompt_models::auth::{
 
 use super::hop::{decode_mcp_hop, mint_mcp_hop};
 use super::lifetime::{MAX_TOKEN_LIFETIME, within_max_lifetime};
-use super::validate::{ValidationPolicy, decode_rs256_claims, decode_session_claims};
+use super::validate::{ValidationPolicy, decode_first_party_claims, decode_session_claims};
 use crate::error::AuthError;
 use crate::keys::SigningKeys;
 
@@ -46,11 +47,11 @@ impl DeploymentTokenAuthority {
     }
 }
 
-pub fn encode_rs256<C: Serialize>(
+pub fn encode_first_party<C: Serialize>(
     keys: &SigningKeys,
     claims: &C,
 ) -> Result<String, jsonwebtoken::errors::Error> {
-    let mut header = Header::new(Algorithm::RS256);
+    let mut header = Header::new(keys.algorithm().jwt());
     header.kid = Some(keys.active_kid().to_owned());
     encode(&header, claims, keys.encoding_key())
 }
@@ -118,7 +119,9 @@ impl From<AuthError> for TokenError {
                 ErrorKind::InvalidIssuer => Self::InvalidIssuer,
                 _ => Self::Malformed(Box::new(inner)),
             },
-            AuthError::UnsupportedAlgorithm { got } => Self::UnsupportedAlgorithm { got },
+            AuthError::UnsupportedAlgorithm { got, expected } => {
+                Self::UnsupportedAlgorithm { got, expected }
+            },
             other => Self::Rejected(Box::new(other)),
         }
     }
@@ -132,12 +135,20 @@ impl TokenAuthority for DeploymentTokenAuthority {
 
     fn verify_bearer(&self, token: &str, audiences: &[JwtAudience]) -> TokenResult<JwtClaims> {
         let policy = ValidationPolicy::issuer_scoped(&self.issuer, audiences);
-        Ok(decode_rs256_claims(self.keys.keyring(), token, &policy)?)
+        Ok(decode_first_party_claims(
+            self.keys.keyring(),
+            token,
+            &policy,
+        )?)
     }
 
     fn verify_hook_token(&self, token: &str) -> TokenResult<JwtClaims> {
         let policy = ValidationPolicy::issuer_scoped(&self.issuer, &[JwtAudience::Hook]);
-        Ok(decode_rs256_claims(self.keys.keyring(), token, &policy)?)
+        Ok(decode_first_party_claims(
+            self.keys.keyring(),
+            token,
+            &policy,
+        )?)
     }
 
     // JSON: an extension-defined claim set has no fixed schema; the signer only
@@ -155,12 +166,12 @@ impl TokenAuthority for DeploymentTokenAuthority {
                 max_lifetime_secs,
             });
         }
-        encode_rs256(&self.keys, claims).map_err(|e| TokenError::Signing(Box::new(e)))
+        encode_first_party(&self.keys, claims).map_err(|e| TokenError::Signing(Box::new(e)))
     }
 
     fn mint_user_jwt(&self, req: &UserJwtRequest) -> TokenResult<String> {
         let claims = user_claims(&self.issuer, req)?;
-        encode_rs256(&self.keys, &claims).map_err(|e| TokenError::Signing(Box::new(e)))
+        encode_first_party(&self.keys, &claims).map_err(|e| TokenError::Signing(Box::new(e)))
     }
 
     fn mint_mcp_hop(&self, server: &McpServerId, identity: &McpHopIdentity) -> TokenResult<String> {

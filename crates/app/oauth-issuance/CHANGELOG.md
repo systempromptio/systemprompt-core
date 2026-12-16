@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.89.0] - 2026-12-16
+
+### Changed
+
+- First-party tokens are issued with the algorithm of the active token key (`EdDSA` for Ed25519, RS256 for RSA), and a trusted issuer's Ed25519 key verifies its `EdDSA` tokens in the subject-token exchange.
+
 ## [0.88.0] - 2026-11-30
 
 ### Breaking

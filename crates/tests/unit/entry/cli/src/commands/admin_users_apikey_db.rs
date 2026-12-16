@@ -438,3 +438,198 @@ async fn limits_given_on_the_command_line_are_persisted() {
     assert_eq!(max_requests, Some(10));
     assert_eq!(window, Some(60));
 }
+
+
+fn ctx_on(app: std::sync::Arc<systemprompt_runtime::AppContext>) -> CommandContext {
+    crate::boot_ctx::with_app_boot(
+        CliConfig::new()
+            .with_interactive(false)
+            .with_output_format(OutputFormat::Json),
+        EnvOverrides::default(),
+        app,
+    )
+}
+
+struct PurposeWorld {
+    pool: DbPool,
+    app: std::sync::Arc<systemprompt_runtime::AppContext>,
+    robot: String,
+}
+
+async fn purpose_world(seed_system_admin: bool) -> PurposeWorld {
+    let pool = test_db_pool().await;
+    let app = test_app_context(&pool, &test_database_url());
+    let admin = app.system_admin().id().clone();
+    if seed_system_admin {
+        seed_user_row(
+            &pool,
+            &admin,
+            &format!("{}@example.invalid", admin.as_str()),
+        )
+        .await
+        .expect("seed system admin");
+    }
+    let tag = Uuid::new_v4().simple().to_string();
+    let creator = UserId::new(format!("creator-{tag}"));
+    seed_user_row(&pool, &creator, &format!("creator-{tag}@example.invalid"))
+        .await
+        .expect("seed creator");
+    let robot = systemprompt_users::UserRepository::new(&pool)
+        .ensure_service_account(systemprompt_users::NewServiceAccount {
+            name: format!("harvester-{tag}"),
+            email: format!("harvester-{tag}@example.invalid"),
+            created_by: creator,
+        })
+        .await
+        .expect("service account")
+        .user
+        .id
+        .as_str()
+        .to_owned();
+    PurposeWorld { pool, app, robot }
+}
+
+impl PurposeWorld {
+    async fn run(&self, args: &[&str]) -> anyhow::Result<()> {
+        users::execute(parse(args), &ctx_on(std::sync::Arc::clone(&self.app))).await
+    }
+
+    async fn issue_if_absent(&self, purpose: &str) -> anyhow::Result<()> {
+        self.run(&[
+            "api-key",
+            "issue",
+            "--user",
+            &self.robot,
+            "--name",
+            "broker",
+            "--if-absent",
+            "--purpose",
+            purpose,
+        ])
+        .await
+    }
+
+    async fn bound(&self, user: &str) -> Vec<(String, Option<String>, Option<String>)> {
+        sqlx::query_as(
+            "SELECT id, purpose, issued_by FROM user_api_keys \
+             WHERE user_id = $1 ORDER BY created_at",
+        )
+        .bind(user)
+        .fetch_all(&*self.pool.pool())
+        .await
+        .expect("read bound keys")
+    }
+}
+
+#[tokio::test]
+async fn purpose_binds_a_listed_purpose_and_records_the_system_admin() {
+    let w = purpose_world(true).await;
+
+    w.run(&[
+        "api-key",
+        "issue",
+        "--user",
+        &w.robot,
+        "--name",
+        "broker",
+        "--purpose",
+        "farm:north",
+    ])
+    .await
+    .expect("listed purpose");
+
+    let keys = w.bound(&w.robot).await;
+    assert_eq!(keys.len(), 1);
+    assert_eq!(keys[0].1.as_deref(), Some("farm:north"));
+    assert_eq!(
+        keys[0].2.as_deref(),
+        Some(w.app.system_admin().id().as_str()),
+        "the CLI's issuer is the system admin"
+    );
+}
+
+#[tokio::test]
+async fn an_unlisted_purpose_is_refused_and_creates_no_key() {
+    let w = purpose_world(true).await;
+
+    let err = w
+        .run(&[
+            "api-key",
+            "issue",
+            "--user",
+            &w.robot,
+            "--name",
+            "broker",
+            "--purpose",
+            "orchard:1",
+        ])
+        .await
+        .expect_err("unlisted purpose");
+
+    assert!(err.to_string().contains("issuable_purposes"), "{err:#}");
+    assert!(w.bound(&w.robot).await.is_empty());
+}
+
+#[tokio::test]
+async fn a_purpose_for_a_human_account_is_refused() {
+    let w = purpose_world(true).await;
+    let human = seeded_user(&w.pool).await;
+
+    let err = w
+        .run(&[
+            "api-key",
+            "issue",
+            "--user",
+            &human,
+            "--name",
+            "broker",
+            "--purpose",
+            "farm:north",
+        ])
+        .await
+        .expect_err("human target");
+
+    assert!(err.to_string().contains("service account"), "{err:#}");
+    assert!(w.bound(&human).await.is_empty());
+}
+
+#[tokio::test]
+async fn a_purpose_is_refused_while_the_system_admin_has_no_user_row() {
+    let w = purpose_world(false).await;
+
+    let err = w
+        .run(&[
+            "api-key",
+            "issue",
+            "--user",
+            &w.robot,
+            "--name",
+            "broker",
+            "--purpose",
+            "farm:north",
+        ])
+        .await
+        .expect_err("unknown issuer");
+
+    assert!(err.to_string().contains("issuer"), "{err:#}");
+    assert!(w.bound(&w.robot).await.is_empty());
+}
+
+#[tokio::test]
+async fn if_absent_reuses_a_key_only_for_the_same_purpose() {
+    let w = purpose_world(true).await;
+    w.issue_if_absent("farm:north").await.expect("first");
+    w.issue_if_absent("farm:north").await.expect("same purpose");
+    assert_eq!(
+        w.bound(&w.robot).await.len(),
+        1,
+        "the same purpose reuses the key"
+    );
+
+    w.issue_if_absent("farm:south")
+        .await
+        .expect("other purpose");
+    let keys = w.bound(&w.robot).await;
+    assert_eq!(keys.len(), 2, "another purpose issues a fresh key");
+    assert_eq!(keys[1].1.as_deref(), Some("farm:south"));
+}

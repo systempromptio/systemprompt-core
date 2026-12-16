@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.89.0] - 2026-12-16
+
+### Fixed
+
+- A request stores only the messages it adds to its conversation; the earlier messages are referenced through the same user's request with the longest shared prefix. Admission passes `&AdmissionWrite` to `AiRequestRepository::admit`.
+
 ## [0.81.0] - 2026-11-12
 
 ### Breaking

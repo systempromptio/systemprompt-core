@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.89.0] - 2026-12-16
+
+### Breaking
+
+- `RsaSigningKey` and `DEFAULT_RSA_BITS` are removed in favour of `TokenSigningKey` (RSA or Ed25519); `encode_rs256`/`decode_rs256_claims` are renamed `encode_first_party`/`decode_first_party_claims`; `decoding_key_for_kid*` become `key_for_kid*` returning the bound `SigningAlgorithm`; `Jwk` gains `crv`/`x` with optional `n`/`e`; `VerificationKey` gains `Okp`; `manifest_signing::key_id_for_pubkey` moves to `systemprompt_models`. Migrate as listed in the root CHANGELOG.
+
+### Security
+
+- A first-party token's algorithm follows the key its `kid` resolves to; HS256, `none` and an RS256/EdDSA swap cannot verify.
+- An issuer `OKP` key is admitted only with a 32-byte `x` and pinned to `EdDSA`.
+
 ## [0.85.0] - 2026-11-21
 
 ### Breaking

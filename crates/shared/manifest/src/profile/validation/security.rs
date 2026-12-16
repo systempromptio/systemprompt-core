@@ -6,7 +6,7 @@
 use super::super::Profile;
 use super::super::governance::{AuditConfig, AuthzMode, QuotaConfig, UNRESTRICTED_ACKNOWLEDGEMENT};
 use super::super::security::{GATEWAY_REQUIRED_RESOURCE_AUDIENCES, UiSessionConfig};
-use systemprompt_models::auth::JwtAudience;
+use systemprompt_models::auth::{JwtAudience, PurposePattern};
 
 const UI_SESSION_ACCESS_TTL_SECS: std::ops::RangeInclusive<i64> = 60..=3600;
 const UI_SESSION_ABSOLUTE_SECS: std::ops::RangeInclusive<i64> = 300..=2_592_000;
@@ -65,6 +65,15 @@ impl Profile {
                  ceiling"
                     .to_owned(),
             );
+        }
+
+        for pattern in &self.security.api_keys.issuable_purposes {
+            if let Err(error) = PurposePattern::parse(pattern) {
+                errors.push(format!(
+                    "security.api_keys.issuable_purposes entry {pattern:?} is not a purpose \
+                     pattern: {error}"
+                ));
+            }
         }
 
         validate_ui_session(&self.security.ui_session, errors);

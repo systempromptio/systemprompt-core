@@ -14,6 +14,9 @@
 //! [`DocumentSourceContent`] reads document and comment sources for
 //! extraction, and [`DocumentSourceAccess`] decides whether a recalled
 //! fact's source document is readable by the reader and the acting agent.
+//! [`FolderProjectMembership`] and [`NamedProjectMembership`] admit a project
+//! a caller names: a folder through its grant chain, any key through the
+//! governance `project` subject dimension.
 //!
 //! [`AppContext`]: crate::AppContext
 //! [`AppContext::brain`]: crate::AppContext::brain
@@ -28,10 +31,12 @@
 
 mod handle;
 pub mod mcp;
+mod project_membership;
 mod source_access;
 mod source_content;
 
 pub use handle::{BrainHandle, BrainHandleParts};
+pub use project_membership::{FolderProjectMembership, NamedProjectMembership, PROJECT_DIMENSION};
 pub use source_access::DocumentSourceAccess;
 pub use source_content::DocumentSourceContent;
 

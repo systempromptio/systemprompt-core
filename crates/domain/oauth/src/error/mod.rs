@@ -188,9 +188,8 @@ impl From<systemprompt_models::auth::TokenError> for OauthError {
     fn from(err: systemprompt_models::auth::TokenError) -> Self {
         use systemprompt_models::auth::TokenError;
         match err {
-            TokenError::UnsupportedAlgorithm { got } => Self::TokenAlgMismatch {
-                got,
-                expected: "RS256".to_owned(),
+            TokenError::UnsupportedAlgorithm { got, expected } => {
+                Self::TokenAlgMismatch { got, expected }
             },
             TokenError::KidMismatch => Self::TokenMissingKid,
             TokenError::UnknownKid(kid) => Self::TokenUnknownKid { kid },

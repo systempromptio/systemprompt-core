@@ -55,7 +55,6 @@ systemprompt-slack = { workspace = true }
 
 axum = { workspace = true }
 jsonwebtoken = { workspace = true }
-rsa = { workspace = true }
 sqlx = { workspace = true }
 metrics = { workspace = true }
 metrics-util = { workspace = true }

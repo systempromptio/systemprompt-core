@@ -51,6 +51,7 @@ fn auth_error_hook_plugin_id_mismatch_display() {
 fn auth_error_unsupported_algorithm_display() {
     let e = AuthError::UnsupportedAlgorithm {
         got: "HS256".to_owned(),
+        expected: "RS256".to_owned(),
     };
     let s = e.to_string();
     assert!(s.contains("HS256"), "got: {s}");
