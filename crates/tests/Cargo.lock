@@ -11700,7 +11700,6 @@ dependencies = [
  "const-oid 0.10.3",
  "crc32fast",
  "crossbeam-utils",
- "crypto-common 0.1.7",
  "crypto-common 0.2.2",
  "ctutils",
  "curve25519-dalek",
