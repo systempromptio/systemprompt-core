@@ -150,7 +150,7 @@ async fn load_messages(
     id: &AiRequestId,
 ) -> AiProviderResult<(Vec<TraceMessage>, Option<String>)> {
     let rows = sqlx::query!(
-        "SELECT role, content FROM ai_request_messages WHERE request_id = $1 ORDER BY sequence_number",
+        r#"SELECT role AS "role!", content AS "content!" FROM ai_request_history($1) ORDER BY sequence_number"#,
         id.as_str()
     )
     .fetch_all(pool)

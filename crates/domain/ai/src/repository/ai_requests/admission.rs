@@ -51,6 +51,7 @@ pub struct AdmissionWrite<'a> {
     // JSON: client tool definitions, stored verbatim as JSONB.
     pub offered_tools: Option<&'a Value>,
     pub messages: &'a [RequestMessageRow<'a>],
+    pub message_chain: &'a [String],
     pub route_match: Option<&'a str>,
     pub served_hop: Option<ServedHop<'a>>,
     pub system_prompt_override: Option<&'a str>,
@@ -77,7 +78,9 @@ impl AiRequestRepository {
         if let Some(tools) = write.offered_tools {
             upsert_offered_tools_with(&mut *tx, write.id, tools).await?;
         }
-        insert_messages_with(&mut *tx, write.id, write.messages).await?;
+        let inherited = inherit_history(&mut tx, &write).await?;
+        let own = write.messages.get(inherited..).unwrap_or_default();
+        insert_messages_with(&mut *tx, write.id, own).await?;
         for decision in write.decisions {
             record_decision_with(&mut *tx, decision).await?;
         }
@@ -85,6 +88,52 @@ impl AiRequestRepository {
         tx.commit().await?;
         Ok(())
     }
+}
+
+async fn inherit_history(
+    tx: &mut Transaction<'_, Postgres>,
+    write: &AdmissionWrite<'_>,
+) -> Result<usize, RepositoryError> {
+    let Some(tip) = write.message_chain.last() else {
+        return Ok(0);
+    };
+    let predecessor = sqlx::query!(
+        r#"
+        SELECT id, array_position($3::text[], message_chain_hash) AS "prefix_len!"
+        FROM ai_requests
+        WHERE user_id = $1
+          AND id <> $2
+          AND message_chain_hash = ANY($3::text[])
+        ORDER BY array_position($3::text[], message_chain_hash) DESC, created_at DESC
+        LIMIT 1
+        "#,
+        write.record.user_id.as_str(),
+        write.id.as_str(),
+        write.message_chain,
+    )
+    .fetch_optional(&mut **tx)
+    .await?;
+    let (history_request_id, history_len) = match predecessor {
+        Some(row) => (Some(row.id), row.prefix_len),
+        None => (None, 0),
+    };
+    sqlx::query!(
+        r#"
+        UPDATE ai_requests
+        SET history_request_id = $2,
+            history_len = $3,
+            message_chain_hash = $4,
+            message_count = message_count + $3
+        WHERE id = $1
+        "#,
+        write.id.as_str(),
+        history_request_id,
+        history_len,
+        tip,
+    )
+    .execute(&mut **tx)
+    .await?;
+    Ok(usize::try_from(history_len).unwrap_or(0))
 }
 
 async fn admit_best_effort(

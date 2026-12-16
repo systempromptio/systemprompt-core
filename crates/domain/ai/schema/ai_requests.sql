@@ -18,6 +18,9 @@ CREATE TABLE IF NOT EXISTS ai_requests (
     requested_model TEXT,
     system_prompt_override TEXT,
     memory_recall TEXT,
+    history_request_id TEXT,
+    history_len INTEGER NOT NULL DEFAULT 0,
+    message_chain_hash TEXT,
     route_match TEXT,
     temperature DOUBLE PRECISION,
     top_p DOUBLE PRECISION,
@@ -81,6 +84,7 @@ CREATE INDEX IF NOT EXISTS idx_ai_requests_created_at ON ai_requests(created_at)
 CREATE INDEX IF NOT EXISTS idx_ai_requests_task_id ON ai_requests(task_id);
 CREATE INDEX IF NOT EXISTS idx_ai_requests_context_id ON ai_requests(context_id);
 CREATE INDEX IF NOT EXISTS idx_ai_requests_gateway_conversation_id ON ai_requests(gateway_conversation_id);
+CREATE INDEX IF NOT EXISTS idx_ai_requests_message_chain_hash ON ai_requests(message_chain_hash) WHERE message_chain_hash IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_ai_requests_client_session_kind ON ai_requests(client_session_id, request_kind);
 CREATE INDEX IF NOT EXISTS idx_ai_requests_provider_request_id ON ai_requests(provider_request_id);
 CREATE INDEX IF NOT EXISTS idx_ai_requests_trace_id ON ai_requests(trace_id);

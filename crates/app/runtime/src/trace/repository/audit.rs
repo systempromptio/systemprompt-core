@@ -163,7 +163,7 @@ impl TraceRepository {
 
     pub async fn count_audit_messages(&self, request_id: &AiRequestId) -> Result<i64> {
         let count = sqlx::query_scalar!(
-            r#"SELECT COUNT(*) as "count!" FROM ai_request_messages WHERE request_id = $1"#,
+            r#"SELECT COALESCE((SELECT message_count::bigint FROM ai_requests WHERE id = $1), 0) as "count!""#,
             request_id.as_str()
         )
         .fetch_one(&*self.pool)
@@ -190,7 +190,7 @@ impl TraceRepository {
             MsgRow,
             r#"
         SELECT role as "role!", content as "content!", sequence_number as "sequence_number!"
-        FROM ai_request_messages WHERE request_id = $1 ORDER BY sequence_number
+        FROM ai_request_history($1) ORDER BY sequence_number
         OFFSET $2 LIMIT $3
         "#,
             request_id.as_str(),

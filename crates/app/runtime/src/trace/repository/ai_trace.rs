@@ -137,9 +137,9 @@ impl TraceRepository {
 
     pub async fn fetch_system_prompt(&self, request_id: &AiRequestId) -> Result<Option<String>> {
         let row = sqlx::query!(
-            r#"SELECT content
-           FROM ai_request_messages
-           WHERE request_id = $1 AND role = 'system' AND sequence_number = 0
+            r#"SELECT content AS "content!"
+           FROM ai_request_history($1)
+           WHERE role = 'system' AND sequence_number = 0
            LIMIT 1"#,
             request_id.as_str()
         )
@@ -154,9 +154,8 @@ impl TraceRepository {
         request_id: &AiRequestId,
     ) -> Result<Vec<ConversationMessage>> {
         let rows = sqlx::query!(
-            r#"SELECT role, content, sequence_number
-           FROM ai_request_messages
-           WHERE request_id = $1
+            r#"SELECT role AS "role!", content AS "content!", sequence_number AS "sequence_number!"
+           FROM ai_request_history($1)
            ORDER BY sequence_number"#,
             request_id.as_str()
         )
@@ -178,9 +177,8 @@ impl TraceRepository {
         request_id: &AiRequestId,
     ) -> Result<Vec<ConversationMessage>> {
         let rows = sqlx::query!(
-            r#"SELECT role, LEFT(content, 500) as content_preview, sequence_number
-           FROM ai_request_messages
-           WHERE request_id = $1
+            r#"SELECT role AS "role!", LEFT(content, 500) as content_preview, sequence_number AS "sequence_number!"
+           FROM ai_request_history($1)
            ORDER BY sequence_number"#,
             request_id.as_str()
         )
