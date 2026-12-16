@@ -5,7 +5,6 @@
 # never added here. Lines that survive the burn-down are the documented
 # raw-window queries: percentiles, distinct counts and top-N substrings over
 # an arbitrary window, which no additive rollup can answer.
-crates/app/runtime/src/trace/repository/audit.rs#5468da9f3f
 crates/app/runtime/src/trace/repository/audit.rs#57825bfb32
 crates/app/runtime/src/trace/repository/events.rs#8bfa8e4f4f
 crates/app/runtime/src/trace/repository/request_stats.rs#5d3cc9fef5

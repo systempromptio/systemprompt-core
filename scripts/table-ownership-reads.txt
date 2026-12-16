@@ -9,7 +9,6 @@ crates/app/runtime/src/trace/repository/|task_execution_steps|read-only trace pr
 crates/app/runtime/src/trace/repository/|task_artifacts|read-only trace projection over task artifacts
 crates/app/runtime/src/trace/repository/|artifact_parts|read-only trace projection over artifact parts
 crates/app/runtime/src/trace/repository/|ai_requests|read-only trace projection over AI requests
-crates/app/runtime/src/trace/repository/|ai_request_messages|read-only trace projection over AI request turns
 crates/app/runtime/src/trace/repository/|ai_request_tool_calls|read-only trace projection over AI tool calls
 crates/app/runtime/src/trace/repository/|ai_request_client_evidence|read-only trace projection over client evidence
 crates/app/runtime/src/trace/repository/|mcp_tool_executions|read-only trace projection over MCP executions
