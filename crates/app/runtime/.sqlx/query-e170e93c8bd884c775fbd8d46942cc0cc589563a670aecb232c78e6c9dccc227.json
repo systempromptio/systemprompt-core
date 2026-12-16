@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT COUNT(*) as \"count!\" FROM ai_request_messages WHERE request_id = $1",
+  "query": "SELECT COALESCE((SELECT message_count::bigint FROM ai_requests WHERE id = $1), 0) as \"count!\"",
   "describe": {
     "columns": [
       {
@@ -19,5 +19,5 @@
       null
     ]
   },
-  "hash": "51691e72565d5af6b317ac4e7fcddb6c3cabd4673f22e50ca14abca4b7457baf"
+  "hash": "e170e93c8bd884c775fbd8d46942cc0cc589563a670aecb232c78e6c9dccc227"
 }
