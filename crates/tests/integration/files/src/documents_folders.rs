@@ -373,3 +373,32 @@ async fn update_folder_that_cannot_move_leaves_name_and_policy_unchanged() {
     assert_eq!(after.name, before.name);
     assert_eq!(after.agent_edit_policy, AgentEditPolicy::Direct);
 }
+
+#[tokio::test]
+async fn a_root_folder_name_is_unique_per_owner_not_per_instance() {
+    let h = harness(allow(), GroupSource::new(&[])).await;
+    let first = person("root-name-a");
+    let second = person("root-name-b");
+    let name = unique("Artifacts");
+    let create = |owner: &AuthenticatedUser| {
+        let h = &h;
+        let owner = owner.clone();
+        let name = name.clone();
+        async move {
+            h.service
+                .create_folder(&owner, NewFolderRequest { parent: None, name }, &trace())
+                .await
+        }
+    };
+    create(&first).await.expect("first owner's root folder");
+    create(&second)
+        .await
+        .expect("another owner may hold the same root name");
+    let again = create(&first)
+        .await
+        .expect_err("same owner, same root name");
+    assert!(
+        matches!(&again, DocumentsError::FolderNameTaken { name: taken } if *taken == name),
+        "{again:?}"
+    );
+}
