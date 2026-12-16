@@ -4,7 +4,7 @@
 
 ### Breaking
 
-- `AiRequestRepository::admit` takes `&AdmissionWrite`. Migrate by passing a reference.
+- `AiRequestRepository::admit` takes `&AdmissionWrite`, and `AdmissionWrite` gains `message_chain`. Migrate by passing a reference and adding the field.
 
 ### Fixed
 

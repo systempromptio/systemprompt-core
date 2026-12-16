@@ -21,7 +21,9 @@
 - **Breaking:** **Runtime:** `RecallSeams` gains `subject_providers`, the set a named brain project's membership is read from, and `RecallSeams::discover` takes it. Migrate a struct literal by adding the field (`SubjectProviderSet::default()` admits nobody to a named project) and a `discover` call by passing the context's `subject_providers()`.
 - **Breaking:** **Extension:** `brain::FactRecallSource::stored_block` takes the principal's `&UserId` before the conversation id. Migrate an implementation by adding the parameter and matching only that user's stored block.
 - **Breaking:** **Identifiers:** `ContextId::derived_from_client_session` takes the owning `UserId` and derives through `ContextId::derived_from_owned_session(user_id, session)`, so two users naming the same client session id no longer share a context (the second user's gateway requests failed with 503). Migrate a hook that joined contexts through `derived_from_session` over the bare session uuid to `derived_from_owned_session(user_id, uuid)`; existing contexts are not re-keyed.
-- **Breaking:** **AI:** `AiRequestRepository::admit` takes `&AdmissionWrite`. Migrate by passing a reference.
+- **Breaking:** **AI:** `AiRequestRepository::admit` takes `&AdmissionWrite`, and `AdmissionWrite` gains `message_chain`, the running hash chain of the inbound messages. Migrate by passing a reference and adding the field.
+- **Breaking:** **Config, Manifest:** `ApiKeyPolicyConfig` gains `issuable_purposes` and no longer derives `Copy`; `Config` gains `api_key_issuable_purposes`. Migrate a struct literal by adding the fields (an empty list admits no purpose) and clone where a copy was taken.
+- **Breaking:** **Users:** `UserApiKey` and `CreateApiKeyParams` gain `issued_by`, the user who issued the key. Migrate a struct literal by adding the field (`None` for a self-issued key).
 - **Breaking:** **Brain:** `RecallRepository::stored_block` and `stored_block_for` take the principal's `&UserId` and match only that user's recalls. Migrate a caller by passing the user the recall is for.
 
 ### Added

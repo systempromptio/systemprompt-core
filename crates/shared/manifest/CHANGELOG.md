@@ -2,6 +2,10 @@
 
 ## [0.89.0] - 2026-12-16
 
+### Breaking
+
+- `ApiKeyPolicyConfig` gains `issuable_purposes` and no longer derives `Copy`. Migrate a struct literal by adding the field and clone where a copy was taken.
+
 ### Added
 
 - `security.api_keys.issuable_purposes` in the profile.
