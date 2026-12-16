@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.89.1] - 2026-12-17
+
+### Breaking
+
+- `McpEventRepository::oldest` is removed; `purged_after(server, name, after)` replaces it. Migrate a caller by passing the event type and cursor.
+
+### Fixed
+
+- An `events/stream` subscriber is truncated only when retention deleted an event of its own type, on its own server, after its cursor; retention records its marks in `mcp_event_retention` (migration `023_mcp_event_retention`).
+- Recording a tool execution under an id another writer has just recorded is a no-op instead of a duplicate-key error.
+
 ## [0.89.0] - 2026-12-16
 
 ### Changed

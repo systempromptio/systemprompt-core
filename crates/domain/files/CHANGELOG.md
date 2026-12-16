@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.89.1] - 2026-12-17
+
+### Fixed
+
+- A root folder or document name is unique per owner, not per instance; children stay unique per parent (migration `047_document_root_names_per_owner`). A collision with the caller's own root folder is still `FolderNameTaken`.
+
 ## [0.89.0] - 2026-12-16
 
 ### Added
