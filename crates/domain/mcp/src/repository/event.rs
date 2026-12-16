@@ -15,6 +15,10 @@
 //! A read is scoped to one server and event type, and returns only rows
 //! addressed to everyone or to the reading user.
 //!
+//! `seq` is shared by every event type, so retention records the highest
+//! `seq` it deleted per server and type (`mcp_event_retention`); a stream is
+//! truncated only when an event of its own type after its cursor was deleted.
+//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
@@ -240,28 +244,52 @@ impl McpEventRepository {
         Ok(last)
     }
 
-    pub async fn oldest(&self, server: &McpServerId) -> McpDomainResult<Option<i64>> {
-        let oldest = sqlx::query_scalar!(
-            "SELECT MIN(seq) FROM mcp_events WHERE server_name = $1",
-            server.as_str()
+    pub async fn purged_after(
+        &self,
+        server: &McpServerId,
+        name: &str,
+        after: i64,
+    ) -> McpDomainResult<bool> {
+        let purged = sqlx::query_scalar!(
+            r#"
+            SELECT EXISTS (
+                SELECT 1 FROM mcp_event_retention
+                WHERE server_name = $1 AND name = $2 AND purged_through > $3
+            ) AS "purged!"
+            "#,
+            server.as_str(),
+            name,
+            after
         )
         .fetch_one(&*self.pool)
         .await?;
-        Ok(oldest)
+        Ok(purged)
     }
 
     pub async fn delete_older_than(&self, cutoff: DateTime<Utc>) -> McpDomainResult<u64> {
-        let deleted = sqlx::query!(
+        let deleted = sqlx::query_scalar!(
             r#"
-            DELETE FROM mcp_events
-            WHERE seq IN (
-                SELECT seq FROM mcp_events WHERE occurred_at < $1 ORDER BY seq LIMIT 10000
+            WITH gone AS (
+                DELETE FROM mcp_events
+                WHERE seq IN (
+                    SELECT seq FROM mcp_events WHERE occurred_at < $1 ORDER BY seq LIMIT 10000
+                )
+                RETURNING server_name, name, seq
+            ), marked AS (
+                INSERT INTO mcp_event_retention (server_name, name, purged_through)
+                SELECT server_name, name, MAX(seq) FROM gone GROUP BY server_name, name
+                ON CONFLICT (server_name, name) DO UPDATE
+                SET purged_through = GREATEST(
+                    mcp_event_retention.purged_through,
+                    EXCLUDED.purged_through
+                )
             )
+            SELECT COUNT(*) AS "deleted!" FROM gone
             "#,
             cutoff
         )
-        .execute(&*self.write_pool)
+        .fetch_one(&*self.write_pool)
         .await?;
-        Ok(deleted.rows_affected())
+        Ok(u64::try_from(deleted).unwrap_or(0))
     }
 }

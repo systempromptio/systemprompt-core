@@ -78,6 +78,11 @@ const TABLES: &[(&str, &str, &[&str])] = &[
         ],
     ),
     (
+        "mcp_event_retention",
+        include_str!("../schema/mcp_event_retention.sql"),
+        &["server_name", "name", "purged_through"],
+    ),
+    (
         "tool_result_ingest_marks",
         include_str!("../schema/tool_result_ingest_marks.sql"),
         &[
