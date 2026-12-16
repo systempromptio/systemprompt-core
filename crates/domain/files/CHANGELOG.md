@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.89.0] - 2026-12-16
+
+### Added
+
+- `DocumentAccessService::folder_levels_of` returns a folder's grant chain for project membership.
+
 ## [0.86.0] - 2026-11-23
 
 ### Breaking

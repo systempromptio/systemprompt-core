@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.89.0] - 2026-12-16
+
+### Breaking
+
+- `SignedManifestEnvelope` gains `signatures: Vec<EnvelopeSignature>`, with new `EnvelopeSignature` and `ManifestSigAlg`; `subprocess::environ_identifies_api_server` takes the installation root and `API_SERVER_SERVICE` is removed; `TokenError::UnsupportedAlgorithm` gains `expected`. Migrate a struct literal by adding the fields.
+
+### Added
+
+- `bridge::manifest::key_id_for_pubkey`.
+
 ## [0.88.0] - 2026-11-30
 
 ### Breaking

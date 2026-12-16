@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.89.0] - 2026-12-16
+
+### Added
+
+- An administrator binds a caller purpose admitted by `security.api_keys.issuable_purposes` to a service account's API key (`ApiKeyService::issue_for_admin`, `ensure_for_admin`); the key records its issuer in `issued_by`.
+
+### Fixed
+
+- Migration slot 035 is recorded as spent with a tombstone.
+
 ## [0.86.0] - 2026-11-23
 
 ### Added

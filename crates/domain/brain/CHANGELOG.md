@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.89.0] - 2026-12-16
+
+### Breaking
+
+- `RecallRepository::stored_block` and `stored_block_for` take the principal's `&UserId` and match only that user's recalls. Migrate a caller by passing the user the recall is for.
+
+### Security
+
+- A project a caller names takes effect only when the caller is a member of it (`membership::ProjectAdmission`); a missing seam, failed check or malformed answer admits nobody.
+- A same-turn recall returns the stored recall block only to the user it was recalled for.
+
 ## [0.84.0] - 2026-11-20
 
 ### Breaking

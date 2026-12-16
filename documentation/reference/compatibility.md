@@ -2,7 +2,7 @@
 
 Upstream API, protocol, and runtime versions supported by each systemprompt.io release.
 
-## Current — 0.88.x
+## Current — 0.89.x
 
 ### AI Provider APIs
 
@@ -65,7 +65,7 @@ identifier, not a release number.
 | SQLx | 0.9 (postgres, compile-time macros, rustls) |
 | rmcp | 3.9.0 (exact pin) |
 | jsonwebtoken | 12 (`rust_crypto` backend) |
-| reqwest | 0.13 (rustls, platform certificate verifier, `ring` crypto provider) |
+| reqwest | 0.13 (rustls, platform certificate verifier, `aws-lc-rs` crypto provider, hybrid `X25519MLKEM768` preferred) |
 | webauthn-rs | 0.6 |
 
 > **Note on the PostgreSQL floor.** 18+ is the documented and supported requirement, and is
@@ -87,8 +87,9 @@ rather than as pre-built binaries. Other targets are buildable from source.
 
 | systemprompt version | Status |
 |----------------------|--------|
-| 0.88.x | Current supported line. |
-| 0.87.x | Prior line; Critical and High fixes only. | <!-- version-ok: historical support line -->
+| 0.89.x | Current supported line. |
+| 0.88.x | Prior line; Critical and High fixes only. | <!-- version-ok: historical support line -->
+| 0.87.x | No longer supported. | <!-- version-ok: historical support line -->
 | 0.86.x | No longer supported. | <!-- version-ok: historical support line -->
 | 0.85.x | No longer supported. | <!-- version-ok: historical support line -->
 | 0.84.x | No longer supported. | <!-- version-ok: historical support line -->
@@ -122,3 +123,4 @@ Per-release detail is in `CHANGELOG.md`.
 | 2026-11-09 | 0.80.0: rmcp 3.5.1 → 3.9.0 (served MCP revision unchanged at `2026-07-28`). | <!-- version-ok: revision log -->
 | 2026-11-12 | 0.81.0: webauthn-rs 0.5 → 0.6. | <!-- version-ok: revision log -->
 | 2026-11-30 | 0.88.0: jsonwebtoken 11 → 12; the MCP row names the events extension hosted toolsets serve. | <!-- version-ok: revision log -->
+| 2026-12-16 | 0.89.0: TLS on `aws-lc-rs` with hybrid `X25519MLKEM768` preferred; first-party tokens sign `EdDSA` (Ed25519) for new keys, RS256 kept for RSA keys; trusted issuers may sign `EdDSA`. | <!-- version-ok: revision log -->

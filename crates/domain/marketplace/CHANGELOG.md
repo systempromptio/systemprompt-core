@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.89.0] - 2026-12-16
+
+### Changed
+
+- The signed bridge manifest envelope carries `signatures`, a list of algorithm, key id and signature entries; the gateway emits one Ed25519 entry and keeps the single `signature` field for installed bridges.
+
 ## [0.86.0] - 2026-11-23
 
 ### Added

@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.89.0] - 2026-12-16
+
+### Added
+
+- `security.api_keys.issuable_purposes` in the profile.
+
 ## [0.88.0] - 2026-11-30
 
 ### Breaking

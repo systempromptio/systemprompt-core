@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.89.0] - 2026-12-16
+
+### Breaking
+
+- `RecallSeams` gains `subject_providers` and `RecallSeams::discover` takes it. Migrate a struct literal by adding the field and a `discover` call by passing the context's `subject_providers()`.
+
+### Added
+
+- `FolderProjectMembership` and `NamedProjectMembership` answer project membership for brain recall.
+
+### Changed
+
+- The token signing key is a `TokenSigningKey` (RSA or Ed25519); trace reads rebuild a request's messages through `ai_request_history()`.
+
 ## [0.88.0] - 2026-11-30
 
 ### Breaking

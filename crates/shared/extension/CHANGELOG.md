@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.89.0] - 2026-12-16
+
+### Breaking
+
+- `brain::FactRecallSource::stored_block` takes the principal's `&UserId`. Migrate an implementation by adding the parameter.
+
+### Added
+
+- `brain::ProjectMembership` and `ProjectMembershipError`.
+
 ## [0.81.0] - 2026-11-12
 
 ### Added

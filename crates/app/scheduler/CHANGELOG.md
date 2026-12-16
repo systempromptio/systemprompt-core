@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.89.0] - 2026-12-16
+
+### Breaking
+
+- `stop_api_listeners`, `ServiceManagementService::stop_api_by_port` and `cleanup_all_orphans` take the installation root and signal only a listener whose marker names it. Migrate by passing the profile's `paths.system`.
+
 ## [0.86.0] - 2026-11-23
 
 ### Breaking

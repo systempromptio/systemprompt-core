@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [0.89.0] - 2026-12-16
 
 ### Breaking
 
@@ -20,6 +20,7 @@
 - **Breaking:** **Security:** `VerificationKey` gains `Okp { kid, x }`, an `Ed25519` key bound to `EdDSA`. Migrate an exhaustive `match` by adding the arm.
 - **Breaking:** **Runtime:** `RecallSeams` gains `subject_providers`, the set a named brain project's membership is read from, and `RecallSeams::discover` takes it. Migrate a struct literal by adding the field (`SubjectProviderSet::default()` admits nobody to a named project) and a `discover` call by passing the context's `subject_providers()`.
 - **Breaking:** **Extension:** `brain::FactRecallSource::stored_block` takes the principal's `&UserId` before the conversation id. Migrate an implementation by adding the parameter and matching only that user's stored block.
+- **Breaking:** **Identifiers:** `ContextId::derived_from_client_session` takes the owning `UserId` and derives through `ContextId::derived_from_owned_session(user_id, session)`, so two users naming the same client session id no longer share a context (the second user's gateway requests failed with 503). Migrate a hook that joined contexts through `derived_from_session` over the bare session uuid to `derived_from_owned_session(user_id, uuid)`; existing contexts are not re-keyed.
 - **Breaking:** **AI:** `AiRequestRepository::admit` takes `&AdmissionWrite`. Migrate by passing a reference.
 - **Breaking:** **Brain:** `RecallRepository::stored_block` and `stored_block_for` take the principal's `&UserId` and match only that user's recalls. Migrate a caller by passing the user the recall is for.
 

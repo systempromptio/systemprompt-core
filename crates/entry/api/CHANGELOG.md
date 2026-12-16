@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.89.0] - 2026-12-16
+
+### Added
+
+- `POST /api/v1/admin/api-keys` takes an optional `purpose`.
+
+### Changed
+
+- `GET /v1/bridge/profile` asks the authz hook about up to eight models at once.
+
+### Fixed
+
+- A gateway client session's context is derived with its owning user, so two users naming the same session id no longer collide (503).
+- An untraced gateway access record no longer queues the `system` trace for the trace facts projection.
+
+### Security
+
+- A caller-named brain project takes effect only for a member of it.
+
 ## [0.88.0] - 2026-11-30
 
 ### Changed
