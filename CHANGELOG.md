@@ -20,6 +20,7 @@
 - **Breaking:** **Security:** `VerificationKey` gains `Okp { kid, x }`, an `Ed25519` key bound to `EdDSA`. Migrate an exhaustive `match` by adding the arm.
 - **Breaking:** **Runtime:** `RecallSeams` gains `subject_providers`, the set a named brain project's membership is read from, and `RecallSeams::discover` takes it. Migrate a struct literal by adding the field (`SubjectProviderSet::default()` admits nobody to a named project) and a `discover` call by passing the context's `subject_providers()`.
 - **Breaking:** **Extension:** `brain::FactRecallSource::stored_block` takes the principal's `&UserId` before the conversation id. Migrate an implementation by adding the parameter and matching only that user's stored block.
+- **Breaking:** **AI:** `AiRequestRepository::admit` takes `&AdmissionWrite`. Migrate by passing a reference.
 - **Breaking:** **Brain:** `RecallRepository::stored_block` and `stored_block_for` take the principal's `&UserId` and match only that user's recalls. Migrate a caller by passing the user the recall is for.
 
 ### Added
@@ -38,6 +39,8 @@
 - **Dependencies (security):** `cargo deny` refuses `ring` in every workspace, so a dependency cannot bring a second, classical-only TLS provider into the build.
 
 ### Fixed
+
+- **Dependencies (security):** `p521` 0.14.1 (prehash signing could leak private keys) and `serde_json` 1.0.157 (RawValue map validation, stack overflow on deeply nested untrusted input, non-UTF-8 error on a `bool` map key) in every lockfile.
 
 - **Brain (security):** a project a caller names takes effect only when the caller is a member of it. Recall, the fact listing and subject pages, a fact read, its timeline, the why view, disputes, governance and the recall preview took the named project on trust, so any signed-in caller who named a folder id or a project name read that project's facts. A key that is a document folder id admits the folder's owner and every direct or inherited grantee (for an agent, only when the folder's agent cap for it is above `none`), and any key admits a holder of that value on the governance `project` subject dimension; a deployment with no `project` provider admits nobody to a named project. A missing seam, a failed or timed-out check and a malformed answer admit nobody, and a project the caller is not a member of reads exactly as naming none. `brain_why` now carries its project on the caller and scores the fact in the admitted project.
 - **Brain (security):** a same-turn recall returns the stored recall block only to the user it was recalled for. The block was looked up by gateway conversation id alone, and the gateway takes that id from a client-supplied header or derives it from the message content, so a caller who presented another user's conversation id on a turn that was not a new user turn received that user's recalled facts.

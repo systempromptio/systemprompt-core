@@ -62,7 +62,7 @@ pub struct AdmissionWrite<'a> {
 }
 
 impl AiRequestRepository {
-    pub async fn admit(&self, write: AdmissionWrite<'_>) -> Result<(), RepositoryError> {
+    pub async fn admit(&self, write: &AdmissionWrite<'_>) -> Result<(), RepositoryError> {
         let mut tx = self.write_pool().begin().await?;
         let has_offered_tools = write.offered_tools.is_some();
         if !insert_request_row(&mut tx, write.id, write.record, has_offered_tools).await? {
@@ -78,13 +78,13 @@ impl AiRequestRepository {
         if let Some(tools) = write.offered_tools {
             upsert_offered_tools_with(&mut *tx, write.id, tools).await?;
         }
-        let inherited = inherit_history(&mut tx, &write).await?;
+        let inherited = inherit_history(&mut tx, write).await?;
         let own = write.messages.get(inherited..).unwrap_or_default();
         insert_messages_with(&mut *tx, write.id, own).await?;
         for decision in write.decisions {
             record_decision_with(&mut *tx, decision).await?;
         }
-        admit_best_effort(&mut tx, &write).await?;
+        admit_best_effort(&mut tx, write).await?;
         tx.commit().await?;
         Ok(())
     }

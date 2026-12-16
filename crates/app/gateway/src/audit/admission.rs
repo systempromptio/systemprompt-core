@@ -204,7 +204,7 @@ impl GatewayAudit {
         let message_chain = message_chain(&pending.messages);
         let capture = &pending.capture;
         self.requests
-            .admit(AdmissionWrite {
+            .admit(&AdmissionWrite {
                 id: &self.ctx.ai_request_id,
                 record: &pending.record,
                 evidence: &self.ctx.evidence,
