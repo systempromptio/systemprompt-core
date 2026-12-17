@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.90.0] - 2026-12-17
+
+### Breaking
+
+- `subprocess::inherited_parent_env` takes the names of the variables the profile interpolates and forwards each one the parent has set. Migrate by passing `Profile::referenced_variables(path)?`, or `&[]`.
+
 ## [0.89.0] - 2026-12-16
 
 ### Breaking

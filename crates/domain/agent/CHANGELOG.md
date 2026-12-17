@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.90.0] - 2026-12-17
+
+### Breaking
+
+- `AgentEnvironmentParams` and `BuildAgentCommandParams` gain `profile_variables`, the variables the profile interpolates. Migrate a struct literal by adding the field (`Profile::referenced_variables(path)?`, or `&[]`).
+
+### Fixed
+
+- A spawned agent inherits every environment variable its profile interpolates.
+
 ## [0.84.0] - 2026-11-20
 
 ### Added

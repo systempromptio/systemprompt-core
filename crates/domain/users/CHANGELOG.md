@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.90.0] - 2026-12-17
+
+### Breaking
+
+- `UserRateLimitBucketRepository::hit` is replaced by `add_hits(&[RateLimitHits])`, which adds several buckets' hits in one statement and returns each bucket's total. Migrate a single increment to a one-element slice with `hits: 1`.
+
 ## [0.89.0] - 2026-12-16
 
 ### Breaking
