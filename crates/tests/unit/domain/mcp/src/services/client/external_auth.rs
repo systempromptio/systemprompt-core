@@ -28,7 +28,7 @@ fn accessor_url_joins_base_and_endpoint() {
 }
 
 fn role_config(role: systemprompt_manifest::profile::NodeRole) -> systemprompt_manifest::Config {
-    let mut config = crate::harness::config();
+    let mut config = (*crate::harness::config()).clone();
     config.role = role;
     config.api_external_url = "https://public.example.invalid".to_owned();
     config.api_internal_url = "http://127.0.0.1:8080".to_owned();
