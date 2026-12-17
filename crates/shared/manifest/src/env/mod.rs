@@ -74,6 +74,38 @@ pub fn none_if_blank(value: Option<String>) -> Option<String> {
 }
 
 #[must_use]
+pub fn placeholder_variables(value: &serde_yaml::Value) -> std::collections::BTreeSet<String> {
+    let mut names = std::collections::BTreeSet::new();
+    collect_placeholder_variables(value, &mut names);
+    names
+}
+
+fn collect_placeholder_variables(
+    value: &serde_yaml::Value,
+    names: &mut std::collections::BTreeSet<String>,
+) {
+    match value {
+        serde_yaml::Value::String(text) => {
+            for caps in INTERPOLATION_REGEX.captures_iter(text) {
+                names.insert(caps[1].to_owned());
+            }
+        },
+        serde_yaml::Value::Sequence(items) => {
+            for item in items {
+                collect_placeholder_variables(item, names);
+            }
+        },
+        serde_yaml::Value::Mapping(map) => {
+            for item in map.values() {
+                collect_placeholder_variables(item, names);
+            }
+        },
+        serde_yaml::Value::Tagged(tagged) => collect_placeholder_variables(&tagged.value, names),
+        serde_yaml::Value::Null | serde_yaml::Value::Bool(_) | serde_yaml::Value::Number(_) => {},
+    }
+}
+
+#[must_use]
 pub fn contains_placeholder(input: &str) -> bool {
     INTERPOLATION_REGEX.is_match(input)
 }

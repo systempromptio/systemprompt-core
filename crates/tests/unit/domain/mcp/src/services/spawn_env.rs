@@ -58,6 +58,7 @@ fn spec<'a>(config: &'a McpServerConfig, root: &'a Path) -> SpawnEnvSpec<'a> {
         system_root: root,
         database_type: "postgres",
         profile_path: "/profiles/local",
+        profile_variables: &[],
         tools_config_json: "{}",
         server_model_config_json: "null",
     }

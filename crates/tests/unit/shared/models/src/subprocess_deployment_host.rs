@@ -123,7 +123,7 @@ fn the_inherited_set_is_exactly_the_allowlist_that_is_set() {
         _ => None,
     };
 
-    let env = inherited_parent_env(parent);
+    let env = inherited_parent_env(parent, &[]);
 
     assert_eq!(
         env,
@@ -141,7 +141,7 @@ fn the_inherited_set_is_exactly_the_allowlist_that_is_set() {
 
 #[test]
 fn nothing_is_inherited_when_the_parent_has_none_of_it() {
-    let env = inherited_parent_env(nothing_set);
+    let env = inherited_parent_env(nothing_set, &[]);
 
     assert!(
         env.is_empty(),
@@ -154,10 +154,10 @@ fn nothing_is_inherited_when_the_parent_has_none_of_it() {
 // different outbound policy from its parent.
 #[test]
 fn the_trusted_hosts_allowlist_rides_along_with_the_inherited_set() {
-    let env = inherited_parent_env(only(
-        "SYSTEMPROMPT_TRUSTED_HTTP_HOSTS",
-        "a.example,b.example",
-    ));
+    let env = inherited_parent_env(
+        only("SYSTEMPROMPT_TRUSTED_HTTP_HOSTS", "a.example,b.example"),
+        &[],
+    );
 
     assert_eq!(
         env,
@@ -212,4 +212,24 @@ fn providers_parse_from_snake_case() {
         );
     }
     assert!("fly".parse::<HostingProvider>().is_err());
+}
+
+#[test]
+fn a_variable_the_profile_interpolates_is_inherited() {
+    let parent = |name: &str| match name {
+        "POD_IP" => Some("10.0.0.7".to_owned()),
+        "UNRELATED" => Some("x".to_owned()),
+        _ => None,
+    };
+
+    let env = inherited_parent_env(parent, &["POD_IP".to_owned(), "UNSET_VAR".to_owned()]);
+
+    assert_eq!(env, vec![("POD_IP".to_owned(), "10.0.0.7".to_owned())]);
+}
+
+#[test]
+fn a_profile_variable_already_on_the_allowlist_is_not_duplicated() {
+    let env = inherited_parent_env(only("PATH", "/usr/bin"), &["PATH".to_owned()]);
+
+    assert_eq!(env, vec![("PATH".to_owned(), "/usr/bin".to_owned())]);
 }

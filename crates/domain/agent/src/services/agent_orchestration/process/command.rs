@@ -63,6 +63,7 @@ pub struct BuildAgentCommandParams<'a> {
     pub agent_name: &'a AgentName,
     pub port: u16,
     pub profile_path: &'a str,
+    pub profile_variables: &'a [String],
     pub secrets_env: &'a [(String, String)],
     pub config: &'a Config,
     pub log_file: File,
@@ -71,6 +72,7 @@ pub struct BuildAgentCommandParams<'a> {
 pub struct AgentEnvironmentParams<'a> {
     pub port: u16,
     pub profile_path: &'a str,
+    pub profile_variables: &'a [String],
     pub database_type: &'a str,
     pub secrets_env: &'a [(String, String)],
 }
@@ -92,10 +94,11 @@ pub fn build_agent_environment(
     let AgentEnvironmentParams {
         port,
         profile_path,
+        profile_variables,
         database_type,
         secrets_env,
     } = *params;
-    let mut env = systemprompt_models::subprocess::inherited_parent_env(lookup);
+    let mut env = systemprompt_models::subprocess::inherited_parent_env(lookup, profile_variables);
 
     env.push(("SYSTEMPROMPT_PROFILE".to_owned(), profile_path.to_owned()));
     env.push(("AGENT_PORT".to_owned(), port.to_string()));
@@ -111,6 +114,7 @@ pub fn build_agent_command(params: BuildAgentCommandParams<'_>) -> Command {
         agent_name,
         port,
         profile_path,
+        profile_variables,
         secrets_env,
         config,
         log_file,
@@ -129,6 +133,7 @@ pub fn build_agent_command(params: BuildAgentCommandParams<'_>) -> Command {
     let environment = AgentEnvironmentParams {
         port,
         profile_path,
+        profile_variables,
         database_type: &config.database_type,
         secrets_env,
     };

@@ -16,7 +16,7 @@ use serde_yaml::Value;
 
 use super::field_kind::profile_field_kind;
 use super::{Profile, ProfileError, ProfileResult};
-use crate::env::{interpolate_yaml, read_env_optional};
+use crate::env::{interpolate_yaml, placeholder_variables, read_env_optional};
 
 pub const BASE_PROFILE_FILE: &str = "base.yaml";
 pub const OVERLAY_PROFILE_FILE: &str = "profile.yaml";
@@ -118,6 +118,12 @@ impl Profile {
         }
         let content = read_layer(overlay_path)?;
         Self::from_yaml(&content, overlay_path)
+    }
+
+    pub fn referenced_variables(overlay_path: &Path) -> ProfileResult<Vec<String>> {
+        let content = read_layer(overlay_path)?;
+        let merged = raw_merged(&content, overlay_path)?;
+        Ok(placeholder_variables(&merged).into_iter().collect())
     }
 
     pub fn from_yaml(content: &str, overlay_path: &Path) -> ProfileResult<Self> {
