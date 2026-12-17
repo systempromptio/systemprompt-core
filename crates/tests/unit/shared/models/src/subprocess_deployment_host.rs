@@ -119,6 +119,7 @@ fn the_inherited_set_is_exactly_the_allowlist_that_is_set() {
         "HOME" => Some("/home/sp".to_owned()),
         "HOSTNAME" => Some("node-a".to_owned()),
         "POD_NAME" => Some("sp-api-7c9f".to_owned()),
+        "POD_IP" => Some("10.42.0.7".to_owned()),
         "FLY_MACHINE_ID" => Some("0801e1a2".to_owned()),
         _ => None,
     };
@@ -132,11 +133,22 @@ fn the_inherited_set_is_exactly_the_allowlist_that_is_set() {
             ("FLY_APP_NAME".to_owned(), "sp-fly".to_owned()),
             ("HOSTNAME".to_owned(), "node-a".to_owned()),
             ("POD_NAME".to_owned(), "sp-api-7c9f".to_owned()),
+            ("POD_IP".to_owned(), "10.42.0.7".to_owned()),
             ("FLY_MACHINE_ID".to_owned(), "0801e1a2".to_owned()),
             ("PATH".to_owned(), "/usr/bin".to_owned()),
             ("HOME".to_owned(), "/home/sp".to_owned()),
         ]
     );
+}
+
+// Why: a split-topology worker profile interpolates `${POD_IP}` in
+// `server.advertise_url`; a child that loads the same profile without it
+// cannot start.
+#[test]
+fn the_pod_ip_reaches_a_child_so_it_can_load_a_worker_profile() {
+    let env = inherited_parent_env(only("POD_IP", "10.42.0.7"));
+
+    assert_eq!(env, vec![("POD_IP".to_owned(), "10.42.0.7".to_owned())]);
 }
 
 #[test]

@@ -74,6 +74,10 @@ pub fn inherited_parent_env(lookup: impl Fn(&str) -> Option<String>) -> Vec<(Str
         FLY_APP_NAME_ENV,
         "HOSTNAME",
         "POD_NAME",
+        // Why: a Kubernetes worker profile writes `advertise_url:
+        // http://${POD_IP}:8080`, and every child loads that same profile.
+        // Without it the profile fails to load and the child exits at boot.
+        "POD_IP",
         "FLY_MACHINE_ID",
         "PATH",
         "HOME",
