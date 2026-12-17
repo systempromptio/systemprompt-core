@@ -6,6 +6,7 @@
 
 - **Breaking:** **Users:** `UserRateLimitBucketRepository::hit` is replaced by `add_hits(&[RateLimitHits])`, which adds several buckets' hits in one statement and returns each bucket's total. Migrate a single increment to a one-element slice with `hits: 1`.
 - **Breaking:** **Models:** `subprocess::inherited_parent_env` takes the names of the variables the profile interpolates and forwards each one the parent has set. `SpawnEnvSpec` (MCP), `AgentEnvironmentParams` and `BuildAgentCommandParams` (agent) gain `profile_variables`. Migrate by passing `Profile::referenced_variables(path)?`, or `&[]`.
+- **Breaking:** **API:** `static_files::asset_cache_policy` takes the request query as a second argument (`Option<&str>`), so a `?v=<content hash>` URL is classed `immutable`. Migrate by passing the request URI's `query()`, or `None`.
 
 ### Fixed
 
