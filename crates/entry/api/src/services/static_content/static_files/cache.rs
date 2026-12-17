@@ -4,9 +4,10 @@
 //! Assets are classified by URL shape, not by how they were built, so
 //! `/css/content.css` and `/css/content.4f3a9c1e.css` reach the same handler.
 //! A URL whose query carries `v=<content hash>` is versioned the same way.
-//! Only a name or version carrying a content hash may be answered with
-//! `immutable`: a client that believes that promise will not revalidate for the
-//! lifetime of the `max-age`, leaving the `ETag` computed here unreachable.
+//! Only a name or version carrying a content hash may be answered with the
+//! `immutable` directive, because a client that believes that promise will not
+//! revalidate for the lifetime of the `max-age`, leaving the `ETag` computed
+//! here unreachable.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
