@@ -165,6 +165,7 @@ async fn harness_with_database(
         {
             let mut config = b.boot_config().as_ref().clone();
             config.database_url = database_url.to_owned();
+            config.api_internal_url = server.uri();
             config
         },
         Arc::new(systemprompt_marketplace::AllowAllFilter),

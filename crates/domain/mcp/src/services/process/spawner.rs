@@ -31,6 +31,7 @@ pub struct SpawnEnvSpec<'a> {
     pub system_root: &'a Path,
     pub database_type: &'a str,
     pub profile_path: &'a str,
+    pub profile_variables: &'a [String],
     pub tools_config_json: &'a str,
     pub server_model_config_json: &'a str,
 }
@@ -44,6 +45,7 @@ pub fn build_environment(
 
     env.extend(systemprompt_models::subprocess::inherited_parent_env(
         &lookup,
+        spec.profile_variables,
     ));
 
     env.push((
@@ -167,6 +169,12 @@ pub fn spawn_server(
             "profile path is not valid UTF-8 - cannot spawn MCP server".to_owned(),
         )
     })?;
+    let profile_variables = systemprompt_manifest::Profile::referenced_variables(
+        secrets.profile().path(),
+    )
+    .map_err(|e| {
+        crate::error::McpDomainError::operation("Failed to read the profile's variables", e)
+    })?;
     let env = spawn_environment(
         &SpawnEnvSpec {
             config,
@@ -174,6 +182,7 @@ pub fn spawn_server(
             system_root: paths.system().root(),
             database_type: &global.database_type,
             profile_path,
+            profile_variables: &profile_variables,
             tools_config_json: &tools_config_json,
             server_model_config_json: &server_model_config_json,
         },

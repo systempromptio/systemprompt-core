@@ -82,6 +82,14 @@ impl NodeRole {
         matches!(self, Self::All | Self::Api)
     }
 
+    pub const fn serves_extensions(self) -> bool {
+        matches!(self, Self::All | Self::Api)
+    }
+
+    pub const fn serves_mcp(self) -> bool {
+        matches!(self, Self::All | Self::Api | Self::Worker)
+    }
+
     pub const fn runs_scheduler(self) -> bool {
         matches!(self, Self::All | Self::Worker)
     }

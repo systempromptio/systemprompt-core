@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.90.0] - 2026-12-17
+
+### Breaking
+
+- `static_files::asset_cache_policy` takes the request query as a second argument (`Option<&str>`), so a `?v=<content hash>` URL is classed `immutable`. Migrate by passing the request URI's `query()`, or `None`.
+
+### Fixed
+
+- The replica-shared per-user rate-limit window counts in memory and adds its hits to `user_rate_limit_buckets` in one batched statement every second; a failed flush is logged and the replica keeps limiting on its own count.
+- A static asset whose URL carries `?v=<content hash>` is served `immutable`. Responses are compressed (gzip, brotli) when the client accepts it; SSE, images, gRPC and ranged responses are left as they are.
+
 ## [0.89.0] - 2026-12-16
 
 ### Added

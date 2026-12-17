@@ -68,6 +68,7 @@ fn an_agent_child_is_spawned_without_any_api_held_secret() {
     let params = AgentEnvironmentParams {
         port: 9471,
         profile_path: "/profile.yaml",
+        profile_variables: &[],
         database_type: "postgres",
         secrets_env: &secrets_env,
     };

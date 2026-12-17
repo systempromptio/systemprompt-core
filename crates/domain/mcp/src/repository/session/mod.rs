@@ -135,6 +135,9 @@ impl McpSessionRepository {
                 expires_at = NOW() + INTERVAL '24 hours',
                 status = 'active'
             WHERE session_id = $1
+              AND (status IS DISTINCT FROM 'active'
+                   OR last_activity_at IS NULL
+                   OR last_activity_at < NOW() - INTERVAL '30 seconds')
             "#,
             session_id.as_str(),
         )

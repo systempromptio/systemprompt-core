@@ -13,6 +13,16 @@ use systemprompt_identifiers::UserId;
 
 use crate::error::Result;
 
+/// A count of hits on one `(user, scope, window)` bucket: the delta a replica
+/// adds, or the bucket's total after the add.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RateLimitHits {
+    pub user_id: UserId,
+    pub scope: String,
+    pub window_start: DateTime<Utc>,
+    pub hits: i64,
+}
+
 #[derive(Clone, Debug)]
 pub struct UserRateLimitBucketRepository {
     write_pool: Arc<PgPool>,
@@ -24,27 +34,41 @@ impl UserRateLimitBucketRepository {
         Self { write_pool }
     }
 
-    pub async fn hit(
-        &self,
-        user_id: &UserId,
-        scope: &str,
-        window_start: DateTime<Utc>,
-    ) -> Result<i64> {
-        let row = sqlx::query!(
+    pub async fn add_hits(&self, deltas: &[RateLimitHits]) -> Result<Vec<RateLimitHits>> {
+        if deltas.is_empty() {
+            return Ok(Vec::new());
+        }
+        let user_ids: Vec<String> = deltas
+            .iter()
+            .map(|d| d.user_id.as_str().to_owned())
+            .collect();
+        let scopes: Vec<String> = deltas.iter().map(|d| d.scope.clone()).collect();
+        let windows: Vec<DateTime<Utc>> = deltas.iter().map(|d| d.window_start).collect();
+        let hits: Vec<i64> = deltas.iter().map(|d| d.hits).collect();
+        let rows = sqlx::query!(
             r#"
             INSERT INTO user_rate_limit_buckets (user_id, scope, window_start, hits)
-            VALUES ($1, $2, $3, 1)
+            SELECT * FROM UNNEST($1::varchar[], $2::text[], $3::timestamptz[], $4::bigint[])
             ON CONFLICT (user_id, scope, window_start)
-            DO UPDATE SET hits = user_rate_limit_buckets.hits + 1
-            RETURNING hits
+            DO UPDATE SET hits = user_rate_limit_buckets.hits + EXCLUDED.hits
+            RETURNING user_id, scope, window_start, hits
             "#,
-            user_id.as_str(),
-            scope,
-            window_start,
+            &user_ids,
+            &scopes,
+            &windows,
+            &hits,
         )
-        .fetch_one(&*self.write_pool)
+        .fetch_all(&*self.write_pool)
         .await?;
-        Ok(row.hits)
+        Ok(rows
+            .into_iter()
+            .map(|row| RateLimitHits {
+                user_id: UserId::new(row.user_id),
+                scope: row.scope,
+                window_start: row.window_start,
+                hits: row.hits,
+            })
+            .collect())
     }
 
     pub async fn prune(&self, before: DateTime<Utc>) -> Result<u64> {

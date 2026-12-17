@@ -2,7 +2,8 @@
 //!
 //! [`setup_api_server`] composes the route tree and applies the global layers
 //! (panic fence, body limit, analytics, context, session, CORS, trailing-slash,
-//! trace and served-by headers, content negotiation, security headers) in the
+//! trace and served-by headers, content negotiation, security headers,
+//! response compression) in the
 //! order they must run. Binding and serving live in [`super::startup`], which
 //! binds the listener before this router exists and swaps it in once bootstrap
 //! completes.
@@ -15,9 +16,12 @@ use std::sync::Arc;
 use anyhow::Result;
 use axum::Router;
 use axum::extract::DefaultBodyLimit;
+use axum::http::{Extensions, HeaderMap, StatusCode, Version, header};
 use systemprompt_gateway::GatewayEngines;
 use systemprompt_runtime::AppContext;
 use systemprompt_traits::{StartupEventExt, StartupEventSender};
+use tower_http::compression::CompressionLayer;
+use tower_http::compression::predicate::{DefaultPredicate, Predicate};
 
 use super::readiness::ReadinessState;
 use super::routes::configure_routes;
@@ -145,5 +149,18 @@ fn apply_global_middleware(router: Router, ctx: &AppContext) -> Result<Router> {
         }));
     }
 
+    router = router.layer(compression_layer());
+
     Ok(router.layer(axum::Extension(Arc::clone(ctx.config_arc()))))
+}
+
+// Why: a ranged response is a byte slice of the stored representation;
+// compressing it would leave `Content-Range` naming offsets into a body the
+// client never receives.
+fn compression_layer() -> CompressionLayer<impl Predicate> {
+    CompressionLayer::new().compress_when(DefaultPredicate::new().and(
+        |status: StatusCode, _: Version, headers: &HeaderMap, _: &Extensions| {
+            status != StatusCode::PARTIAL_CONTENT && !headers.contains_key(header::CONTENT_RANGE)
+        },
+    ))
 }

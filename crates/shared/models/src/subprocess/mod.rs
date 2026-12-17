@@ -68,7 +68,10 @@ pub fn is_deployment_host(markers: &[&str], lookup: impl Fn(&str) -> Option<Stri
     deployment_host(markers, lookup).is_some()
 }
 
-pub fn inherited_parent_env(lookup: impl Fn(&str) -> Option<String>) -> Vec<(String, String)> {
+pub fn inherited_parent_env(
+    lookup: impl Fn(&str) -> Option<String>,
+    profile_variables: &[String],
+) -> Vec<(String, String)> {
     let mut env: Vec<(String, String)> = [
         DEPLOYMENT_HOST_ENV,
         FLY_APP_NAME_ENV,
@@ -84,6 +87,15 @@ pub fn inherited_parent_env(lookup: impl Fn(&str) -> Option<String>) -> Vec<(Str
 
     if let Some(entry) = crate::net::trusted_hosts_env_entry(&lookup) {
         env.push(entry);
+    }
+
+    for name in profile_variables {
+        if env.iter().any(|(key, _)| key == name) {
+            continue;
+        }
+        if let Some(value) = lookup(name) {
+            env.push((name.clone(), value));
+        }
     }
 
     env

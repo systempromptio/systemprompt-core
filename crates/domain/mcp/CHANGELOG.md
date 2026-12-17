@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.90.0] - 2026-12-17
+
+### Breaking
+
+- `SpawnEnvSpec` gains `profile_variables`. Migrate a struct literal by adding the field (`Profile::referenced_variables(path)?`, or `&[]`).
+
+### Fixed
+
+- A spawned MCP server inherits every environment variable its profile interpolates.
+- A URL on the deployment's own external origin is rewritten to `api_internal_url` on a node that serves the route: MCP traffic on `all`, `api` and `worker`, the connector token accessor on `all` and `api` only.
+- `McpSessionRepository::update_activity` touches an active session at most once every 30 seconds, and `accepts_external` extends an external session's expiry only when less than 59 of its 60 minutes remain.
+
 ## [0.89.1] - 2026-12-17
 
 ### Breaking

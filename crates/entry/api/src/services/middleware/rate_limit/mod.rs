@@ -6,8 +6,10 @@
 //!
 //! `RouterExt::with_rate_limit` mounts two throttles: the in-process limiter
 //! keyed by verified identity or trusted client IP, which smooths bursts per
-//! replica, and a database-backed window keyed by verified identity only,
-//! which bounds a caller's budget across every replica of the deployment.
+//! replica, and a replica-shared window keyed by verified identity only,
+//! which bounds a caller's budget across every replica of the deployment. The
+//! shared window counts in memory and is flushed to the database every
+//! [`SHARED_WINDOW_FLUSH`] by a task `from_context` starts.
 //!
 //! [`with_pre_auth_ip_limit`] mounts a third, cheaper throttle on the whole
 //! server, outside every authenticating layer: an in-process limiter keyed by
@@ -62,7 +64,7 @@ use systemprompt_runtime::AppContext;
 use systemprompt_users::UserRateLimitBucketRepository;
 
 use self::bearer::{BearerWindow, bearer_user_rate_limit};
-use self::global::{GLOBAL_WINDOW_SECS, GlobalUserLimit, global_user_rate_limit};
+use self::global::{GLOBAL_WINDOW_SECS, GlobalUserLimit, GlobalWindow, global_user_rate_limit};
 
 pub use self::bearer::bearer_jwt;
 pub use self::key::{IdentityOrTrustedIpKey, TrustedIpKey, client_bucket};
@@ -74,8 +76,10 @@ pub use self::throttle::{SubjectThrottle, Throttled};
 pub struct RateLimitState {
     config: RateLimitsConfig,
     trusted_proxies: Arc<Vec<IpNet>>,
-    buckets: Arc<UserRateLimitBucketRepository>,
+    window: Arc<GlobalWindow>,
 }
+
+pub const SHARED_WINDOW_FLUSH: Duration = Duration::from_secs(1);
 
 impl RateLimitState {
     #[must_use]
@@ -83,13 +87,39 @@ impl RateLimitState {
         Self {
             config: config.rate_limits,
             trusted_proxies: Arc::new(config.trusted_proxies.clone()),
-            buckets,
+            window: Arc::new(GlobalWindow::new(buckets)),
         }
     }
 
     pub fn from_context(ctx: &AppContext) -> Self {
         let buckets = crate::repository::user_rate_limit_buckets(ctx.db_pool());
-        Self::new(ctx.config(), buckets)
+        let state = Self::new(ctx.config(), buckets);
+        let window = Arc::clone(&state.window);
+        ctx.background_tasks().spawn_cancellable(
+            "rate_limit_window_flush",
+            move |cancel| async move {
+                let mut tick = tokio::time::interval(SHARED_WINDOW_FLUSH);
+                tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+                loop {
+                    tokio::select! {
+                        () = cancel.cancelled() => break,
+                        _ = tick.tick() => {
+                            if let Err(error) = window.flush(chrono::Utc::now()).await {
+                                tracing::warn!(
+                                    %error,
+                                    "rate-limit window flush failed; counting on this replica only"
+                                );
+                            }
+                        },
+                    }
+                }
+            },
+        );
+        state
+    }
+
+    pub async fn flush_shared_window(&self) -> systemprompt_users::Result<()> {
+        self.window.flush(chrono::Utc::now()).await
     }
 
     #[must_use]
@@ -127,7 +157,7 @@ impl RateLimitState {
         let window_secs = u64::try_from(GLOBAL_WINDOW_SECS).unwrap_or(u64::MAX);
         let budget = self.burst(per_second).saturating_mul(window_secs);
         GlobalUserLimit {
-            buckets: Arc::clone(&self.buckets),
+            window: Arc::clone(&self.window),
             scope,
             budget: i64::try_from(budget).unwrap_or(i64::MAX),
         }

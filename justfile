@@ -212,6 +212,12 @@ check-gates:
 # allowlists, test fixtures and the vendored A2A spec) is a status/plan/report
 # doc that leaked in, as is a status/plan/report/summary/progress/findings-named
 # prose file anywhere.
+# Third-party license notices for the core workspace and the bridge (needs `cargo install cargo-about --locked`).
+licenses OUT="target/licenses":
+    mkdir -p {{OUT}}
+    cargo about generate --locked --all-features about.hbs -o {{OUT}}/core-THIRD-PARTY-LICENSES.html
+    cd bin/bridge && cargo about generate --locked -c ../../about.toml ../../about.hbs -o ../../{{OUT}}/bridge-THIRD-PARTY-LICENSES.html
+
 lint-repo-hygiene:
     #!/usr/bin/env bash
     set -euo pipefail

@@ -22,19 +22,28 @@ impl McpProxySessionRepository {
         &self,
         binding: &ExternalSessionBinding<'_>,
     ) -> McpDomainResult<bool> {
-        let result = sqlx::query!(
-            r#"UPDATE mcp_external_sessions
-               SET expires_at = NOW() + INTERVAL '1 hour'
-               WHERE server_name = $1 AND session_id = $2 AND user_id = $3
-                 AND credential_hash = $4 AND expires_at > NOW()"#,
+        let matched = sqlx::query_scalar!(
+            r#"WITH matched AS (
+                   SELECT 1 FROM mcp_external_sessions
+                   WHERE server_name = $1 AND session_id = $2 AND user_id = $3
+                     AND credential_hash = $4 AND expires_at > NOW()
+               ), extended AS (
+                   UPDATE mcp_external_sessions
+                   SET expires_at = NOW() + INTERVAL '1 hour'
+                   WHERE server_name = $1 AND session_id = $2 AND user_id = $3
+                     AND credential_hash = $4 AND expires_at > NOW()
+                     AND expires_at < NOW() + INTERVAL '59 minutes'
+                   RETURNING 1
+               )
+               SELECT EXISTS(SELECT 1 FROM matched) AS "matched!""#,
             binding.server,
             binding.session_id.as_str(),
             binding.user_id.as_str(),
             binding.credential_hash,
         )
-        .execute(&*self.write_pool)
+        .fetch_one(&*self.write_pool)
         .await?;
-        Ok(result.rows_affected() == 1)
+        Ok(matched)
     }
 
     pub async fn remember_external(

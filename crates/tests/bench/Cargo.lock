@@ -83,12 +83,27 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cc7bb162ec39d46ab1ca8c77bf72e890535becd1751bb45f64c597edb4c8c6b3"
 
 [[package]]
+name = "alloc-no-stdlib"
+version = "3.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c2fb6cfd47bf496ff64095c20eaba0c201404ee38714d4142fcfa1dc334fcc7a"
+
+[[package]]
 name = "alloc-stdlib"
 version = "0.2.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0e76a019e91224d279006ff972f1e984179a6e9feb050adba6ce8274aef23195"
 dependencies = [
- "alloc-no-stdlib",
+ "alloc-no-stdlib 2.0.4",
+]
+
+[[package]]
+name = "alloc-stdlib"
+version = "0.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0b5c1865780388bfa186411ab5f247819487fc4864c6e9c3106611fa347586e1"
+dependencies = [
+ "alloc-no-stdlib 3.0.0",
 ]
 
 [[package]]
@@ -302,6 +317,18 @@ checksum = "47e4f2b81832e72834d7518d8487a0396a28cc408186a2e8854c0f98011faf12"
 dependencies = [
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "async-compression"
+version = "0.4.51"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9d5755640120b24961f8231e05892e4a4f7e0d04e8aeca161508c9c397946970"
+dependencies = [
+ "compression-codecs",
+ "compression-core",
+ "pin-project-lite",
+ "tokio",
 ]
 
 [[package]]
@@ -622,13 +649,34 @@ dependencies = [
 ]
 
 [[package]]
+name = "brotli"
+version = "9.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f8b851b75c23ca7873623d612fe49bd1989aeb03d08fb9432187eb253d3d4c6b"
+dependencies = [
+ "alloc-no-stdlib 3.0.0",
+ "alloc-stdlib 0.3.0",
+ "brotli-decompressor 6.0.1",
+]
+
+[[package]]
 name = "brotli-decompressor"
 version = "5.0.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3a32acac15fe1967bc3986b2a6347dffc965602354ea6f450ad07e8bfd253583"
 dependencies = [
- "alloc-no-stdlib",
- "alloc-stdlib",
+ "alloc-no-stdlib 2.0.4",
+ "alloc-stdlib 0.2.4",
+]
+
+[[package]]
+name = "brotli-decompressor"
+version = "6.0.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "941cd9bd4ddab83cb46fa5a2d428f1c857b24ac78cb876cf7beb710840934bd7"
+dependencies = [
+ "alloc-no-stdlib 3.0.0",
+ "alloc-stdlib 0.3.0",
 ]
 
 [[package]]
@@ -930,6 +978,24 @@ dependencies = [
  "bytes",
  "memchr",
 ]
+
+[[package]]
+name = "compression-codecs"
+version = "0.4.46"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "cae36683101b2899f48bd31f8db9839437356188e3b1ff23096e73dab09ba8fe"
+dependencies = [
+ "brotli",
+ "compression-core",
+ "flate2",
+ "memchr",
+]
+
+[[package]]
+name = "compression-core"
+version = "0.4.34"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2ebdda89edc534bf8d5dd2857562633b6495557e5846552ade994b99ed13c36a"
 
 [[package]]
 name = "console"
@@ -3283,7 +3349,7 @@ checksum = "c6ad532ff9262dd4bfd6e085400cbb39959d48cb8d08518b01b68f77bdf6feca"
 dependencies = [
  "aes",
  "bitflags",
- "brotli-decompressor",
+ "brotli-decompressor 5.0.3",
  "cbc",
  "ecb",
  "encoding_rs",
@@ -6339,7 +6405,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-agent"
-version = "0.89.1"
+version = "0.90.0"
 dependencies = [
  "async-trait",
  "axum",
@@ -6376,7 +6442,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-ai"
-version = "0.89.1"
+version = "0.90.0"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -6409,7 +6475,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-analytics"
-version = "0.89.1"
+version = "0.90.0"
 dependencies = [
  "async-trait",
  "chrono",
@@ -6449,7 +6515,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-brain"
-version = "0.89.1"
+version = "0.90.0"
 dependencies = [
  "async-trait",
  "chrono",
@@ -6489,7 +6555,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-client"
-version = "0.89.1"
+version = "0.90.0"
 dependencies = [
  "chrono",
  "futures",
@@ -6507,7 +6573,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-cloud"
-version = "0.89.1"
+version = "0.90.0"
 dependencies = [
  "axum",
  "base64 0.23.1",
@@ -6537,7 +6603,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-config"
-version = "0.89.1"
+version = "0.90.0"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -6567,7 +6633,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-content"
-version = "0.89.1"
+version = "0.90.0"
 dependencies = [
  "async-trait",
  "chrono",
@@ -6596,7 +6662,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-database"
-version = "0.89.1"
+version = "0.90.0"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -6622,7 +6688,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-events"
-version = "0.89.1"
+version = "0.90.0"
 dependencies = [
  "async-trait",
  "axum",
@@ -6644,7 +6710,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-extension"
-version = "0.89.1"
+version = "0.90.0"
 dependencies = [
  "async-trait",
  "axum",
@@ -6665,7 +6731,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-files"
-version = "0.89.1"
+version = "0.90.0"
 dependencies = [
  "ammonia",
  "async-trait",
@@ -6721,7 +6787,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-governance"
-version = "0.89.1"
+version = "0.90.0"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -6752,7 +6818,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-identifiers"
-version = "0.89.1"
+version = "0.90.0"
 dependencies = [
  "chrono",
  "schemars 1.2.3",
@@ -6765,7 +6831,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-loader"
-version = "0.89.1"
+version = "0.90.0"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -6796,7 +6862,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-logging"
-version = "0.89.1"
+version = "0.90.0"
 dependencies = [
  "async-trait",
  "chrono",
@@ -6822,7 +6888,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-manifest"
-version = "0.89.1"
+version = "0.90.0"
 dependencies = [
  "base64 0.23.1",
  "chrono",
@@ -6849,7 +6915,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-marketplace"
-version = "0.89.1"
+version = "0.90.0"
 dependencies = [
  "async-trait",
  "chrono",
@@ -6881,7 +6947,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-mcp"
-version = "0.89.1"
+version = "0.90.0"
 dependencies = [
  "async-trait",
  "axum",
@@ -6921,7 +6987,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-models"
-version = "0.89.1"
+version = "0.90.0"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -6952,7 +7018,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-notifications"
-version = "0.89.1"
+version = "0.90.0"
 dependencies = [
  "async-trait",
  "chrono",
@@ -6979,7 +7045,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-oauth"
-version = "0.89.1"
+version = "0.90.0"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -7017,7 +7083,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-provider-contracts"
-version = "0.89.1"
+version = "0.90.0"
 dependencies = [
  "async-trait",
  "chrono",
@@ -7034,7 +7100,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-runtime"
-version = "0.89.1"
+version = "0.90.0"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -7083,7 +7149,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-scheduler"
-version = "0.89.1"
+version = "0.90.0"
 dependencies = [
  "async-trait",
  "chrono",
@@ -7128,7 +7194,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-security"
-version = "0.89.1"
+version = "0.90.0"
 dependencies = [
  "axum",
  "base64 0.23.1",
@@ -7162,7 +7228,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-storage"
-version = "0.89.1"
+version = "0.90.0"
 dependencies = [
  "async-trait",
  "chrono",
@@ -7374,7 +7440,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-traits"
-version = "0.89.1"
+version = "0.90.0"
 dependencies = [
  "arc-swap",
  "async-trait",
@@ -7398,7 +7464,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-users"
-version = "0.89.1"
+version = "0.90.0"
 dependencies = [
  "async-trait",
  "chrono",
@@ -7424,7 +7490,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-wire"
-version = "0.89.1"
+version = "0.90.0"
 dependencies = [
  "bytes",
  "futures-util",
@@ -7763,6 +7829,7 @@ version = "0.7.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "08a05a66a4fdd61cbbe0a1d755ffe0ca6aba159dd4820936a0ff8a8278245b9c"
 dependencies = [
+ "async-compression",
  "bitflags",
  "bytes",
  "futures-core",

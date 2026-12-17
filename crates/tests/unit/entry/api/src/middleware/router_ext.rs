@@ -6,7 +6,8 @@
 //! adapters are what every authenticated route group hangs off. The
 //! rate-limiting cases are denial paths: an exhausted burst must refuse the
 //! request rather than serve it, and a verified identity whose replica-shared
-//! window is spent must be refused even when this replica has served nothing.
+//! window is spent must be refused once this replica has flushed and learned
+//! the total, even when it served the caller nothing before.
 //! The limiter is built over the fixture database, so the suite skips when
 //! none is reachable.
 
@@ -30,7 +31,7 @@ use systemprompt_models::RequestContext;
 use systemprompt_models::auth::UserType;
 use systemprompt_models::execution::ContextExtractionError;
 use systemprompt_test_fixtures::{closed_db_pool, fixture_config, test_db_pool};
-use systemprompt_users::UserRateLimitBucketRepository;
+use systemprompt_users::{RateLimitHits, UserRateLimitBucketRepository};
 use tower::ServiceExt;
 use uuid::Uuid;
 
@@ -314,7 +315,7 @@ async fn two_authenticated_callers_get_independent_buckets() {
 }
 
 #[tokio::test]
-async fn a_spent_replica_shared_window_refuses_a_verified_identity_this_replica_never_saw() {
+async fn a_spent_replica_shared_window_refuses_a_verified_identity_once_flushed() {
     let buckets = buckets().await;
     let limits = RateLimitState::new(&config_with(limited()), Arc::clone(&buckets));
     let app = ok_router()
@@ -323,17 +324,27 @@ async fn a_spent_replica_shared_window_refuses_a_verified_identity_this_replica_
     let budget = WINDOW_SECS;
 
     // Why: the window is wall-clock aligned, so a preload that straddles a
-    // boundary lands in a window the request never reads. Retry until both
-    // fall in the same one rather than asserting on a torn window.
-    let (status, retry_after) = loop {
+    // boundary lands in a window the request never reads. Retry until every
+    // step falls in the same one rather than asserting on a torn window.
+    let (first, second, retry_after) = loop {
         let user = format!("spent-{}", Uuid::new_v4().simple());
         let start = window_start(Utc::now());
-        for _ in 0..budget {
-            buckets
-                .hit(&UserId::new(&user), SCOPE, start)
-                .await
-                .expect("preload hit");
-        }
+        buckets
+            .add_hits(&[RateLimitHits {
+                user_id: UserId::new(&user),
+                scope: SCOPE.to_owned(),
+                window_start: start,
+                hits: budget,
+            }])
+            .await
+            .expect("preload hits");
+        let first = app
+            .clone()
+            .oneshot(authed_request(context_for(&user)))
+            .await
+            .expect("request must complete")
+            .status();
+        limits.flush_shared_window().await.expect("flush");
         let resp = app
             .clone()
             .oneshot(authed_request(context_for(&user)))
@@ -347,13 +358,18 @@ async fn a_spent_replica_shared_window_refuses_a_verified_identity_this_replica_
             .get("retry-after")
             .and_then(|v| v.to_str().ok())
             .and_then(|v| v.parse::<i64>().ok());
-        break (resp.status(), retry_after);
+        break (first, resp.status(), retry_after);
     };
 
     assert_eq!(
-        status,
+        first,
+        StatusCode::OK,
+        "a request is decided without waiting on the shared counter"
+    );
+    assert_eq!(
+        second,
         StatusCode::TOO_MANY_REQUESTS,
-        "hits recorded by other replicas must count against this caller's budget"
+        "hits recorded by other replicas count against this caller from the next flush on"
     );
     let retry_after = retry_after.expect("a global refusal carries Retry-After");
     assert!(
@@ -397,30 +413,28 @@ async fn an_anonymous_caller_never_touches_the_replica_shared_window() {
 }
 
 #[tokio::test]
-async fn an_unreachable_shared_window_refuses_a_verified_identity_instead_of_admitting_it() {
+async fn an_unreachable_shared_window_still_limits_on_this_replica() {
     let closed = closed_db_pool().await;
     let buckets = Arc::new(UserRateLimitBucketRepository::new(&closed));
     let limits = RateLimitState::new(&config_with(limited()), buckets);
     let app = ok_router()
         .with_rate_limit(&limits, 1, SCOPE)
         .expect("a 1/s limiter must build");
+    let user = format!("dead-{}", Uuid::new_v4().simple());
 
     let resp = app
-        .oneshot(authed_request(context_for(&format!(
-            "dead-{}",
-            Uuid::new_v4().simple()
-        ))))
+        .clone()
+        .oneshot(authed_request(context_for(&user)))
         .await
         .expect("request must complete");
-
     assert_eq!(
         resp.status(),
-        StatusCode::SERVICE_UNAVAILABLE,
-        "a counter that cannot be charged must not let the request run unmetered"
+        StatusCode::OK,
+        "the limit bounds load; a counter that cannot be written does not refuse traffic"
     );
     assert!(
-        resp.headers().get("retry-after").is_some(),
-        "a fail-closed refusal tells the caller when to retry"
+        limits.flush_shared_window().await.is_err(),
+        "the failed flush is reported to the flusher, which logs it"
     );
 }
 

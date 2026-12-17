@@ -36,6 +36,7 @@ fn spec_for<'a>(config: &'a systemprompt_models::mcp::McpServerConfig) -> SpawnE
         system_root: Path::new("/srv/systemprompt"),
         database_type: "postgres",
         profile_path: "/etc/systemprompt/profile.yaml",
+        profile_variables: &[],
         tools_config_json: "{}",
         server_model_config_json: "null",
     }
@@ -299,7 +300,7 @@ fn both_spawners_inherit_exactly_the_same_environment() {
         }
     };
 
-    let shared = systemprompt_models::subprocess::inherited_parent_env(parent);
+    let shared = systemprompt_models::subprocess::inherited_parent_env(parent, &[]);
 
     let mcp_config = internal_mcp_config("parity-server", 9011);
     let mcp = build_environment(&spec_for(&mcp_config), &[], parent);

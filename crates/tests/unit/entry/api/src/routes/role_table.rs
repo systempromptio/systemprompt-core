@@ -188,3 +188,20 @@ fn role_predicates_split_serving_from_supervision() {
     assert!(!NodeRole::Gateway.supervises_processes());
     assert!(!NodeRole::Runner.runs_scheduler());
 }
+
+#[test]
+fn role_predicates_agree_with_the_route_table() {
+    for role in NodeRole::ALL_ROLES {
+        let groups = set(route_groups(role));
+        assert_eq!(
+            role.serves_extensions(),
+            groups.contains(&RouteGroup::Extensions),
+            "{role}: serves_extensions must match whether Extensions is mounted"
+        );
+        assert_eq!(
+            role.serves_mcp(),
+            groups.contains(&RouteGroup::McpAndStream),
+            "{role}: serves_mcp must match whether McpAndStream is mounted"
+        );
+    }
+}

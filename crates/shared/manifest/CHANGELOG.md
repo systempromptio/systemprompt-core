@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.90.0] - 2026-12-17
+
+### Added
+
+- `NodeRole::serves_extensions` and `NodeRole::serves_mcp`.
+- `Profile::referenced_variables`: the environment variables a profile interpolates.
+
 ## [0.89.0] - 2026-12-16
 
 ### Breaking

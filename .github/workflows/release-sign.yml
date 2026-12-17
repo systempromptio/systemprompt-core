@@ -143,10 +143,20 @@ jobs:
                      "components": components},
                     open("systemprompt-bridge-core-sbom.cdx.json", "w"), indent=1)
           PY
+      - name: Install cargo-about
+        run: cargo install --locked cargo-about@0.9.0
+      - name: Generate third-party license notices
+        run: |
+          (cd bin/bridge && cargo about generate --locked -c ../../about.toml ../../about.hbs -o ../../systemprompt-bridge-THIRD-PARTY-LICENSES.html)
+          cargo about generate --locked --all-features about.hbs -o systemprompt-bridge-core-THIRD-PARTY-LICENSES.html
+          cp bin/bridge/assets/fonts/LICENSE systemprompt-bridge-FONTS-LICENSE.txt
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: sbom
-          path: systemprompt-bridge-*sbom.cdx.json
+          path: |
+            systemprompt-bridge-*sbom.cdx.json
+            systemprompt-bridge-*THIRD-PARTY-LICENSES.html
+            systemprompt-bridge-FONTS-LICENSE.txt
           if-no-files-found: error
           retention-days: 7
 
@@ -204,6 +214,8 @@ jobs:
           See the [bridge CHANGELOG](https://github.com/systempromptio/systemprompt-core/blob/main/bin/bridge/CHANGELOG.md) for the full list of changes.
 
           `systemprompt-bridge-sbom.cdx.json` and `systemprompt-bridge-core-sbom.cdx.json` are the CycloneDX SBOMs for the bridge and the core workspace at this tag.
+
+          `systemprompt-bridge-THIRD-PARTY-LICENSES.html`, `systemprompt-bridge-core-THIRD-PARTY-LICENSES.html` and `systemprompt-bridge-FONTS-LICENSE.txt` carry the notices and license texts of the third-party software and fonts these binaries include.
 
           ### Verifying build provenance
 

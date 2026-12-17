@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH matched AS (\n                   SELECT 1 FROM mcp_external_sessions\n                   WHERE server_name = $1 AND session_id = $2 AND user_id = $3\n                     AND credential_hash = $4 AND expires_at > NOW()\n               ), extended AS (\n                   UPDATE mcp_external_sessions\n                   SET expires_at = NOW() + INTERVAL '1 hour'\n                   WHERE server_name = $1 AND session_id = $2 AND user_id = $3\n                     AND credential_hash = $4 AND expires_at > NOW()\n                     AND expires_at < NOW() + INTERVAL '59 minutes'\n                   RETURNING 1\n               )\n               SELECT EXISTS(SELECT 1 FROM matched) AS \"matched!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "matched!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Bytea"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "952163009622d4117f5b7f4b44257a66910f314e97b69793715780d739408cad"
+}

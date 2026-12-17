@@ -27,6 +27,45 @@ fn accessor_url_joins_base_and_endpoint() {
     assert!(!url.contains("com//api"));
 }
 
+fn role_config(role: systemprompt_manifest::profile::NodeRole) -> systemprompt_manifest::Config {
+    let mut config = (*crate::harness::config()).clone();
+    config.role = role;
+    config.api_external_url = "https://public.example.invalid".to_owned();
+    config.api_internal_url = "http://127.0.0.1:8080".to_owned();
+    config
+}
+
+#[test]
+fn a_node_that_mounts_extensions_fetches_the_token_over_loopback() {
+    use systemprompt_manifest::profile::NodeRole;
+    for role in [NodeRole::All, NodeRole::Api] {
+        let config = role_config(role);
+        assert_eq!(
+            accessor_url(
+                &config.api_external_url,
+                "/api/public/connectors/m365/token",
+                &config
+            ),
+            "http://127.0.0.1:8080/api/public/connectors/m365/token",
+            "{role}"
+        );
+    }
+}
+
+#[test]
+fn a_worker_fetches_the_token_from_a_node_that_mounts_extensions() {
+    let config = role_config(systemprompt_manifest::profile::NodeRole::Worker);
+    assert_eq!(
+        accessor_url(
+            &config.api_external_url,
+            "/api/public/connectors/m365/token",
+            &config
+        ),
+        "https://public.example.invalid/api/public/connectors/m365/token",
+        "a worker does not mount the extension route, so loopback would 404"
+    );
+}
+
 #[test]
 fn ext_auth_defaults_apply() {
     let ext = ext_auth("/api/public/prov/token");

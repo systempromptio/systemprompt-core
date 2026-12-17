@@ -53,6 +53,10 @@ pub async fn spawn_detached(
         ))
     })?;
 
+    let profile_variables =
+        systemprompt_manifest::Profile::referenced_variables(&environment.profile_path)
+            .map_err(|e| OrchestrationError::spawn("Failed to read the profile's variables", e))?;
+
     let log_file = command::prepare_agent_log_file(agent_name, &paths.system().logs())?;
 
     let cmd = command::build_agent_command(command::BuildAgentCommandParams {
@@ -60,6 +64,7 @@ pub async fn spawn_detached(
         agent_name,
         port,
         profile_path,
+        profile_variables: &profile_variables,
         secrets_env: &secrets_env,
         config: &environment.config,
         log_file,
