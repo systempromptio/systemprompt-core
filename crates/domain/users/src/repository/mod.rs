@@ -28,7 +28,7 @@ pub use banned_ip::{
 };
 pub use device_cert::EnrollDeviceCertParams;
 pub use federated_identity::{IssuerRekeyOutcome, IssuerRekeyPlan};
-pub use rate_limit_bucket::UserRateLimitBucketRepository;
+pub use rate_limit_bucket::{RateLimitHits, UserRateLimitBucketRepository};
 pub use role_directory::UsersRoleDirectory;
 pub use session::SessionRepository;
 pub use session_traffic::SessionTrafficRollupRepository;

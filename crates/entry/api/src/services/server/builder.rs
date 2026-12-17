@@ -157,7 +157,7 @@ fn apply_global_middleware(router: Router, ctx: &AppContext) -> Result<Router> {
 // Why: a ranged response is a byte slice of the stored representation;
 // compressing it would leave `Content-Range` naming offsets into a body the
 // client never receives.
-fn compression_layer() -> CompressionLayer<impl Predicate + Clone> {
+fn compression_layer() -> CompressionLayer<impl Predicate> {
     CompressionLayer::new().compress_when(DefaultPredicate::new().and(
         |status: StatusCode, _: Version, headers: &HeaderMap, _: &Extensions| {
             status != StatusCode::PARTIAL_CONTENT && !headers.contains_key(header::CONTENT_RANGE)

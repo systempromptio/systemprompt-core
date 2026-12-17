@@ -8,9 +8,26 @@ use chrono::{Duration, Utc};
 use systemprompt_identifiers::{Actor, UserId};
 use systemprompt_test_fixtures::{ensure_test_bootstrap, test_db_pool};
 use systemprompt_traits::{Dependencies, Job, JobContext};
-use systemprompt_users::UserRateLimitBucketRepository;
 use systemprompt_users::jobs::{CleanupAnonymousUsersJob, UserRateLimitPruneJob};
+use systemprompt_users::{RateLimitHits, UserRateLimitBucketRepository};
 use uuid::Uuid;
+
+async fn hit(
+    repo: &UserRateLimitBucketRepository,
+    user: &UserId,
+    scope: &str,
+    window: chrono::DateTime<Utc>,
+) -> systemprompt_users::Result<i64> {
+    let totals = repo
+        .add_hits(&[RateLimitHits {
+            user_id: user.clone(),
+            scope: scope.to_owned(),
+            window_start: window,
+            hits: 1,
+        }])
+        .await?;
+    Ok(totals.first().map_or(0, |total| total.hits))
+}
 
 fn ctx_with_pool(dependencies: Dependencies) -> JobContext {
     let actor = Actor::job(UserId::new("users-jobs-db-test"), "test".to_owned());
@@ -59,8 +76,8 @@ async fn rate_limit_prune_drops_windows_older_than_retain_secs_and_keeps_the_res
     let user = UserId::new(format!("rl-prune-job-{}", Uuid::new_v4().simple()));
     let stale = Utc::now() - Duration::days(400);
     let live = Utc::now();
-    repo.hit(&user, "job", stale).await.expect("stale hit");
-    repo.hit(&user, "job", live).await.expect("live hit");
+    hit(&repo, &user, "job", stale).await.expect("stale hit");
+    hit(&repo, &user, "job", live).await.expect("live hit");
 
     // Why: the default 3600 s cutoff would also delete the live windows of
     // every other test sharing the database; a retention of 399 days confines
@@ -79,12 +96,12 @@ async fn rate_limit_prune_drops_windows_older_than_retain_secs_and_keeps_the_res
         "the stale window must be counted as pruned"
     );
     assert_eq!(
-        repo.hit(&user, "job", live).await.expect("live hit"),
+        hit(&repo, &user, "job", live).await.expect("live hit"),
         2,
         "a window inside the retention keeps its count"
     );
     assert_eq!(
-        repo.hit(&user, "job", stale).await.expect("stale hit"),
+        hit(&repo, &user, "job", stale).await.expect("stale hit"),
         1,
         "the stale window was removed and restarts from zero"
     );
