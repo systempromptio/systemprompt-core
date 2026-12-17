@@ -243,7 +243,7 @@ pub fn rewrite_url_for_internal_use(url: &str, config: &systemprompt_manifest::C
     let external_url = &config.api_external_url;
     let internal_url = &config.api_internal_url;
 
-    if url.starts_with(external_url) {
+    if config.role.serves_mcp() && url.starts_with(external_url) {
         url.replace(external_url, internal_url)
     } else {
         url.to_owned()

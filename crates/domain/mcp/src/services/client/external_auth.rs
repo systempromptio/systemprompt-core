@@ -39,7 +39,6 @@ use systemprompt_security::credential::TokenCache;
 use systemprompt_traits::SecretLookup;
 
 use super::McpClient;
-use super::validation::rewrite_url_for_internal_use;
 use crate::error::{McpDomainError, McpDomainResult};
 use crate::services::deployment::DeploymentService;
 
@@ -148,13 +147,16 @@ async fn machine_grant_bearer(
     }))
 }
 
+// Why: the token accessor is an extension route. A node that mounts
+// extensions answers it over loopback; any other node (a split worker) has to
+// reach a node that does, which only the external URL names.
 pub fn accessor_url(api_external_url: &str, token_endpoint: &str, config: &Config) -> String {
-    let accessor = format!(
-        "{}{}",
-        api_external_url.trim_end_matches('/'),
-        token_endpoint
-    );
-    rewrite_url_for_internal_use(&accessor, config)
+    let base = if config.role.serves_extensions() {
+        config.api_internal_url.as_str()
+    } else {
+        api_external_url
+    };
+    format!("{}{}", base.trim_end_matches('/'), token_endpoint)
 }
 
 pub async fn fetch_external_bearer(
