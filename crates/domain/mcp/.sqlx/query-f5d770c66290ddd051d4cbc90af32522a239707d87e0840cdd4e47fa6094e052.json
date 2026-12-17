@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE mcp_sessions\n            SET last_activity_at = NOW(),\n                expires_at = NOW() + INTERVAL '24 hours',\n                status = 'active'\n            WHERE session_id = $1\n              AND (status IS DISTINCT FROM 'active'\n                   OR last_activity_at IS NULL\n                   OR last_activity_at < NOW() - INTERVAL '30 seconds')\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "f5d770c66290ddd051d4cbc90af32522a239707d87e0840cdd4e47fa6094e052"
+}

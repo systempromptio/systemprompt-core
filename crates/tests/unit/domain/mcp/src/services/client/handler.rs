@@ -29,7 +29,8 @@ fn http_client_with_context_new_returns_clonable_value() {
 fn rewrite_url_for_internal_use_swaps_only_the_external_origin() {
     let config = systemprompt_test_fixtures::test_config_with(|c| {
         c.api_external_url = "https://public.example.invalid".to_owned();
-        c.api_server_url = "http://127.0.0.1:8080".to_owned();
+        c.api_server_url = "https://public.example.invalid".to_owned();
+        c.api_internal_url = "http://127.0.0.1:8080".to_owned();
     });
     assert_eq!(
         rewrite_url_for_internal_use("https://public.example.invalid/mcp", &config),
