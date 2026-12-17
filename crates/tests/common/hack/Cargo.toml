@@ -26,12 +26,10 @@ cipher = { version = "0.5", default-features = false, features = ["alloc", "bloc
 const-oid = { version = "0.10", default-features = false, features = ["db"] }
 crc32fast = { version = "1" }
 crossbeam-utils = { version = "0.8" }
-crypto-common-6f8ce4dd05d13bba = { package = "crypto-common", version = "0.2", default-features = false, features = ["getrandom"] }
-crypto-common-c65f7effa3be6d31 = { package = "crypto-common", version = "0.1", default-features = false, features = ["std"] }
+crypto-common = { version = "0.2", default-features = false, features = ["getrandom"] }
 ctutils = { version = "0.4", default-features = false, features = ["subtle"] }
 curve25519-dalek = { version = "5", default-features = false, features = ["alloc", "digest", "precomputed-tables", "zeroize"] }
 der = { version = "0.8", default-features = false, features = ["derive", "flagset", "oid", "pem", "std"] }
-digest-93f6ce9d446188ac = { package = "digest", version = "0.10", features = ["oid", "std"] }
 digest-a6292c17cd707f01 = { package = "digest", version = "0.11", features = ["alloc", "mac", "oid", "zeroize"] }
 ecdsa = { version = "0.17", features = ["algorithm", "getrandom", "pem", "std"] }
 ed25519 = { version = "3", default-features = false, features = ["pem"] }
@@ -85,7 +83,6 @@ semver = { version = "1", features = ["serde"] }
 serde = { version = "1", features = ["alloc", "derive", "rc"] }
 serde_core = { version = "1", features = ["alloc", "rc"] }
 serde_json = { version = "1", features = ["float_roundtrip", "preserve_order", "raw_value"] }
-sha2-93f6ce9d446188ac = { package = "sha2", version = "0.10", features = ["oid"] }
 sha2-a6292c17cd707f01 = { package = "sha2", version = "0.11", features = ["zeroize"] }
 signature = { version = "3", default-features = false, features = ["alloc", "digest", "rand_core"] }
 simd-adler32 = { version = "0.3" }
@@ -139,10 +136,8 @@ chrono = { version = "0.4", features = ["serde"] }
 cipher = { version = "0.5", default-features = false, features = ["alloc", "block-padding", "stream-wrapper"] }
 const-oid = { version = "0.10", default-features = false, features = ["db"] }
 crossbeam-utils = { version = "0.8" }
-crypto-common-6f8ce4dd05d13bba = { package = "crypto-common", version = "0.2", default-features = false, features = ["getrandom"] }
-crypto-common-c65f7effa3be6d31 = { package = "crypto-common", version = "0.1", default-features = false, features = ["std"] }
+crypto-common = { version = "0.2", default-features = false, features = ["getrandom"] }
 ctutils = { version = "0.4", default-features = false, features = ["subtle"] }
-digest-93f6ce9d446188ac = { package = "digest", version = "0.10", features = ["oid", "std"] }
 digest-a6292c17cd707f01 = { package = "digest", version = "0.11", features = ["alloc", "mac", "oid", "zeroize"] }
 displaydoc = { version = "0.2" }
 either = { version = "1", features = ["serde", "use_std"] }
@@ -179,7 +174,6 @@ semver = { version = "1", features = ["serde"] }
 serde = { version = "1", features = ["alloc", "derive", "rc"] }
 serde_core = { version = "1", features = ["alloc", "rc"] }
 serde_json = { version = "1", features = ["float_roundtrip", "preserve_order", "raw_value"] }
-sha2-93f6ce9d446188ac = { package = "sha2", version = "0.10", features = ["oid"] }
 sha2-a6292c17cd707f01 = { package = "sha2", version = "0.11", features = ["zeroize"] }
 slab = { version = "0.4" }
 smallvec = { version = "1", default-features = false, features = ["const_new", "serde"] }
@@ -214,7 +208,7 @@ xxhash-rust = { version = "0.8", default-features = false, features = ["xxh32", 
 zeroize = { version = "1", features = ["derive", "serde"] }
 
 [target.x86_64-unknown-linux-gnu.dependencies]
-digest-93f6ce9d446188ac = { package = "digest", version = "0.10", default-features = false, features = ["mac"] }
+digest-93f6ce9d446188ac = { package = "digest", version = "0.10", features = ["mac", "oid", "std"] }
 getrandom-9fbad63c4bcf4a8f = { package = "getrandom", version = "0.4", default-features = false, features = ["std", "sys_rng"] }
 hyper-rustls = { version = "0.27", default-features = false, features = ["aws-lc-rs", "http1", "tls12"] }
 hyper-util = { version = "0.1", default-features = false, features = ["client-legacy", "client-proxy"] }
@@ -223,6 +217,7 @@ mio = { version = "1", features = ["net", "os-ext"] }
 nix = { version = "0.31", features = ["fs", "signal", "user"] }
 rustix = { version = "1", features = ["event", "fs", "net", "pipe", "process", "time"] }
 rustls-webpki = { version = "0.103", default-features = false, features = ["aws-lc-rs", "std"] }
+sha2-93f6ce9d446188ac = { package = "sha2", version = "0.10", features = ["oid"] }
 spin = { version = "0.9" }
 syn-7b89eefb6aaa9bf3 = { package = "syn", version = "3", features = ["extra-traits", "fold", "full", "visit", "visit-mut"] }
 tokio-rustls = { version = "0.26", default-features = false, features = ["aws-lc-rs", "logging", "tls12"] }
@@ -232,8 +227,6 @@ zvariant = { version = "5", features = ["enumflags2", "url"] }
 
 [target.x86_64-unknown-linux-gnu.build-dependencies]
 cc = { version = "1", default-features = false, features = ["parallel"] }
-digest-93f6ce9d446188ac = { package = "digest", version = "0.10", default-features = false, features = ["mac"] }
-getrandom-468e82937335b1c9 = { package = "getrandom", version = "0.3", default-features = false, features = ["std"] }
 getrandom-9fbad63c4bcf4a8f = { package = "getrandom", version = "0.4", default-features = false, features = ["std", "sys_rng"] }
 hyper-util = { version = "0.1", default-features = false, features = ["client-legacy", "client-proxy"] }
 linux-raw-sys = { version = "0.12", default-features = false, features = ["auxvec", "elf", "errno", "general", "if_ether", "ioctl", "net", "netlink", "no_std", "prctl", "xdp"] }

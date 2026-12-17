@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.89.1] - 2026-12-17
+
+### Breaking
+
+- **Breaking:** **MCP:** `McpEventRepository::oldest` is removed; `purged_after(server, name, after)` replaces it and answers whether retention deleted an event of that type on that server after the cursor. Migrate a caller by passing the event type and cursor.
+
+### Fixed
+
+- **Database (security):** sqlx 0.9.1. A `begin()` cancelled during its round trip (a request timeout or a client disconnect) left the pooled connection inside a transaction with no rollback queued; the next borrowers' autocommit statements ran in it, uncommitted, and once one failed every statement on that connection failed with `25P02` until the backend was terminated. 0.9.1 claims the transaction before the round trip, so a cancelled `begin()` rolls back.
+- **MCP:** an `events/stream` subscriber is reported `truncated` only when retention deleted an event of its own type, on its own server, after its cursor. `seq` is shared by every event type, so a quiet type's cursor fell behind the oldest row left whenever a noisy type was retained, and a healthy subscription was told to reconcile. Retention records the highest `seq` it deleted per server and type in `mcp_event_retention` (migration `023_mcp_event_retention`); the table starts empty, so an event deleted before the upgrade does not report truncation.
+- **MCP:** recording a tool execution under an id another writer has just recorded is a no-op (`ON CONFLICT (mcp_execution_id) DO NOTHING`) instead of a duplicate-key error.
+- **Files:** a root folder or document name is unique per owner, not per instance. The first person to create a root folder refused that name to everyone else, and the refusal disclosed a folder the caller cannot see. Children stay unique per parent (migration `047_document_root_names_per_owner`).
+
 ## [0.89.0] - 2026-12-16
 
 ### Breaking

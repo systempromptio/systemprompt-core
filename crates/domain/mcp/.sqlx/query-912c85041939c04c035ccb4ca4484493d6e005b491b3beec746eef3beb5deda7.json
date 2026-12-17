@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            WITH gone AS (\n                DELETE FROM mcp_events\n                WHERE seq IN (\n                    SELECT seq FROM mcp_events WHERE occurred_at < $1 ORDER BY seq LIMIT 10000\n                )\n                RETURNING server_name, name, seq\n            ), marked AS (\n                INSERT INTO mcp_event_retention (server_name, name, purged_through)\n                SELECT server_name, name, MAX(seq) FROM gone GROUP BY server_name, name\n                ON CONFLICT (server_name, name) DO UPDATE\n                SET purged_through = GREATEST(\n                    mcp_event_retention.purged_through,\n                    EXCLUDED.purged_through\n                )\n            )\n            SELECT COUNT(*) AS \"deleted!\" FROM gone\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "deleted!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "912c85041939c04c035ccb4ca4484493d6e005b491b3beec746eef3beb5deda7"
+}

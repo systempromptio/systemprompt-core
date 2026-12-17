@@ -177,7 +177,7 @@ tracing-subscriber = { version = "0.3", features = ["env-filter", "registry"] }
 async-trait = "0.1"
 
 # Database
-sqlx = { version = "0.9", features = ["runtime-tokio", "tls-rustls-aws-lc-rs", "postgres", "migrate", "chrono", "rust_decimal"] }
+sqlx = { version = "0.9.1", features = ["runtime-tokio", "tls-rustls-aws-lc-rs", "postgres", "migrate", "chrono", "rust_decimal"] }
 rust_decimal = "1.43"
 
 # Serialization

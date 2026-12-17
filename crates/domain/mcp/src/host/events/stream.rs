@@ -181,8 +181,16 @@ impl OpenStream<'_> {
                 truncated: true,
             };
         };
-        let mut truncated =
-            matches!(repository.oldest(server).await, Ok(Some(oldest)) if cursor + 1 < oldest);
+        let mut truncated = match repository
+            .purged_after(server, &self.params.name, cursor)
+            .await
+        {
+            Ok(purged) => purged,
+            Err(error) => {
+                tracing::warn!(error = %error, "event retention mark unreadable; the stream reports truncated");
+                true
+            },
+        };
         if let Some(max_age) = self.params.max_age_ms {
             let floor = Utc::now() - Duration::from_millis(max_age);
             if let Ok(Some(skipped)) = repository
