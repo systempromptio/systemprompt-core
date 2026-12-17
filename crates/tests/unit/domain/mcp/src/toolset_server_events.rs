@@ -661,3 +661,58 @@ async fn a_stream_closes_when_the_credential_that_opened_it_expires() {
     );
     assert!(collector.of("notifications/events/terminated").is_empty());
 }
+
+#[tokio::test]
+async fn a_stream_is_not_truncated_by_retention_of_another_event_type() {
+    let fx = hosted(Some(limits(4))).await;
+    let everyone = EventAudience::Everyone;
+    let seen = fx
+        .publisher
+        .publish(&fx.open_event, &key(), &everyone, data("seen"))
+        .await
+        .expect("publish");
+    let mut expired = vec![seen.cursor];
+    for _ in 0..3 {
+        let noise = fx
+            .publisher
+            .publish(&fx.admin_event, &key(), &everyone, data("noise"))
+            .await
+            .expect("publish");
+        expired.push(noise.cursor);
+    }
+    let db = systemprompt_test_fixtures::test_db_pool().await;
+    sqlx::query("UPDATE mcp_events SET occurred_at = '1970-01-01T00:00:00Z' WHERE seq = ANY($1)")
+        .bind(&expired)
+        .execute(db.pool().as_ref())
+        .await
+        .expect("backdate");
+    let cutoff = chrono::DateTime::from_timestamp(365 * 24 * 3600, 0).expect("cutoff");
+    while McpEventRepository::new(&db)
+        .delete_older_than(cutoff)
+        .await
+        .expect("purge")
+        > 0
+    {}
+    let next = fx
+        .publisher
+        .publish(&fx.open_event, &key(), &everyone, data("next"))
+        .await
+        .expect("publish");
+
+    let collector = Collector::default();
+    let client = connect_with(&fx.server, user_caller(), collector.clone()).await;
+    client
+        .send_request(request(
+            "events/stream",
+            json!({ "name": fx.open_event, "cursor": seen.cursor.to_string() }),
+        ))
+        .await
+        .expect("stream closes");
+
+    assert_eq!(
+        collector.of("notifications/events/active")[0]["truncated"],
+        false
+    );
+    let events = collector.of("notifications/events/event");
+    assert_eq!(events[0]["eventId"], next.id.as_str());
+}
