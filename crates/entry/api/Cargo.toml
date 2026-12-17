@@ -31,7 +31,7 @@ async-stream = { workspace = true }
 # HTTP/Web framework
 axum = { workspace = true, features = ["multipart"] }
 tower = { workspace = true }
-tower-http = { workspace = true, features = ["normalize-path"] }
+tower-http = { workspace = true, features = ["normalize-path", "compression-gzip", "compression-br"] }
 http = { workspace = true }
 reqwest = { workspace = true }
 semver = { workspace = true }

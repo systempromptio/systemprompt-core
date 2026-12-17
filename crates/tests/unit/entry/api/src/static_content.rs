@@ -57,7 +57,7 @@ fn content_hashed_assets_are_served_immutable() {
         "/dist/js/bundle-KJHF3D2A.js",
     ] {
         assert_eq!(
-            asset_cache_policy(Path::new(name)),
+            asset_cache_policy(Path::new(name), None),
             CACHE_STATIC_ASSET,
             "{name} should be immutable"
         );
@@ -76,13 +76,34 @@ fn unhashed_assets_are_served_revalidating() {
         "/dist/fonts/inter-regular.woff2",
     ] {
         assert_eq!(
-            asset_cache_policy(Path::new(name)),
+            asset_cache_policy(Path::new(name), None),
             CACHE_STATIC_ASSET_REVALIDATE,
             "{name} should revalidate"
         );
     }
 }
 
+#[test]
+fn a_content_hash_version_query_is_served_immutable() {
+    for query in ["v=4f3a9c1e", "lang=es&v=8ba7f21c0d"] {
+        assert_eq!(
+            asset_cache_policy(Path::new("/css/admin.css"), Some(query)),
+            CACHE_STATIC_ASSET,
+            "?{query} should be immutable"
+        );
+    }
+}
+
+#[test]
+fn a_non_hash_version_query_revalidates() {
+    for query in ["v=2", "v=latest", "version=4f3a9c1e", ""] {
+        assert_eq!(
+            asset_cache_policy(Path::new("/css/admin.css"), Some(query)),
+            CACHE_STATIC_ASSET_REVALIDATE,
+            "?{query} should revalidate"
+        );
+    }
+}
 
 #[test]
 fn test_static_content_matcher_empty_no_matches() {
@@ -93,7 +114,6 @@ fn test_static_content_matcher_empty_no_matches() {
     assert!(matcher.matches("/").is_none());
     assert!(matcher.matches("").is_none());
 }
-
 
 #[test]
 fn test_static_content_matcher_matches_various_paths() {
@@ -129,7 +149,6 @@ fn test_static_content_matcher_empty_returns_none_for_special_chars() {
     assert!(matcher.matches("/blog/post.with.dots").is_none());
     assert!(matcher.matches("/blog/post%20encoded").is_none());
 }
-
 
 #[test]
 fn test_static_content_matcher_clone_is_independent() {

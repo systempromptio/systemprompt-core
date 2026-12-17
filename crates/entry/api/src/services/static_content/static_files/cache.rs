@@ -3,9 +3,10 @@
 //!
 //! Assets are classified by URL shape, not by how they were built, so
 //! `/css/content.css` and `/css/content.4f3a9c1e.css` reach the same handler.
-//! Only a name carrying a content hash may be answered with `immutable`: a
-//! client that believes that promise will not revalidate for the lifetime of
-//! the `max-age`, leaving the `ETag` computed here unreachable.
+//! A URL whose query carries `v=<content hash>` is versioned the same way.
+//! Only a name or version carrying a content hash may be answered with
+//! `immutable`: a client that believes that promise will not revalidate for the
+//! lifetime of the `max-age`, leaving the `ETag` computed here unreachable.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -26,17 +27,25 @@ pub const CACHE_METADATA: &str = "public, max-age=3600";
 const CONTENT_HASH_MIN_LEN: usize = 8;
 const CONTENT_HASH_MAX_LEN: usize = 32;
 
-pub fn asset_cache_policy(path: &Path) -> &'static str {
+pub fn asset_cache_policy(path: &Path, query: Option<&str>) -> &'static str {
     let hashed = path
         .file_name()
         .and_then(|name| name.to_str())
-        .is_some_and(has_content_hash_segment);
+        .is_some_and(has_content_hash_segment)
+        || query.is_some_and(has_content_hash_version);
 
     if hashed {
         CACHE_STATIC_ASSET
     } else {
         CACHE_STATIC_ASSET_REVALIDATE
     }
+}
+
+fn has_content_hash_version(query: &str) -> bool {
+    query
+        .split('&')
+        .filter_map(|pair| pair.strip_prefix("v="))
+        .any(is_content_hash)
 }
 
 fn has_content_hash_segment(file_name: &str) -> bool {

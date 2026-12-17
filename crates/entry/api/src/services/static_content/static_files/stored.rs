@@ -128,7 +128,7 @@ fn respond(read: StoredFileRead, files_config: &FilesConfig, req: &FilesRequest<
     let path = Path::new(req.relative_path);
     let cache_control = files_config
         .cache_control()
-        .unwrap_or_else(|| asset_cache_policy(path));
+        .unwrap_or_else(|| asset_cache_policy(path, None));
     if let Some(etag) = read.metadata.etag.as_deref()
         && etag_matches(req.headers, etag)
     {

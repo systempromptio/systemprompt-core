@@ -8,6 +8,7 @@
 
 ### Fixed
 
+- **API:** a static asset whose URL carries `?v=<content hash>` is served `immutable`, like a content-hashed file name; it was served `must-revalidate`, so every admin navigation revalidated each module. Responses are compressed (gzip, brotli) when the client accepts it; SSE, images, gRPC and ranged responses are left as they are.
 - **MCP, Agent:** a spawned MCP server or agent inherits every environment variable its profile interpolates. A profile writing `server.advertise_url: http://${POD_IP}:8080` left every child unable to load it, so a split-topology worker started none of its internal MCP servers.
 
 ### Added

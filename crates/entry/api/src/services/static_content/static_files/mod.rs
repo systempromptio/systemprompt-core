@@ -55,7 +55,7 @@ pub async fn serve_static_content(
         state.route_classifier.classify(path, "GET"),
         RouteType::StaticAsset { .. }
     ) {
-        return serve_static_asset(&state.ctx, path, &method, &dist_dir, &headers).await;
+        return serve_static_asset(&state.ctx, &uri, &method, &dist_dir, &headers).await;
     }
 
     if path == "/" {
@@ -104,11 +104,12 @@ pub async fn serve_static_content(
 
 async fn serve_static_asset(
     ctx: &AppContext,
-    path: &str,
+    uri: &Uri,
     method: &Method,
     dist_dir: &std::path::Path,
     headers: &HeaderMap,
 ) -> axum::response::Response {
+    let path = uri.path();
     let files_config = ctx.files_config();
 
     let files_prefix = format!("{}/", files_config.url_prefix());
@@ -120,7 +121,7 @@ async fn serve_static_asset(
                 &asset_path,
                 headers,
                 mime_type,
-                asset_cache_policy(&asset_path),
+                asset_cache_policy(&asset_path, uri.query()),
             )
             .await;
         }
