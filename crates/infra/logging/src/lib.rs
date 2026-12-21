@@ -40,6 +40,7 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+#![forbid(unsafe_code)]
 pub mod extension;
 pub mod layer;
 pub mod models;

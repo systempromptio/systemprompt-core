@@ -36,6 +36,7 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+#![forbid(unsafe_code)]
 pub mod bootstrap;
 pub(crate) mod config_loader;
 pub mod error;

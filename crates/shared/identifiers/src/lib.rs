@@ -56,6 +56,7 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+#![forbid(unsafe_code)]
 pub mod db_value;
 
 pub use db_value::{DbValue, FromDbValue, JsonRow, ToDbValue, parse_database_datetime};

@@ -55,6 +55,7 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+#![forbid(unsafe_code)]
 #[doc(hidden)]
 pub use ::inventory as __inventory;
 
