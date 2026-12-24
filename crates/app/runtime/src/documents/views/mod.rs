@@ -7,6 +7,8 @@
 //! range, cells and model; `access_view`, `folder_access_view` and
 //! `comments_view` read sharing and comment threads; `people_search_view`
 //! and `people_lookup_view` name the people a caller can mention;
+//! `subjects_search_view` names the subjects of any kind a document can be
+//! shared with;
 //! `proposal_lines`
 //! renders what a proposal changes; `edit_ack` renders a landed write's
 //! acknowledgement.
@@ -23,6 +25,7 @@ mod outline;
 mod people;
 mod read;
 mod records;
+mod subjects;
 mod touched;
 mod types;
 
@@ -44,5 +47,6 @@ pub use people::{
 };
 pub use read::read_view;
 pub use records::{CommentAnchorItem, CommentItem, CommentOutput, CommentRangeItem, comments_view};
+pub use subjects::{DEFAULT_SUBJECTS, SubjectItem, SubjectsOutput, subjects_search_view};
 pub use touched::{shown_written_lines, touched_lines};
 pub use types::{DocumentMeta, EditOutput, EditingNow, NodeRange, ReadInput, ReadOutput, ReadView};

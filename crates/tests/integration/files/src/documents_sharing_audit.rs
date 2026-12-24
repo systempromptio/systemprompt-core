@@ -225,7 +225,11 @@ async fn subjects_are_searched_per_kind() {
         .with_role("staff", &[])
         .with_role("sales", &[])
         .with_user(&ada.id, "Ada Lovelace");
-    let enumerable = GroupSource::new(&[]).enumerable(&["engineering", "eng-ops", "legal"]);
+    let enumerable = GroupSource::new(&[]).enumerable(&[
+        ("engineering", "Engineering Team"),
+        ("eng-ops", "Platform Operations"),
+        ("legal", "Legal Counsel"),
+    ]);
     let h = harness_configured(
         allow(),
         enumerable,
@@ -275,9 +279,78 @@ async fn subjects_are_searched_per_kind() {
 }
 
 #[tokio::test]
+async fn roles_and_groups_are_found_by_display_name_or_value() {
+    let directory = RoleDirectory::default()
+        .with_role("staff", &[])
+        .with_role("fin-ctl", &[])
+        .with_role_name("fin-ctl", "Finance Controllers");
+    let groups = GroupSource::new(&[]).enumerable(&[
+        ("engineering", "Engineering Team"),
+        ("grp-7", "Direção de Operações"),
+        ("eng-ops", "Platform Services"),
+    ]);
+    let h = harness_configured(
+        allow(),
+        groups,
+        tmp(),
+        directory,
+        DocumentsConfig::default(),
+    )
+    .await;
+    let access = h.service.access();
+    let engineering = ("engineering", "Engineering Team");
+    let direction = ("grp-7", "Direção de Operações");
+    let platform = ("eng-ops", "Platform Services");
+    let finance = ("fin-ctl", "Finance Controllers");
+    let group_kind = GROUP;
+    let group = group_kind.as_str();
+    for (kind, query, expected) in [
+        (group, "engineering team", vec![engineering]),
+        (group, "ENGINEERING", vec![engineering]),
+        (group, "tea", vec![engineering]),
+        (group, "team eng", vec![engineering]),
+        (group, "eng", vec![engineering, platform]),
+        (group, "eng-ops", vec![platform]),
+        (group, "ops platform", vec![platform]),
+        (group, "direcao", vec![direction]),
+        (group, "OPERAÇÕES", vec![direction]),
+        (group, "opera\u{301}coes", vec![direction]),
+        (group, "sérvices", vec![platform]),
+        (group, "ngineering", vec![]),
+        (group, "engineering services", vec![]),
+        (group, " ", vec![engineering, direction, platform]),
+        ("role", "Controllers", vec![finance]),
+        ("role", "fin-ctl", vec![finance]),
+        ("role", "staff", vec![("staff", "staff")]),
+    ] {
+        let found = access
+            .search_subjects(kind, query, 20)
+            .await
+            .expect("search");
+        assert!(found.searchable);
+        assert_eq!(
+            found
+                .matches
+                .iter()
+                .map(|m| (m.value.as_str(), m.display.as_str()))
+                .collect::<Vec<_>>(),
+            expected,
+            "{kind} {query:?}"
+        );
+    }
+    assert_eq!(
+        access
+            .validate_subject(group, "Engineering Team")
+            .await
+            .expect("display name"),
+        SubjectValidation::Invalid
+    );
+}
+
+#[tokio::test]
 async fn unknown_roles_and_unlisted_dimension_values_are_refused() {
     let directory = RoleDirectory::default().with_role("staff", &[]);
-    let groups = GroupSource::new(&[]).enumerable(&["engineering"]);
+    let groups = GroupSource::new(&[]).enumerable(&[("engineering", "Engineering Team")]);
     let h = harness_configured(
         allow(),
         groups,
@@ -319,7 +392,7 @@ async fn unknown_roles_and_unlisted_dimension_values_are_refused() {
 async fn validating_a_subject_reports_valid_invalid_or_unenumerable() {
     let listed = harness_configured(
         allow(),
-        GroupSource::new(&[]).enumerable(&["engineering"]),
+        GroupSource::new(&[]).enumerable(&[("engineering", "Engineering Team")]),
         tmp(),
         RoleDirectory::default().with_role("staff", &[]),
         DocumentsConfig::default(),

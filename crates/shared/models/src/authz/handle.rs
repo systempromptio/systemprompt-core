@@ -10,7 +10,9 @@ use std::sync::{Arc, OnceLock};
 use async_trait::async_trait;
 use systemprompt_identifiers::UserId;
 
-use super::{SubjectAttributeSource, SubjectAttributes, SubjectDimension, SubjectSourceError};
+use super::{
+    SubjectAttributeSource, SubjectAttributes, SubjectDimension, SubjectSourceError, SubjectValue,
+};
 
 #[derive(Debug, Clone, Copy, thiserror::Error)]
 #[error("the subject attribute source is already bound")]
@@ -67,7 +69,7 @@ impl SubjectAttributeSource for SubjectSourceHandle {
     async fn known_values(
         &self,
         dimension: &SubjectDimension,
-    ) -> Result<Option<Vec<String>>, SubjectSourceError> {
+    ) -> Result<Option<Vec<SubjectValue>>, SubjectSourceError> {
         match self.0.get() {
             Some(source) => source.known_values(dimension).await,
             None => Err(SubjectSourceError::NotReady),

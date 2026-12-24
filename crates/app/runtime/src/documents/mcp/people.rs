@@ -34,7 +34,7 @@ impl McpToolHandler for PeopleHandler<'_> {
     }
 
     fn description(&self) -> &'static str {
-        "Find people to mention or share. Each query word must start a word of their name, email or id, in any order; accents are ignored."
+        "Find people to mention or share with, by words of their name, email or id."
     }
 
     fn read_only(&self) -> bool {

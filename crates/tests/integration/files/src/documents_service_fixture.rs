@@ -27,7 +27,7 @@ use systemprompt_identifiers::{
 };
 use systemprompt_models::auth::{AuthenticatedUser, Permission};
 use systemprompt_models::authz::{
-    SubjectAttributeSource, SubjectAttributes, SubjectDimension, SubjectSourceError,
+    SubjectAttributeSource, SubjectAttributes, SubjectDimension, SubjectSourceError, SubjectValue,
 };
 use systemprompt_models::brain::BrainEvent;
 use systemprompt_models::documents::ActorKind;
@@ -76,7 +76,7 @@ pub(crate) const GROUP: RuleType = RuleType::extension_static("group");
 pub(crate) struct GroupSource {
     dimensions: Vec<SubjectDimension>,
     groups: HashMap<UserId, Vec<String>>,
-    known: Option<Vec<String>>,
+    known: Option<Vec<SubjectValue>>,
 }
 
 impl GroupSource {
@@ -99,8 +99,13 @@ impl GroupSource {
         }
     }
 
-    pub(crate) fn enumerable(mut self, known: &[&str]) -> Self {
-        self.known = Some(known.iter().map(|value| (*value).to_owned()).collect());
+    pub(crate) fn enumerable(mut self, known: &[(&str, &str)]) -> Self {
+        self.known = Some(
+            known
+                .iter()
+                .map(|(value, display)| SubjectValue::new(*value, *display))
+                .collect(),
+        );
         self
     }
 }
@@ -130,7 +135,7 @@ impl SubjectAttributeSource for GroupSource {
     async fn known_values(
         &self,
         _dimension: &SubjectDimension,
-    ) -> Result<Option<Vec<String>>, SubjectSourceError> {
+    ) -> Result<Option<Vec<SubjectValue>>, SubjectSourceError> {
         Ok(self.known.clone())
     }
 }
@@ -138,6 +143,7 @@ impl SubjectAttributeSource for GroupSource {
 #[derive(Default)]
 pub(crate) struct RoleDirectory {
     roles: HashMap<String, Vec<UserId>>,
+    role_names: HashMap<String, String>,
     users: Vec<(UserId, String)>,
     members_fail: bool,
 }
@@ -148,6 +154,11 @@ impl RoleDirectory {
             role.to_owned(),
             members.iter().map(|user| (*user).clone()).collect(),
         );
+        self
+    }
+
+    pub(crate) fn with_role_name(mut self, role: &str, display: &str) -> Self {
+        self.role_names.insert(role.to_owned(), display.to_owned());
         self
     }
 
@@ -251,9 +262,18 @@ impl SubjectDirectory for RoleDirectory {
             .collect())
     }
 
-    async fn roles(&self) -> Result<Vec<String>, SubjectDirectoryError> {
-        let mut roles: Vec<String> = self.roles.keys().cloned().collect();
-        roles.sort();
+    async fn roles(&self) -> Result<Vec<SubjectValue>, SubjectDirectoryError> {
+        let mut roles: Vec<SubjectValue> = self
+            .roles
+            .keys()
+            .map(|role| {
+                self.role_names.get(role).map_or_else(
+                    || SubjectValue::plain(role),
+                    |display| SubjectValue::new(role, display),
+                )
+            })
+            .collect();
+        roles.sort_by(|a, b| a.value.cmp(&b.value));
         Ok(roles)
     }
 }

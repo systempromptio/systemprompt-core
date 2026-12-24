@@ -269,6 +269,15 @@ pub struct PeopleInput {
 }
 
 #[derive(Debug, Clone, Deserialize, JsonSchema)]
+pub struct SubjectsInput {
+    pub kind: String,
+    #[serde(default)]
+    pub query: Option<String>,
+    #[serde(default)]
+    pub limit: Option<i64>,
+}
+
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
 pub struct DocumentInput {
     pub document_id: DocumentId,
 }

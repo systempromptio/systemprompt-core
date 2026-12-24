@@ -1,8 +1,8 @@
 //! Authorization subject types shared across layers.
 //!
-//! The open [`RuleType`] vocabulary, the [`SubjectDimension`] and
-//! [`SubjectAttributes`] value types, and the [`SubjectAttributeSource`] seam
-//! extensions read them through.
+//! The open [`RuleType`] vocabulary, the [`SubjectDimension`],
+//! [`SubjectAttributes`] and [`SubjectValue`] value types, and the
+//! [`SubjectAttributeSource`] seam extensions read them through.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -199,6 +199,36 @@ impl FromIterator<(RuleType, Vec<String>)> for SubjectAttributes {
     }
 }
 
+/// One value a subject dimension can take, with the name people know it by.
+///
+/// `value` is the subject a rule or grant stores and matches on;
+/// `display_name` is only searched and shown, and is never an authorization
+/// input.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SubjectValue {
+    pub value: String,
+    pub display_name: String,
+}
+
+impl SubjectValue {
+    #[must_use]
+    pub fn new(value: impl Into<String>, display_name: impl Into<String>) -> Self {
+        Self {
+            value: value.into(),
+            display_name: display_name.into(),
+        }
+    }
+
+    #[must_use]
+    pub fn plain(value: impl Into<String>) -> Self {
+        let value = value.into();
+        Self {
+            display_name: value.clone(),
+            value,
+        }
+    }
+}
+
 #[derive(Debug, thiserror::Error)]
 #[non_exhaustive]
 pub enum SubjectSourceError {
@@ -216,9 +246,10 @@ pub enum SubjectSourceError {
 
 /// Reads the values a user holds per extension-declared subject dimension.
 ///
-/// `known_values` lists every value a dimension can take when its provider
-/// can enumerate them, and answers `None` when it cannot; a caller treats
-/// `None` as "any value may exist", never as "no value exists".
+/// `known_values` lists every value a dimension can take, each with its
+/// display name, when its provider can enumerate them, and answers `None` when
+/// it cannot; a caller treats `None` as "any value may exist", never as
+/// "no value exists".
 ///
 /// Held as `Arc<dyn SubjectAttributeSource>` by the extension context and the
 /// handle below, so it uses `#[async_trait]`: native `async fn` in traits is
@@ -238,7 +269,7 @@ pub trait SubjectAttributeSource: Send + Sync {
     async fn known_values(
         &self,
         _dimension: &SubjectDimension,
-    ) -> Result<Option<Vec<String>>, SubjectSourceError> {
+    ) -> Result<Option<Vec<SubjectValue>>, SubjectSourceError> {
         Ok(None)
     }
 }

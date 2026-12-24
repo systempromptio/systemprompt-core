@@ -14,7 +14,7 @@ use systemprompt_files::FilesConfig;
 use systemprompt_files::documents::templates::load_catalog;
 use systemprompt_files::issues::{IssueReportRepository, IssueService};
 use systemprompt_governance::authz::{AccessControlRepository, SharedAuthzHook};
-use systemprompt_models::authz::{SubjectAttributeSource, SubjectSourceHandle};
+use systemprompt_models::authz::{SubjectAttributeSource, SubjectSourceHandle, SubjectValue};
 use systemprompt_traits::{BackgroundTasks, FileStorage};
 
 use systemprompt_users::UserRepository;
@@ -73,11 +73,11 @@ pub(crate) fn build_documents(
     })))
 }
 
-fn catalog_roles(extensions: &ExtensionRegistry) -> Vec<String> {
+fn catalog_roles(extensions: &ExtensionRegistry) -> Vec<SubjectValue> {
     extensions
         .extensions()
         .iter()
         .flat_map(|extension| extension.roles())
-        .map(|role| role.name)
+        .map(|role| SubjectValue::new(role.name, role.display_name))
         .collect()
 }

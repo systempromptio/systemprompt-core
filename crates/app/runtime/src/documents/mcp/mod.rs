@@ -45,6 +45,7 @@ mod read;
 mod records;
 mod refusal;
 mod share;
+mod subjects;
 mod support;
 mod upload;
 mod write;
@@ -79,7 +80,8 @@ pub use inputs::{
     AccessInput, CommentAction, CommentInput, CopyInput, CreateInput, DocumentInput, EditInput,
     ExportAs, ExportFormat, ExportInput, FolderAction, FolderInput, GuideInput, HistoryInput,
     ImportInput, ListInput, ListScopeInput, ListSortInput, MentionOptionInput, PeopleInput,
-    ProposalAction, ProposalsInput, QuoteAnchor, SearchInput, ShareInput, UpdateInput,
+    ProposalAction, ProposalsInput, QuoteAnchor, SearchInput, ShareInput, SubjectsInput,
+    UpdateInput,
 };
 pub use lifecycle::{CopyHandler, TrashHandler, UntrashHandler, UpdateHandler};
 pub use outputs::{
@@ -93,6 +95,7 @@ pub use read::ReadHandler;
 pub use records::DocumentAck;
 pub use refusal::{refusal, refusal_code, refusal_result, refused_error};
 pub use share::ShareHandler;
+pub use subjects::SubjectsHandler;
 pub use support::tool_error;
 pub use upload::{UploadHandler, UploadInput, UploadMode, UploadOutput};
 pub use write::EditHandler;
@@ -139,7 +142,7 @@ pub struct DocumentsToolCall<'a> {
     pub hop: Option<&'a JwtToken>,
 }
 
-/// The twenty-one document tools and the preview resource of one MCP server.
+/// The twenty-two document tools and the preview resource of one MCP server.
 #[derive(Clone)]
 pub struct DocumentsMcpTools {
     service: Arc<DocumentService>,

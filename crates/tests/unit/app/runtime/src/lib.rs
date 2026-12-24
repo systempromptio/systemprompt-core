@@ -118,6 +118,8 @@ mod documents_mcp_sharing;
 #[cfg(test)]
 mod documents_mcp_sizes;
 #[cfg(test)]
+mod documents_mcp_subjects;
+#[cfg(test)]
 mod documents_mcp_support;
 #[cfg(test)]
 mod documents_mcp_upload;

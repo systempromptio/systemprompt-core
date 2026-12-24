@@ -82,8 +82,8 @@ pub use scope_binding::ScopeBindingError;
 pub use subject::{
     NO_SUBJECT_ATTRIBUTES, ROLE_PRECEDENCE, SharedSubjectAttributeProvider,
     SubjectAttributeProvider, SubjectAttributeSource, SubjectAttributes, SubjectDimension,
-    SubjectProviderRegistration, SubjectProviderSet, SubjectSourceError, USER_PRECEDENCE,
-    default_attribution_value, dimensions_of, discover_subject_providers,
+    SubjectProviderRegistration, SubjectProviderSet, SubjectSourceError, SubjectValue,
+    USER_PRECEDENCE, default_attribution_value, dimensions_of, discover_subject_providers,
     gather_subject_attributes,
 };
 pub use subject_directory::{

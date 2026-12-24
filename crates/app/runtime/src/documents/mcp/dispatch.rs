@@ -14,7 +14,8 @@ use super::{
     AccessHandler, CommentHandler, CopyHandler, CreateHandler, DocumentsMcpTools,
     DocumentsToolCall, EditHandler, ExportHandler, FolderHandler, GuideHandler, HistoryHandler,
     ImportHandler, ListHandler, PeopleHandler, ProposalsHandler, ReadHandler, SearchHandler,
-    ShareHandler, TOOL_NAMES, TrashHandler, UntrashHandler, UpdateHandler, UploadHandler,
+    ShareHandler, SubjectsHandler, TOOL_NAMES, TrashHandler, UntrashHandler, UpdateHandler,
+    UploadHandler,
 };
 
 impl DocumentsMcpTools {
@@ -61,6 +62,7 @@ impl DocumentsMcpTools {
             "documents_import" => Box::pin(run(call, &ImportHandler { tools: self })).await,
             "documents_guide" => Box::pin(run(call, &GuideHandler { tools: self })).await,
             "documents_people" => Box::pin(run(call, &PeopleHandler { tools: self })).await,
+            "documents_subjects" => Box::pin(run(call, &SubjectsHandler { tools: self })).await,
             #[cfg(feature = "notifications")]
             "documents_inbox" => Box::pin(run(call, &InboxHandler { tools: self })).await,
             other => Err(McpError::invalid_params(

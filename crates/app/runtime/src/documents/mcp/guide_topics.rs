@@ -85,6 +85,9 @@ pub(super) const SHARING: &str = "\
 documents_share {document_id | folder_id, subject_kind, subject_value, level, valid_until}. \
 subject_kind is user, role or a registered subject dimension such as group or project; level \
 is view, comment, edit or share (own stays with the owner). A folder grant covers its subtree. \
+documents_people finds people; documents_subjects {kind, query?} finds every other subject by \
+name or id (no query lists them): pass kind as subject_kind and the match's value as \
+subject_value; searchable: false means that kind cannot be listed. \
 Sharing needs share access, and you cannot change a grant above your own level. \
 documents_share {document_id, transfer_to: user_id} makes that active user the owner and keeps \
 edit for the previous owner; {document_id, revoke_all: true} removes every grant on the \
