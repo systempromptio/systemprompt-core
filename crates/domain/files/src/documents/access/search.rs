@@ -52,7 +52,7 @@ pub enum SubjectValidation {
     Unenumerable,
 }
 
-fn fold_accent(c: char) -> Option<char> {
+const fn fold_accent(c: char) -> Option<char> {
     match c {
         '\u{300}'..='\u{36f}' => None,
         'á' | 'à' | 'ä' | 'â' | 'ã' | 'å' => Some('a'),
