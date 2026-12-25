@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.91.0] - 2026-12-25
+
+### Breaking
+
+- `SubjectAttributeSource::known_values` returns `Option<Vec<SubjectValue>>`. Migrate by returning `SubjectValue::new(value, display_name)`, or `SubjectValue::plain(value)`.
+
+### Added
+
+- `authz::SubjectValue`, a subject value with its display name.
+
+### Changed
+
+- The crate carries `#![forbid(unsafe_code)]`.
+
 ## [0.90.0] - 2026-12-17
 
 ### Breaking

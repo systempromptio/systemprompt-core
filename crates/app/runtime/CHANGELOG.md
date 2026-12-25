@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.91.0] - 2026-12-25
+
+### Breaking
+
+- `UserSubjectDirectory::new` takes the role catalogue as `Vec<SubjectValue>`.
+
+### Added
+
+- The `documents_subjects` MCP tool finds roles and dimension values to share with; `subjects_search_view` is the view behind it.
+- A catalogue role is listed with the display name its extension declares.
+
+### Changed
+
+- The crate carries `#![forbid(unsafe_code)]`.
+
 ## [0.89.0] - 2026-12-16
 
 ### Breaking

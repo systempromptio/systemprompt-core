@@ -5,6 +5,32 @@
 //! See <https://systemprompt.io> for licensing details.
 
 #[cfg(feature = "notifications")]
+pub const TOOL_NAMES: [&str; 22] = [
+    "documents_list",
+    "documents_search",
+    "documents_create",
+    "documents_read",
+    "documents_edit",
+    "documents_comment",
+    "documents_history",
+    "documents_proposals",
+    "documents_share",
+    "documents_access",
+    "documents_copy",
+    "documents_update",
+    "documents_folder",
+    "documents_trash",
+    "documents_untrash",
+    "documents_export",
+    "documents_upload",
+    "documents_import",
+    "documents_guide",
+    "documents_people",
+    "documents_subjects",
+    "documents_inbox",
+];
+
+#[cfg(not(feature = "notifications"))]
 pub const TOOL_NAMES: [&str; 21] = [
     "documents_list",
     "documents_search",
@@ -26,31 +52,7 @@ pub const TOOL_NAMES: [&str; 21] = [
     "documents_import",
     "documents_guide",
     "documents_people",
-    "documents_inbox",
-];
-
-#[cfg(not(feature = "notifications"))]
-pub const TOOL_NAMES: [&str; 20] = [
-    "documents_list",
-    "documents_search",
-    "documents_create",
-    "documents_read",
-    "documents_edit",
-    "documents_comment",
-    "documents_history",
-    "documents_proposals",
-    "documents_share",
-    "documents_access",
-    "documents_copy",
-    "documents_update",
-    "documents_folder",
-    "documents_trash",
-    "documents_untrash",
-    "documents_export",
-    "documents_upload",
-    "documents_import",
-    "documents_guide",
-    "documents_people",
+    "documents_subjects",
 ];
 
 macro_rules! core_instructions {

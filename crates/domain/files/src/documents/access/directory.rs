@@ -7,13 +7,14 @@
 //! a subject names (to address `document.shared` and to clear presence when
 //! a grant goes away), which active users match a name prefix, which active
 //! people a list of ids names (to name mentioned users) and which roles
-//! exist (to search and validate grant subjects).
+//! exist, each with its display name (to search and validate grant subjects).
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 use async_trait::async_trait;
 use systemprompt_identifiers::UserId;
+use systemprompt_models::authz::SubjectValue;
 
 /// One subject a search found: the value a grant names, the name shown for
 /// it and, for a user, their email.
@@ -61,7 +62,7 @@ pub trait SubjectDirectory: Send + Sync {
         users: &[UserId],
     ) -> Result<Vec<SubjectMatch>, SubjectDirectoryError>;
 
-    async fn roles(&self) -> Result<Vec<String>, SubjectDirectoryError>;
+    async fn roles(&self) -> Result<Vec<SubjectValue>, SubjectDirectoryError>;
 
     async fn is_person(&self, user: &UserId) -> Result<bool, SubjectDirectoryError> {
         Ok(self.roles_of(user).await?.is_some())

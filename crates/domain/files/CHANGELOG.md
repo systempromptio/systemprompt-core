@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.91.0] - 2026-12-25
+
+### Breaking
+
+- `SubjectDirectory::roles` returns `Vec<SubjectValue>`. Migrate by returning `SubjectValue::new(value, display_name)`, or `SubjectValue::plain(value)`.
+
+### Fixed
+
+- Subject search finds a role or a dimension value by its display name as well as its value: each query word must start a word of either, in any order, ignoring case and accents. The match carries the display name and keeps the value as the grant subject. Validation compares the value alone.
+
+### Changed
+
+- The crate carries `#![forbid(unsafe_code)]`.
+
 ## [0.89.1] - 2026-12-17
 
 ### Fixed

@@ -3,7 +3,7 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use systemprompt_governance::authz::subject::{
     SharedSubjectAttributeProvider, SubjectAttributeProvider, SubjectAttributeSource,
-    SubjectDimension, SubjectProviderSet, SubjectSourceError,
+    SubjectDimension, SubjectProviderSet, SubjectSourceError, SubjectValue,
 };
 use systemprompt_governance::authz::types::RuleType;
 use systemprompt_governance::authz::{AuthzError, default_attribution_value};
@@ -13,7 +13,7 @@ use systemprompt_identifiers::UserId;
 struct Fixed {
     slug: &'static str,
     values: Option<Vec<String>>,
-    known: Option<Vec<String>>,
+    known: Option<Vec<SubjectValue>>,
     known_fails: bool,
 }
 
@@ -33,7 +33,7 @@ impl SubjectAttributeProvider for Fixed {
             .ok_or_else(|| AuthzError::Validation(format!("{} lookup down", self.slug)))
     }
 
-    async fn known_values(&self) -> Result<Option<Vec<String>>, AuthzError> {
+    async fn known_values(&self) -> Result<Option<Vec<SubjectValue>>, AuthzError> {
         if self.known_fails {
             return Err(AuthzError::Validation("catalogue down".to_owned()));
         }
@@ -45,7 +45,10 @@ fn ok(slug: &'static str, values: &[&str]) -> SharedSubjectAttributeProvider {
     Arc::new(Fixed {
         slug,
         values: Some(values.iter().map(|v| (*v).to_owned()).collect()),
-        known: Some(vec!["eng".to_owned(), "ops".to_owned()]),
+        known: Some(vec![
+            SubjectValue::new("eng", "Engineering"),
+            SubjectValue::plain("ops"),
+        ]),
         known_fails: false,
     })
 }
@@ -165,14 +168,23 @@ async fn resolve_all_fails_closed_on_any_provider_error() {
 }
 
 #[tokio::test]
-async fn known_values_delegates_and_refuses_unknown() {
-    let set = SubjectProviderSet::from_providers(vec![ok("department", &[]), broken("site")]);
+async fn known_values_pass_display_names_through() {
+    let set = SubjectProviderSet::from_providers(vec![ok("department", &[])]);
     let known = set
         .known_values(&dim("department"))
         .await
         .expect("known")
         .expect("listed");
-    assert_eq!(known, ["eng", "ops"]);
+    let listed: Vec<(&str, &str)> = known
+        .iter()
+        .map(|v| (v.value.as_str(), v.display_name.as_str()))
+        .collect();
+    assert_eq!(listed, [("eng", "Engineering"), ("ops", "ops")]);
+}
+
+#[tokio::test]
+async fn known_values_refuses_failing_and_unknown_dimensions() {
+    let set = SubjectProviderSet::from_providers(vec![broken("site")]);
     assert!(matches!(
         set.known_values(&dim("site")).await,
         Err(SubjectSourceError::Provider { .. })

@@ -33,6 +33,7 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+#![forbid(unsafe_code)]
 pub(crate) mod config;
 mod document_schemas;
 pub mod documents;

@@ -27,6 +27,7 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+#![forbid(unsafe_code)]
 pub mod bridge_profile;
 pub mod child_env;
 pub mod config;

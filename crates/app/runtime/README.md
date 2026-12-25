@@ -38,7 +38,7 @@ This crate:
 
 ```toml
 [dependencies]
-systemprompt-runtime = "0.90"
+systemprompt-runtime = "0.91"
 ```
 
 ## Dependencies

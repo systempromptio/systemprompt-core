@@ -30,6 +30,7 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+#![forbid(unsafe_code)]
 pub mod blockkit;
 pub mod client;
 pub mod error;

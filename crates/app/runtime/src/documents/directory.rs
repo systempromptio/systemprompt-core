@@ -7,7 +7,8 @@
 //! returns; a dimension no resolver handles names nobody.
 //!
 //! The role catalogue is the built-in `admin` and `user` roles, the roles
-//! extensions declare, and every role an active user holds.
+//! extensions declare, and every role an active user holds. A declared role
+//! carries its display name; every other role is named by its value.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -19,6 +20,7 @@ use async_trait::async_trait;
 use systemprompt_files::documents::{SubjectDirectory, SubjectDirectoryError, SubjectMatch};
 use systemprompt_identifiers::UserId;
 use systemprompt_models::auth::UserRole;
+use systemprompt_models::authz::SubjectValue;
 use systemprompt_models::notifications::AudienceSubject;
 use systemprompt_users::{User, UserError, UserRepository};
 
@@ -29,7 +31,7 @@ use super::subjects::{ROLE_SUBJECT_KIND, USER_SUBJECT_KIND};
 #[derive(Debug, Clone)]
 pub struct UserSubjectDirectory {
     users: Arc<UserRepository>,
-    catalog_roles: Vec<String>,
+    catalog_roles: Vec<SubjectValue>,
     audiences: ExtensionAudiences,
 }
 
@@ -37,7 +39,7 @@ impl UserSubjectDirectory {
     #[must_use]
     pub const fn new(
         users: Arc<UserRepository>,
-        catalog_roles: Vec<String>,
+        catalog_roles: Vec<SubjectValue>,
         audiences: ExtensionAudiences,
     ) -> Self {
         Self {
@@ -78,6 +80,10 @@ fn lookup_failed(error: UserError) -> SubjectDirectoryError {
 
 const fn is_listed_person(user: &User) -> bool {
     user.is_active() && !user.is_service_account()
+}
+
+fn is_unnamed(role: &SubjectValue) -> bool {
+    role.display_name == role.value
 }
 
 fn person(user: User) -> SubjectMatch {
@@ -178,20 +184,24 @@ impl SubjectDirectory for UserSubjectDirectory {
         Ok(found.as_ref().is_some_and(is_listed_person))
     }
 
-    async fn roles(&self) -> Result<Vec<String>, SubjectDirectoryError> {
+    async fn roles(&self) -> Result<Vec<SubjectValue>, SubjectDirectoryError> {
         let held = self
             .users
             .list_active_roles()
             .await
             .map_err(lookup_failed)?;
-        let mut roles: Vec<String> = [UserRole::Admin, UserRole::User]
+        let mut roles: Vec<SubjectValue> = [UserRole::Admin, UserRole::User]
             .into_iter()
-            .map(|role| role.as_str().to_owned())
+            .map(|role| SubjectValue::plain(role.as_str()))
             .chain(self.catalog_roles.iter().cloned())
-            .chain(held)
+            .chain(held.into_iter().map(SubjectValue::plain))
             .collect();
-        roles.sort();
-        roles.dedup();
+        roles.sort_by(|a, b| {
+            a.value
+                .cmp(&b.value)
+                .then_with(|| is_unnamed(a).cmp(&is_unnamed(b)))
+        });
+        roles.dedup_by(|a, b| a.value == b.value);
         Ok(roles)
     }
 }

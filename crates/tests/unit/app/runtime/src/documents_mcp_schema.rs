@@ -3,7 +3,7 @@ use systemprompt_runtime::documents::mcp::{DocumentsMcpTools, TOOL_NAMES};
 
 use crate::documents_mcp_support::{SERVER, harness};
 
-const READ_ONLY: [&str; 8] = [
+const READ_ONLY: [&str; 9] = [
     "documents_list",
     "documents_search",
     "documents_read",
@@ -12,6 +12,7 @@ const READ_ONLY: [&str; 8] = [
     "documents_export",
     "documents_guide",
     "documents_people",
+    "documents_subjects",
 ];
 
 #[tokio::test]

@@ -1,19 +1,27 @@
 //! Searching and validating grant subjects.
 //!
-//! Users are matched by name, display name or email prefix through the
+//! Users are matched by name, display name, email or id through the
 //! [`SubjectDirectory`](super::SubjectDirectory), people only: a service
 //! account is never a user subject. A lookup by id names at most
 //! [`MAX_SUBJECT_SEARCH`] distinct users and answers only the active people
-//! among them, in the order asked. Roles come from the role
-//! catalogue the directory holds; a dimension's values come from its
-//! provider when the provider can enumerate them. A dimension that cannot is
-//! reported as not searchable, and validating a value against it answers
+//! among them, in the order asked. Roles come from the role catalogue the
+//! directory holds; a dimension's values come from its provider when the
+//! provider can enumerate them. A dimension that cannot is reported as not
+//! searchable, and validating a value against it answers
 //! [`SubjectValidation::Unenumerable`] for the caller to decide.
+//!
+//! A role or dimension value matches when every word of the query starts a
+//! word of its value or of its display name, in any order, ignoring case and
+//! the common Latin accents; `-`, `_`, `.` and `/` separate words as spaces
+//! do. An empty query matches every value, and matches keep the order they
+//! were listed in. Validation compares the value alone, never the display
+//! name.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 use systemprompt_identifiers::UserId;
+use systemprompt_models::authz::SubjectValue;
 
 use super::directory::SubjectMatch;
 use super::service::DocumentAccessService;
@@ -44,15 +52,49 @@ pub enum SubjectValidation {
     Unenumerable,
 }
 
-fn prefix_matches(values: Vec<String>, query: &str, limit: usize) -> Vec<SubjectMatch> {
-    let query = query.trim().to_lowercase();
+const fn fold_accent(c: char) -> Option<char> {
+    match c {
+        '\u{300}'..='\u{36f}' => None,
+        'á' | 'à' | 'ä' | 'â' | 'ã' | 'å' => Some('a'),
+        'é' | 'è' | 'ë' | 'ê' => Some('e'),
+        'í' | 'ì' | 'ï' | 'î' => Some('i'),
+        'ó' | 'ò' | 'ö' | 'ô' | 'õ' => Some('o'),
+        'ú' | 'ù' | 'ü' | 'û' => Some('u'),
+        'ý' | 'ÿ' => Some('y'),
+        'ñ' => Some('n'),
+        'ç' => Some('c'),
+        other => Some(other),
+    }
+}
+
+fn folded_words(text: &str) -> Vec<String> {
+    let folded: String = text
+        .to_lowercase()
+        .chars()
+        .filter_map(fold_accent)
+        .collect();
+    folded
+        .split(|c: char| c.is_whitespace() || matches!(c, '-' | '_' | '.' | '/'))
+        .filter(|word| !word.is_empty())
+        .map(str::to_owned)
+        .collect()
+}
+
+fn word_matches(values: Vec<SubjectValue>, query: &str, limit: usize) -> Vec<SubjectMatch> {
+    let query = folded_words(query);
     values
         .into_iter()
-        .filter(|value| value.to_lowercase().starts_with(&query))
+        .filter(|subject| {
+            let mut words = folded_words(&subject.value);
+            words.extend(folded_words(&subject.display_name));
+            query
+                .iter()
+                .all(|prefix| words.iter().any(|word| word.starts_with(prefix.as_str())))
+        })
         .take(limit)
-        .map(|value| SubjectMatch {
-            display: value.clone(),
-            value,
+        .map(|subject| SubjectMatch {
+            value: subject.value,
+            display: subject.display_name,
             detail: None,
         })
         .collect()
@@ -68,11 +110,11 @@ impl DocumentAccessService {
         let limit = limit.clamp(1, MAX_SUBJECT_SEARCH);
         let matches = match kind {
             USER_KIND => Some(self.directory.search_users(query, limit).await?),
-            ROLE_KIND => Some(prefix_matches(self.directory.roles().await?, query, limit)),
+            ROLE_KIND => Some(word_matches(self.directory.roles().await?, query, limit)),
             _ => self
                 .dimension_values(kind)
                 .await?
-                .map(|values| prefix_matches(values, query, limit)),
+                .map(|values| word_matches(values, query, limit)),
         };
         Ok(SubjectSearch {
             kind: kind.to_owned(),
@@ -111,9 +153,9 @@ impl DocumentAccessService {
                 .roles()
                 .await?
                 .iter()
-                .any(|role| role == value),
+                .any(|role| role.value == value),
             _ => match self.dimension_values(kind).await? {
-                Some(values) => values.iter().any(|known| known == value),
+                Some(values) => values.iter().any(|known| known.value == value),
                 None => return Ok(SubjectValidation::Unenumerable),
             },
         };
@@ -124,7 +166,10 @@ impl DocumentAccessService {
         })
     }
 
-    async fn dimension_values(&self, kind: &str) -> Result<Option<Vec<String>>, DocumentsError> {
+    async fn dimension_values(
+        &self,
+        kind: &str,
+    ) -> Result<Option<Vec<SubjectValue>>, DocumentsError> {
         let dimension = self
             .subjects
             .dimensions()

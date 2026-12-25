@@ -37,7 +37,7 @@ use systemprompt_identifiers::UserId;
 use super::registry::AuthzHookContext;
 use super::types::RuleType;
 pub use systemprompt_models::authz::{
-    SubjectAttributeSource, SubjectAttributes, SubjectDimension, SubjectSourceError,
+    SubjectAttributeSource, SubjectAttributes, SubjectDimension, SubjectSourceError, SubjectValue,
 };
 
 pub const USER_PRECEDENCE: u16 = 0;
@@ -59,8 +59,9 @@ pub static NO_SUBJECT_ATTRIBUTES: SubjectAttributes = SubjectAttributes::EMPTY;
 /// check, so binding one is the issuer's authority, never the caller's.
 ///
 /// `known_values` lists every value the dimension can take when the
-/// provider can enumerate them (sharing validates and searches against it);
-/// the default `None` means the values cannot be listed.
+/// provider can enumerate them. Each is a [`SubjectValue`]: sharing validates
+/// a grant against `value` and searches and shows `display_name`. The default
+/// `None` means the values cannot be listed.
 ///
 /// `#[async_trait]` because providers are held as
 /// [`SharedSubjectAttributeProvider`], an `Arc<dyn …>`, so the trait must stay
@@ -79,7 +80,7 @@ pub trait SubjectAttributeProvider: Send + Sync + Debug {
         &[]
     }
 
-    async fn known_values(&self) -> Result<Option<Vec<String>>, super::AuthzError> {
+    async fn known_values(&self) -> Result<Option<Vec<SubjectValue>>, super::AuthzError> {
         Ok(None)
     }
 }
@@ -252,7 +253,7 @@ impl SubjectAttributeSource for SubjectProviderSet {
     async fn known_values(
         &self,
         dimension: &SubjectDimension,
-    ) -> Result<Option<Vec<String>>, SubjectSourceError> {
+    ) -> Result<Option<Vec<SubjectValue>>, SubjectSourceError> {
         let provider = self.find(dimension.rule_type.as_str()).ok_or_else(|| {
             SubjectSourceError::UnknownDimension(dimension.rule_type.as_str().to_owned())
         })?;

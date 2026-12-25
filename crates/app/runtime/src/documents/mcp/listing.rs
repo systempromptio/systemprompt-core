@@ -24,8 +24,8 @@ use super::InboxHandler;
 use super::{
     AccessHandler, CommentHandler, CopyHandler, CreateHandler, DocumentsMcpTools, EditHandler,
     ExportHandler, FolderHandler, GuideHandler, HistoryHandler, ImportHandler, ListHandler,
-    PeopleHandler, ProposalsHandler, ReadHandler, SearchHandler, ShareHandler, TrashHandler,
-    UntrashHandler, UpdateHandler, UploadHandler,
+    PeopleHandler, ProposalsHandler, ReadHandler, SearchHandler, ShareHandler, SubjectsHandler,
+    TrashHandler, UntrashHandler, UpdateHandler, UploadHandler,
 };
 
 const OP_NAMES: [&str; 11] = [
@@ -216,6 +216,7 @@ pub(super) fn tool_list(tools: &DocumentsMcpTools) -> Vec<Tool> {
         compact(ImportHandler { tools }.tool_definition(server)),
         compact(GuideHandler { tools }.tool_definition(server)),
         compact(PeopleHandler { tools }.tool_definition(server)),
+        compact(SubjectsHandler { tools }.tool_definition(server)),
     ];
     #[cfg(feature = "notifications")]
     let tools_list = {

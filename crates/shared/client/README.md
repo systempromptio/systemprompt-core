@@ -44,7 +44,7 @@ Provides typed HTTP clients for systemprompt API consumers.
 
 ```toml
 [dependencies]
-systemprompt-client = "0.90"
+systemprompt-client = "0.91"
 ```
 
 ```rust

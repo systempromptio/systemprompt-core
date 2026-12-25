@@ -18,7 +18,7 @@ use systemprompt_identifiers::{
 };
 use systemprompt_mcp::McpOutputSchema;
 
-use crate::documents::views::{EditOutput, GrantItem, PeopleOutput, ReadOutput};
+use crate::documents::views::{EditOutput, GrantItem, PeopleOutput, ReadOutput, SubjectsOutput};
 use systemprompt_models::documents::{
     AccessLevel, ActorKind, DocumentFormat, DocumentUri, ProposalStatus,
 };
@@ -164,6 +164,7 @@ pub struct ShareOutput {
 documents_output_impl!(ShareOutput, "documents_share");
 
 documents_output_impl!(PeopleOutput, "documents_people");
+documents_output_impl!(SubjectsOutput, "documents_subjects");
 
 #[derive(Debug, Clone, Serialize, JsonSchema)]
 pub struct ExportOutput {

@@ -7,6 +7,7 @@ use systemprompt_extension::notifications::{
 };
 use systemprompt_files::documents::SubjectDirectory;
 use systemprompt_identifiers::UserId;
+use systemprompt_models::authz::SubjectValue;
 use systemprompt_models::notifications::AudienceSubject;
 use systemprompt_runtime::documents::{ExtensionAudiences, UserSubjectDirectory};
 use systemprompt_users::UserRepository;
@@ -74,7 +75,10 @@ async fn insert(
 async fn directory(pool: &DbPool, audiences: ExtensionAudiences) -> UserSubjectDirectory {
     UserSubjectDirectory::new(
         Arc::new(UserRepository::new(pool)),
-        vec!["catalog-role".to_owned()],
+        vec![
+            SubjectValue::new("catalog-role", "Catalogue Role"),
+            SubjectValue::new("user", "Everyone"),
+        ],
         audiences,
     )
 }
@@ -131,16 +135,22 @@ async fn users_and_roles_resolve_only_active_people() {
     );
 
     let roles = dir.roles().await.unwrap();
-    for expected in ["admin", "user", "catalog-role", role.as_str()] {
+    for expected in [
+        SubjectValue::plain("admin"),
+        SubjectValue::new("user", "Everyone"),
+        SubjectValue::new("catalog-role", "Catalogue Role"),
+        SubjectValue::plain(role.as_str()),
+    ] {
         assert!(
-            roles.iter().any(|r| r == expected),
-            "{expected} missing from {roles:?}"
+            roles.contains(&expected),
+            "{expected:?} missing from {roles:?}"
         );
     }
-    let mut sorted = roles.clone();
-    sorted.sort();
+    let values: Vec<&str> = roles.iter().map(|r| r.value.as_str()).collect();
+    let mut sorted = values.clone();
+    sorted.sort_unstable();
     sorted.dedup();
-    assert_eq!(roles, sorted);
+    assert_eq!(values, sorted);
 }
 
 #[tokio::test]
