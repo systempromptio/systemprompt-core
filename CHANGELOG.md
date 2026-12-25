@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.91.0] - 2026-12-25
+
+### Breaking
+
+- **Breaking:** **Models, Governance:** `SubjectAttributeSource::known_values` and `SubjectAttributeProvider::known_values` return `Option<Vec<SubjectValue>>`, each value with its display name. Migrate a provider by returning `SubjectValue::new(value, display_name)`, or `SubjectValue::plain(value)` for a value with no name of its own.
+- **Breaking:** **Files:** `SubjectDirectory::roles` returns `Vec<SubjectValue>`. Migrate an implementor the same way.
+- **Breaking:** **Runtime:** `UserSubjectDirectory::new` takes the role catalogue as `Vec<SubjectValue>`.
+
+### Fixed
+
+- **Files:** a role or a dimension value (a group, a project, the organization) is found by its display name as well as its value. Each word of the query must start a word of either, in any order, ignoring case and accents; `GET /api/v1/documents/subjects` answers the display name in `display_name` and keeps the value as the grant subject. A query matched the start of the value only, so a subject whose id is a slug could not be found by the name people know (#98).
+- **Dependencies:** `ammonia` 4.2.7 (RUSTSEC-2026-0716); `owned_ttf_parser` 0.25.3 and `ecdsa` 0.17.1 replace yanked releases.
+
+### Changed
+
+- **Workspace:** every library crate without an `unsafe` block carries `#![forbid(unsafe_code)]`; the subprocess modules of `systemprompt-loader` keep the workspace `deny`.
+
+### Added
+
+- **Models:** `authz::SubjectValue`, a subject value with its display name, re-exported by `systemprompt_governance::authz`.
+- **Runtime:** the `documents_subjects` MCP tool finds roles and dimension values to share with, answering what `GET /api/v1/documents/subjects` answers; `subjects_search_view` is the view behind it. Role catalogue entries carry the display name their extension declares.
+
 ## [0.90.0] - 2026-12-17
 
 ### Breaking

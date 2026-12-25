@@ -37,7 +37,7 @@ The rendering pipeline talks to templates through traits, never through a concre
 
 ```toml
 [dependencies]
-systemprompt-template-provider = "0.90"
+systemprompt-template-provider = "0.91"
 ```
 
 ```rust

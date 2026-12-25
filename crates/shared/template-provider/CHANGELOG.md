@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.91.0] - 2026-12-25
+
+### Changed
+
+- The crate carries `#![forbid(unsafe_code)]`.
+
 ## [0.63.0] - 2026-10-07
 
 ### Changed

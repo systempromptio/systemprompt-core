@@ -30,7 +30,7 @@ This crate implements a complete OAuth 2.0 authorization server with:
 
 ```toml
 [dependencies]
-systemprompt-oauth = "0.90"
+systemprompt-oauth = "0.91"
 ```
 
 ```rust

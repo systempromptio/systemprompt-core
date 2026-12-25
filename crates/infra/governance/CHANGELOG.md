@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.91.0] - 2026-12-25
+
+### Breaking
+
+- `SubjectAttributeProvider::known_values` returns `Option<Vec<SubjectValue>>`, each value with its display name. Migrate by returning `SubjectValue::new(value, display_name)`, or `SubjectValue::plain(value)`.
+
+### Added
+
+- `authz::SubjectValue` is re-exported from `systemprompt_models`.
+
+### Changed
+
+- The crate carries `#![forbid(unsafe_code)]`.
+
 ## [0.81.0] - 2026-11-12
 
 ### Breaking
