@@ -100,7 +100,9 @@ async fn a_device_link_yields_the_key_and_a_ui_session_for_the_verifier_holder()
 -> anyhow::Result<()> {
     let p = person(true).await?;
     let pair = pkce_pair();
+    let earliest = chrono::Utc::now().timestamp() - SIGNED_IN_AGO_SECS;
     let link = linked(&p, &pair).await?;
+    let latest = chrono::Utc::now().timestamp() - SIGNED_IN_AGO_SECS;
     assert!(!text_of(&link, "pat").is_empty(), "{link}");
     let ui_code = text_of(&link, "ui_code");
     assert!(!ui_code.is_empty(), "{link}");
@@ -110,10 +112,9 @@ async fn a_device_link_yields_the_key_and_a_ui_session_for_the_verifier_holder()
     let claimed = claims(text_of(&tokens, "access_token"));
     assert_eq!(claimed["aud"], serde_json::json!(["ui"]), "{claimed}");
     assert_eq!(claimed["sub"], p.user.as_str(), "{claimed}");
-    let signed_in = chrono::Utc::now().timestamp() - SIGNED_IN_AGO_SECS;
     let auth_time = claimed["auth_time"].as_i64().unwrap_or_default();
     assert!(
-        (auth_time - signed_in).abs() <= 5,
+        (earliest - 1..=latest + 1).contains(&auth_time),
         "auth_time is the browser's sign-in, not the redemption: {claimed}"
     );
 
