@@ -208,7 +208,9 @@ impl ArtifactIngest {
             stored_digest: &stored_digest,
             byte_len,
         })?;
-        self.artifacts.save(&create).await?;
+        if let Err(error) = self.artifacts.save(&create).await {
+            return persist::adopt_stored(self, error, &request, resolved).await;
+        }
         if !scanned.findings.is_empty() {
             self.findings
                 .insert_findings(&artifact_id, &scanned.findings)

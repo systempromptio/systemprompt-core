@@ -1,5 +1,12 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+
+- `ArtifactPayloadRepository::payload_exists` and `find_payload` compare the `CHAR(64)` digest with `$1::bpchar`, so the lookup uses the primary key instead of scanning the table.
+- `ArtifactIngest::ingest` returns the stored artifact with `created: false` when a concurrent ingest of the same execution saved first, instead of the unique violation on `idx_mcp_artifacts_execution`.
+
 ## [0.91.0] - 2026-12-25
 
 ### Changed

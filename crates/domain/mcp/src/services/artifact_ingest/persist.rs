@@ -1,4 +1,9 @@
-//! Builds the `mcp_artifacts` row for a freshly ingested tool result.
+//! Builds the `mcp_artifacts` row for a freshly ingested tool result, and
+//! settles the save that lost a race for its execution.
+//!
+//! `idx_mcp_artifacts_execution` allows one artifact per execution. Two ingests
+//! of one execution that both found no artifact both save; the index keeps the
+//! first, and the second adopts that row as an ingest that found it would.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -6,13 +11,47 @@
 use serde_json::Value as JsonValue;
 use systemprompt_identifiers::{ArtifactId, McpExecutionId, McpServerId};
 use systemprompt_models::artifacts::{ExecutionMetadata, PayloadDigest, ToolResponse};
+use systemprompt_traits::{ConstraintKind, RepositoryError};
 
-use super::IngestRequest;
 use super::classify::Classified;
-use super::resolve::ResolvedExecution;
+use super::resolve::{self, ResolvedExecution};
 use super::scan::ScanOutcome;
+use super::{ArtifactIngest, IngestOutcome, IngestRequest};
 use crate::error::{McpDomainError, McpDomainResult};
 use crate::repository::{ArtifactShape, CreateMcpArtifact};
+
+const EXECUTION_INDEX: &str = "idx_mcp_artifacts_execution";
+
+pub(super) async fn adopt_stored(
+    ingest: &ArtifactIngest,
+    error: McpDomainError,
+    request: &IngestRequest,
+    resolved: ResolvedExecution,
+) -> McpDomainResult<IngestOutcome> {
+    if !lost_execution_race(&error) {
+        return Err(error);
+    }
+    let Some(existing) = ingest
+        .artifacts
+        .find_by_execution_id(&resolved.mcp_execution_id)
+        .await?
+    else {
+        return Err(error);
+    };
+    resolve::enrich_existing(ingest, request, &resolved, &existing).await?;
+    Ok(IngestOutcome::existing(resolved, existing))
+}
+
+fn lost_execution_race(error: &McpDomainError) -> bool {
+    matches!(
+        error,
+        McpDomainError::Repository(RepositoryError::Constraint {
+            kind: ConstraintKind::Unique,
+            constraint,
+            ..
+        }) if constraint == EXECUTION_INDEX
+    )
+}
 
 #[derive(Clone, Copy)]
 pub(super) struct NewArtifact<'a> {

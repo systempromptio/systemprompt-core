@@ -77,7 +77,7 @@ impl ArtifactPayloadRepository {
                    ref_count as "ref_count!", first_seen_at as "first_seen_at!",
                    last_seen_at as "last_seen_at!"
             FROM artifact_payloads
-            WHERE sha256 = $1
+            WHERE sha256 = $1::bpchar
             "#,
             sha256
         )
@@ -87,7 +87,7 @@ impl ArtifactPayloadRepository {
 
     pub async fn payload_exists(&self, sha256: &str) -> McpDomainResult<bool> {
         Ok(sqlx::query_scalar!(
-            r#"SELECT EXISTS(SELECT 1 FROM artifact_payloads WHERE sha256 = $1) as "exists!""#,
+            r#"SELECT EXISTS(SELECT 1 FROM artifact_payloads WHERE sha256 = $1::bpchar) as "exists!""#,
             sha256
         )
         .fetch_one(&*self.pool)

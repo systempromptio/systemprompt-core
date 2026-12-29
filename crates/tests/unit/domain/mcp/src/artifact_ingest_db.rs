@@ -352,3 +352,54 @@ async fn typed_error_result_keeps_declared_shape_title_ui_resource_and_client_ar
     assert!(stored.has_ui_resource);
     assert!(stored.is_error);
 }
+
+// Releases a scan only once every ingest has reached it, so each has already
+// looked for the execution's artifact and found none.
+struct ScanTogether(tokio::sync::Barrier);
+
+#[async_trait::async_trait]
+impl systemprompt_mcp::ArtifactScanner for ScanTogether {
+    fn name(&self) -> &'static str {
+        "scan_together"
+    }
+
+    async fn scan(
+        &self,
+        _surfaces: &[(String, String)],
+    ) -> Result<Vec<systemprompt_mcp::repository::ArtifactFinding>, systemprompt_traits::BoxedSource>
+    {
+        self.0.wait().await;
+        Ok(Vec::new())
+    }
+}
+
+#[tokio::test]
+async fn two_ingests_racing_for_one_execution_end_as_one_artifact() {
+    let db = test_db_pool().await;
+    let ingest = ArtifactIngest::from_db(&db, None);
+    ingest.register_scanner(Arc::new(ScanTogether(tokio::sync::Barrier::new(2))));
+    let session = unique("sess");
+    let user = caller();
+    let execution = crate::repository::artifact::seed_execution(&db, "racing-ingest").await;
+    let body = unique("body");
+    let racing = || {
+        let mut request = request(
+            CallToolResult::success(vec![ContentBlock::text(body.clone())]),
+            &session,
+            &user,
+            None,
+            ExecutionSource::Gateway,
+        );
+        request.mcp_execution_id = Some(execution.clone());
+        ingest.ingest(request)
+    };
+
+    let (first, second) = tokio::join!(racing(), racing());
+    let first = first.expect("the ingest that saved first stores the artifact");
+    let second = second.expect("the ingest that lost the race adopts the stored artifact");
+
+    assert_ne!(first.created, second.created, "exactly one ingest created the artifact");
+    assert_eq!(first.artifact_id, second.artifact_id);
+    assert_eq!(first.mcp_execution_id, execution);
+    assert_eq!(second.mcp_execution_id, execution);
+}
