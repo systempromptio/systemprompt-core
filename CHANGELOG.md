@@ -1,5 +1,12 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+
+- **MCP (performance):** storing a tool result looks its body up by primary key. `artifact_payloads.sha256` is `CHAR(64)` and the digest was sent as `TEXT`, so Postgres cast the column and read the whole table or index for every result.
+- **MCP, Gateway:** two simultaneous ingests of one execution both succeed on the same artifact. The second failed on `idx_mcp_artifacts_execution`, and the gateway then went over the same results again on the next turn.
+
 ## [0.91.0] - 2026-12-25
 
 ### Breaking

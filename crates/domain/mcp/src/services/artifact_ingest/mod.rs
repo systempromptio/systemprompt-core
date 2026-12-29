@@ -30,8 +30,9 @@ use systemprompt_identifiers::{
 use systemprompt_models::RequestContext;
 use systemprompt_models::artifacts::payload_digest;
 use systemprompt_models::mcp::{Correlation, ExecutionSource};
+use systemprompt_traits::{ConstraintKind, RepositoryError};
 
-use crate::error::McpDomainResult;
+use crate::error::{McpDomainError, McpDomainResult};
 use crate::repository::{
     ArtifactFindingRepository, ArtifactIngestRepositories, ArtifactPayloadRepository,
     McpArtifactRecord, McpArtifactRepository, ToolResultIngestMarkRepository, ToolUsageRepository,
@@ -48,6 +49,8 @@ pub const MAX_PAYLOAD_BYTES: usize = 8 * 1024 * 1024;
 pub const FINGERPRINT_WINDOW_SECONDS: i64 = 120;
 
 pub const PROXIMITY_WINDOW_SECONDS: i64 = 30;
+
+const EXECUTION_INDEX: &str = "idx_mcp_artifacts_execution";
 
 #[derive(Debug)]
 pub struct IngestRequest {
@@ -208,7 +211,9 @@ impl ArtifactIngest {
             stored_digest: &stored_digest,
             byte_len,
         })?;
-        self.artifacts.save(&create).await?;
+        if let Err(error) = self.artifacts.save(&create).await {
+            return self.adopt_concurrent(error, &request, resolved).await;
+        }
         if !scanned.findings.is_empty() {
             self.findings
                 .insert_findings(&artifact_id, &scanned.findings)
@@ -241,6 +246,42 @@ impl ArtifactIngest {
             redacted_body,
         ))
     }
+}
+
+impl ArtifactIngest {
+    // Why: two vantage points, or two replicas replaying one history, can both
+    // find no artifact for an execution and both save one. The unique index on
+    // the execution keeps the first; the second takes it as already stored.
+    async fn adopt_concurrent(
+        &self,
+        error: McpDomainError,
+        request: &IngestRequest,
+        resolved: resolve::ResolvedExecution,
+    ) -> McpDomainResult<IngestOutcome> {
+        if !is_execution_taken(&error) {
+            return Err(error);
+        }
+        let Some(existing) = self
+            .artifacts
+            .find_by_execution_id(&resolved.mcp_execution_id)
+            .await?
+        else {
+            return Err(error);
+        };
+        resolve::enrich_existing(self, request, &resolved, &existing).await?;
+        Ok(IngestOutcome::existing(resolved, existing))
+    }
+}
+
+fn is_execution_taken(error: &McpDomainError) -> bool {
+    matches!(
+        error,
+        McpDomainError::Repository(RepositoryError::Constraint {
+            kind: ConstraintKind::Unique,
+            constraint,
+            ..
+        }) if constraint == EXECUTION_INDEX
+    )
 }
 
 impl IngestOutcome {

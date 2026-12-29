@@ -1,5 +1,12 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+
+- `ArtifactPayloadRepository::payload_exists` and `find_payload` cast the digest to `bpchar` and use the primary key.
+- `ArtifactIngest::ingest` answers the stored artifact (`created: false`) when another ingest of the same execution saved it first, instead of a unique violation.
+
 ## [0.91.0] - 2026-12-25
 
 ### Changed

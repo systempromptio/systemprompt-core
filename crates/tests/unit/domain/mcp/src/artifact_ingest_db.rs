@@ -352,3 +352,53 @@ async fn typed_error_result_keeps_declared_shape_title_ui_resource_and_client_ar
     assert!(stored.has_ui_resource);
     assert!(stored.is_error);
 }
+
+// Holds every ingest at the scan, after each has looked for an existing
+// artifact and found none, until all of them are there.
+struct ScanTogether(tokio::sync::Barrier);
+
+#[async_trait::async_trait]
+impl systemprompt_mcp::ArtifactScanner for ScanTogether {
+    fn name(&self) -> &'static str {
+        "scan_together"
+    }
+
+    async fn scan(
+        &self,
+        _surfaces: &[(String, String)],
+    ) -> Result<Vec<systemprompt_mcp::repository::ArtifactFinding>, systemprompt_traits::BoxedSource>
+    {
+        self.0.wait().await;
+        Ok(Vec::new())
+    }
+}
+
+#[tokio::test]
+async fn two_simultaneous_ingests_of_one_execution_both_succeed_on_one_artifact() {
+    let db = test_db_pool().await;
+    let ingest = ArtifactIngest::from_db(&db, None);
+    ingest.register_scanner(Arc::new(ScanTogether(tokio::sync::Barrier::new(2))));
+    let session = unique("sess");
+    let user = caller();
+    let execution = crate::repository::artifact::seed_execution(&db, "simultaneous-ingest").await;
+    let body = unique("body");
+    let same = || {
+        let mut request = request(
+            CallToolResult::success(vec![ContentBlock::text(body.clone())]),
+            &session,
+            &user,
+            None,
+            ExecutionSource::Gateway,
+        );
+        request.mcp_execution_id = Some(execution.clone());
+        ingest.ingest(request)
+    };
+
+    let (a, b) = tokio::join!(same(), same());
+    let a = a.expect("one ingest stores the artifact");
+    let b = b.expect("the other finds it stored");
+
+    assert_ne!(a.created, b.created, "exactly one of the two created it");
+    assert_eq!(a.artifact_id, b.artifact_id);
+    assert_eq!(a.mcp_execution_id, execution);
+}
