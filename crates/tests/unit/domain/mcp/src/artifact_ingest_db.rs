@@ -398,7 +398,10 @@ async fn two_ingests_racing_for_one_execution_end_as_one_artifact() {
     let first = first.expect("the ingest that saved first stores the artifact");
     let second = second.expect("the ingest that lost the race adopts the stored artifact");
 
-    assert_ne!(first.created, second.created, "exactly one ingest created the artifact");
+    assert_ne!(
+        first.created, second.created,
+        "exactly one ingest created the artifact"
+    );
     assert_eq!(first.artifact_id, second.artifact_id);
     assert_eq!(first.mcp_execution_id, execution);
     assert_eq!(second.mcp_execution_id, execution);
