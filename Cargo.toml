@@ -196,7 +196,7 @@ uuid = { version = "1.29", features = ["v4", "v5", "serde"] }
 regex = "1.13"
 globset = { version = "0.4", default-features = false }
 indexmap = { version = "2.14", features = ["serde"] }
-jsonschema = { version = "0.61", default-features = false }
+jsonschema = { version = "0.68", default-features = false }
 
 # HTTP/API (for API crate)
 axum = "0.8"
@@ -207,8 +207,8 @@ tower-http = { version = "0.7", features = ["catch-panic", "cors", "trace", "fs"
 tower = { version = "0.5", features = ["util"] }
 
 # Metrics / observability
-metrics = "0.24"
-metrics-exporter-prometheus = { version = "0.18", default-features = false }
+metrics = "0.25"
+metrics-exporter-prometheus = { version = "0.19", default-features = false }
 # OTLP export wire types (entry/api). opentelemetry-proto 0.33 needs prost 0.14
 # and pulls tonic 0.14 only via gen-tonic-messages; bump these together.
 prost = "0.14"
@@ -224,7 +224,7 @@ dirs = "7"
 open = "5"
 
 # Process management (for services)
-nix = { version = "0.31", features = ["fs", "process", "signal", "user"] }
+nix = { version = "0.32", features = ["fs", "process", "signal", "user"] }
 libc = "0.2"
 
 
@@ -237,17 +237,17 @@ diffy = "0.5"
 ego-tree = "0.11"
 pg_query = "6.2"
 tempfile = "3.27"
-walkdir = "2.5"
+walkdir = "3.1"
 umya-spreadsheet = { version = "=4.0.0-beta.1", default-features = false }
 loro = { version = "=1.21.4", default-features = false }
 flate2 = "1.1"
-pdf-writer = "=0.15.0"
+pdf-writer = "=0.16.0"
 subsetter = "=0.2.6"
 ttf-parser = "0.25"
 png = "0.18"
 tar = "0.4"
 tokio-cron-scheduler = "0.15"
-maxminddb = "0.32"
+maxminddb = "0.35"
 
 # Additional utilities
 futures = "0.3"
@@ -265,10 +265,10 @@ async-stream = "0.3"
 wiremock = "0.6"
 
 # Markdown and templating
-comrak = { version = "0.59", default-features = false }
+comrak = { version = "1.5", default-features = false }
 handlebars = "6"
 # Static-site generation (app/generator)
-quick-xml = { version = "0.42", features = ["serialize"] }
+quick-xml = { version = "0.43", features = ["serialize"] }
 # Office documents (domain/files `office` feature)
 zip = { version = "9.5", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 
