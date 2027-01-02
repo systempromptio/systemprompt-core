@@ -78,7 +78,7 @@ rand = "0.10"
 tempfile = "3.27"
 # Why: the Drive folder is watched so a saved edit syncs within seconds instead
 # of waiting for the next poll; the debouncer coalesces an editor's save burst.
-notify-debouncer-mini = "0.7"
+notify-debouncer-mini = "0.8"
 systemprompt-identifiers = { path = "../../crates/shared/identifiers", version = "0.91.0", default-features = false }
 systemprompt-models = { path = "../../crates/shared/models", version = "0.91.0", default-features = false }
 hostname = "0.4"
@@ -120,24 +120,24 @@ apple-native-keyring-store = { version = "1", features = ["keychain"] }
 security-framework = "3"
 core-foundation = "0.10"
 core-foundation-sys = "0.8"
-tray-icon = "0.26"
-muda = "0.21"
+tray-icon = "0.29"
+muda = "0.22"
 winit = "=0.31.0-beta.3"
-wry = { version = "0.57", default-features = false, features = ["os-webview", "devtools"] }
+wry = { version = "0.58", default-features = false, features = ["os-webview", "devtools"] }
 image = { version = "0.25", default-features = false, features = ["png"] }
 raw-window-handle = "0.6"
 
 [target.'cfg(target_os = "windows")'.dependencies]
 windows-native-keyring-store = "1"
-tray-icon = "0.26"
-muda = "0.21"
+tray-icon = "0.29"
+muda = "0.22"
 winit = "=0.31.0-beta.3"
-wry = { version = "0.57", default-features = false, features = ["os-webview", "devtools"] }
+wry = { version = "0.58", default-features = false, features = ["os-webview", "devtools"] }
 image = { version = "0.25", default-features = false, features = ["png", "ico"] }
 raw-window-handle = "0.6"
 # Why: `windows-sys` is raw FFI with no WinRT projection, so it can set the
 # AUMID but cannot raise a toast; this is the smallest crate that can.
-tauri-winrt-notification = "0.8"
+tauri-winrt-notification = "0.9"
 windows-sys = { version = "0.61", features = [
     "Win32_Foundation",
     "Win32_Graphics_Dwm",

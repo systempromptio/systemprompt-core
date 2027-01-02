@@ -12,7 +12,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use notify_debouncer_mini::notify::{RecommendedWatcher, RecursiveMode};
-use notify_debouncer_mini::{DebounceEventResult, Debouncer, new_debouncer};
+use notify_debouncer_mini::{DebounceEventResult, DebouncedEventBatch, Debouncer, new_debouncer};
 
 use super::scan::is_ignored;
 use super::status::DriveHandle;
@@ -36,7 +36,7 @@ pub fn start(
 ) -> Result<DriveWatcher, notify_debouncer_mini::notify::Error> {
     let root = dir.to_path_buf();
     let mut debouncer = new_debouncer(DEBOUNCE, move |result: DebounceEventResult| match result {
-        Ok(events) => {
+        Ok(DebouncedEventBatch::Events(events)) => {
             let mut relevant = false;
             for event in events {
                 let ignored = event.path.strip_prefix(&root).map_or(true, |rel| {
@@ -51,6 +51,10 @@ pub fn start(
             if relevant {
                 handle.sync_now();
             }
+        },
+        Ok(_) => {
+            tracing::warn!("drive watcher missed events; a sync looks for them");
+            handle.sync_now();
         },
         Err(error) => tracing::warn!(%error, "drive watcher reported an error"),
     })?;
