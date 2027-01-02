@@ -12,6 +12,7 @@
 - **Bridge:** `wry` 0.58, `tray-icon` 0.29, `muda` 0.22, `tauri-winrt-notification` 0.9 and `notify-debouncer-mini` 0.8. The Drive folder is synced again when the system reports that the watch missed events.
 - **MCP:** `rmcp` 3.17.1 (was 3.9.0).
 - **Dependencies:** `metrics` 0.25, `metrics-exporter-prometheus` 0.19, `comrak` 1.5, `jsonschema` 0.68, `quick-xml` 0.43, `maxminddb` 0.35, `nix` 0.32, `walkdir` 3.1 and `pdf-writer` 0.16.
+- **Dependencies:** seventeen advisory ignores leave `deny.toml`: `rsa`, `rkyv`, `libsqlite3-sys`, `im`, `sized-chunks` (three advisories), `bitmaps`, `proc-macro-error`, `glib` and the seven withdrawn GTK3 advisories.
 
 ## [0.91.0] - 2026-12-25
 
