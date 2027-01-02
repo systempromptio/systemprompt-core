@@ -8,6 +8,7 @@
 - **MCP, Gateway:** two ingests racing for one execution both return the one stored artifact. The second failed on `idx_mcp_artifacts_execution`, which in the gateway kept the ingest mark from advancing so the next turn replayed the same results (#100).
 - **Dependencies:** `zbus` 5.19.1 (RUSTSEC-2026-0724).
 - **Breaking:** **Security:** `rsa` 0.9 becomes 0.10, the constant-time release that fixes RUSTSEC-2023-0071. `TokenPublicKey::Rsa`, `Jwk::from_rsa_public_key` and the RSA and PKCS#8 sources of `KeyError` carry the 0.10 types. Migrate by moving to `rsa` 0.10, where the key types are `PublicKey` and `PrivateKey`. An RSA key under 1024 bits is refused.
+- **Breaking:** **Files:** the Loro engine is built with `loro` 1.21.4 (was 1.17.1), and `WIRE_VERSION`, which a collaboration join returns as `wire_version`, names it. Migrate by moving a vendored `loro-crdt` client to 1.21.4. `im`, `sized-chunks` and `bitmaps` leave the dependency graph.
 
 ## [0.91.0] - 2026-12-25
 

@@ -59,7 +59,7 @@ use loro::{ExportMode, LoroDoc, PeerID, UpdateOptions, VersionVector};
 
 pub const BODY_CONTAINER: &str = "body";
 pub const SEED_PEER: PeerID = 0;
-pub const WIRE_VERSION: &str = "1.17.1";
+pub const WIRE_VERSION: &str = "1.21.4";
 
 #[derive(Debug, Clone, Copy, Default)]
 pub struct LoroEngine;

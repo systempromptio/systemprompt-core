@@ -7,7 +7,7 @@ use systemprompt_files::documents::model::{Block, BlockKind, Mark, MarkKind, Ric
 #[test]
 fn wire_version_is_the_pinned_loro_crate() {
     assert_eq!(LoroEngine.wire_version(), WIRE_VERSION);
-    assert_eq!(WIRE_VERSION, "1.17.1");
+    assert_eq!(WIRE_VERSION, "1.21.4");
 }
 
 #[test]
