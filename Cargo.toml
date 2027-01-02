@@ -300,9 +300,8 @@ zeroize = { version = "1", features = ["zeroize_derive"] }
 # is the bounded, TTL-evicted in-memory state map in
 # `crates/domain/oauth/src/services/webauthn/service/mod.rs`.
 webauthn-rs = { version = "0.6.2", features = ["danger-allow-state-serialisation"] }
-rsa = { version = "0.9", features = ["pem", "sha2"] }
-# Why: `pkcs8` is consumed only through `rsa::pkcs8` so the two can never diverge;
-# `rsa` 0.10 (still a release candidate) retires the RUSTSEC-2023-0071 ignore in deny.toml.
+rsa = "0.10"
+# Why: `pkcs8` is consumed only through `rsa::pkcs8` so the two can never diverge.
 lru = "0.19"
 
 # Ed25519 manifest signing. Core signs (`infra/security/src/manifest_signing.rs`)

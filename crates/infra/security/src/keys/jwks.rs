@@ -18,7 +18,7 @@ use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use ed25519_dalek::VerifyingKey;
 use jsonwebtoken::{Algorithm, DecodingKey};
-use rsa::RsaPublicKey;
+use rsa::PublicKey as RsaPublicKey;
 use rsa::traits::PublicKeyParts;
 use serde::{Deserialize, Deserializer, Serialize};
 
@@ -51,8 +51,8 @@ pub struct Jwk {
 
 impl Jwk {
     pub fn from_rsa_public_key(public_key: &RsaPublicKey, kid: String) -> Self {
-        let n = URL_SAFE_NO_PAD.encode(public_key.n().to_bytes_be());
-        let e = URL_SAFE_NO_PAD.encode(public_key.e().to_bytes_be());
+        let n = URL_SAFE_NO_PAD.encode(public_key.n_bytes());
+        let e = URL_SAFE_NO_PAD.encode(public_key.e_bytes());
         Self {
             kty: "RSA".to_owned(),
             crv: None,

@@ -7,6 +7,7 @@
 - **MCP (performance):** the tool-result ingest finds a stored body through the primary key of `artifact_payloads`. `sha256` is `CHAR(64)` and the digest was bound as `TEXT`, so Postgres cast the column and scanned the table for every result without an artifact; `payload_exists` and `find_payload` now compare with `$1::bpchar` (#100).
 - **MCP, Gateway:** two ingests racing for one execution both return the one stored artifact. The second failed on `idx_mcp_artifacts_execution`, which in the gateway kept the ingest mark from advancing so the next turn replayed the same results (#100).
 - **Dependencies:** `zbus` 5.19.1 (RUSTSEC-2026-0724).
+- **Breaking:** **Security:** `rsa` 0.9 becomes 0.10, the constant-time release that fixes RUSTSEC-2023-0071. `TokenPublicKey::Rsa`, `Jwk::from_rsa_public_key` and the RSA and PKCS#8 sources of `KeyError` carry the 0.10 types. Migrate by moving to `rsa` 0.10, where the key types are `PublicKey` and `PrivateKey`. An RSA key under 1024 bits is refused.
 
 ## [0.91.0] - 2026-12-25
 

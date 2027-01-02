@@ -9,7 +9,7 @@
 
 use base64::Engine;
 use jsonwebtoken::{Algorithm, EncodingKey, Header, encode};
-use rsa::RsaPublicKey;
+use rsa::PublicKey as RsaPublicKey;
 use rsa::pkcs8::DecodePublicKey;
 use rsa::traits::PublicKeyParts;
 use serde::Serialize;
@@ -56,8 +56,8 @@ fn mint(kid: &str) -> String {
 // the way the Bot Connector's published key set does.
 fn jwk(kid: &str) -> serde_json::Value {
     let key = RsaPublicKey::from_public_key_pem(PUBLIC_PEM).expect("parse public pem");
-    let n = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(key.n().to_bytes_be());
-    let e = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(key.e().to_bytes_be());
+    let n = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(key.n_bytes());
+    let e = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(key.e_bytes());
     serde_json::json!({ "kty": "RSA", "use": "sig", "alg": "RS256", "kid": kid, "n": n, "e": e })
 }
 

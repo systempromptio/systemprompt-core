@@ -14,11 +14,13 @@ use std::path::Path;
 
 use ed25519_dalek::{SigningKey as Ed25519SigningKey, pkcs8 as ed_pkcs8};
 use jsonwebtoken::{Algorithm, EncodingKey};
+use rand::rngs::SysRng;
 use rsa::pkcs1::EncodeRsaPrivateKey;
 use rsa::pkcs8::der::pem::PemLabel;
-use rsa::pkcs8::{DecodePrivateKey, EncodePrivateKey, LineEnding, PrivateKeyInfo, SecretDocument};
-use rsa::rand_core::OsRng;
-use rsa::{RsaPrivateKey, RsaPublicKey};
+use rsa::pkcs8::{
+    DecodePrivateKey, EncodePrivateKey, LineEnding, PrivateKeyInfoRef, SecretDocument,
+};
+use rsa::{PrivateKey as RsaPrivateKey, PublicKey as RsaPublicKey};
 
 use crate::keys::token_public_key::{KeyType, TokenPublicKey, key_type};
 use crate::keys::{EDDSA, Jwk, Jwks, KeyError, RS256};
@@ -108,7 +110,7 @@ impl TokenSigningKey {
     }
 
     pub fn generate_rsa() -> Result<Self, KeyError> {
-        let mut rng = OsRng;
+        let mut rng = SysRng;
         let private_key = RsaPrivateKey::new(&mut rng, RSA_BITS).map_err(KeyError::Generation)?;
         Self::from_rsa(private_key)
     }
@@ -116,10 +118,10 @@ impl TokenSigningKey {
     pub fn from_pkcs8_pem(pem: &str) -> Result<Self, KeyError> {
         let (label, document) =
             SecretDocument::from_pem(pem).map_err(|e| KeyError::Decode(e.into()))?;
-        PrivateKeyInfo::validate_pem_label(label)
+        PrivateKeyInfoRef::validate_pem_label(label)
             .map_err(|e| KeyError::Decode(rsa::pkcs8::der::Error::from(e).into()))?;
         let bytes = document.as_bytes();
-        let info = PrivateKeyInfo::try_from(bytes).map_err(KeyError::Decode)?;
+        let info = PrivateKeyInfoRef::try_from(bytes).map_err(KeyError::Decode)?;
         match key_type(info.algorithm.oid)? {
             KeyType::Rsa => {
                 Self::from_rsa(RsaPrivateKey::from_pkcs8_der(bytes).map_err(KeyError::Decode)?)

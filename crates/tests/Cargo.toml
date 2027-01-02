@@ -236,7 +236,7 @@ bcrypt = "0.19"
 base64 = "0.23"
 ed25519-dalek = "3"
 jsonwebtoken = { version = "12", features = ["rust_crypto"] }
-rsa = { version = "0.9", features = ["pem", "sha2"] }
+rsa = "0.10"
 sha2 = "0.11"
 
 # Testing utilities

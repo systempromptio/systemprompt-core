@@ -21,7 +21,7 @@ use rsa::pkcs8::{
     SubjectPublicKeyInfoRef,
 };
 use rsa::traits::PublicKeyParts;
-use rsa::{BigUint, RsaPublicKey};
+use rsa::{BoxedUint, PublicKey as RsaPublicKey};
 use sha2::{Digest, Sha256};
 
 use crate::keys::token_key::SigningAlgorithm;
@@ -76,8 +76,8 @@ impl TokenPublicKey {
     pub fn from_jwk(jwk: &Jwk) -> Result<Self, KeyError> {
         let public = match (jwk.kty.as_str(), jwk.crv.as_deref()) {
             ("RSA", None) => {
-                let n = BigUint::from_bytes_be(&jwk_member(jwk, "n", jwk.n.as_deref())?);
-                let e = BigUint::from_bytes_be(&jwk_member(jwk, "e", jwk.e.as_deref())?);
+                let n = BoxedUint::from_be_slice_vartime(&jwk_member(jwk, "n", jwk.n.as_deref())?);
+                let e = BoxedUint::from_be_slice_vartime(&jwk_member(jwk, "e", jwk.e.as_deref())?);
                 RsaPublicKey::new(n, e)
                     .map(Self::Rsa)
                     .map_err(|source| KeyError::JwkRsa {
@@ -163,9 +163,7 @@ impl TokenPublicKey {
     #[must_use]
     pub fn decoding_key(&self) -> DecodingKey {
         match self {
-            Self::Rsa(key) => {
-                DecodingKey::from_rsa_raw_components(&key.n().to_bytes_be(), &key.e().to_bytes_be())
-            },
+            Self::Rsa(key) => DecodingKey::from_rsa_raw_components(&key.n_bytes(), &key.e_bytes()),
             Self::Ed25519(key) => DecodingKey::from_ed_der(key.as_bytes()),
         }
     }

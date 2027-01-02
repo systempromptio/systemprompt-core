@@ -8,7 +8,7 @@
 
 use base64::Engine;
 use jsonwebtoken::{Algorithm, EncodingKey, Header, encode};
-use rsa::RsaPublicKey;
+use rsa::PublicKey as RsaPublicKey;
 use rsa::pkcs8::DecodePublicKey;
 use rsa::traits::PublicKeyParts;
 use systemprompt_identifiers::TeamsAppId;
@@ -51,8 +51,8 @@ fn full_claims() -> serde_json::Value {
 
 async fn mount_bot_framework_jwks(server: &MockServer) {
     let key = RsaPublicKey::from_public_key_pem(PUBLIC_PEM).expect("parse public pem");
-    let n = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(key.n().to_bytes_be());
-    let e = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(key.e().to_bytes_be());
+    let n = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(key.n_bytes());
+    let e = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(key.e_bytes());
     Mock::given(method("GET"))
         .and(path("/openid"))
         .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
