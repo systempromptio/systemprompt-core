@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Breaking
+
+- `TokenPublicKey::Rsa`, `Jwk::from_rsa_public_key` and the RSA and PKCS#8 sources of `KeyError` carry the types of `rsa` 0.10. Migrate by moving to `rsa` 0.10, where the key types are `PublicKey` and `PrivateKey`. An RSA key under 1024 bits is refused.
+
 ## [0.91.0] - 2026-12-25
 
 ### Changed

@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Breaking
+
+- The Loro engine is built with `loro` 1.21.4, which `WIRE_VERSION` names. Migrate by moving a vendored `loro-crdt` client to 1.21.4.
+
 ## [0.91.0] - 2026-12-25
 
 ### Breaking
